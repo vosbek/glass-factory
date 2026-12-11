@@ -61,13 +61,23 @@ export function wrapHost(host: ToolHost, hooks: Hook[], ctxFor: (session: string
         try {
           result = await host.call(session, c);
         } catch (err) {
-          result = { id: c.id, ok: false, content: String(err) };
+          result = { id: c.id, ok: false, content: describeThrown(err) };
         }
       }
       for (const h of hooks) if (h.post) result = h.post(ctx, c, result);
       return result;
     },
   };
+}
+
+function describeThrown(err: unknown): string {
+  if (err instanceof Error) return String(err);
+  if (typeof err === 'string') return err;
+  try {
+    return JSON.stringify(err) ?? String(err);
+  } catch {
+    return String(err);
+  }
 }
 
 /**
@@ -127,21 +137,25 @@ export function fenceHook(tree: Tree): Hook {
 
 type Found = { host: string } | { bad: string };
 
-/** One form for every host: parse URLs, lowercase, drop one trailing dot and IPv6 brackets, strip a port. */
-export function normHost(raw: string): string {
+/**
+ * One canonical form for every host, through the URL parser: a bare host is parsed like a URL (bare IPv6 gets
+ * brackets first), then brackets and trailing dots are dropped. Returns null when the value cannot be a host:
+ * empty, a scheme-less `//` prefix, a `/` in a bare host, or anything the parser refuses (port above 65535, ...).
+ */
+export function normHost(raw: string): string | null {
   let h = raw.trim();
-  if (h.includes('://')) {
-    try {
-      h = new URL(h).hostname;
-    } catch {
-      return h.toLowerCase();
-    }
+  if (h === '' || h.startsWith('//')) return null;
+  if (!h.includes('://')) {
+    if (h.includes('/')) return null;
+    const colons = (h.match(/:/g) ?? []).length;
+    h = `http://${colons > 1 && !h.startsWith('[') ? `[${h}]` : h}`;
   }
-  h = h.toLowerCase();
-  const v6 = /^\[([^\]]*)\](?::\d+)?$/.exec(h);
-  if (v6) h = v6[1]!;
-  else if ((h.match(/:/g) ?? []).length === 1) h = h.replace(/:\d+$/, '');
-  return h.endsWith('.') ? h.slice(0, -1) : h;
+  try {
+    const n = new URL(h).hostname.toLowerCase().replace(/^\[(.*)\]$/, '$1').replace(/\.+$/, '');
+    return n === '' ? null : n;
+  } catch {
+    return null;
+  }
 }
 
 function hostsIn(v: unknown, out: Found[], seen: Set<object>): void {
@@ -161,14 +175,14 @@ function hostsIn(v: unknown, out: Found[], seen: Set<object>): void {
       for (const item of items) {
         if (typeof item !== 'string') {
           out.push({ bad: JSON.stringify(item) ?? String(item) });
-        } else if (k === 'url') {
-          try {
-            out.push({ host: normHost(new URL(item).hostname) });
-          } catch {
-            out.push({ bad: item });
-          }
         } else {
-          out.push({ host: normHost(item) });
+          let n: string | null = null;
+          try {
+            n = normHost(k === 'url' ? new URL(item).hostname : item);
+          } catch {
+            n = null;
+          }
+          out.push(n === null ? { bad: item } : { host: n });
         }
       }
     } else {

@@ -204,3 +204,35 @@ describe('egress normalization and bypass fixes', () => {
     expect(sink.events.map((e) => e.kind)).toEqual(['tool.call', 'tool.result']);
   });
 });
+
+describe('egress normalization, round 2', () => {
+  const go = async (policy: Record<string, unknown>, args: Record<string, unknown>) =>
+    (await setup(() => [egressHook()], policy).wrapped.call('s1', call('fetch', args))).ok;
+  it('equivalent IPv6 / IPv4 / encoded forms are denied', async () => {
+    const deny = { deniedHosts: ['evil.example', '::1', '127.0.0.1'] };
+    for (const host of ['0::1', '0:0:0:0:0:0:0:1', '127.1', '2130706433', 'evil%2Eexample', 'evil.example..', 'evil.example:']) {
+      expect(await go(deny, { host }), host).toBe(false);
+    }
+  });
+  it('an expanded IPv6 deny entry stops a url, and entries are normalized', async () => {
+    expect(await go({ deniedHosts: ['0:0:0:0:0:0:0:1'] }, { url: 'http://[::1]/' })).toBe(false);
+    expect(await go({ deniedHosts: ['127.1'] }, { url: 'http://127.0.0.1/' })).toBe(false);
+    expect(await go({ allowedHosts: ['0::1'] }, { host: '::1' })).toBe(true);
+  });
+  it('unparseable hosts are refused under a policy', async () => {
+    const deny = { deniedHosts: ['x.example'] };
+    for (const host of ['evil.example/path', '', '//evil.example', 'a.example:99999']) {
+      const s = setup(() => [egressHook()], deny);
+      const r = await s.wrapped.call('s1', call('fetch', { host }));
+      expect(r.ok, host).toBe(false);
+      expect(s.sink.events[0]!.payload['reason'], host).toBe('unparseable');
+    }
+    expect(await setup(() => [egressHook()], null).wrapped.call('s1', call('fetch', { host: '' })).then((r) => r.ok)).toBe(true);
+  });
+  it('a thrown non-Error is stringified with JSON', async () => {
+    const bus = new EventBus(base, [], {});
+    const host: ToolHost = { async call() { throw { code: 7 }; } };
+    const ctx: HookContext = { run: 'r1', session: 's1', worker: 'boss', spec: spec(null), bus };
+    expect((await wrapHost(host, [], () => ctx).call('s1', call('t', {}, 'q'))).content).toBe('{"code":7}');
+  });
+});
