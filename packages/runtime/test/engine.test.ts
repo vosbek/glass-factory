@@ -40,6 +40,8 @@ interface RigOpts {
   toolLog?: ToolCall[];
   /** harness.start throws for this worker. */
   failStart?: string;
+  /** The tree commit this engine call sees (default `tc`). */
+  treeCommit?: string;
 }
 
 function rig(treeDir: string, scriptName: string, opts: RigOpts = {}): Rig {
@@ -72,7 +74,7 @@ function rig(treeDir: string, scriptName: string, opts: RigOpts = {}): Rig {
     };
   };
   const deps: EngineDeps = {
-    tree, treeCommit: 'tc', runtimeCommit: 'rc', specCommit: 'sc', harness,
+    tree, treeCommit: opts.treeCommit ?? 'tc', runtimeCommit: 'rc', specCommit: 'sc', harness,
     store: opts.store ?? new MemoryRunStore(),
     ledger: new Ledger(opts.ledgerStore ?? new MemoryLedgerStore(), { ...DEFAULT_LIMITS, ...opts.limits }, now),
     limits: { ...DEFAULT_LIMITS, ...opts.limits },
@@ -282,6 +284,38 @@ describe('gates: pause, restart, answer', () => {
       ['gate.answered', false, 'gate.approver-missing'], ['gate.answered', false, 'gate.approver-missing'],
     ]);
     expect(refusals[0]).toMatchObject({ spec: ['DEVIATIONS.md D-7'] });
+  });
+
+  it('refuses to answer or resume a run whose tree changed since it started (run.tree-changed); nothing is written', async () => {
+    const store = new MemoryRunStore();
+    const ledgerStore = new MemoryLedgerStore();
+    const a = rig(pass('gate'), 'gate', { store, ledgerStore });
+    const st = await startRun(a.deps, matchFor());
+    expect(st.treeCommit).toBe('tc');
+    const moved = rig(pass('gate'), 'gate', { store, ledgerStore, treeCommit: 'tc2' });
+    const answer = answerGate(moved.deps, st.id, 'draft', 'approval', { text: 'approve', approver, reason: 'Fine.' });
+    await expect(answer).rejects.toMatchObject({ name: 'RunRefused', rule: 'run.tree-changed' });
+    await expect(answer).rejects.toThrow(/tc.*tc2/);
+    await expect(resumeRun(moved.deps, st.id)).rejects.toMatchObject({ rule: 'run.tree-changed' });
+    expect(moved.sink.events).toEqual([]);
+    expect(store.load(st.id)!.status).toBe('waiting');
+    // The tree it started on still answers it.
+    const same = rig(pass('gate'), 'gate', { store, ledgerStore });
+    expect((await answerGate(same.deps, st.id, 'draft', 'approval', { text: 'approve', approver, reason: 'Fine.' })).status).toBe('completed');
+  });
+
+  it('answerGate settles a reservation left open by a crash, as resumeRun does', async () => {
+    const store = new MemoryRunStore();
+    const ledgerStore = new MemoryLedgerStore();
+    const a = rig(pass('gate'), 'gate', { store, ledgerStore });
+    const st = await startRun(a.deps, matchFor());
+    // A crash after open_gate saved the waiting state but before the turn settled.
+    a.deps.ledger.reserve(st.id, 1);
+    const b = rig(pass('gate'), 'gate', { store, ledgerStore });
+    const done = await answerGate(b.deps, st.id, 'draft', 'approval', { text: 'approve', approver, reason: 'Fine.' });
+    expect(done.status).toBe('completed');
+    expect(b.sink.events[0]).toMatchObject({ kind: 'cost.settled', payload: { reservedUsd: 1, actualUsd: 0, stale: true } });
+    expect(b.deps.ledger.openReservations(st.id)).toEqual([]);
   });
 
   it('throws for a gate that is not open', async () => {

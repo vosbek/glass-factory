@@ -1,17 +1,17 @@
-// Local runs: `gf run`, `gf answer`, `gf runs`. A tree runs end to end on this machine with the scripted harness; every
+// Local runs: `gf run`, `gf answer`, `gf resume`, `gf runs`. A tree runs end to end on this machine with the scripted harness; every
 // event is written to <state-dir>/runs/<id>/events.jsonl and printed as one line. Scripted events carry no spec
 // semantics: the line says so.
 import { execFileSync } from 'node:child_process';
-import { randomBytes } from 'node:crypto';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { createHash, randomBytes } from 'node:crypto';
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { loadTree } from '@glass-factory/tree';
 import type { Tree } from '@glass-factory/tree';
 import {
-  answerGate, explainMatch, FileLedgerStore, FileRunStore, JsonlSink, Ledger, limitsFor, loadScript, matchEntry, ScriptedHarness,
-  startRun,
+  answerGate, explainMatch, fenceHook, FileLedgerStore, FileRunStore, JsonlSink, Ledger, limitsFor, loadScript, matchEntry, resumeRun,
+  RunRefused, ScriptedHarness, startRun,
 } from '@glass-factory/runtime';
 import type { Entry, EngineDeps, EventSink, RunEvent, RunState } from '@glass-factory/runtime';
 import { parse } from 'yaml';
@@ -107,13 +107,30 @@ function idSource(first?: string): () => string {
   };
 }
 
-function gitHead(dir: string): string {
+function gitHead(dir: string): string | null {
   try {
     const out = execFileSync('git', ['-C', dir, 'rev-parse', 'HEAD'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
-    return /^[0-9a-f]{40}$/.test(out) ? out : 'local';
+    return /^[0-9a-f]{40}$/.test(out) ? out : null;
   } catch {
-    return 'local';
+    return null;
   }
+}
+
+/**
+ * The commit a run is pinned to: the git HEAD of the tree's repository, or, for a tree outside git,
+ * `local-` and the first 12 hex digits of a SHA-256 over its files' paths and contents, in path order. `gf run` records
+ * it; `gf answer` and `gf resume` compute it again and the engine refuses the run when it differs (run.tree-changed).
+ */
+export function treeCommitOf(dir: string): string {
+  const head = gitHead(dir);
+  if (head !== null) return head;
+  const files = readdirSync(dir, { recursive: true, withFileTypes: true })
+    .filter((e) => e.isFile())
+    .map((e) => path.relative(dir, path.join(e.parentPath, e.name)).split(path.sep).join('/'))
+    .sort();
+  const h = createHash('sha256');
+  for (const f of files) h.update(`${f}\0`).update(readFileSync(path.join(dir, f))).update('\0');
+  return `local-${h.digest('hex').slice(0, 12)}`;
 }
 
 function specCommit(): string {
@@ -136,8 +153,8 @@ function depsFor(tree: Tree, treeDir: string, scriptFile: string, stateDir: stri
   const script = loadScript(scriptFile);
   return {
     tree,
-    treeCommit: gitHead(treeDir),
-    runtimeCommit: gitHead(ROOT),
+    treeCommit: treeCommitOf(treeDir),
+    runtimeCommit: gitHead(ROOT) ?? 'local',
     specCommit: specCommit(),
     harness: (host) => new ScriptedHarness(script, host),
     store: new FileRunStore(path.join(stateDir, 'runs')),
@@ -198,6 +215,36 @@ const RUN_USAGE =
   'usage: gf run --tree <dir> --entry <provider>/<event> [--field k=v ...] [--schedule <name>] [--text <message>] [--excerpt <line> ...] --script <file> [--mode <mode>] [--state-dir .glass]\n';
 const ANSWER_USAGE =
   'usage: gf answer --run <id> --stage <stage> --gate <gate> --answer <text> --by <name> --reason <text> [--script <file>] [--state-dir .glass]\n';
+const RESUME_USAGE = 'usage: gf resume --run <id> [--script <file>] [--state-dir .glass]\n';
+
+/**
+ * Exit code for a throw of answerGate or resumeRun: 2 when the request cannot apply to the run (RunRefused: unknown
+ * run, gate not open, tree changed), 1 when the engine itself failed (a store or sink that could not write).
+ */
+function failed(e: unknown): number {
+  process.stderr.write(`${e instanceof Error ? e.message : String(e)}\n`);
+  return e instanceof RunRefused ? 2 : 1;
+}
+
+/** Reads a run's meta.json and loads its tree: the engine's dependencies for `gf answer` and `gf resume`, or an exit code. */
+function reopen(run: string, stateDir: string, script: string | undefined): { deps: EngineDeps; scriptFile: string } | number {
+  let meta: RunMeta;
+  try {
+    meta = JSON.parse(readFileSync(metaPath(stateDir, run), 'utf8')) as RunMeta;
+  } catch {
+    process.stderr.write(`unknown run "${run}" in ${stateDir}\n`);
+    return 2;
+  }
+  const scriptFile = script ?? meta.script;
+  let tree: Tree;
+  try {
+    tree = loadTree(meta.tree);
+  } catch (e) {
+    process.stderr.write(`cannot load tree ${meta.tree}: ${e instanceof Error ? e.message : String(e)}\n`);
+    return 2;
+  }
+  return { deps: depsFor(tree, meta.tree, scriptFile, stateDir, undefined, run), scriptFile };
+}
 
 register('run', async (args) => {
   const { values } = parseArgs({
@@ -236,6 +283,13 @@ register('run', async (args) => {
     process.stderr.write(`cannot load tree ${values.tree}: ${e instanceof Error ? e.message : String(e)}\n`);
     return 2;
   }
+  // A malformed x-glass-factory section would throw inside the engine after the run's files exist; check it first.
+  try {
+    fenceHook(tree);
+  } catch (e) {
+    process.stderr.write(`invalid x-glass-factory in tree ${values.tree}: ${e instanceof Error ? e.message : String(e)}\n`);
+    return 2;
+  }
   const matches = matchEntry(tree, entry);
   if (matches.length === 0) {
     process.stdout.write(`no automation matches ${entry.provider}/${entry.event}\n`);
@@ -268,29 +322,31 @@ register('answer', async (args) => {
     return 2;
   }
   const stateDir = values['state-dir'] ?? DEFAULT_STATE;
-  let meta: RunMeta;
+  const opened = reopen(run, stateDir, values.script);
+  if (typeof opened === 'number') return opened;
   try {
-    meta = JSON.parse(readFileSync(metaPath(stateDir, run), 'utf8')) as RunMeta;
-  } catch {
-    process.stderr.write(`unknown run "${run}" in ${stateDir}\n`);
+    // Until the Room brings identities (plan 3), the local CLI records `--by` as both the approver's id and name (L-9).
+    const state = await answerGate(opened.deps, run, stage, gate, { text: answer, approver: { id: by, name: by }, reason });
+    return finish(state, stateDir, opened.scriptFile);
+  } catch (e) {
+    return failed(e);
+  }
+});
+
+register('resume', async (args) => {
+  const { values } = parseArgs({ args, options: { run: { type: 'string' }, script: { type: 'string' }, 'state-dir': { type: 'string' } } });
+  if (values.run === undefined) {
+    process.stderr.write(`--run is required\n${RESUME_USAGE}`);
     return 2;
   }
-  const scriptFile = values.script ?? meta.script;
-  let tree: Tree;
+  const stateDir = values['state-dir'] ?? DEFAULT_STATE;
+  const opened = reopen(values.run, stateDir, values.script);
+  if (typeof opened === 'number') return opened;
   try {
-    tree = loadTree(meta.tree);
+    const state = await resumeRun(opened.deps, values.run);
+    return finish(state, stateDir, opened.scriptFile);
   } catch (e) {
-    process.stderr.write(`cannot load tree ${meta.tree}: ${e instanceof Error ? e.message : String(e)}\n`);
-    return 2;
-  }
-  const deps = depsFor(tree, meta.tree, scriptFile, stateDir, undefined, run);
-  try {
-    const state = await answerGate(deps, run, stage, gate, { text: answer, approver: { id: by, name: by }, reason });
-    return finish(state, stateDir, scriptFile);
-  } catch (e) {
-    // Every throw of answerGate is an operator error (unknown run, wrong stage or gate, gate not open, run finished).
-    process.stderr.write(`${e instanceof Error ? e.message : String(e)}\n`);
-    return 2;
+    return failed(e);
   }
 });
 

@@ -1,11 +1,11 @@
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { appendFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { main } from '../gf.ts';
 import '../commands.ts';
-import { summarize } from './commands.ts';
+import { summarize, treeCommitOf } from './commands.ts';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const GATE = path.join(ROOT, 'examples', 'trees', 'gate-demo');
@@ -36,6 +36,13 @@ async function gf(...argv: string[]): Promise<{ code: number; out: string; err: 
   err.mockRestore();
   return r;
 }
+
+/** A copy of the gate-demo tree outside any git repo: its tree commit is a content hash. */
+const gateCopy = (): string => {
+  const d = path.join(stateDir(), 'tree');
+  cpSync(GATE, d, { recursive: true });
+  return d;
+};
 
 const runIds = (state: string): string[] => readdirSync(path.join(state, 'runs'));
 const events = (state: string, id: string): Array<Record<string, unknown>> =>
@@ -131,6 +138,100 @@ describe('gf run', () => {
     const r = await gf('run', '--tree', GATE, '--entry', 'chat/command', '--field', 'command=review', '--script', IDLE_SCRIPT, '--state-dir', state);
     expect(r.code).toBe(1);
     expect(r.out).toMatch(/^run .*: stopped \(.+\)$/m);
+  });
+});
+
+describe('tree pinning, gf resume, exit codes', () => {
+  const answerArgs = (id: string, state: string, answer = 'approve') =>
+    ['answer', '--run', id, '--stage', 'draft', '--gate', 'approval', '--answer', answer, '--by', 'Grace', '--reason', 'ok', '--script', GATE_SCRIPT, '--state-dir', state];
+
+  it('a tree outside git is pinned by a hash of its files: same files, same id; any change, another', () => {
+    const a = gateCopy();
+    const b = gateCopy();
+    expect(treeCommitOf(a)).toMatch(/^local-[0-9a-f]{12}$/);
+    expect(treeCommitOf(a)).toBe(treeCommitOf(b));
+    appendFileSync(path.join(b, 'factory.yaml'), '# edited\n');
+    expect(treeCommitOf(b)).not.toBe(treeCommitOf(a));
+    const c = gateCopy();
+    writeFileSync(path.join(c, 'extra.md'), 'x');
+    expect(treeCommitOf(c)).not.toBe(treeCommitOf(a));
+    expect(treeCommitOf(GATE)).toMatch(/^[0-9a-f]{40}$/);
+  });
+
+  it('gf answer and gf resume refuse with exit 2 when the tree changed while the run waited, naming both commits', async () => {
+    const state = stateDir();
+    const tree = gateCopy();
+    const before = treeCommitOf(tree);
+    expect((await gf('run', '--tree', tree, '--entry', 'chat/command', '--field', 'command=review', '--script', GATE_SCRIPT, '--state-dir', state)).code).toBe(10);
+    const [id] = runIds(state);
+    expect(JSON.parse(readFileSync(path.join(state, 'runs', id!, 'state.json'), 'utf8')).treeCommit).toBe(before);
+    appendFileSync(path.join(tree, 'factory.yaml'), '# edited while waiting\n');
+    const after = treeCommitOf(tree);
+    const n = events(state, id!).length;
+    const ans = await gf(...answerArgs(id!, state));
+    expect(ans.code).toBe(2);
+    expect(ans.err).toContain('run.tree-changed');
+    expect(ans.err).toContain(before);
+    expect(ans.err).toContain(after);
+    const res = await gf('resume', '--run', id!, '--state-dir', state);
+    expect(res.code).toBe(2);
+    expect(res.err).toContain('run.tree-changed');
+    expect(events(state, id!)).toHaveLength(n);
+  });
+
+  it('gf resume: a waiting run exits 10 with the answer command, a completed one 0, an unknown one 2', async () => {
+    const state = stateDir();
+    await gf('run', '--tree', GATE, '--entry', 'chat/command', '--field', 'command=review', '--script', GATE_SCRIPT, '--state-dir', state);
+    const [id] = runIds(state);
+    const waiting = await gf('resume', '--run', id!, '--script', GATE_SCRIPT, '--state-dir', state);
+    expect(waiting.code).toBe(10);
+    expect(waiting.out).toMatch(/^run .*: waiting$/m);
+    expect(waiting.out).toContain(`gf answer --run ${id} --stage draft --gate approval`);
+    expect((await gf(...answerArgs(id!, state))).code).toBe(0);
+    const n = events(state, id!).length;
+    const done = await gf('resume', '--run', id!, '--state-dir', state);
+    expect(done.code).toBe(0);
+    expect(done.out).toMatch(/^run .*: completed$/m);
+    expect(events(state, id!)).toHaveLength(n);
+    expect((await gf('resume', '--run', 'r-nope', '--state-dir', state)).code).toBe(2);
+    expect((await gf('resume')).code).toBe(2);
+  });
+
+  it('gf resume picks up a run left running by a crash and drives it on', async () => {
+    const state = stateDir();
+    await gf('run', '--tree', GATE, '--entry', 'chat/command', '--field', 'command=review', '--script', GATE_SCRIPT, '--state-dir', state);
+    const [id] = runIds(state);
+    // Simulate a process that died after the gate was answered: the run is running with the gate answered.
+    const file = path.join(state, 'runs', id!, 'state.json');
+    const st = JSON.parse(readFileSync(file, 'utf8')) as { status: string; gates: Array<Record<string, unknown>> };
+    st.status = 'running';
+    Object.assign(st.gates[0]!, { status: 'answered', answer: 'approve', approver: { id: 'p1', name: 'Grace' }, reason: 'ok', at: st.gates[0]!.openedAt });
+    writeFileSync(file, JSON.stringify(st));
+    const r = await gf('resume', '--run', id!, '--state-dir', state);
+    expect(r.code).toBe(0);
+    expect(r.out).toMatch(/session\.resumed/);
+    expect(r.out).toMatch(/^run .*: completed$/m);
+  });
+
+  it('gf answer exits 1, not 2, when the engine itself fails (a sink that cannot write)', async () => {
+    const state = stateDir();
+    await gf('run', '--tree', GATE, '--entry', 'chat/command', '--field', 'command=review', '--script', GATE_SCRIPT, '--state-dir', state);
+    const [id] = runIds(state);
+    const log = path.join(state, 'runs', id!, 'events.jsonl');
+    rmSync(log);
+    mkdirSync(log); // appending to a directory fails
+    const r = await gf(...answerArgs(id!, state, 'maybe'));
+    expect(r.code).toBe(1);
+  });
+
+  it('gf run exits 2 before writing anything when the tree\'s x-glass-factory.fences is malformed', async () => {
+    const state = stateDir();
+    const tree = gateCopy();
+    appendFileSync(path.join(tree, 'factory.yaml'), 'x-glass-factory:\n  fences: nope\n');
+    const r = await gf('run', '--tree', tree, '--entry', 'chat/command', '--field', 'command=review', '--script', GATE_SCRIPT, '--state-dir', state);
+    expect(r.code).toBe(2);
+    expect(r.err).toContain('x-glass-factory.fences must be a list');
+    expect(existsSync(path.join(state, 'runs'))).toBe(false);
   });
 });
 

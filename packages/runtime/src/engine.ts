@@ -562,9 +562,30 @@ class Run {
   }
 }
 
+/**
+ * A request that cannot apply to the run as it stands: an unknown run, a gate that is not open, or a tree that is no
+ * longer the one the run started on. Nothing was written. Any other throw of the engine is its own failure (a store or
+ * sink that failed).
+ */
+export class RunRefused extends Error {
+  constructor(
+    readonly rule: string,
+    message: string,
+  ) {
+    super(message);
+    this.name = 'RunRefused';
+  }
+}
+
+/** Loads a run and checks it is pinned to the tree the caller loaded (design §5.1: moves are checked against the pinned tree). */
 function loadRun(deps: EngineDeps, runId: string): RunState {
   const state = deps.store.load(runId);
-  if (state === null) throw new Error(`unknown run "${runId}"`);
+  if (state === null) throw new RunRefused('run.unknown', `unknown run "${runId}"`);
+  if (state.treeCommit !== deps.treeCommit)
+    throw new RunRefused(
+      'run.tree-changed',
+      `Run "${runId}" started on tree commit ${state.treeCommit}, but the tree is now at ${deps.treeCommit}; the run's moves are checked against the tree it started on, so it cannot go on with this one (run.tree-changed).`,
+    );
   return state;
 }
 
@@ -634,8 +655,9 @@ export async function answerGate(
 ): Promise<RunState> {
   const state = loadRun(deps, runId);
   const rec = state.gates.find((g) => g.stage === stage && g.gate === gate && g.status === 'open');
-  if (state.status !== 'waiting' || !rec) throw new Error(`Gate "${gate}" of stage "${stage}" is not open in run "${runId}".`);
+  if (state.status !== 'waiting' || !rec) throw new RunRefused('gate.not-open', `Gate "${gate}" of stage "${stage}" is not open in run "${runId}".`);
   const run = new Run(deps, state);
+  run.settleStale();
   if (run.expireGates()) return state;
   const where = run.where(stage);
   const d: Decision = answer.approver.id.trim() === '' || answer.approver.name.trim() === ''
