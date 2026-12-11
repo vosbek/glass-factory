@@ -1,6 +1,7 @@
 // Local runs: `gf run`, `gf answer`, `gf resume`, `gf runs`. A tree runs end to end on this machine with the scripted harness; every
 // event is written to <state-dir>/runs/<id>/events.jsonl and printed as one line. Scripted events carry no spec
 // semantics: the line says so.
+// @anchor deviation L-9 D-7: gf run, answer and resume drive local runs with the scripted harness; answer records --by as the gate approver
 import { execFileSync } from 'node:child_process';
 import { createHash, randomBytes } from 'node:crypto';
 import { mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';

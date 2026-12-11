@@ -1,4 +1,5 @@
 // The blueprint as a graph (SPEC.md §5.3): every scope and stage, at any depth, with ordered edges and gates.
+// @anchor support: the blueprint compiled into the scopes, stages, edges and gates the carrier checks moves against
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { hasNested, walkBlueprint, type Tree } from '@glass-factory/tree';

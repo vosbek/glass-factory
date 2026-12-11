@@ -1,3 +1,4 @@
+// @anchor support: the check-tree command over the tree package's checks
 import { parseArgs } from 'node:util';
 import { checkTree, loadVocabulary } from '@glass-factory/tree';
 import type { Finding } from '@glass-factory/tree';

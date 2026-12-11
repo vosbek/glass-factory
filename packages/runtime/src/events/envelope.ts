@@ -1,3 +1,4 @@
+// @anchor support: the run event envelope and the event kinds every runtime component writes
 export const EVENT_KINDS = [
   'entry.received', 'automation.matched', 'run.started', 'runner.started', 'runner.setup',
   'session.started', 'session.resumed', 'skills.indexed', 'turn', 'skill.loaded',

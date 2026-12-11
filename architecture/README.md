@@ -1,0 +1,31 @@
+# Architecture anchors
+
+Two generated graphs, committed here and checked in CI by `npm run gf -- anchors check --strict`:
+
+- `spec.graph.json`: the vendored spec's structure. Sections of SPEC.md and `docs/*.md` (from their markdown syntax tree), every schema's resources, fields and `$defs` (a `$ref` is an edge), every statement of `conformance/statements.yaml` placed in its section or on its field, every `DEVIATIONS.md` entry, and the links in `spec-links.yaml`. A node's `source.file` is relative to `vendor/open-factory-spec/` (a deviation's to the repo).
+- `runtime.graph.json`: our code, from the TypeScript syntax tree of each module under `packages/*/src` and `tools/`: packages, modules, exported symbols, ports and adapters, imports, `carries` edges from `statements.yaml` carriers, `proves` edges from statement tests, and `realizes` edges from `@anchor` deviation tags.
+
+Ids: `spec:root`, `spec:section:<file>#<slug>`, `spec:doc:<file>`, `spec:resource:<schema>`, `spec:def:<schema>#<pointer>`, `spec:field:<schema>#<pointer>`, `spec:statement:S-nnn`, `spec:deviation:D-n|L-n`; `rt:package:<dir>`, `rt:module:<path>`, `rt:symbol:<path>#<name>` (also ports and adapters), `rt:test:<path>`, `rt:check:<id>`. Paths are repo-relative with `/`.
+
+Every module under `packages/*/src` that no statement carries (nor its package) needs a tag line in its leading comment, before the first import:
+
+```ts
+// @anchor support: <one line on what it supports>
+// @anchor deviation D-1 D-2: <why: the DEVIATIONS.md entries this module realizes>
+```
+
+A tag in a `/* */` or `///` comment, without a reason, or naming an id that `DEVIATIONS.md` lacks is an error.
+
+Commands: `gf anchors build` writes both graphs (run it and commit the result when `check` reports drift); `gf anchors show <id>` prints a node and its edges (`S-013`, `D-5` or a repo path also work); `gf anchors gaps [--milestone <n>]` lists planned statements by milestone, then the limits, gap-fills, extensions and deviations.
+
+**Every plan's header lists the anchor nodes it adds and the statements it carries, copied from `npm run gf -- anchors gaps --milestone <n>`.**
+
+## What the graph does not see
+
+The runtime graph reads syntax one file at a time, with no type checker, so it misses:
+
+- a qualified `implements ns.X` (only a bare name is followed to a port);
+- a re-export of a declaration that is not itself exported;
+- imports of packages that are not in the graph (npm packages and Node built-ins).
+
+AWS resources from the synthesized CDK template join the runtime graph in plan 4.

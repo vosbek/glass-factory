@@ -1,3 +1,4 @@
+// @anchor support: vendors the upstream spec files and writes PINNED.yaml
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';

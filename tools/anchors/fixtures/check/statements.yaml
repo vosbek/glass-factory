@@ -1,0 +1,69 @@
+# Invented statements for the anchors check tests: the spec side reads ../spec/vendor, the runtime side ./packages.
+- id: S-T1
+  section: '5.2'
+  sources:
+    - SPEC.md:12
+  quote: '- A worker MUST declare a `name`.'
+  summary: A worker declares a name.
+  kind: format
+  status: carried
+  carrier: alpha.file-store
+  tests:
+    - packages/alpha/test/a.test.ts::alpha > stores a widget
+    - schema:worker
+- id: S-T2
+  section: '5.2'
+  sources:
+    - schemas/worker.schema.json#/properties/harness
+  quote: The harness the worker uses.
+  summary: A worker may name a harness.
+  kind: format
+  status: planned
+  milestone: 4
+- id: S-T3
+  section: '5.2'
+  sources:
+    - SPEC.md:13
+  quote: '- A worker MAY set a harness.'
+  summary: A worker may set a harness.
+  kind: format
+  status: planned
+  milestone: 4
+- id: S-T4
+  section: '5.3'
+  sources:
+    - SPEC.md:19
+  quote: '- A runner MUST exist.'
+  summary: A runner exists.
+  kind: cross-file
+  status: planned
+  milestone: 6
+- id: S-T5
+  section: '5.2'
+  sources:
+    - docs/widgets.md:6
+  quote: '- A widget SHOULD be blue.'
+  summary: Widgets are blue.
+  kind: prose-judged
+  status: deviation
+  deviation: D-1
+- id: S-T6
+  section: '5.3'
+  sources:
+    - SPEC.md:19
+  quote: '- A runner MUST exist.'
+  summary: Runners are checked across files.
+  kind: cross-file
+  status: carried
+  carrier: beta
+  tests:
+    - crossfile:widgets.runner-exists
+- id: S-T7
+  section: '5.3'
+  sources:
+    - SPEC.md:19
+  quote: '- A runner MUST exist.'
+  summary: Large runners are not offered.
+  kind: format
+  status: limit
+  deviation: L-1

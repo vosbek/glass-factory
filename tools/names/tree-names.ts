@@ -2,6 +2,7 @@
 // may be hard-coded under packages/.
 //   names.tree-in-runtime   such a name is a whole string literal, or (compound names only) a word in a string
 //                           literal or an identifier in camelCase / snake_case form, in a non-test .ts file
+// @anchor support: keeps factory tree names out of the generic runtime
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';

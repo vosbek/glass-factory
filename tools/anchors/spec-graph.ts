@@ -6,6 +6,7 @@
 //   links       architecture/spec-links.yaml: relationships SPEC.md states between resources, each checked
 // A source or link that points at nothing throws an Error whose message starts with its rule id
 // (`anchors.source: …`, `anchors.link: …`); the anchors check reports those as findings.
+// @anchor support: builds the spec graph from the vendored spec's syntax tree, schemas, statements and deviations
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';

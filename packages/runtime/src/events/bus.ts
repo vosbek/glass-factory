@@ -1,3 +1,4 @@
+// @anchor deviation D-2: the run event bus writes every event and redacts secret values from each one
 import { appendFileSync, mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { EVENT_KINDS, type EventInput, type EventSink, type RunEvent } from './envelope.ts';

@@ -213,7 +213,7 @@ The event stream is the one source of truth, for the live surface and for later 
 - `vendor/open-factory-spec/`: the spec, byte-identical to the pinned commit.
 - `conformance/statements.yaml`: one entry per normative statement or behaviour in SPEC.md, the schemas and the docs (seeded from the 122-point table). Each entry: id, file and line, verbatim quote, kind, covering tests, carrying component, status (carried, limit, gap-fill, extension, deviation).
 - `DEVIATIONS.md`: every difference from the spec, however small. Each entry: id, what differs, why, statements affected, class, approved by, date. Approval is a commit by a code owner that sets the entry's status to approved (GitHub does not let a pull request's author approve it, and there is one maintainer); for this solo training project the owner has delegated approval to the build, whose commits are authored as the owner. CI checks the commit's author through the GitHub API. Required code-owner review is turned on once there is a second maintainer.
-- `architecture.json`: generated from the synthesized CDK template; every resource tagged with the statement ids it carries or `support`.
+- `architecture/spec.graph.json` and `architecture/runtime.graph.json` (plan 9a): generated, committed graphs. The spec graph is the vendored spec's structure (sections from its markdown syntax tree, schema resources and fields, every statement and deviation); the runtime graph is our code's (packages, modules, symbols, ports, tests, from the TypeScript syntax trees), linked to the spec graph by `carries`, `proves` and `realizes` edges. Every module is carried by a statement or tagged `// @anchor support: …` or `// @anchor deviation D-n: …`. Plan 4 adds the AWS resources from the synthesized CDK template to the runtime graph. See `architecture/README.md`.
 
 ### 8.2 Checks
 
@@ -225,7 +225,7 @@ The event stream is the one source of truth, for the live surface and for later 
 | Build | Execution tests (scripted harness) | Inline vs child run, edge order, gate pause, `spawnableBy`, §4 inheritance, stage-targeted entry or benchmark behaviour is wrong |
 | Build | Coverage | A MUST has no test; a statement has no carrier |
 | Build | Deviation lint | A non-carried statement has no approved entry; a tree uses an `x-` key, provider, event, filter key or harness type outside the published vocabulary; runtime code names a tree's stage, worker or skill |
-| Build | Architecture | A resource is untagged; regenerated `architecture.json` differs from the committed one |
+| Build | Architecture | A module is untagged; a regenerated graph (`architecture/*.graph.json`) differs from the committed one (`gf anchors check`) |
 | Deploy | Tree deploy check | The validator fails on the exact commit, or the tree uses a limit feature (refused in plain words) |
 | Deploy | Self-description | `GET /conformance` does not return the pinned spec commit, runtime commit, vocabulary, limits and approved deviation ids matching the build |
 | Deploy | Drift | CloudFormation drift detection finds live resources that differ from the template |
@@ -277,6 +277,8 @@ To add during the build, each needing owner approval: D-5 orchestration tools an
 Reference only, ported deliberately with tests and review, never copied wholesale: the tree loader, schema and cross-file checks, the §4 resolver (fix on port: it drops `networkPolicy`), the cost ledger, invite sign-in and the privacy and home-rule code, the vendored DevPin assets. Nothing named after the earlier prototype or any company comes across. The earlier prototype's chat work (uncommitted, unreviewed) is read as a reference for the room, not ported.
 
 ### 9.2 Order of work (milestones)
+
+Build order (owner direction, 2026-12-11: "architecture tab should be near the surface so we can have an ast graph of the spec, and our architecture and use those as anchors to do the remaining build too"): 1, 2, **9a** (architecture anchors: the spec and runtime graphs, `gf anchors`), 4 (AWS), 3 with 9b (the surface with the Architecture tab, reviewed by the owner before it is finalized), 5, 6, 7, 8. Every plan from 9a on lists in its header the anchor nodes it adds and the statements it carries (`gf anchors gaps --milestone <n>`). The numbered list below keeps the milestone numbers.
 
 1. Repo, vendored spec with its pin and the spec watch and change report, `statements.yaml`, `DEVIATIONS.md`, CI conformance checks, the `minimal` tree.
 2. The runtime core running locally with a scripted harness: dispatcher, foreman driving, carrier validation, inline and child runs, gates, events.

@@ -1,3 +1,4 @@
+// @anchor deviation D-6 D-16: matching keeps the event payload apart from the run prompt and compares trigger filter values as strings
 import type { Tree } from '@glass-factory/tree';
 
 export interface Entry {

@@ -1,3 +1,4 @@
+// @anchor deviation D-1: cost caps, the flat reservation per model turn and maxTurns
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import type { Tree } from '@glass-factory/tree';

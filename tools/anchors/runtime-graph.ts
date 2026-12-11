@@ -10,7 +10,9 @@
 //             comment block; a deviation tag adds realizes edges to spec:deviation:<id>
 //   carriers  each statement's carrier id, as a carries edge to spec:statement:<id>; ids that resolve to no
 //             module or to more than one are returned in `unresolved`, never stored on the graph
-//   tests     each statement's test ids, as proves edges: rt:test:<path> for <path>::<name>, else rt:check:<id>
+//   tests     each statement's test ids, as proves edges: rt:test:<path> for <path>::<name> (a `\` read as `/`),
+//             else rt:check:<id>; an id with an empty path (`::name`) is returned in `unresolvedTests`
+// @anchor support: builds the runtime graph from the syntax trees of our code
 import fs from 'node:fs';
 import path from 'node:path';
 import ts from 'typescript';
@@ -42,14 +44,20 @@ export interface UnresolvedCarrier {
   reason: 'missing' | 'ambiguous';
   matches: string[];
 }
+/** A statement test id that names no test file and no check, such as `::name` with an empty path. */
+export interface UnresolvedTest {
+  id: string;
+  statement: string;
+}
 export interface RuntimeGraph {
   graph: Graph;
   tags: ModuleTag[];
   unresolved: UnresolvedCarrier[];
+  unresolvedTests: UnresolvedTest[];
 }
 
 const cmp = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
-const readText = (file: string): string => fs.readFileSync(file, 'utf8').replace(/^﻿/, '');
+const readText = (file: string): string => fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, '');
 
 // ---- anchor tags ---------------------------------------------------------------------------------------------
 const ANCHOR = /^@anchor(?=\s|:|$)/;
@@ -61,15 +69,22 @@ const TAG = /^@anchor\s+(support|deviation)((?:\s+[DL]-\d+)*)\s*:\s*(\S(?:.*\S)?
  * deviation tag takes one or more (D-n or L-n), and both need a reason after the colon.
  */
 export function readAnchorTags(text: string): { tags: Omit<ModuleTag, 'module'>[]; malformed: { line: number; text: string }[] } {
-  const src = text.replace(/^﻿/, '');
+  const src = text.replace(/^\uFEFF/, '');
   const tags: Omit<ModuleTag, 'module'>[] = [];
   const malformed: { line: number; text: string }[] = [];
   for (const c of ts.getLeadingCommentRanges(src, 0) ?? []) {
-    if (c.kind !== ts.SyntaxKind.SingleLineCommentTrivia) continue;
     const raw = src.slice(c.pos, c.end).trimEnd();
+    const line = src.slice(0, c.pos).split('\n').length;
+    // A tag the author meant but wrote in a block or `///` comment is reported, not silently dropped.
+    if (c.kind !== ts.SyntaxKind.SingleLineCommentTrivia || raw.startsWith('///')) {
+      raw.split('\n').forEach((text, i) => {
+        const body = text.replace(/^\s*(?:\/\*+|\/\/\/|\*)?\s*/, '');
+        if (ANCHOR.test(body)) malformed.push({ line: line + i, text: text.replace(/\r$/, '').trimEnd() });
+      });
+      continue;
+    }
     const body = raw.slice(2).trim();
     if (!ANCHOR.test(body)) continue;
-    const line = src.slice(0, c.pos).split('\n').length;
     const m = TAG.exec(body);
     const kind = m?.[1] as ModuleTag['kind'] | undefined;
     const ids = m?.[2]?.trim().split(/\s+/).filter(Boolean) ?? [];
@@ -284,6 +299,7 @@ export function buildRuntimeGraph(opts: RuntimeGraphOptions): RuntimeGraph {
 
   // carriers and tests
   const unresolved: UnresolvedCarrier[] = [];
+  const unresolvedTests: UnresolvedTest[] = [];
   for (const s of loadStatements(opts.statementsFile)) {
     if (s === null || typeof s !== 'object' || typeof s.id !== 'string') continue;
     const stmt = `spec:statement:${s.id}`;
@@ -305,8 +321,10 @@ export function buildRuntimeGraph(opts: RuntimeGraphOptions): RuntimeGraph {
     for (const t of Array.isArray(s.tests) ? s.tests : []) {
       if (typeof t !== 'string' || t === '') continue;
       const sep = t.indexOf('::');
-      if (sep > 0) {
-        const file = t.slice(0, sep);
+      if (sep === 0 || (sep > 0 && t.slice(0, sep).trim() === '')) {
+        unresolvedTests.push({ id: t, statement: s.id });
+      } else if (sep > 0) {
+        const file = t.slice(0, sep).replace(/\\/g, '/');
         addNode({ id: `rt:test:${file}`, kind: 'test', label: file, source: { file } });
         edge(`rt:test:${file}`, stmt, 'proves');
       } else {
@@ -319,5 +337,5 @@ export function buildRuntimeGraph(opts: RuntimeGraphOptions): RuntimeGraph {
   tags.sort((a, b) => cmp(a.module, b.module) || a.line - b.line);
 
   const graph = sortGraph({ schemaVersion: 1, name: 'runtime', nodes: [...nodes.values()], edges });
-  return { graph, tags, unresolved };
+  return { graph, tags, unresolved, unresolvedTests };
 }

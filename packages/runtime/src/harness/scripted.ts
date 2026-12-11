@@ -1,5 +1,6 @@
 // Replays a YAML script of turns so runs can be exercised without a model. Everything it produces is
 // labelled source 'scripted': not spec semantics.
+// @anchor deviation L-9: local runs replay a scripted harness in place of a model, labelled not spec semantics
 import { readFileSync } from 'node:fs';
 import { parse } from 'yaml';
 import type { Harness, Session, SessionState, ToolDef, ToolHost, TurnOutcome } from './port.ts';

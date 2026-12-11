@@ -2,6 +2,7 @@
 // upstream clone, and say what changed, which mapped statements it touches, which normative lines are new, which
 // trees break against the new schemas, and what we must do. Reads the clone's git objects only, never its working
 // tree; without --write it changes nothing under vendor/.
+// @anchor support: compares the vendored spec with upstream and reports what changed and what we must do
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';

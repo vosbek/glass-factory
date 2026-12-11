@@ -6,6 +6,7 @@
 //                       scorerDefaults -> scorer              (scorers do not inherit model from workerDefaults)
 // Both chains have a root level above them: factory.yaml's top-level secrets, mcpServers and networkPolicy
 // (see applyFactoryRoot).
+// @anchor deviation D-9 D-10 D-13: factory-level settings root both inheritance chains, null on harness.model inherits, and the model shorthand clears the inherited reasoningLevel and auth
 import type { Tree } from './types.ts';
 import { has, isObj, obj, str } from './values.ts';
 import type { Obj } from './values.ts';

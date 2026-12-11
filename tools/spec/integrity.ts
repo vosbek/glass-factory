@@ -1,3 +1,4 @@
+// @anchor support: checks the vendored spec against the hashes in PINNED.yaml
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Finding } from '@glass-factory/tree';

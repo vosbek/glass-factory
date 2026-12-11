@@ -1,5 +1,6 @@
 // Render a SpecChange as the markdown report a pull request carries: a five-line summary, then what changed,
 // statements affected, new normative statements, impact on trees and fixtures, what we must do, and commits.
+// @anchor support: renders a spec change as the report a spec-watch pull request carries
 import type { Rank, SpecChange } from './watch.ts';
 
 const short = (sha: string) => sha.slice(0, 7);

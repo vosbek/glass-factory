@@ -1,4 +1,5 @@
 // Where run states live between engine calls: a paused or restarted run is read back from here.
+// @anchor support: run states kept between engine calls so a paused or restarted run resumes
 import { mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { RunState } from './run-state.ts';

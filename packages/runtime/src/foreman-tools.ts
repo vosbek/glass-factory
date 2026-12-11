@@ -1,6 +1,7 @@
 // The foreman tools (D-5): the only way the foreman moves a run. Each call states its reason, is type-checked here,
 // checked by the carrier, and becomes visible events. `interpret` never carries a move out; it returns the action for
 // the run engine.
+// @anchor deviation D-5 L-10: the orchestration tools, each needing a reason, are the only way a driving session moves the run; ask_requester only records its question
 import type { Carrier, Decision, Verdict } from './carrier/carrier.ts';
 import { ROOT_SCOPE, scopeLabel, type ReadonlyGraph } from './carrier/graph.ts';
 import type { EventInput, EventKind } from './events/envelope.ts';

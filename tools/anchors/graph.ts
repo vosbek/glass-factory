@@ -1,6 +1,7 @@
 // The graph model shared by the anchors: the spec graph (the vendored spec's sections, schemas, statements and
 // deviations) and the runtime graph (our packages, modules, ports and tests). Both are generated, committed and
 // checked in CI, so serialize() must give the same bytes for the same graph on every machine.
+// @anchor support: the graph model and the deterministic serialization both anchor graphs share
 
 export type NodeKind =
   | 'spec' | 'section' | 'doc' | 'resource' | 'def' | 'field' | 'statement' | 'deviation' // spec graph

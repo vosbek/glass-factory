@@ -37,7 +37,7 @@ function crlfCopy(from: string, to: string): void {
     const src = path.join(from, e.name);
     const dst = path.join(to, e.name);
     if (e.isDirectory()) crlfCopy(src, dst);
-    else fs.writeFileSync(dst, `﻿${fs.readFileSync(src, 'utf8').replace(/\r?\n/g, '\r\n')}`);
+    else fs.writeFileSync(dst, `\uFEFF${fs.readFileSync(src, 'utf8').replace(/\r?\n/g, '\r\n')}`);
   }
 }
 
@@ -129,6 +129,28 @@ describe('buildRuntimeGraph', () => {
     expect(readAnchorTags('// @anchor support: alone\n').tags).toHaveLength(1);
   });
 
+  it('an @anchor in a block or /// comment is malformed, never ignored', () => {
+    const text = [
+      '/* @anchor deviation D-1: caps */',
+      '/**',
+      ' * The module.',
+      ' * @anchor support: in a doc comment',
+      ' */',
+      '/// @anchor support: triple slash',
+      '/* mentions @anchor mid-line, which is prose */',
+      '// @anchor support: the real tag',
+      'export const x = 1;',
+    ].join('\n');
+    expect(readAnchorTags(text)).toEqual({
+      tags: [{ kind: 'support', ids: [], reason: 'the real tag', line: 8 }],
+      malformed: [
+        { line: 1, text: '/* @anchor deviation D-1: caps */' },
+        { line: 4, text: ' * @anchor support: in a doc comment' },
+        { line: 6, text: '/// @anchor support: triple slash' },
+      ],
+    });
+  });
+
   it('carrier ids', () => {
     expect(edges({ kind: 'carries' })).toEqual([
       { from: `rt:module:${P}/file-store.ts`, to: 'spec:statement:S-T1', kind: 'carries' },
@@ -157,6 +179,24 @@ describe('buildRuntimeGraph', () => {
     ]);
     expect(node('rt:check:schema:worker')).toEqual({ id: 'rt:check:schema:worker', kind: 'check', label: 'schema:worker' });
     expect(targets('rt:check:crossfile:widgets.name-unique', 'proves')).toEqual(['spec:statement:S-T2']);
+  });
+
+  it('a backslash test path becomes POSIX; an empty test path is unresolved, never a check', () => {
+    const file = path.join(tmp, 'test-ids.yaml');
+    fs.writeFileSync(file, [
+      '- id: S-T1',
+      '  carrier: alpha.file-store',
+      '  tests:',
+      '    - packages\\alpha\\test\\b.test.ts::x > y',
+      '    - ::no path',
+    ].join('\n'));
+    const t = buildRuntimeGraph({ repo: FIXTURE, statementsFile: file });
+    expect(t.graph.edges.filter((e) => e.kind === 'proves')).toEqual([
+      { from: 'rt:test:packages/alpha/test/b.test.ts', to: 'spec:statement:S-T1', kind: 'proves' },
+    ]);
+    expect(t.graph.nodes.filter((n) => n.kind === 'check')).toEqual([]);
+    expect(t.unresolvedTests).toEqual([{ id: '::no path', statement: 'S-T1' }]);
+    expect(r.unresolvedTests).toEqual([]);
   });
 
   it('CRLF and BOM give identical output', () => {

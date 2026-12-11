@@ -1,4 +1,5 @@
 // The port every agent harness implements. The run engine talks only to this; a harness maps it onto its runtime.
+// @anchor support: the port every agent harness implements; the engine talks only to it
 import type { SessionSpec } from '../session-spec.ts';
 
 export interface ToolCall {
