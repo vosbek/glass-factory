@@ -7,3 +7,5 @@ export { RULE_IDS, checkCrossFile } from './crossfile.ts';
 export { checkTree } from './check.ts';
 export { loadVocabulary } from './vocabulary.ts';
 export type { Vocabulary } from './vocabulary.ts';
+export { hasNested, walkBlueprint } from './blueprint.ts';
+export type { Scope as BlueprintScope, Stage as BlueprintStage } from './blueprint.ts';

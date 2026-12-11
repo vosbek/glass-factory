@@ -4,3 +4,7 @@ export { MemorySink, JsonlSink, EventBus } from './events/bus.ts';
 export { redact } from './events/redact.ts';
 export { matchEntry } from './dispatch.ts';
 export type { Entry, Target, Match } from './dispatch.ts';
+export { compileGraph, ROOT_SCOPE, scopeLabel } from './carrier/graph.ts';
+export type { Edge, Gate, Graph, ScopeNode, StageNode } from './carrier/graph.ts';
+export { Carrier, gateAlternatives } from './carrier/carrier.ts';
+export type { Decision, ScopeState, Verdict } from './carrier/carrier.ts';
