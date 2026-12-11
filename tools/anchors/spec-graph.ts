@@ -27,14 +27,14 @@ export interface SpecGraphOptions {
 }
 
 /** Text with any byte order mark dropped and every line ending made LF, so CRLF and BOM input build the same. */
-const readText = (file: string): string => fs.readFileSync(file, 'utf8').replace(/^﻿/, '').replace(/\r\n?/g, '\n');
+const readText = (file: string): string => fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n');
 const isObject = (v: unknown): v is Record<string, unknown> => v !== null && typeof v === 'object' && !Array.isArray(v);
 const escapePointer = (key: string): string => key.replace(/~/g, '~0').replace(/\//g, '~1');
 
 // ---- slugs ---------------------------------------------------------------------------------------------------
-/** GitHub style: lowercase; drop all but letters, digits, spaces and hyphens; each space becomes a hyphen. */
+/** GitHub style: lowercase; drop all but letters, digits, underscores, spaces and hyphens; each space becomes a hyphen. */
 export function slug(text: string): string {
-  return text.toLowerCase().replace(/[^\p{L}\p{N} -]/gu, '').replace(/ /g, '-');
+  return text.toLowerCase().replace(/[^\p{L}\p{N}_ -]/gu, '').replace(/ /g, '-');
 }
 
 // ---- sections ------------------------------------------------------------------------------------------------
@@ -115,6 +115,9 @@ function walkSchema(b: Builder, refs: Ref[], base: string, node: Record<string, 
       if (!k.startsWith('^x-')) field(v, `${pointer}/patternProperties/${escapePointer(k)}`, k, false);
     }
   }
+  // A boolean items or additionalProperties (true: anything, false: nothing) declares no fields, so it adds none.
+  // Tuple items (an array of schemas) would, and the vendored spec has none: fail loudly rather than drop them.
+  if (Array.isArray(node.items)) throw new Error(`anchors.schema: tuple items not supported at ${file}#${pointer}/items`);
   field(node.items, `${pointer}/items`, 'items', false);
   field(node.additionalProperties, `${pointer}/additionalProperties`, 'additionalProperties', false);
   for (const kw of ['allOf', 'anyOf', 'oneOf']) {
@@ -184,7 +187,17 @@ function resolveLinkName(b: Builder, name: string, entry: string): string {
   throw new Error(`anchors.link: ${entry} names no resource or def ${name}`);
 }
 
-function addLinks(b: Builder, linksFile: string, lineOf: (file: string) => string[] | undefined): void {
+/** The longest range a link source may span. */
+const MAX_LINK_LINES = 6;
+const escapeRegExp = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+/** True when `text` holds `name` as a whole word (a plural `s` allowed); a hyphen or underscore joins words. */
+const mentions = (text: string, name: string): boolean => new RegExp(`(?<![\\p{L}\\p{N}_-])${escapeRegExp(name)}s?(?![\\p{L}\\p{N}_-])`, 'iu').test(text);
+
+/**
+ * Each link's source is a line, or a range of at most MAX_LINK_LINES lines inside one section, of SPEC.md or a doc.
+ * It must mention both ends; `headingLines` gives each file's heading lines, to keep a range inside one section.
+ */
+function addLinks(b: Builder, linksFile: string, lineOf: (file: string) => string[] | undefined, headingLines: (file: string) => number[]): void {
   const doc: unknown = fs.existsSync(linksFile) ? YAML.parse(readText(linksFile), { uniqueKeys: true }) : [];
   if (doc !== null && !Array.isArray(doc)) throw new Error(`anchors.link: ${path.basename(linksFile)} must be a YAML list of links`);
   ((doc ?? []) as unknown[]).forEach((raw, i) => {
@@ -200,9 +213,11 @@ function addLinks(b: Builder, linksFile: string, lineOf: (file: string) => strin
     const from = Number(m[2]);
     const to = m[3] === undefined ? from : Number(m[3]);
     if (from < 1 || to < from || to > lines.length) throw new Error(`anchors.link: ${entry} source has no line ${to}`);
-    const text = lines.slice(from - 1, to).join('\n').toLowerCase();
+    if (to - from + 1 > MAX_LINK_LINES) throw new Error(`anchors.link: ${entry} source is longer than ${MAX_LINK_LINES} lines`);
+    if (headingLines(m[1]!).some((h) => h > from && h <= to)) throw new Error(`anchors.link: ${entry} source spans more than one section`);
+    const text = lines.slice(from - 1, to).join('\n');
     for (const name of [link.from, link.to]) {
-      if (!text.includes(name.toLowerCase())) throw new Error(`anchors.link: ${entry} source line does not mention ${name}`);
+      if (!mentions(text, name)) throw new Error(`anchors.link: ${entry} source line does not mention ${name}`);
     }
     b.edge(resolveLinkName(b, link.from, entry), resolveLinkName(b, link.to, entry), 'links', link.label);
   });
@@ -297,7 +312,7 @@ export function buildSpecGraph(opts: SpecGraphOptions): Graph {
     }
   }
 
-  addLinks(b, opts.linksFile, (file) => lines.get(file));
+  addLinks(b, opts.linksFile, (file) => lines.get(file), (file) => (sections.get(file) ?? []).map((s) => s.line));
 
   const pinFile = path.join(opts.vendorDir, 'PINNED.yaml');
   const pinned: unknown = fs.existsSync(pinFile) ? YAML.parse(readText(pinFile)) : undefined;

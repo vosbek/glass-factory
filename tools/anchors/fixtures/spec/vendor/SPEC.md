@@ -28,3 +28,4 @@ Closing words.
 ### 6.1 Glossary
 - widget: a small thing.
 - acmecorp: an invented maker of widgets.
+- A multi-harness rig suits any worker.

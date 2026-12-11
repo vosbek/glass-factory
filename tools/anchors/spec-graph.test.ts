@@ -7,7 +7,7 @@ import { DEVIATIONS_FILE } from '../conformance/deviations.ts';
 import { loadStatements, STATEMENTS_FILE, VENDOR_DIR } from '../conformance/statements.ts';
 import { serialize } from './graph.ts';
 import type { Graph } from './graph.ts';
-import { buildSpecGraph, LINKS_FILE } from './spec-graph.ts';
+import { buildSpecGraph, LINKS_FILE, slug } from './spec-graph.ts';
 
 // An invented vendor directory (fixtures/spec), so most tests do not depend on the wording of the real spec.
 const FIXTURE = fileURLToPath(new URL('./fixtures/spec/', import.meta.url));
@@ -30,6 +30,20 @@ const node = (id: string) => g.nodes.find((n) => n.id === id);
 const edges = (q: { from?: string; to?: string; kind?: string }) =>
   g.edges.filter((e) => (q.from === undefined || e.from === q.from) && (q.to === undefined || e.to === q.to) && (q.kind === undefined || e.kind === q.kind));
 const parentsOf = (id: string) => edges({ to: id, kind: 'contains' }).map((e) => e.from);
+let linkFiles = 0;
+/** A links file holding one link. */
+function links(from: string, to: string, source: string): string {
+  const file = path.join(tmp, `links-${++linkFiles}.yaml`);
+  fs.writeFileSync(file, `- from: ${from}\n  to: ${to}\n  label: uses\n  source: ${source}\n`);
+  return file;
+}
+/** A copy of the fixture, changed by `edit`. */
+function variant(name: string, edit: (dir: string) => void): string {
+  const dir = path.join(tmp, name);
+  fs.cpSync(FIXTURE, dir, { recursive: true });
+  edit(dir);
+  return dir;
+}
 
 /** Copy a directory, giving every text file a byte order mark and CRLF line endings. */
 function crlfCopy(from: string, to: string): void {
@@ -38,7 +52,7 @@ function crlfCopy(from: string, to: string): void {
     const src = path.join(from, e.name);
     const dst = path.join(to, e.name);
     if (e.isDirectory()) crlfCopy(src, dst);
-    else fs.writeFileSync(dst, `﻿${fs.readFileSync(src, 'utf8').replace(/\r?\n/g, '\r\n')}`);
+    else fs.writeFileSync(dst, `\uFEFF${fs.readFileSync(src, 'utf8').replace(/\r?\n/g, '\r\n')}`);
   }
 }
 
@@ -101,7 +115,7 @@ describe('buildSpecGraph', () => {
   it('CRLF and BOM give identical output', () => {
     const dir = path.join(tmp, 'crlf');
     crlfCopy(FIXTURE, dir);
-    expect(fs.readFileSync(path.join(dir, 'vendor', 'SPEC.md'), 'utf8').startsWith('﻿# Widget')).toBe(true);
+    expect(fs.readFileSync(path.join(dir, 'vendor', 'SPEC.md'), 'utf8').startsWith('\uFEFF# Widget')).toBe(true);
     expect(serialize(buildSpecGraph(opts(dir)))).toBe(serialize(buildSpecGraph(opts(FIXTURE))));
   });
 
@@ -110,11 +124,59 @@ describe('buildSpecGraph', () => {
   });
 
   it('a link whose source does not name both ends throws anchors.link', () => {
-    const bad = path.join(tmp, 'bad-links.yaml');
-    fs.writeFileSync(bad, '- from: worker\n  to: harness\n  label: uses\n  source: SPEC.md:12\n');
-    expect(() => buildSpecGraph(opts(FIXTURE, bad))).toThrow(/^anchors\.link: .*source line does not mention harness$/);
-    fs.writeFileSync(bad, '- from: worker\n  to: gadget\n  label: uses\n  source: SPEC.md:13\n');
-    expect(() => buildSpecGraph(opts(FIXTURE, bad))).toThrow(/^anchors\.link: /);
+    expect(() => buildSpecGraph(opts(FIXTURE, links('worker', 'harness', 'SPEC.md:12')))).toThrow(/^anchors\.link: .*source line does not mention harness$/);
+    expect(() => buildSpecGraph(opts(FIXTURE, links('worker', 'gadget', 'SPEC.md:13')))).toThrow(/^anchors\.link: /);
+  });
+
+  it('a link name matches a whole word, allowing a plural s', () => {
+    // SPEC.md:31 says "multi-harness": an incidental part of a word does not name the harness
+    expect(() => buildSpecGraph(opts(FIXTURE, links('worker', 'harness', 'SPEC.md:31')))).toThrow(/^anchors\.link: .*source line does not mention harness$/);
+    // docs/widgets.md:7 says "Workers share a harness."
+    const g7 = buildSpecGraph(opts(FIXTURE, links('worker', 'harness', 'docs/widgets.md:7')));
+    expect(g7.edges.filter((e) => e.kind === 'links')).toEqual([{ from: 'spec:resource:worker', to: 'spec:def:common#/$defs/harness', kind: 'links', label: 'uses' }]);
+  });
+
+  it('a link source may be a range inside one section of at most 6 lines', () => {
+    expect(buildSpecGraph(opts(FIXTURE, links('worker', 'harness', 'SPEC.md:11-13'))).edges.some((e) => e.kind === 'links')).toBe(true);
+    expect(() => buildSpecGraph(opts(FIXTURE, links('worker', 'harness', 'SPEC.md:11-17')))).toThrow(/^anchors\.link: .*source is longer than 6 lines$/);
+    expect(() => buildSpecGraph(opts(FIXTURE, links('worker', 'harness', 'SPEC.md:13-15')))).toThrow(/^anchors\.link: .*source spans more than one section$/);
+  });
+
+  it('a link source must be a line of SPEC.md or a doc', () => {
+    expect(() => buildSpecGraph(opts(FIXTURE, links('worker', 'harness', 'schemas/worker.schema.json#/properties/harness')))).toThrow(
+      /^anchors\.link: .*source must be SPEC\.md:<line> or docs\/<file>\.md:<line>/,
+    );
+    expect(() => buildSpecGraph(opts(FIXTURE, links('worker', 'harness', 'docs/nope.md:1')))).toThrow(/^anchors\.link: .*source must be/);
+  });
+
+  it('a link name that matches two nodes of the same kind throws anchors.link', () => {
+    const dir = variant('ambiguous', (d) => {
+      fs.writeFileSync(path.join(d, 'vendor', 'schemas', 'blue-widget.schema.json'), '{}\n');
+      fs.writeFileSync(path.join(d, 'vendor', 'schemas', 'red-widget.schema.json'), '{}\n');
+    });
+    // SPEC.md:30 says "acmecorp: an invented maker of widgets."
+    expect(() => buildSpecGraph(opts(dir, links('widget', 'acmecorp', 'SPEC.md:30')))).toThrow(
+      /^anchors\.link: .*name widget is ambiguous: spec:resource:blue-widget, spec:resource:red-widget$/,
+    );
+  });
+
+  it('a malformed link entry throws anchors.link', () => {
+    const file = path.join(tmp, 'malformed-links.yaml');
+    fs.writeFileSync(file, '- from: worker\n  to: harness\n');
+    expect(() => buildSpecGraph(opts(FIXTURE, file))).toThrow(/^anchors\.link: link #1 needs from, to, label and source$/);
+  });
+
+  it('tuple items throw anchors.schema; a boolean items or additionalProperties adds no field', () => {
+    const dir = variant('tuple', (d) => {
+      const file = path.join(d, 'vendor', 'schemas', 'worker.schema.json');
+      fs.writeFileSync(file, fs.readFileSync(file, 'utf8').replace('"items": { "type": "string", "description": "One tag." }', '"items": [{ "type": "string" }]'));
+    });
+    expect(() => buildSpecGraph(opts(dir))).toThrow(/^anchors\.schema: tuple items not supported at schemas\/worker\.schema\.json#\/properties\/tags\/items$/);
+    expect(node('spec:field:worker#/additionalProperties')).toBeUndefined(); // the fixture's additionalProperties: false
+  });
+
+  it('a slug keeps underscores, as GitHub does', () => {
+    expect(slug('5.3 Max_size (`a.b` → c)')).toBe('53-max_size-ab--c');
   });
 
   it('a source that points at nothing throws anchors.source', () => {
@@ -150,6 +212,7 @@ describe('buildSpecGraph', () => {
     // every edge joins two nodes that exist
     const ids = new Set(real.nodes.map((n) => n.id));
     expect(real.edges.filter((e) => !ids.has(e.from) || !ids.has(e.to))).toEqual([]);
-    expect(real.edges.some((e) => e.kind === 'links')).toBe(true);
+    expect(real.edges.filter((e) => e.kind === 'links')).toHaveLength(17);
+    expect(real.nodes.filter((n) => n.kind === 'deviation')).toHaveLength(32);
   });
 });
