@@ -1,7 +1,7 @@
 // The carrier: checks every move the foreman requests against the pinned tree and refuses what the spec does not
 // allow, naming the rule and the spec section. It never chooses a move and holds no run state; callers pass it in.
 import type { Tree } from '@glass-factory/tree';
-import { scopeLabel, type Edge, type Graph, type StageNode } from './graph.ts';
+import { scopeLabel, type Edge, type ReadonlyGraph, type StageNode } from './graph.ts';
 
 /** A worker's judgement of one edge's `when` (SPEC.md §5.3: edges in a conditional list are evaluated in order). */
 export type Verdict = { edge: number; holds: boolean; reason: string };
@@ -46,7 +46,7 @@ export class Carrier {
   constructor(
     private readonly tree: Tree,
     /** The compiled blueprint, or null without one. Read-only: the carrier never changes it. */
-    readonly graph: Graph | null,
+    readonly graph: ReadonlyGraph | null,
   ) {}
 
   /** Enter a scope by one of its `start.to` edges: the same ordered-edge rule as `validateTransition`. */

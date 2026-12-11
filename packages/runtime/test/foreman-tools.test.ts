@@ -151,6 +151,19 @@ describe('interpret: the tool boundary', () => {
 
 describe('interpret: blueprint moves', () => {
   const { carrier } = carrierFor(local('carrier-paths'));
+  type Spot = { current: string | null; dispatched?: boolean; done?: boolean };
+  /** A run state with the given scopes (by key) and gate records. */
+  const at = (scopes: Record<string, Spot>, gates: RunState['gates'] = []) =>
+    stateWith({
+      scopes: Object.fromEntries(Object.entries(scopes).map(([k, x]) => [k, { scope: k, current: x.current, dispatched: x.dispatched ?? false, done: x.done ?? false }])),
+      gates,
+    });
+  const atTriage = (gates: RunState['gates'] = []) => at({ [ROOT_SCOPE]: { current: 'triage', dispatched: true } }, gates);
+  const allTriageGates: RunState['gates'] = [
+    { stage: 'triage', gate: 'review', status: 'answered', answer: 'revise' },
+    { stage: 'triage', gate: 'security', status: 'skipped' },
+    { stage: 'triage', gate: 'final', status: 'answered', answer: 'go' },
+  ];
 
   it('enter_scope: refuses a skipped start edge with the carrier message; accepts an ordered choice', () => {
     const out = interpret(call('enter_scope', { scope: '/', verdicts: [v(1, true)], choice: 1, reason: 'small' }), carrier, stateWith(), 'foreman');
@@ -159,95 +172,135 @@ describe('interpret: blueprint moves', () => {
     const ok = interpret(call('enter_scope', { scope: '/', verdicts: [v(0, false), v(1, true)], choice: 1, reason: 'small' }), carrier, stateWith(), 'foreman');
     const [e] = accepted(ok, { kind: 'enter', scope: ROOT_SCOPE, stage: 'quick' }, ['scope.entered']);
     expect(e).toMatchObject({ component: 'carrier', spec: [S53], scope: 'root', payload: { reason: 'small', stage: 'quick', choice: 1 } });
+    // A finished root may be entered again.
+    accepted(interpret(call('enter_scope', { scope: '/', verdicts: [v(0, true)], choice: 0, reason: 'r' }), carrier, at({ [ROOT_SCOPE]: { current: 'quick', done: true } }), 'foreman'), { kind: 'enter', scope: ROOT_SCOPE, stage: 'triage' }, ['scope.entered']);
   });
 
-  it('enter_scope: "root" names the stage-opened scope when a stage is literally called root; "/" is always the root scope', () => {
-    const nested = interpret(call('enter_scope', { scope: 'root', verdicts: [], choice: 0, reason: 'go in' }), carrier, stateWith(), 'foreman');
-    accepted(nested, { kind: 'enter', scope: 'root', stage: 'inner' }, ['scope.entered']);
+  it('enter_scope: "/" is the root scope; "root" is only the stage of that name, and no other alias exists', () => {
+    const inRoot = at({ [ROOT_SCOPE]: { current: 'root', dispatched: true } });
+    accepted(interpret(call('enter_scope', { scope: 'root', verdicts: [], choice: 0, reason: 'go in' }), carrier, inRoot, 'doer'), { kind: 'enter', scope: 'root', stage: 'inner' }, ['scope.entered']);
     const gate = carrierFor(pass('gate')).carrier;
-    const top = interpret(call('enter_scope', { scope: 'root', verdicts: [], choice: 0, reason: 'begin' }), gate, stateWith(), 'foreman');
-    accepted(top, { kind: 'enter', scope: ROOT_SCOPE, stage: 'draft' }, ['scope.entered']);
+    accepted(interpret(call('enter_scope', { scope: '/', verdicts: [], choice: 0, reason: 'begin' }), gate, stateWith(), 'foreman'), { kind: 'enter', scope: ROOT_SCOPE, stage: 'draft' }, ['scope.entered']);
+    refused(interpret(call('enter_scope', { scope: 'root', verdicts: [], choice: 0, reason: 'begin' }), gate, stateWith(), 'foreman'), 'scope.unknown', 'move.rejected', 'carrier', S53);
     refused(interpret(call('enter_scope', { scope: 'quick', verdicts: [], choice: 0, reason: 'r' }), carrier, stateWith(), 'foreman'), 'scope.unknown', 'move.rejected', 'carrier', S53);
   });
 
+  it('enter_scope: the root cannot be entered again while it is at a stage', () => {
+    const msg = refused(interpret(call('enter_scope', { scope: '/', verdicts: [v(0, true)], choice: 0, reason: 'again' }), carrier, at({ [ROOT_SCOPE]: { current: 'quick' } }), 'foreman'), 'move.not-current', 'move.rejected', 'carrier', S53);
+    expect(msg).toContain('"quick"');
+  });
+
+  it('enter_scope: a nested scope only while its stage is current and dispatched in the parent, and not twice', () => {
+    const enter = (s: RunState, who = 'doer') => interpret(call('enter_scope', { scope: 'root', verdicts: [], choice: 0, reason: 'r' }), carrier, s, who);
+    refused(enter(stateWith()), 'move.not-current', 'move.rejected', 'carrier', S53);
+    refused(enter(at({ [ROOT_SCOPE]: { current: 'quick', dispatched: true } })), 'move.not-current', 'move.rejected', 'carrier', S53);
+    refused(enter(at({ [ROOT_SCOPE]: { current: 'root' } })), 'enter.not-dispatched', 'move.rejected', 'carrier', S53);
+    refused(enter(at({ [ROOT_SCOPE]: { current: 'root', dispatched: true }, root: { current: 'inner' } })), 'move.not-current', 'move.rejected', 'carrier', S53);
+    // A loop revisit: the nested scope finished before, so it may be entered again.
+    accepted(enter(at({ [ROOT_SCOPE]: { current: 'root', dispatched: true }, root: { current: 'inner', done: true } })), { kind: 'enter', scope: 'root', stage: 'inner' }, ['scope.entered']);
+  });
+
+  it('enter_scope: only the entered scope\'s own worker may enter it', () => {
+    const inRoot = at({ [ROOT_SCOPE]: { current: 'root', dispatched: true } });
+    const m = refused(interpret(call('enter_scope', { scope: 'root', verdicts: [], choice: 0, reason: 'r' }), carrier, inRoot, 'foreman'), 'move.wrong-worker', 'move.rejected', 'carrier', S53);
+    expect(m).toContain('"doer"');
+    refused(interpret(call('enter_scope', { scope: '/', verdicts: [v(0, true)], choice: 0, reason: 'r' }), carrier, stateWith(), 'doer'), 'move.wrong-worker', 'move.rejected', 'carrier', S53);
+  });
+
   it('dispatch_stage: checks against the stage\'s scope state', () => {
-    const at = (current: string | null) => stateWith({ scopes: { [ROOT_SCOPE]: { scope: ROOT_SCOPE, current, done: false } } });
-    const ok = interpret(call('dispatch_stage', { stage: 'quick', reason: 'it is small' }), carrier, at('quick'), 'foreman');
+    const ok = interpret(call('dispatch_stage', { stage: 'quick', reason: 'it is small' }), carrier, at({ [ROOT_SCOPE]: { current: 'quick' } }), 'foreman');
     const [e] = accepted(ok, { kind: 'dispatch', stage: 'quick' }, ['dispatch.validated']);
     expect(e).toMatchObject({ component: 'carrier', spec: [S53], stage: 'quick', scope: 'root', worker: 'foreman', payload: { reason: 'it is small' } });
-    const msg = refused(interpret(call('dispatch_stage', { stage: 'triage', reason: 'r' }), carrier, at('quick'), 'foreman'), 'dispatch.not-current', 'move.rejected', 'carrier', S53);
+    const msg = refused(interpret(call('dispatch_stage', { stage: 'triage', reason: 'r' }), carrier, at({ [ROOT_SCOPE]: { current: 'quick' } }), 'foreman'), 'dispatch.not-current', 'move.rejected', 'carrier', S53);
     expect(msg).toContain('"quick"');
-    // No state yet for the nested scope: only its start target may run.
-    accepted(interpret(call('dispatch_stage', { stage: 'inner', reason: 'r' }), carrier, stateWith(), 'doer'), { kind: 'dispatch', stage: 'inner' }, ['dispatch.validated']);
+    accepted(interpret(call('dispatch_stage', { stage: 'inner', reason: 'r' }), carrier, at({ root: { current: 'inner' } }), 'doer'), { kind: 'dispatch', stage: 'inner' }, ['dispatch.validated']);
     refused(interpret(call('dispatch_stage', { stage: 'ghost', reason: 'r' }), carrier, stateWith(), 'foreman'), 'stage.unknown', 'move.rejected', 'carrier', S53);
   });
 
+  it('dispatch_stage: refused before the scope is entered, so the ordered start edges cannot be skipped', () => {
+    const m = refused(interpret(call('dispatch_stage', { stage: 'quick', reason: 'r' }), carrier, stateWith(), 'foreman'), 'dispatch.not-entered', 'move.rejected', 'carrier', S53);
+    expect(m).toContain('enter_scope');
+    refused(interpret(call('dispatch_stage', { stage: 'inner', reason: 'r' }), carrier, stateWith(), 'doer'), 'dispatch.not-entered', 'move.rejected', 'carrier', S53);
+    refused(interpret(call('dispatch_stage', { stage: 'quick', reason: 'r' }), carrier, at({ [ROOT_SCOPE]: { current: null } }), 'foreman'), 'dispatch.not-entered', 'move.rejected', 'carrier', S53);
+  });
+
+  it('dispatch_stage, transition and gates: only the worker driving the stage\'s scope', () => {
+    refused(interpret(call('dispatch_stage', { stage: 'quick', reason: 'r' }), carrier, at({ [ROOT_SCOPE]: { current: 'quick' } }), 'doer'), 'move.wrong-worker', 'move.rejected', 'carrier', S53);
+    refused(interpret(call('dispatch_stage', { stage: 'inner', reason: 'r' }), carrier, at({ root: { current: 'inner' } }), 'foreman'), 'move.wrong-worker', 'move.rejected', 'carrier', S53);
+    refused(interpret(call('transition', { stage: 'triage', verdicts: [v(0, false), v(1, true)], choice: 1, reason: 'r' }), carrier, atTriage(allTriageGates), 'doer'), 'move.wrong-worker', 'transition.rejected', 'carrier', S53);
+    refused(interpret(call('open_gate', { stage: 'triage', gate: 'review', reason: 'r' }), carrier, atTriage(), 'doer'), 'move.wrong-worker', 'move.rejected', 'carrier', S53);
+  });
+
   it('judge_gate / open_gate: opens in order, skips only a conditional gate', () => {
-    const gates = (...g: RunState['gates']) => stateWith({ gates: g });
-    const opened = interpret(call('open_gate', { stage: 'triage', gate: 'review', reason: 'triage done' }), carrier, gates(), 'foreman');
+    const opened = interpret(call('open_gate', { stage: 'triage', gate: 'review', reason: 'triage done' }), carrier, atTriage(), 'foreman');
     const [e] = accepted(opened, { kind: 'gate-open', stage: 'triage', gate: 'review' }, ['gate.opened']);
     expect(e).toMatchObject({ component: 'carrier', spec: [S53], stage: 'triage', payload: { reason: 'triage done', gate: 'review', prompt: 'Show the triage.', outputs: 'approve, revise / reject' } });
-    accepted(interpret(call('judge_gate', { stage: 'triage', gate: 'review', opens: true, reason: 'r' }), carrier, gates(), 'foreman'), { kind: 'gate-open', stage: 'triage', gate: 'review' }, ['gate.opened']);
+    accepted(interpret(call('judge_gate', { stage: 'triage', gate: 'review', opens: true, reason: 'r' }), carrier, atTriage(), 'foreman'), { kind: 'gate-open', stage: 'triage', gate: 'review' }, ['gate.opened']);
 
-    const msg = refused(interpret(call('open_gate', { stage: 'triage', gate: 'final', reason: 'r' }), carrier, gates(), 'foreman'), 'gate.order', 'move.rejected', 'carrier', S53);
+    const msg = refused(interpret(call('open_gate', { stage: 'triage', gate: 'final', reason: 'r' }), carrier, atTriage(), 'foreman'), 'gate.order', 'move.rejected', 'carrier', S53);
     expect(msg).toContain('"review"');
 
     const answered = { stage: 'triage', gate: 'review', status: 'answered' as const, answer: 'approve' };
-    const skip = interpret(call('judge_gate', { stage: 'triage', gate: 'security', opens: false, reason: 'no secrets touched' }), carrier, gates(answered), 'foreman');
+    const skip = interpret(call('judge_gate', { stage: 'triage', gate: 'security', opens: false, reason: 'no secrets touched' }), carrier, atTriage([answered]), 'foreman');
     const [se] = accepted(skip, { kind: 'gate-skip', stage: 'triage', gate: 'security' }, ['gate.skipped']);
     expect(se).toMatchObject({ component: 'carrier', spec: [S53], payload: { reason: 'no secrets touched', gate: 'security', when: 'the change touches secrets' } });
 
-    const u = refused(interpret(call('judge_gate', { stage: 'triage', gate: 'review', opens: false, reason: 'r' }), carrier, gates(), 'foreman'), 'gate.unconditional', 'move.rejected', 'carrier', S53);
+    const u = refused(interpret(call('judge_gate', { stage: 'triage', gate: 'review', opens: false, reason: 'r' }), carrier, atTriage(), 'foreman'), 'gate.unconditional', 'move.rejected', 'carrier', S53);
     expect(u).toContain('always opens');
 
     // A skipped gate counts as resolved for order; a gate cannot be resolved twice or reopened while waiting.
     const skipped = { stage: 'triage', gate: 'security', status: 'skipped' as const };
-    accepted(interpret(call('open_gate', { stage: 'triage', gate: 'final', reason: 'r' }), carrier, gates(answered, skipped), 'foreman'), { kind: 'gate-open', stage: 'triage', gate: 'final' }, ['gate.opened']);
-    refused(interpret(call('judge_gate', { stage: 'triage', gate: 'security', opens: true, reason: 'r' }), carrier, gates(answered, skipped), 'foreman'), 'gate.order', 'move.rejected', 'carrier', S53);
-    refused(interpret(call('open_gate', { stage: 'triage', gate: 'review', reason: 'r' }), carrier, gates({ stage: 'triage', gate: 'review', status: 'open' }), 'foreman'), 'gate.order', 'move.rejected', 'foreman-tools', S53);
-    refused(interpret(call('open_gate', { stage: 'triage', gate: 'nope', reason: 'r' }), carrier, gates(), 'foreman'), 'gate.unknown', 'move.rejected', 'carrier', S53);
+    accepted(interpret(call('open_gate', { stage: 'triage', gate: 'final', reason: 'r' }), carrier, atTriage([answered, skipped]), 'foreman'), { kind: 'gate-open', stage: 'triage', gate: 'final' }, ['gate.opened']);
+    refused(interpret(call('judge_gate', { stage: 'triage', gate: 'security', opens: true, reason: 'r' }), carrier, atTriage([answered, skipped]), 'foreman'), 'gate.order', 'move.rejected', 'carrier', S53);
+    refused(interpret(call('open_gate', { stage: 'triage', gate: 'review', reason: 'r' }), carrier, atTriage([{ stage: 'triage', gate: 'review', status: 'open' }]), 'foreman'), 'gate.order', 'move.rejected', 'carrier', S53);
+    refused(interpret(call('open_gate', { stage: 'triage', gate: 'nope', reason: 'r' }), carrier, atTriage(), 'foreman'), 'gate.unknown', 'move.rejected', 'carrier', S53);
+  });
+
+  it('judge_gate / open_gate: only on the current, dispatched stage', () => {
+    const open = (s: RunState) => interpret(call('open_gate', { stage: 'triage', gate: 'review', reason: 'r' }), carrier, s, 'foreman');
+    refused(open(stateWith()), 'move.not-current', 'move.rejected', 'carrier', S53);
+    refused(open(at({ [ROOT_SCOPE]: { current: 'quick', dispatched: true } })), 'move.not-current', 'move.rejected', 'carrier', S53);
+    refused(open(at({ [ROOT_SCOPE]: { current: 'triage', dispatched: true, done: true } })), 'move.not-current', 'move.rejected', 'carrier', S53);
+    refused(open(at({ [ROOT_SCOPE]: { current: 'triage' } })), 'gate.not-dispatched', 'move.rejected', 'carrier', S53);
+    refused(interpret(call('judge_gate', { stage: 'triage', gate: 'security', opens: false, reason: 'r' }), carrier, at({ [ROOT_SCOPE]: { current: 'triage' } }, [allTriageGates[0]!]), 'foreman'), 'gate.not-dispatched', 'move.rejected', 'carrier', S53);
   });
 
   it('transition: a skipped edge is refused with the carrier message and emits transition.rejected', () => {
-    const answered = stateWith({
-      gates: [
-        { stage: 'triage', gate: 'review', status: 'answered', answer: 'revise' },
-        { stage: 'triage', gate: 'security', status: 'skipped' },
-        { stage: 'triage', gate: 'final', status: 'answered', answer: 'go' },
-      ],
-    });
-    const out = interpret(call('transition', { stage: 'triage', verdicts: [v(1, true)], choice: 1, reason: 'revise asked' }), carrier, answered, 'foreman');
+    const out = interpret(call('transition', { stage: 'triage', verdicts: [v(1, true)], choice: 1, reason: 'revise asked' }), carrier, atTriage(allTriageGates), 'foreman');
     const msg = refused(out, 'transition.skipped-edge', 'transition.rejected', 'carrier', S53);
     expect(msg).toContain('edge 0');
     expect(out.events[0]!.payload).toMatchObject({ reason: 'revise asked', verdicts: [v(1, true)], choice: 1 });
   });
 
   it('transition: refused while a gate is unanswered; a skipped conditional gate does not block', () => {
-    const only = stateWith({ gates: [{ stage: 'triage', gate: 'review', status: 'answered', answer: 'approve' }] });
+    const only = atTriage([{ stage: 'triage', gate: 'review', status: 'answered', answer: 'approve' }]);
     const msg = refused(interpret(call('transition', { stage: 'triage', verdicts: [v(0, true)], choice: 0, reason: 'r' }), carrier, only, 'foreman'), 'transition.gate-unanswered', 'transition.rejected', 'carrier', S53);
     expect(msg).toContain('"security"');
-    const open = stateWith({ gates: [{ stage: 'triage', gate: 'review', status: 'open' }] });
+    const open = atTriage([{ stage: 'triage', gate: 'review', status: 'open' }]);
     refused(interpret(call('transition', { stage: 'triage', verdicts: [v(0, true)], choice: 0, reason: 'r' }), carrier, open, 'foreman'), 'transition.gate-unanswered', 'transition.rejected', 'carrier', S53);
   });
 
   it('transition: accepted emits transition.judged (verdicts, choice, reason) then transition.validated', () => {
-    const s = stateWith({
-      gates: [
-        { stage: 'triage', gate: 'review', status: 'answered', answer: 'revise' },
-        { stage: 'triage', gate: 'security', status: 'skipped' },
-        { stage: 'triage', gate: 'final', status: 'answered', answer: 'go' },
-      ],
-    });
     const verdicts = [v(0, false), v(1, true)];
-    const out = interpret(call('transition', { stage: 'triage', verdicts, choice: 1, reason: 'review said revise' }), carrier, s, 'foreman');
+    const out = interpret(call('transition', { stage: 'triage', verdicts, choice: 1, reason: 'review said revise' }), carrier, atTriage(allTriageGates), 'foreman');
     const [judged, validated] = accepted(out, { kind: 'transition', stage: 'triage', to: 'quick' }, ['transition.judged', 'transition.validated']);
     expect(judged).toMatchObject({ stage: 'triage', scope: 'root', spec: [S53], payload: { verdicts, choice: 1, reason: 'review said revise' } });
     expect(validated).toMatchObject({ component: 'carrier', spec: [S53], stage: 'triage', payload: { reason: 'review said revise', choice: 1, to: 'quick' } });
     // Gates of another stage, or of another name, are not answers for this one.
-    const elsewhere = stateWith({ gates: [{ stage: 'quick', gate: 'review', status: 'answered', answer: 'approve' }] });
+    const elsewhere = atTriage([{ stage: 'quick', gate: 'review', status: 'answered', answer: 'approve' }]);
     refused(interpret(call('transition', { stage: 'triage', verdicts: [v(0, true)], choice: 0, reason: 'r' }), carrier, elsewhere, 'foreman'), 'transition.gate-unanswered', 'transition.rejected', 'carrier', S53);
-    // A transition to end.
-    accepted(interpret(call('transition', { stage: 'quick', verdicts: [], choice: 0, reason: 'fixed' }), carrier, stateWith(), 'foreman'), { kind: 'transition', stage: 'quick', to: 'end' }, ['transition.judged', 'transition.validated']);
+    // A transition to end, from the current dispatched stage.
+    accepted(interpret(call('transition', { stage: 'quick', verdicts: [], choice: 0, reason: 'fixed' }), carrier, at({ [ROOT_SCOPE]: { current: 'quick', dispatched: true } }), 'foreman'), { kind: 'transition', stage: 'quick', to: 'end' }, ['transition.judged', 'transition.validated']);
+  });
+
+  it('transition: the run cannot be ended through a stage it never reached or dispatched', () => {
+    const leave = (s: RunState) => interpret(call('transition', { stage: 'quick', verdicts: [], choice: 0, reason: 'fixed' }), carrier, s, 'foreman');
+    const m = refused(leave(stateWith()), 'move.not-current', 'transition.rejected', 'carrier', S53);
+    expect(m).toContain('"quick"');
+    refused(leave(at({ [ROOT_SCOPE]: { current: 'triage', dispatched: true } })), 'move.not-current', 'transition.rejected', 'carrier', S53);
+    refused(leave(at({ [ROOT_SCOPE]: { current: 'quick', dispatched: true, done: true } })), 'move.not-current', 'transition.rejected', 'carrier', S53);
+    const d = refused(leave(at({ [ROOT_SCOPE]: { current: 'quick' } })), 'transition.not-dispatched', 'transition.rejected', 'carrier', S53);
+    expect(d).toContain('dispatch_stage');
   });
 
   it('ask_requester is always allowed', () => {

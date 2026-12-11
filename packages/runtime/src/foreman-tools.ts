@@ -2,10 +2,10 @@
 // checked by the carrier, and becomes visible events. `interpret` never carries a move out; it returns the action for
 // the run engine.
 import type { Carrier, Decision, Verdict } from './carrier/carrier.ts';
-import { ROOT_SCOPE, type Graph } from './carrier/graph.ts';
+import { ROOT_SCOPE, scopeLabel, type ReadonlyGraph } from './carrier/graph.ts';
 import type { EventInput, EventKind } from './events/envelope.ts';
 import type { ToolCall, ToolDef } from './harness/port.ts';
-import type { RunState } from './run-state.ts';
+import type { RunState, ScopeRunState } from './run-state.ts';
 
 export type ForemanAction =
   | { kind: 'dispatch'; stage: string }
@@ -71,7 +71,7 @@ const SPECS: Array<{ name: string; description: string; fields: Fields }> = [
     name: 'enter_scope',
     description: 'Enter a scope by one of its `start.to` edges.',
     fields: [
-      ['scope', 'string', 'The name of the stage that opens the nested scope, or "/" for the root scope ("root" also names the root scope unless a stage is called root).'],
+      ['scope', 'string', 'The name of the stage that opens the nested scope, or "/" for the root scope.'],
       ['verdicts', 'verdicts', VERDICTS],
       ['choice', 'integer', 'Index of the start edge taken, from 0.'],
     ],
@@ -123,7 +123,7 @@ const WITH_BLUEPRINT = ['dispatch_stage', 'transition', 'enter_scope', 'judge_ga
 const WITHOUT_BLUEPRINT = ['spawn_worker', 'ask_requester', 'finish'];
 
 /** The tools the foreman is offered: the blueprint moves with a blueprint; spawn, ask and finish without. */
-export function toolsFor(graph: Graph | null): ToolDef[] {
+export function toolsFor(graph: ReadonlyGraph | null): ToolDef[] {
   const names = graph ? WITH_BLUEPRINT : WITHOUT_BLUEPRINT;
   return names.map((n) => FOREMAN_TOOLS.find((t) => t.name === n)!);
 }
@@ -210,21 +210,49 @@ export function interpret(call: ToolCall, carrier: Carrier, state: RunState, cal
     decision: d, action: null,
     events: [event(kind, 'carrier', d.spec, { ...given, ...extra, rule: d.rule, message: d.message })],
   });
-  const stageScope = (stage: string): string | null => graph?.stages.get(stage)?.scope ?? null;
+  const scopeOf = (key: string): ScopeRunState | null => (Object.hasOwn(state.scopes, key) ? state.scopes[key]! : null);
   const setStage = (stage: string) => {
-    const key = stageScope(stage);
+    const key = graph?.stages.get(stage)?.scope;
     where.stage = stage;
-    where.scope = key === null ? null : scopeName(key);
+    where.scope = key === undefined ? null : scopeName(key);
   };
   const OK: Decision = { ok: true };
+
+  /**
+   * Run-state checks the carrier leaves to its caller, for a move on a known stage: the caller drives the stage's scope
+   * (SPEC.md §5.3: the enclosing scope's worker drives execution of that scope); with `atStage`, the stage is the
+   * current one of a scope not yet done; with `dispatched`, it has been dispatched.
+   */
+  const stageGuard = (stage: string, check: { atStage: boolean; dispatched: string | null }): Refusal | null => {
+    const node = graph!.stages.get(stage)!;
+    const scopeNode = graph!.scopes.get(node.scope)!;
+    const label = scopeLabel(node.scope);
+    if (caller !== scopeNode.worker)
+      return refuse('move.wrong-worker', S53, `"${caller}" cannot move stage "${stage}": ${label} is driven by "${scopeNode.worker}".`);
+    const ss = scopeOf(node.scope);
+    if (check.atStage && !(ss && !ss.done && ss.current === stage)) {
+      const at = !ss || ss.current === null ? 'has not reached a stage' : ss.done ? 'already reached end' : `is at "${ss.current}"`;
+      return refuse('move.not-current', S53, `Stage "${stage}" is not the current stage: ${label} ${at}.`);
+    }
+    if (check.dispatched !== null && !ss?.dispatched)
+      return refuse(check.dispatched, S53, `Stage "${stage}" has not been dispatched yet; dispatch it with dispatch_stage first.`);
+    return null;
+  };
 
   switch (call.name) {
     case 'dispatch_stage': {
       const stage = str('stage');
       setStage(stage);
-      const key = stageScope(stage) ?? ROOT_SCOPE;
-      const scopeState = Object.hasOwn(state.scopes, key) ? state.scopes[key]! : { scope: key, current: null, done: false };
-      const d = carrier.validateDispatch(stage, scopeState);
+      const node = graph!.stages.get(stage);
+      if (node) {
+        const g = stageGuard(stage, { atStage: false, dispatched: null });
+        if (g) return refusedBy(g);
+        const ss = scopeOf(node.scope);
+        if (!ss || ss.current === null)
+          return refusedBy(refuse('dispatch.not-entered', S53, `${scopeLabel(node.scope)} has not been entered; enter the scope with enter_scope first.`));
+      }
+      const key = node?.scope ?? ROOT_SCOPE;
+      const d = carrier.validateDispatch(stage, scopeOf(key) ?? { scope: key, current: null, done: false });
       if (!d.ok) return refusedBy(d);
       return { decision: d, action: { kind: 'dispatch', stage }, events: [event('dispatch.validated', 'carrier', S53, given)] };
     }
@@ -232,6 +260,10 @@ export function interpret(call: ToolCall, carrier: Carrier, state: RunState, cal
     case 'transition': {
       const stage = str('stage');
       setStage(stage);
+      if (graph!.stages.has(stage)) {
+        const g = stageGuard(stage, { atStage: true, dispatched: 'transition.not-dispatched' });
+        if (g) return refusedBy(g, 'transition.rejected');
+      }
       const mine = state.gates.filter((g) => g.stage === stage);
       const answers = Object.fromEntries(mine.filter((g) => g.status === 'answered' && typeof g.answer === 'string').map((g) => [g.gate, g.answer!]));
       const notOpened = mine.filter((g) => g.status === 'skipped').map((g) => g.gate);
@@ -250,9 +282,26 @@ export function interpret(call: ToolCall, carrier: Carrier, state: RunState, cal
 
     case 'enter_scope': {
       const name = str('scope');
-      // "/" can never be a stage name (SPEC.md §5.3); "root" is the root scope unless a stage opens a scope of that name.
-      const key = name === '/' ? ROOT_SCOPE : graph!.scopes.has(name) ? name : name === 'root' ? ROOT_SCOPE : name;
+      // "/" can never be a stage name (SPEC.md §5.3), so it names the root scope without ambiguity.
+      const key = name === '/' ? ROOT_SCOPE : name;
       where.scope = scopeName(key);
+      const scopeNode = graph!.scopes.get(key);
+      if (scopeNode) {
+        const label = scopeLabel(key);
+        if (caller !== scopeNode.worker)
+          return refusedBy(refuse('move.wrong-worker', S53, `"${caller}" cannot enter ${label}: it is driven by "${scopeNode.worker}".`));
+        const own = scopeOf(key);
+        if (own && !own.done && own.current !== null)
+          return refusedBy(refuse('move.not-current', S53, `${label} was already entered and is at "${own.current}".`));
+        if (key !== ROOT_SCOPE) {
+          const parentKey = graph!.stages.get(key)!.scope;
+          const parent = scopeOf(parentKey);
+          if (parent?.current !== key)
+            return refusedBy(refuse('move.not-current', S53, `${label} can be entered only while its stage "${key}" is the current stage of ${scopeLabel(parentKey)}.`));
+          if (!parent.dispatched)
+            return refusedBy(refuse('enter.not-dispatched', S53, `${label} can be entered only after its stage "${key}" is dispatched.`));
+        }
+      }
       const d = carrier.validateEnter(key, verdicts(), choice());
       if (!d.ok) return refusedBy(d);
       const stage = graph!.scopes.get(key)!.start[choice()]!.to;
@@ -265,9 +314,13 @@ export function interpret(call: ToolCall, carrier: Carrier, state: RunState, cal
       const gate = str('gate');
       const opens = call.name === 'open_gate' || args.opens === true;
       setStage(stage);
+      if (graph!.stages.has(stage)) {
+        const g = stageGuard(stage, { atStage: true, dispatched: 'gate.not-dispatched' });
+        if (g) return refusedBy(g);
+      }
       const mine = state.gates.filter((g) => g.stage === stage);
       if (mine.some((g) => g.gate === gate && g.status === 'open'))
-        return boundary(refuse('gate.order', S53, `Gate "${gate}" of stage "${stage}" is already open and waiting for an answer.`), given);
+        return refusedBy(refuse('gate.order', S53, `Gate "${gate}" of stage "${stage}" is already open and waiting for an answer.`));
       const resolved = mine.filter((g) => g.status !== 'open').map((g) => g.gate);
       const d = opens ? carrier.validateGateOpen(stage, gate, resolved) : carrier.validateGateSkip(stage, gate, resolved);
       if (!d.ok) return refusedBy(d);

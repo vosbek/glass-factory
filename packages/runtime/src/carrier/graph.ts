@@ -47,6 +47,12 @@ export interface Graph {
   stages: Map<string, StageNode>;
 }
 
+/** A graph that can be read but not changed. */
+export interface ReadonlyGraph {
+  readonly scopes: ReadonlyMap<string, ScopeNode>;
+  readonly stages: ReadonlyMap<string, StageNode>;
+}
+
 /**
  * Key of the root scope. Stage names are non-empty (SPEC.md §5.3), so a nested scope — keyed by its stage name — can
  * never collide with it, even when a stage is literally named `root`.

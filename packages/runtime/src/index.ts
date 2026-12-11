@@ -5,7 +5,7 @@ export { redact } from './events/redact.ts';
 export { matchEntry } from './dispatch.ts';
 export type { Entry, Target, Match } from './dispatch.ts';
 export { compileGraph, ROOT_SCOPE, scopeLabel } from './carrier/graph.ts';
-export type { Edge, Gate, Graph, ScopeNode, StageNode } from './carrier/graph.ts';
+export type { Edge, Gate, Graph, ReadonlyGraph, ScopeNode, StageNode } from './carrier/graph.ts';
 export { Carrier, gateAlternatives } from './carrier/carrier.ts';
 export type { Decision, ScopeState, Verdict } from './carrier/carrier.ts';
 export { DEFAULT_LIMITS, limitsFor, Ledger, FileLedgerStore, MemoryLedgerStore } from './ledger.ts';
@@ -19,6 +19,6 @@ export { ScriptedHarness, ScriptedSession, loadScript } from './harness/scripted
 export type { Script, ScriptStep } from './harness/scripted.ts';
 export { wrapHost, ledgerHook, fenceHook, egressHook, leakHook, tapHook, verdictsFor } from './hooks.ts';
 export type { Hook, HookContext, HookVerdict, RecordedVerdict } from './hooks.ts';
-export type { GateRecord, RunState } from './run-state.ts';
+export type { GateRecord, RunState, ScopeRunState } from './run-state.ts';
 export { FOREMAN_TOOLS, interpret, toolsFor } from './foreman-tools.ts';
 export type { ForemanAction, Interpretation } from './foreman-tools.ts';
