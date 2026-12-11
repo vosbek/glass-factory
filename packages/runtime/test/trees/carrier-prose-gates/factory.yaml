@@ -1,0 +1,26 @@
+schemaVersion: "0.1"
+name: acmecorp
+repositories:
+  - owner: acmecorp
+    name: web
+workerDefaults:
+  model: claude-haiku-5-5
+blueprint:
+  worker: foreman
+  start:
+    to: draft
+  stages:
+    draft:
+      worker: foreman
+      prompt: Draft the change.
+      gates:
+        verdict:
+          prompt: Show the draft.
+          outputs: A decision (approve/reject) and a reason
+        decision:
+          prompt: Show the draft again.
+          outputs: "Decision: approve or reject"
+        notes:
+          prompt: Ask for notes.
+          outputs: Feedback, if any
+      to: end

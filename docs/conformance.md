@@ -107,3 +107,7 @@ npm run gf -- forbidden-names --commits                                  # commi
 
 To try the watch without changing anything, clone upstream next to this repo and run
 `npm run gf -- spec-watch --upstream ../open-factory-spec`; add `--write` to also write the report and re-vendor.
+
+## Local runs
+
+`gf run`, `gf answer` and `gf runs` run a tree end to end on this machine with the scripted harness: a YAML script says what each worker does, turn by turn, and the runtime checks every move against the tree as it would for a model. Each event goes to `.glass/runs/<id>/events.jsonl` (the run state is beside it in `state.json`) and is printed as one line. A line marked `(not spec semantics)` came from the scripted harness: the script, not a model, produced it, so it shows the runtime's handling of the tree and proves nothing about what a model would do. A run that reaches a gate exits 10 and prints the `gf answer` command that carries it on.

@@ -1,0 +1,26 @@
+schemaVersion: "0.1"
+name: acmecorp
+repositories:
+  - owner: acmecorp
+    name: web
+workerDefaults:
+  model: claude-haiku-5-5
+blueprint:
+  worker: foreman
+  start:
+    to: build
+  stages:
+    build:
+      worker: maker
+      start:
+        to: make
+      stages:
+        make:
+          worker: maker
+          prompt: Make the part.
+          gates:
+            check:
+              prompt: Check the part.
+              outputs: pass or fail
+          to: end
+      to: end

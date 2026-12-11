@@ -1,0 +1,5 @@
+# No blueprint: finish at once.
+workers:
+  foreman:
+    - - call: finish
+        args: { summary: Nothing to do., reason: The request needs no work. }

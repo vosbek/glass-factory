@@ -1,0 +1,24 @@
+# conformance/fixtures/pass/gate: pause at approval, then ship after the answer.
+workers:
+  foreman:
+    - - say: Starting the run.
+      - call: enter_scope
+        args: { scope: /, verdicts: [], choice: 0, reason: The only start edge. }
+      - call: dispatch_stage
+        args: { stage: draft, reason: The draft comes first. }
+      - call: open_gate
+        args: { stage: draft, gate: approval, reason: The draft needs a person to look at it. }
+      - call: transition
+        args: { stage: draft, verdicts: [{ edge: 0, holds: true, reason: hoping }], choice: 0, reason: Trying to move on while paused. }
+      - call: merge_pr
+        args: { branch: main }
+    - - call: transition
+        args:
+          stage: draft
+          verdicts: [{ edge: 0, holds: true, reason: The approval gate answered approve. }]
+          choice: 0
+          reason: Approved, so it ships.
+      - call: dispatch_stage
+        args: { stage: ship, reason: Ship the change. }
+      - call: transition
+        args: { stage: ship, verdicts: [], choice: 0, reason: Shipped. }

@@ -1,0 +1,9 @@
+# test/trees/engine-overrides: the automation's model applies to the foreman's session only.
+workers:
+  foreman:
+    - - call: spawn_worker
+        args: { worker: doer, brief: Do the work., reason: The doer does the work. }
+      - call: finish
+        args: { summary: Done., reason: Nothing is left. }
+  doer:
+    - - final: work done

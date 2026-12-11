@@ -1,0 +1,16 @@
+# test/trees/engine-two-stages: aide staffs two stages; its session is resumed for the second.
+workers:
+  foreman:
+    - - call: enter_scope
+        args: { scope: /, verdicts: [], choice: 0, reason: The only start edge. }
+      - call: dispatch_stage
+        args: { stage: outline, reason: Outline first. }
+      - call: transition
+        args: { stage: outline, verdicts: [], choice: 0, reason: Outlined. }
+      - call: dispatch_stage
+        args: { stage: polish, reason: Then polish. }
+      - call: transition
+        args: { stage: polish, verdicts: [], choice: 0, reason: Polished. }
+  aide:
+    - - final: an outline
+    - - final: a note

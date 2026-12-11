@@ -1,0 +1,7 @@
+# A non-foreman tool while the run is running reaches the injected tool host.
+workers:
+  foreman:
+    - - call: run_check
+        args: { target: web }
+      - call: finish
+        args: { summary: Checked., reason: The check ran. }

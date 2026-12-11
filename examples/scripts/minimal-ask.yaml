@@ -1,0 +1,14 @@
+# ../glass-factory-trees/minimal, automation `ask`: the foreman hands the request to the writer, then finishes.
+# The first spawn is refused on purpose: only the writer may start the reviewer (spawnableBy).
+workers:
+  foreman:
+    - - say: Routing the question.
+      - call: spawn_worker
+        args: { worker: reviewer, brief: Check the answer., reason: Trying the reviewer first. }
+      - call: spawn_worker
+        args: { worker: writer, brief: Answer the question that was asked., reason: The writer is best placed to answer. }
+    - - call: finish
+        args: { summary: The writer answered the question., reason: The answer is ready. }
+  writer:
+    - - say: Drafting the answer.
+      - final: Here is the answer.

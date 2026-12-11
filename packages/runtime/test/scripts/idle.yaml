@@ -1,0 +1,5 @@
+# A foreman that only talks: after one nudge the run stops as idle.
+workers:
+  foreman:
+    - - say: I am thinking about it.
+    - - say: Still thinking.

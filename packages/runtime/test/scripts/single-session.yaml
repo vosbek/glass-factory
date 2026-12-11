@@ -1,0 +1,5 @@
+# conformance/fixtures/pass/gate targeted at doer, which drives no scope: one session, done on its final.
+workers:
+  doer:
+    - - say: Working on it.
+      - final: done by doer

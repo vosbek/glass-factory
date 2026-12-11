@@ -1,0 +1,11 @@
+# conformance/fixtures/pass/gate: every move is refused, turn after turn.
+workers:
+  foreman:
+    - - call: dispatch_stage
+        args: { stage: nowhere, reason: Guessing. }
+    - - call: dispatch_stage
+        args: { stage: nowhere, reason: Guessing again. }
+    - - call: dispatch_stage
+        args: { stage: nowhere, reason: Guessing once more. }
+    - - call: dispatch_stage
+        args: { stage: nowhere, reason: never reached }

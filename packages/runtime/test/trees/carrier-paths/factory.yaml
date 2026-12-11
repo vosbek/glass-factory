@@ -1,0 +1,54 @@
+schemaVersion: "0.1"
+name: acmecorp
+repositories:
+  - owner: acmecorp
+    name: web
+workerDefaults:
+  model: claude-haiku-5-5
+blueprint:
+  worker: foreman
+  start:
+    to:
+      - stage: triage
+        when: the request is large
+      - stage: quick
+        when: the request is small
+  stages:
+    triage:
+      worker: foreman
+      prompt: Sort the request.
+      gates:
+        review:
+          prompt: Show the triage.
+          outputs: approve, revise / reject
+        security:
+          when: the change touches secrets
+          prompt: Show the risky parts.
+          outputs: a sign-off note
+        final:
+          prompt: Confirm the plan.
+          outputs: go or hold
+      to:
+        - stage: root
+          when: the review gate answered approve
+        - stage: quick
+          when: the review gate answered revise
+        - stage: end
+          when: the review gate answered reject
+    quick:
+      worker: foreman
+      prompt: Fix it quickly.
+      to: end
+    root:
+      worker: doer
+      start:
+        to: inner
+      stages:
+        inner:
+          worker: doer
+          prompt:
+            file: stages/inner.md
+          inputs: The triage notes.
+          outputs: A patch.
+          to: end
+      to: end

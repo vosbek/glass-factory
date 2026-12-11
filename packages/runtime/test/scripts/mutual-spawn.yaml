@@ -1,0 +1,16 @@
+# test/trees/engine-mutual-spawn: alpha and beta may spawn each other. While alpha runs, beta's spawn of alpha is
+# refused (spawn.worker-running, D-21) before anything says it was validated.
+workers:
+  foreman:
+    - - call: spawn_worker
+        args: { worker: alpha, brief: Draft it., reason: Alpha drafts. }
+    - - call: finish
+        args: { summary: Drafted and reviewed., reason: Nothing is left. }
+  alpha:
+    - - call: spawn_worker
+        args: { worker: beta, brief: Review the draft., reason: Beta reviews. }
+      - final: draft reviewed
+  beta:
+    - - call: spawn_worker
+        args: { worker: alpha, brief: Redo the draft., reason: Asking alpha again. }
+      - final: review done

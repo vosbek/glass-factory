@@ -1,0 +1,23 @@
+schemaVersion: "0.1"
+name: acmecorp
+repositories:
+  - owner: acmecorp
+    name: web
+workerDefaults:
+  model: claude-haiku-5-5
+blueprint:
+  worker: foreman
+  start:
+    to: outline
+  stages:
+    outline:
+      worker: aide
+      prompt: Outline the note.
+      outputs: An outline.
+      to: polish
+    polish:
+      worker: aide
+      prompt:
+        file: stages/polish.md
+      inputs: The outline.
+      to: end

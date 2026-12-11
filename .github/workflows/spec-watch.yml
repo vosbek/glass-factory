@@ -114,7 +114,7 @@ jobs:
           run_check test npm test
           run_check spec-integrity npm run gf -- spec-integrity
           run_check statements npm run gf -- statements
-          run_check check-tree npm run gf -- check-tree conformance/fixtures/pass/*
+          run_check check-tree npm run gf -- check-tree conformance/fixtures/pass/* examples/trees/*
           # shellcheck disable=SC2086 # ROOTS (and STRICT) are split into words on purpose
           run_check trees-check-tree npm run gf -- check-tree $ROOTS
 

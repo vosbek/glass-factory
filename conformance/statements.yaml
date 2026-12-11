@@ -163,19 +163,27 @@
   sources:
     - SPEC.md:59
   quote: "- For `worker.md`, the body is the worker's system prompt / instructions."
-  summary: The `worker.md` body is the worker's system prompt.
+  summary: "The `worker.md` body is the worker's system prompt. A session offered foreman tools gets the body followed by the runtime's moves note instead (D-5); every other session gets the body exactly."
   kind: execution
-  status: planned
-  milestone: 2
+  status: deviation
+  carrier: runtime.session-spec
+  tests:
+    - "packages/runtime/test/session-spec.test.ts::sessionSpecFor > system prompt is the worker body exactly"
+    - "packages/runtime/test/engine.test.ts::startRun: the first foreman message and run start > emits entry, match and start, then a foreman session whose message is the automation body then the requester block"
+    - "packages/runtime/test/engine.test.ts::startRun: the first foreman message and run start > a session holding foreman tools has the worker body, a blank line and MOVES_NOTE as its system prompt; one without has the body alone (D-5)"
+  deviation: D-5
 - id: S-014
   section: 1-3
   sources:
     - SPEC.md:60
   quote: "- For `automation.md`, the body is the run prompt dispatched when a trigger fires."
-  summary: The `automation.md` body is the run prompt dispatched when a trigger fires.
+  summary: "The `automation.md` body is the run prompt dispatched when a trigger fires. The triggering message travels beside it as labelled requester content (D-6)."
   kind: execution
-  status: planned
-  milestone: 2
+  status: carried
+  carrier: runtime.dispatch
+  tests:
+    - "packages/runtime/test/dispatch.test.ts::matchEntry > prompt is the body exactly; entry text only in payload"
+    - "packages/runtime/test/engine.test.ts::startRun: the first foreman message and run start > emits entry, match and start, then a foreman session whose message is the automation body then the requester block"
 - id: S-015
   section: 1-3
   sources:
@@ -365,7 +373,8 @@
   summary: "`harness.reasoningLevel` sets the reasoning effort."
   kind: execution
   status: planned
-  milestone: 2
+  milestone: 4
+  # Not plan 2: the tree resolves reasoningLevel (plan 1), but only a real model harness can apply an effort (plan 4; design §11 item 7).
 - id: S-030
   section: "4"
   sources:
@@ -405,17 +414,23 @@
   quote: Skills follow the standard `SKILL.md` directory convention. A worker sees skills from `workers/<name>/skills/**` and `skills/**`, with worker-specific skills taking precedence over Factory-wide skills on name collision.
   summary: A worker sees its own skills and the factory's; its own win on a name clash.
   kind: execution
-  status: planned
-  milestone: 2
+  status: carried
+  carrier: runtime.skills
+  tests:
+    - "packages/runtime/test/session-spec.test.ts::skillsFor > worker skill wins a name clash; factory skills included; paths point at SKILL.md"
 - id: S-034
   section: "4"
   sources:
     - docs/skills.md:3
   quote: "**Skills** package repeatable procedures, domain knowledge, and checklists that workers load on demand when a task matches a skill's description. The Open Factory Spec uses the open [Agent Skills (`SKILL.md`)](https://github.com/agentskills/agentskills) format."
-  summary: Workers load a skill on demand when the task matches its description.
-  kind: prose-judged
-  status: planned
-  milestone: 2
+  summary: "Each session is given an index of the skills it can see: name, description and `SKILL.md` path. Loading a skill on demand is the harness's job (S-127)."
+  kind: execution
+  status: carried
+  carrier: runtime.skills
+  tests:
+    - "packages/runtime/test/session-spec.test.ts::skillsFor > worker skill wins a name clash; factory skills included; paths point at SKILL.md"
+    - "packages/runtime/test/session-spec.test.ts::sessionSpecFor > carries resolved secrets names, skills and required repos"
+    - "packages/runtime/test/engine.test.ts::startRun: the first foreman message and run start > emits entry, match and start, then a foreman session whose message is the automation body then the requester block"
 - id: S-035
   section: "4"
   sources:
@@ -423,8 +438,10 @@
   quote: "- **Shared vs. role-specific:** Skills under `skills/` are available to every worker in the factory; skills under `workers/<name>/skills/` are visible only to that worker, keeping specialized playbooks out of other workers' context."
   summary: A worker-scoped skill is visible to that worker only.
   kind: execution
-  status: planned
-  milestone: 2
+  status: carried
+  carrier: runtime.skills
+  tests:
+    - "packages/runtime/test/session-spec.test.ts::skillsFor > never shows another worker's skills"
 - id: S-036
   section: "5.1"
   sources:
@@ -603,8 +620,12 @@
   quote: "- **Foreman & specialists:** Exactly one worker in the factory serves as the Foreman (`workerRole: foreman`), acting as the primary entry point and root orchestrator."
   summary: The foreman is the primary entry point and root orchestrator.
   kind: execution
-  status: planned
-  milestone: 2
+  status: carried
+  carrier: runtime.dispatch
+  tests:
+    - "packages/runtime/test/dispatch.test.ts::matchEntry > omitted worker targets the foreman; explicit worker; stage"
+    - "packages/runtime/test/engine.test.ts::startRun: the first foreman message and run start > emits entry, match and start, then a foreman session whose message is the automation body then the requester block"
+    - "packages/runtime/test/engine.test.ts::inline stages, child runs and nested scopes > blueprint-nested: the doer drives scope build, the checker runs verify as a child, and control returns to the foreman"
 - id: S-053
   section: "5.2"
   sources:
@@ -612,8 +633,12 @@
   quote: "- Omitted: only the `foreman` worker may spawn it."
   summary: "`spawnableBy` omitted: only the foreman may spawn the worker."
   kind: execution
-  status: planned
-  milestone: 2
+  status: carried
+  carrier: runtime.carrier
+  tests:
+    - "packages/runtime/test/carrier.test.ts::Carrier.validateSpawn (SPEC.md §5.2) > no blueprint: an explicit list is an exact allowlist; [] allows nobody; omitted allows only the foreman"
+    - "packages/runtime/test/carrier.test.ts::Carrier.validateSpawn (SPEC.md §5.2) > an allowlist without the foreman refuses the foreman"
+    - "packages/runtime/test/engine.test.ts::no blueprint: spawn and finish > spawns an allowed worker, is refused a disallowed one, then finishes"
 - id: S-054
   section: "5.2"
   sources:
@@ -621,8 +646,10 @@
   quote: "- `[]`: no sibling worker may spawn it."
   summary: "`spawnableBy: []`: no sibling may spawn it."
   kind: execution
-  status: planned
-  milestone: 2
+  status: carried
+  carrier: runtime.carrier
+  tests:
+    - "packages/runtime/test/carrier.test.ts::Carrier.validateSpawn (SPEC.md §5.2) > no blueprint: an explicit list is an exact allowlist; [] allows nobody; omitted allows only the foreman"
 - id: S-055
   section: "5.2"
   sources:
@@ -641,8 +668,13 @@
   quote: "- Non-empty list: exact allowlist of worker directory names (every name MUST exist in `workers/`)."
   summary: "A non-empty `spawnableBy` is the exact allowlist: only the workers it names may spawn this worker."
   kind: execution
-  status: planned
-  milestone: 2
+  status: carried
+  carrier: runtime.carrier
+  tests:
+    - "packages/runtime/test/carrier.test.ts::Carrier.validateSpawn (SPEC.md §5.2) > no blueprint: an explicit list is an exact allowlist; [] allows nobody; omitted allows only the foreman"
+    - "packages/runtime/test/carrier.test.ts::Carrier.validateSpawn (SPEC.md §5.2) > an allowlist without the foreman refuses the foreman"
+    - "packages/runtime/test/engine.test.ts::no blueprint: spawn and finish > spawns an allowed worker, is refused a disallowed one, then finishes"
+    - "packages/runtime/test/engine.test.ts::one session per worker per run (D-21) > a worker still running cannot be spawned again: spawn.refused with spawn.worker-running, never spawn.validated"
 - id: S-057
   section: "5.2"
   sources:
@@ -750,8 +782,12 @@
   quote: "- The enclosing scope's `worker` drives execution of that scope."
   summary: The enclosing scope's worker drives execution of that scope.
   kind: execution
-  status: planned
-  milestone: 2
+  status: carried
+  carrier: runtime.foreman-tools
+  tests:
+    - "packages/runtime/test/foreman-tools.test.ts::interpret: blueprint moves > dispatch_stage, transition and gates: only the worker driving the stage's scope"
+    - "packages/runtime/test/foreman-tools.test.ts::interpret: blueprint moves > enter_scope: only the entered scope's own worker may enter it"
+    - "packages/runtime/test/engine.test.ts::inline stages, child runs and nested scopes > blueprint-nested: the doer drives scope build, the checker runs verify as a child, and control returns to the foreman"
 - id: S-066
   section: "5.3"
   sources:
@@ -759,8 +795,10 @@
   quote: "- When a stage's `worker` equals the enclosing scope's `worker`, the stage runs **inline** in that worker's session."
   summary: A stage staffed by the scope's worker runs inline in that worker's session.
   kind: execution
-  status: planned
-  milestone: 2
+  status: carried
+  carrier: runtime.engine
+  tests:
+    - "packages/runtime/test/engine.test.ts::inline stages, child runs and nested scopes > blueprint-nested: the doer drives scope build, the checker runs verify as a child, and control returns to the foreman"
 - id: S-067
   section: "5.3"
   sources:
@@ -768,8 +806,11 @@
   quote: "- When a stage's `worker` differs, the scope's worker dispatches it as a **child run**, passing `inputs` from context and reading `outputs` from the child's result."
   summary: Any other stage is a child run, given `inputs` from context, with `outputs` read from its result.
   kind: execution
-  status: planned
-  milestone: 2
+  status: carried
+  carrier: runtime.engine
+  tests:
+    - "packages/runtime/test/engine.test.ts::inline stages, child runs and nested scopes > blueprint-nested: the doer drives scope build, the checker runs verify as a child, and control returns to the foreman"
+    - "packages/runtime/test/engine.test.ts::inline stages, child runs and nested scopes > the same worker staffing two stages resumes one session; a file prompt and inputs reach the brief"
 - id: S-068
   section: "5.3"
   sources:
@@ -777,8 +818,11 @@
   quote: "- **Workers & execution:** Stages assigned to the same [`worker`](./workers.md) share one conversation; stages assigned to different workers run as separate child runs with their own models and [`runners`](./runners.md)."
   summary: Stages given to the same worker share one conversation.
   kind: execution
-  status: planned
-  milestone: 2
+  status: carried
+  carrier: runtime.engine
+  tests:
+    - "packages/runtime/test/engine.test.ts::inline stages, child runs and nested scopes > the same worker staffing two stages resumes one session; a file prompt and inputs reach the brief"
+    - "packages/runtime/test/engine.test.ts::inline stages, child runs and nested scopes > blueprint-nested: the doer drives scope build, the checker runs verify as a child, and control returns to the foreman"
 - id: S-069
   section: "5.3"
   sources:
@@ -822,6 +866,9 @@
   carrier: tree
   tests:
     - crossfile:blueprint.edge-target
+    - "packages/runtime/test/engine.test.ts::inline stages, child runs and nested scopes > blueprint-nested: the doer drives scope build, the checker runs verify as a child, and control returns to the foreman"
+    - "packages/runtime/test/engine.test.ts::approved deviations and single-session runs > deviation 6: a stage-targeted entry into a nested scope is driven by that scope's worker and completes at its end"
+    - "packages/runtime/test/foreman-tools.test.ts::interpret: blueprint moves > enter_scope: a nested scope only while its stage is current and dispatched in the parent, and not twice"
 - id: S-073
   section: "5.3"
   sources:
@@ -829,8 +876,15 @@
   quote: "- Stage `to` edges target sibling stages in the same scope or `end` (which completes the scope). Edges in a conditional list are evaluated in order."
   summary: Edges in a conditional list are evaluated in order.
   kind: execution
-  status: planned
-  milestone: 2
+  status: carried
+  carrier: runtime.carrier
+  tests:
+    - "packages/runtime/test/carrier.test.ts::Carrier.validateTransition — ordered edges (SPEC.md §5.3) > choosing edge 1 with edge 0 judged false is accepted"
+    - "packages/runtime/test/carrier.test.ts::Carrier.validateTransition — ordered edges (SPEC.md §5.3) > choosing edge 1 with edge 0 unjudged is refused, naming edge 0"
+    - "packages/runtime/test/carrier.test.ts::Carrier.validateTransition — ordered edges (SPEC.md §5.3) > choosing edge 2 needs edges 0 and 1 judged false"
+    - "packages/runtime/test/carrier.test.ts::Carrier.validateTransition — ordered edges (SPEC.md §5.3) > an earlier edge judged to hold cannot be skipped"
+    - "packages/runtime/test/carrier.test.ts::Carrier.validateEnter — start edges are ordered too (SPEC.md §5.3) > applies the ordered-edge rule to start.to"
+    - "packages/runtime/test/foreman-tools.test.ts::interpret: blueprint moves > transition: a skipped edge is refused with the carrier message and emits transition.rejected"
 - id: S-074
   section: "5.3"
   sources:
@@ -838,8 +892,12 @@
   quote: Natural-language condition evaluated by the scope's worker to decide whether to follow this edge.
   summary: "`when` is a natural-language condition evaluated by the scope's worker."
   kind: prose-judged
-  status: planned
-  milestone: 2
+  status: carried
+  carrier: runtime.foreman-tools
+  tests:
+    - "packages/runtime/test/foreman-tools.test.ts::interpret: blueprint moves > transition: accepted emits transition.judged (verdicts, choice, reason) then transition.validated"
+    - "packages/runtime/test/carrier.test.ts::Carrier.validateTransition — ordered edges (SPEC.md §5.3) > the chosen edge must be judged to hold"
+    - "packages/runtime/test/foreman-tools.test.ts::interpret: blueprint moves > dispatch_stage, transition and gates: only the worker driving the stage's scope"
 - id: S-075
   section: "5.3"
   sources:
@@ -864,6 +922,7 @@
   tests:
     - packages/tree/test/conformance.test.ts::conformance pass > disconnected-stage has no error finding
     - packages/tree/test/conformance.test.ts::conformance pass > automation-stage has no error finding
+    - "packages/runtime/test/engine.test.ts::inline stages, child runs and nested scopes > disconnected-stage: the stage-targeted automation enters hotfix and the root scope completes"
 - id: S-077
   section: "5.3"
   sources:
@@ -871,8 +930,14 @@
   quote: "- **Human gates (`gates`):** Ordered pause points checked during or upon completion of a stage. When a gate opens (`when` holds, or unconditionally when `when` is omitted), the stage pauses until a human response satisfies `outputs`. Outgoing `to` edges may reference gate answers by gate name."
   summary: Gates are ordered pause points checked during or on completion of a stage.
   kind: execution
-  status: planned
-  milestone: 2
+  status: carried
+  carrier: runtime.carrier
+  tests:
+    - "packages/runtime/test/carrier.test.ts::Carrier.validateGateOpen — gates open in declared order (SPEC.md §5.3) > a later gate needs every earlier gate resolved"
+    - "packages/runtime/test/carrier.test.ts::gate order survives integer-like gate names (SPEC.md §5.3 ordered pause points) > opening the integer-named gate first is refused; the first declared gate is accepted"
+    - "packages/runtime/test/carrier.test.ts::Carrier.validateTransition — gates must be answered (SPEC.md §5.3) > leaving a stage with its gate unanswered is refused"
+    - "packages/runtime/test/foreman-tools.test.ts::interpret: blueprint moves > judge_gate / open_gate: only on the current, dispatched stage"
+    - "packages/runtime/test/engine.test.ts::gates: pause, restart, answer > pauses at approval, survives a new engine instance, refuses maybe, accepts approve with approver, completes via ship"
 - id: S-078
   section: "5.3"
   sources:
@@ -880,17 +945,32 @@
   quote: "- **Human gates (`gates`):** Ordered pause points checked during or upon completion of a stage. When a gate opens (`when` holds, or unconditionally when `when` is omitted), the stage pauses until a human response satisfies `outputs`. Outgoing `to` edges may reference gate answers by gate name."
   summary: A gate opens when its `when` holds, or always when `when` is omitted.
   kind: prose-judged
-  status: planned
-  milestone: 2
+  status: carried
+  carrier: runtime.carrier
+  tests:
+    - "packages/runtime/test/carrier.test.ts::Carrier.validateGateSkip — only a conditional gate may not open (SPEC.md §5.3) > a gate with `when` may be judged not to open, in order"
+    - "packages/runtime/test/carrier.test.ts::Carrier.validateGateSkip — only a conditional gate may not open (SPEC.md §5.3) > a gate without `when` always opens"
+    - "packages/runtime/test/carrier.test.ts::Carrier.validateTransition — gates must be answered (SPEC.md §5.3) > a conditional gate judged not to open need not be answered; an unconditional one always must"
+    - "packages/runtime/test/foreman-tools.test.ts::interpret: blueprint moves > judge_gate / open_gate: opens in order, skips only a conditional gate"
 - id: S-079
   section: "5.3"
   sources:
     - SPEC.md:129
   quote: "- **Human gates (`gates`):** Ordered pause points checked during or upon completion of a stage. When a gate opens (`when` holds, or unconditionally when `when` is omitted), the stage pauses until a human response satisfies `outputs`. Outgoing `to` edges may reference gate answers by gate name."
-  summary: The stage pauses until a human response satisfies `outputs`.
+  summary: "The stage pauses until a human response satisfies `outputs`. The spec does not say when free-text `outputs` is satisfied; this runtime matches the answer's first word or phrase against the alternatives `outputs` lists (D-15)."
   kind: prose-judged
-  status: planned
-  milestone: 2
+  status: gap-fill
+  carrier: runtime.carrier
+  tests:
+    - "packages/runtime/test/carrier.test.ts::Carrier.validateGateAnswer — answers satisfy outputs (SPEC.md §5.3) > an answer maybe to \"approve or reject\" is refused, listing approve, reject"
+    - "packages/runtime/test/carrier.test.ts::Carrier.validateGateAnswer — answers satisfy outputs (SPEC.md §5.3) > the first word is matched case-insensitively"
+    - "packages/runtime/test/carrier.test.ts::Carrier.validateGateAnswer — answers satisfy outputs (SPEC.md §5.3) > splits outputs on commas, slashes and \" or \""
+    - "packages/runtime/test/carrier.test.ts::Carrier.validateGateAnswer — answers satisfy outputs (SPEC.md §5.3) > outputs that do not split into two alternatives accept any non-empty answer"
+    - "packages/runtime/test/carrier.test.ts::Carrier.validateGateAnswer — answers satisfy outputs (SPEC.md §5.3) > prose outputs: alternatives come from inside parentheses or after a colon; a two-part comma phrase is free prose (D-15)"
+    - "packages/runtime/test/carrier.test.ts::Carrier.validateGateAnswer — answers satisfy outputs (SPEC.md §5.3) > prose outputs are answered naturally: \"approve\" passes \"A decision (approve/reject) ...\" and \"Decision: ...\", any feedback passes \"Feedback, if any\""
+    - "packages/runtime/test/engine.test.ts::gates: pause, restart, answer > pauses at approval, survives a new engine instance, refuses maybe, accepts approve with approver, completes via ship"
+    - "tools/run/commands.test.ts::gf run > pauses at a gate with exit 10, prints the answer command; gf answer approve completes with exit 0"
+  deviation: D-15
 - id: S-080
   section: "5.3"
   sources:
@@ -898,8 +978,10 @@
   quote: "- **Human gates (`gates`):** Ordered pause points checked during or upon completion of a stage. When a gate opens (`when` holds, or unconditionally when `when` is omitted), the stage pauses until a human response satisfies `outputs`. Outgoing `to` edges may reference gate answers by gate name."
   summary: Outgoing edges may refer to gate answers by gate name.
   kind: prose-judged
-  status: planned
-  milestone: 2
+  status: carried
+  carrier: runtime.engine
+  tests:
+    - "packages/runtime/test/engine.test.ts::gates: pause, restart, answer > pauses at approval, survives a new engine instance, refuses maybe, accepts approve with approver, completes via ship"
 - id: S-081
   section: "5.3"
   sources:
@@ -980,8 +1062,13 @@
   quote: "- Trigger `filter` predicates combine with logical AND; absent keys act as wildcards. Specific provider/event names and filter keys are runtime-defined."
   summary: Filters combine with AND; absent keys are wildcards.
   kind: execution
-  status: planned
-  milestone: 2
+  status: carried
+  carrier: runtime.dispatch
+  tests:
+    - "packages/runtime/test/dispatch.test.ts::matchEntry > ANDs filter keys"
+    - "packages/runtime/test/dispatch.test.ts::matchEntry > absent keys are wildcards"
+    - "packages/runtime/test/dispatch.test.ts::matchEntry > array filter value matches any element"
+    - "packages/runtime/test/dispatch.test.ts::matchEntry > numbers and booleans in a filter compare as their string form (D-16)"
 - id: S-088
   section: "5.4"
   sources:
@@ -1025,8 +1112,11 @@
   quote: Whether this automation actively dispatches runs. Defaults to true.
   summary: "`enabled: false` stops an automation from dispatching."
   kind: execution
-  status: planned
-  milestone: 2
+  status: carried
+  carrier: runtime.dispatch
+  tests:
+    - "packages/runtime/test/dispatch.test.ts::matchEntry > enabled: false never matches"
+    - "packages/runtime/test/dispatch.test.ts::explainMatch > says per automation why it did not match: filter key, provider/event, disabled, schedule name"
 - id: S-092
   section: "5.5"
   sources:
@@ -1397,3 +1487,13 @@
   kind: execution
   status: planned
   milestone: 7
+- id: S-127
+  section: "4"
+  sources:
+    - docs/skills.md:3
+  quote: "**Skills** package repeatable procedures, domain knowledge, and checklists that workers load on demand when a task matches a skill's description. The Open Factory Spec uses the open [Agent Skills (`SKILL.md`)](https://github.com/agentskills/agentskills) format."
+  summary: Workers load a skill on demand when the task matches its description.
+  kind: prose-judged
+  status: planned
+  milestone: 4
+  # Not plan 2: choosing a skill from its description is the model harness's job; the scripted harness only shows the index (S-034).

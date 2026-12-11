@@ -1,0 +1,35 @@
+# test/trees/engine-loop: revise loops back into the gated stage; the gate must open and be answered again.
+workers:
+  foreman:
+    - - call: enter_scope
+        args: { scope: /, verdicts: [], choice: 0, reason: The only start edge. }
+      - call: dispatch_stage
+        args: { stage: sketch, reason: Sketch first. }
+      - call: open_gate
+        args: { stage: sketch, gate: signoff, reason: A person signs off. }
+    - - call: judge_gate
+        args: { stage: sketch, gate: legal, opens: false, reason: No licence is touched. }
+      - call: transition
+        args:
+          stage: sketch
+          verdicts: [{ edge: 0, holds: true, reason: The signoff gate answered revise. }]
+          choice: 0
+          reason: Revise it.
+      - call: dispatch_stage
+        args: { stage: sketch, reason: Sketch again. }
+      - call: transition
+        args:
+          stage: sketch
+          verdicts: [{ edge: 0, holds: false, reason: Not revise this time. }, { edge: 1, holds: true, reason: Approved before. }]
+          choice: 1
+          reason: Trying to leave on the old answer.
+      - call: open_gate
+        args: { stage: sketch, gate: signoff, reason: The new sketch needs a sign-off. }
+    - - call: judge_gate
+        args: { stage: sketch, gate: legal, opens: false, reason: No licence is touched. }
+      - call: transition
+        args:
+          stage: sketch
+          verdicts: [{ edge: 0, holds: false, reason: The answer was approve. }, { edge: 1, holds: true, reason: The answer was approve. }]
+          choice: 1
+          reason: Approved.

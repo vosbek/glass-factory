@@ -1,0 +1,11 @@
+# More tool calls than maxTurns allows in one session: the run stops at the cap.
+workers:
+  foreman:
+    - - call: ask_requester
+        args: { question: Which colour?, reason: Open question. }
+      - call: ask_requester
+        args: { question: Which size?, reason: Open question. }
+      - call: ask_requester
+        args: { question: Which shape?, reason: Open question. }
+    - - call: finish
+        args: { summary: never reached, reason: never reached }
