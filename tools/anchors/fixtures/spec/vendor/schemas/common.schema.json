@@ -1,0 +1,16 @@
+{
+  "$defs": {
+    "harness": {
+      "type": "object",
+      "required": ["model"],
+      "properties": { "model": { "type": "string", "description": "The model the harness runs." } }
+    },
+    "loop": { "description": "A definition that refers to itself.", "$ref": "#/$defs/loop" },
+    "pick": {
+      "oneOf": [
+        { "$ref": "#/$defs/harness" },
+        { "type": "object", "properties": { "when": { "type": "string", "description": "When to pick it." } } }
+      ]
+    }
+  }
+}
