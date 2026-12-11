@@ -32,6 +32,7 @@ deviation and so on), and the tests that prove it. It is the map between the spe
 it touches. An entry is approved when a code owner approves the pull request that adds or changes it
 (`CODEOWNERS`); the `Approved by` line records who and where. Until then the entry is proposed, which is a
 warning from `gf deviations` and an error with `--strict`.
+CI runs `--strict` on pull requests and on pushes to `main`, so an unapproved entry blocks merging; pushes to `plan-*` branches run without it.
 
 ## The spec watch
 

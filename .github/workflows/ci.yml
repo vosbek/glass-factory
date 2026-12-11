@@ -27,7 +27,12 @@ jobs:
       - run: npm run gf -- spec-integrity
       - run: npm run gf -- check-tree conformance/fixtures/pass/*
       - run: npm run gf -- statements
-      - run: npm run gf -- deviations
+      # strict at the merge gate: an unapproved DEVIATIONS.md entry blocks merging to main
+      - name: deviations
+        run: |
+          STRICT=""
+          if [ "$GITHUB_EVENT_NAME" = pull_request ] || [ "$GITHUB_REF" = refs/heads/main ]; then STRICT=--strict; fi
+          npm run gf -- deviations $STRICT
 
       # Exits 2 when the secret is missing, which fails the job. The value is never printed.
       - name: forbidden-names
@@ -61,11 +66,14 @@ jobs:
           echo "roots=${roots}" >> "$GITHUB_OUTPUT"
           echo "tree roots: ${roots:-none}"
 
-      # add --strict once every DEVIATIONS.md entry is approved
+      # strict at the merge gate: an unapproved DEVIATIONS.md entry blocks merging to main
       - name: deviations against trees
         env:
           ROOTS: ${{ steps.trees.outputs.roots }}
-        run: npm run gf -- deviations --trees $ROOTS
+        run: |
+          STRICT=""
+          if [ "$GITHUB_EVENT_NAME" = pull_request ] || [ "$GITHUB_REF" = refs/heads/main ]; then STRICT=--strict; fi
+          npm run gf -- deviations $STRICT --trees $ROOTS
 
       - name: tree-names
         env:
