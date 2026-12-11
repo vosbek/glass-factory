@@ -10,3 +10,7 @@ export { Carrier, gateAlternatives } from './carrier/carrier.ts';
 export type { Decision, ScopeState, Verdict } from './carrier/carrier.ts';
 export { DEFAULT_LIMITS, limitsFor, Ledger, FileLedgerStore, MemoryLedgerStore } from './ledger.ts';
 export type { Limits, LedgerState, LedgerStore } from './ledger.ts';
+export { skillsFor } from './skills.ts';
+export type { SkillRef } from './skills.ts';
+export { sessionSpecFor } from './session-spec.ts';
+export type { SessionSpec } from './session-spec.ts';
