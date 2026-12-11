@@ -39,7 +39,7 @@ export function findForbidden(root: string, names: string[]): Finding[] {
     findings.push({ rule: 'names.forbidden', file, message, spec: SPEC, level: 'error' });
   };
   trackedFiles(root).forEach((rel, idx) => {
-    // The path itself contains the name, so it is never printed: `git ls-files` order gives its 1-based position.
+    // Public CI logs must never print a name, and the path contains it, so report the position instead: `git ls-files` order gives its 1-based position.
     if (res.some((re) => re.test(rel))) hit(`tracked-path-${idx + 1}`, 'forbidden name found in path');
     let buf: Buffer;
     try {

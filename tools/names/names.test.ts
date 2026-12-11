@@ -101,14 +101,14 @@ describe('gf forbidden-names', () => {
 
 describe('findTreeNames', () => {
   const makeTree = () => {
-    write('tree/factory.yaml', ['schemaVersion: "0.1"', 'name: t', 'repositories:', '  - owner: example', '    name: t', 'workerDefaults:', '  model: claude-haiku-5-5', 'blueprint:', '  worker: foreman', '  start:', '    to: polish', '  stages:', '    polish:', '      worker: foreman', '      prompt: Do it.', '      to: end', ''].join('\n'));
+    write('tree/factory.yaml', ['schemaVersion: "0.1"', 'name: t', 'repositories:', '  - owner: example', '    name: t', 'workerDefaults:', '  model: claude-haiku-5-5', 'blueprint:', '  worker: foreman', '  start:', '    to: polish', '  stages:', '    polish:', '      worker: foreman', '      prompt: Do it.', '      to: alpha-stage', '    alpha-stage:', '      worker: foreman', '      prompt: Do it.', '      to: end', ''].join('\n'));
     write('tree/workers/foreman/worker.md', '---\ndescription: x\n---\nbody\n');
     return loadTree(path.join(tmp, 'tree'));
   };
 
   it('reports a stage name in a string literal under the code root', () => {
     const tree = makeTree();
-    write('code/a.ts', "export const x = 1;\nexport const label = 'run the polish step';\n");
+    write('code/a.ts', "export const x = 1;\nexport const label = 'polish';\n");
     const f = findTreeNames([path.join(tmp, 'code')], [tree]);
     expect(f).toHaveLength(1);
     expect(f[0]).toMatchObject({ rule: 'names.tree-in-runtime' });
@@ -120,6 +120,20 @@ describe('findTreeNames', () => {
     write('code/b.ts', "// polish in a comment\nconst polish = 1;\nconst polisher = 2;\nconst s = ['foreman', 'start', 'end'];\n");
     const f = findTreeNames([path.join(tmp, 'code')], [tree]);
     expect(f.map((x) => x.file.replace(/^.*\//, ''))).toEqual(['b.ts:2']);
+  });
+
+  it('ignores a plain word inside longer prose, matches a whole literal, matches a compound name inside prose', () => {
+    const tree = makeTree();
+    write('code/c.ts', "const a = 'polish exactly one';\nconst b = ' polish ';\nconst c = 'run alpha-stage now';\nconst d = 'alpha stage';\n");
+    const f = findTreeNames([path.join(tmp, 'code')], [tree]);
+    expect(f.map((x) => x.file.replace(/^.*\//, ''))).toEqual(['c.ts:2', 'c.ts:3']);
+  });
+
+  it('skips test directories and *.test.ts files', () => {
+    const tree = makeTree();
+    write('code/test/a.ts', "const polish = 1;\n");
+    write('code/b.test.ts', "const polish = 1;\n");
+    expect(findTreeNames([path.join(tmp, 'code')], [tree])).toEqual([]);
   });
 
   it('gf tree-names exits 1 on a finding and 0 when clean', async () => {

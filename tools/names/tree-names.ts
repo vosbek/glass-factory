@@ -1,6 +1,7 @@
 // Tree names: the runtime stays generic, so no factory tree's worker, stage, skill, scorer or automation name
 // may be hard-coded under packages/.
-//   names.tree-in-runtime   such a name appears as a whole word in a string literal or identifier in a .ts file
+//   names.tree-in-runtime   such a name is an identifier, a whole string literal, or (compound names) a word in a
+//                           string literal, in a non-test .ts file
 import fs from 'node:fs';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
@@ -32,6 +33,7 @@ export function treeNames(tree: Tree): string[] {
 }
 
 interface Token {
+  kind: 'string' | 'identifier';
   text: string;
   line: number;
 }
@@ -62,11 +64,11 @@ export function tokenize(src: string): Token[] {
         i++;
       }
       i++;
-      out.push({ text, line: start });
+      out.push({ kind: 'string', text, line: start });
     } else if (isIdStart(c)) {
       let j = i + 1;
       while (j < src.length && isId(src[j]!)) j++;
-      out.push({ text: src.slice(i, j), line });
+      out.push({ kind: 'identifier', text: src.slice(i, j), line });
       i = j;
     } else i++;
   }
@@ -79,16 +81,28 @@ function tsFiles(dir: string): string[] {
   while (stack.length > 0) {
     const d = stack.pop()!;
     for (const e of fs.readdirSync(d, { withFileTypes: true })) {
-      if (e.name === 'node_modules' || e.name === '.git') continue;
+      if (e.name === 'node_modules' || e.name === '.git' || (e.isDirectory() && e.name === 'test')) continue;
       const p = path.join(d, e.name);
       if (e.isDirectory()) stack.push(p);
-      else if (e.isFile() && e.name.endsWith('.ts')) out.push(p);
+      else if (e.isFile() && e.name.endsWith('.ts') && !e.name.endsWith('.test.ts')) out.push(p);
     }
   }
   return out.sort();
 }
 
-/** Report every tree name found as a whole word in an identifier or string literal of a .ts file under `codeRoots`. */
+/**
+ * Is `name` hard-coded in `tok`? An identifier equal to the name; a string literal whose whole trimmed content
+ * equals it; or, for a compound name (contains `-` or `_`), the name as a whole word inside a string literal.
+ * A plain word inside longer prose does not count.
+ */
+function hardCoded(tok: Token, name: string, re: RegExp): boolean {
+  const lower = name.toLowerCase();
+  if (tok.kind === 'identifier') return tok.text.toLowerCase() === lower;
+  if (tok.text.trim().toLowerCase() === lower) return true;
+  return /[-_]/.test(name) && re.test(tok.text);
+}
+
+/** Report every tree name hard-coded in an identifier or string literal of non-test .ts under `codeRoots`. */
 export function findTreeNames(codeRoots: string[], trees: Tree[]): Finding[] {
   const matchers = [...new Set(trees.flatMap(treeNames))].map((n) => ({ n, re: wholeWord(n) }));
   const findings: Finding[] = [];
@@ -98,7 +112,7 @@ export function findTreeNames(codeRoots: string[], trees: Tree[]): Finding[] {
       const rel = file.replace(/\\/g, '/');
       for (const tok of tokenize(fs.readFileSync(file, 'utf8'))) {
         for (const m of matchers) {
-          if (m.re.test(tok.text)) {
+          if (hardCoded(tok, m.n, m.re)) {
             findings.push({ rule: 'names.tree-in-runtime', file: `${rel}:${tok.line}`, message: `tree name "${m.n}" hard-coded in runtime code`, spec: SPEC, level: 'error' });
           }
         }
