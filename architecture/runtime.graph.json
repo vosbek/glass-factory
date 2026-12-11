@@ -481,6 +481,14 @@
       }
     },
     {
+      "id": "rt:module:tools/anchors/html.ts",
+      "kind": "module",
+      "label": "tools/anchors/html.ts",
+      "source": {
+        "file": "tools/anchors/html.ts"
+      }
+    },
+    {
       "id": "rt:module:tools/anchors/runtime-graph.ts",
       "kind": "module",
       "label": "tools/anchors/runtime-graph.ts",
@@ -1841,7 +1849,7 @@
       "label": "AnchorsIo",
       "source": {
         "file": "tools/anchors/commands.ts",
-        "line": 22
+        "line": 26
       }
     },
     {
@@ -1850,7 +1858,7 @@
       "label": "runAnchors",
       "source": {
         "file": "tools/anchors/commands.ts",
-        "line": 34
+        "line": 38
       }
     },
     {
@@ -1914,6 +1922,87 @@
       "source": {
         "file": "tools/anchors/graph.ts",
         "line": 49
+      }
+    },
+    {
+      "id": "rt:symbol:tools/anchors/html.ts#AnchorsView",
+      "kind": "symbol",
+      "label": "AnchorsView",
+      "source": {
+        "file": "tools/anchors/html.ts",
+        "line": 21
+      }
+    },
+    {
+      "id": "rt:symbol:tools/anchors/html.ts#PageTag",
+      "kind": "symbol",
+      "label": "PageTag",
+      "source": {
+        "file": "tools/anchors/html.ts",
+        "line": 29
+      }
+    },
+    {
+      "id": "rt:symbol:tools/anchors/html.ts#RenderOptions",
+      "kind": "symbol",
+      "label": "RenderOptions",
+      "source": {
+        "file": "tools/anchors/html.ts",
+        "line": 30
+      }
+    },
+    {
+      "id": "rt:symbol:tools/anchors/html.ts#RowType",
+      "kind": "symbol",
+      "label": "RowType",
+      "source": {
+        "file": "tools/anchors/html.ts",
+        "line": 10
+      }
+    },
+    {
+      "id": "rt:symbol:tools/anchors/html.ts#STATUSES",
+      "kind": "symbol",
+      "label": "STATUSES",
+      "source": {
+        "file": "tools/anchors/html.ts",
+        "line": 35
+      }
+    },
+    {
+      "id": "rt:symbol:tools/anchors/html.ts#ViewRow",
+      "kind": "symbol",
+      "label": "ViewRow",
+      "source": {
+        "file": "tools/anchors/html.ts",
+        "line": 11
+      }
+    },
+    {
+      "id": "rt:symbol:tools/anchors/html.ts#anchorsView",
+      "kind": "symbol",
+      "label": "anchorsView",
+      "source": {
+        "file": "tools/anchors/html.ts",
+        "line": 73
+      }
+    },
+    {
+      "id": "rt:symbol:tools/anchors/html.ts#hashKey",
+      "kind": "symbol",
+      "label": "hashKey",
+      "source": {
+        "file": "tools/anchors/html.ts",
+        "line": 49
+      }
+    },
+    {
+      "id": "rt:symbol:tools/anchors/html.ts#renderAnchorsHtml",
+      "kind": "symbol",
+      "label": "renderAnchorsHtml",
+      "source": {
+        "file": "tools/anchors/html.ts",
+        "line": 215
       }
     },
     {
@@ -4615,6 +4704,16 @@
     },
     {
       "from": "rt:module:tools/anchors/commands.ts",
+      "to": "rt:module:tools/anchors/html.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:tools/anchors/commands.ts",
+      "to": "rt:module:tools/anchors/runtime-graph.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:tools/anchors/commands.ts",
       "to": "rt:module:tools/conformance/statements.ts",
       "kind": "imports"
     },
@@ -4662,6 +4761,61 @@
       "from": "rt:module:tools/anchors/graph.ts",
       "to": "rt:symbol:tools/anchors/graph.ts#sortGraph",
       "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/anchors/html.ts",
+      "to": "rt:symbol:tools/anchors/html.ts#AnchorsView",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/anchors/html.ts",
+      "to": "rt:symbol:tools/anchors/html.ts#PageTag",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/anchors/html.ts",
+      "to": "rt:symbol:tools/anchors/html.ts#RenderOptions",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/anchors/html.ts",
+      "to": "rt:symbol:tools/anchors/html.ts#RowType",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/anchors/html.ts",
+      "to": "rt:symbol:tools/anchors/html.ts#STATUSES",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/anchors/html.ts",
+      "to": "rt:symbol:tools/anchors/html.ts#ViewRow",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/anchors/html.ts",
+      "to": "rt:symbol:tools/anchors/html.ts#anchorsView",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/anchors/html.ts",
+      "to": "rt:symbol:tools/anchors/html.ts#hashKey",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/anchors/html.ts",
+      "to": "rt:symbol:tools/anchors/html.ts#renderAnchorsHtml",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/anchors/html.ts",
+      "to": "rt:module:tools/anchors/graph.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:tools/anchors/html.ts",
+      "to": "rt:module:tools/anchors/runtime-graph.ts",
+      "kind": "imports"
     },
     {
       "from": "rt:module:tools/anchors/runtime-graph.ts",
@@ -5481,6 +5635,11 @@
     {
       "from": "rt:package:tools",
       "to": "rt:module:tools/anchors/graph.ts",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:tools",
+      "to": "rt:module:tools/anchors/html.ts",
       "kind": "contains"
     },
     {

@@ -3,6 +3,7 @@
 //   gf anchors check [--strict]         every anchors rule (check.ts); --strict fails on warnings too
 //   gf anchors show <id>                a node and its edges; S-013, D-5 or a repo path stand for their node ids
 //   gf anchors gaps [--milestone <n>]   planned statements by milestone (or one), then every logged difference
+//   gf anchors html --out <file>        the side-by-side page of the spec and our architecture, from the committed graphs
 // @anchor support: the gf command over the anchors graphs, run in CI and by each plan's author
 import fs from 'node:fs';
 import path from 'node:path';
@@ -14,9 +15,12 @@ import { loadStatements } from '../conformance/statements.ts';
 import { buildGraphs, checkAnchors, GRAPH_FILES, specSourcePath, STATEMENTS } from './check.ts';
 import { serialize } from './graph.ts';
 import type { Graph, GraphNode } from './graph.ts';
+import { renderAnchorsHtml } from './html.ts';
+import type { PageTag } from './html.ts';
+import { readAnchorTags } from './runtime-graph.ts';
 
 const REPO = fileURLToPath(new URL('../../', import.meta.url));
-const USAGE = 'usage: gf anchors build | check [--strict] | show <id> | gaps [--milestone <n>]\n';
+const USAGE = 'usage: gf anchors build | check [--strict] | show <id> | gaps [--milestone <n>] | html --out <file>\n';
 const DIFFERENCES = ['limit', 'gap-fill', 'extension', 'deviation'] as const;
 
 export interface AnchorsIo {
@@ -55,6 +59,11 @@ export async function runAnchors(args: string[], io: AnchorsIo = {}): Promise<nu
         const m = values.milestone;
         if (m !== undefined && !/^[1-9]$/.test(m)) throw new UsageError(`--milestone takes a milestone from 1 to 9, not ${m}`);
         return gaps(repo, m === undefined ? undefined : Number(m), out);
+      }
+      case 'html': {
+        const { values } = parseArgs({ args: rest, options: { out: { type: 'string' } } });
+        if (values.out === undefined || values.out === '') throw new UsageError('html takes --out <file>');
+        return html(repo, values.out, out, err);
       }
       default:
         throw new UsageError(sub === undefined ? 'no subcommand' : `unknown subcommand: ${sub}`);
@@ -164,6 +173,33 @@ function gaps(repo: string, milestone: number | undefined, out: (s: string) => v
 
   const count = (status: string) => statements.filter((s) => s.status === status).length;
   out(`\n${planned.length} planned${milestone === undefined ? '' : ` for milestone ${milestone}`}, ${DIFFERENCES.map((st) => `${count(st)} ${st}`).join(', ')}\n`);
+  return 0;
+}
+
+/** The page from the committed graphs, with each module's `@anchor` tags read from its leading comment. */
+function html(repo: string, file: string, out: (s: string) => void, err: (s: string) => void): number {
+  const graphs: Graph[] = [];
+  for (const rel of [GRAPH_FILES.spec, GRAPH_FILES.runtime]) {
+    const p = path.join(repo, ...rel.split('/'));
+    if (!fs.existsSync(p)) {
+      err(`missing ${rel}: run \`npm run gf -- anchors build\` first\n`);
+      return 1;
+    }
+    graphs.push(JSON.parse(fs.readFileSync(p, 'utf8')) as Graph);
+  }
+  const [spec, runtime] = graphs as [Graph, Graph];
+  const tags: Record<string, PageTag[]> = {};
+  for (const m of runtime.nodes.filter((n) => n.kind === 'module')) {
+    const p = path.join(repo, ...(m.source?.file ?? m.label).split('/'));
+    if (!fs.existsSync(p)) continue;
+    const found = readAnchorTags(fs.readFileSync(p, 'utf8')).tags.map((t) => ({ kind: t.kind, ids: t.ids, reason: t.reason }));
+    if (found.length > 0) tags[m.label] = found;
+  }
+  const target = path.resolve(file);
+  fs.mkdirSync(path.dirname(target), { recursive: true });
+  fs.writeFileSync(target, renderAnchorsHtml(spec, runtime, { tags }));
+  const count = (g: Graph, kind: string) => g.nodes.filter((n) => n.kind === kind).length;
+  out(`wrote ${file} (${count(spec, 'statement')} statements, ${count(runtime, 'module')} modules)\n`);
   return 0;
 }
 

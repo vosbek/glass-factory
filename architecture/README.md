@@ -24,7 +24,7 @@ Every module under `packages/*/src` that no statement carries (nor its package) 
 | `anchors.test` | error | A statement names a test file that does not exist, or a test id with an empty path |
 | `anchors.carried-untested` | warning | A carried statement has no `proves` edge |
 
-Commands: `gf anchors build` writes both graphs (run it and commit the result when `check` reports drift); `gf anchors show <id>` prints a node and its edges (`S-013`, `D-5` or a repo path also work); `gf anchors gaps [--milestone <n>]` lists planned statements by milestone, then the limits, gap-fills, extensions and deviations.
+Commands: `gf anchors build` writes both graphs (run it and commit the result when `check` reports drift); `gf anchors show <id>` prints a node and its edges (`S-013`, `D-5` or a repo path also work); `gf anchors gaps [--milestone <n>]` lists planned statements by milestone, then the limits, gap-fills, extensions and deviations. `gf anchors html --out <file>` writes a self-contained page of the two committed graphs side by side (spec sections and statements; packages, modules, ports, adapters and proofs): select a row to see what it links to, `#S-013` or `#m-<path slug>` in the URL selects one (`npm run gf -- anchors html --out .glass/anchors.html`).
 
 **Every plan's header lists the anchor nodes it adds and the statements it carries, copied from `npm run gf -- anchors gaps --milestone <n>`.**
 
