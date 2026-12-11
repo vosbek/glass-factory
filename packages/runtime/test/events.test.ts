@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { EVENT_KINDS, EventBus, JsonlSink, MemorySink, redact } from '../src/index.ts';
+import type { EventSink, RunEvent } from '../src/index.ts';
 
 const base = { run: 'r1', tree: 'acmecorp', treeCommit: 't', runtimeCommit: 'rt', specCommit: 's' };
 
@@ -16,7 +17,7 @@ describe('events', () => {
     for (const k of ['move.rejected', 'scope.entered', 'gate.skipped', 'requester.asked']) expect(EVENT_KINDS).toContain(k);
   });
 
-  it('seq starts at 1 per bus; time from clock', () => {
+  it('seq starts at 1 per bus; time from clock', async () => {
     const sink = new MemorySink();
     const clock = () => new Date('2026-12-11T10:00:00.000Z');
     const bus = new EventBus(base, [sink], { clock });
@@ -26,6 +27,7 @@ describe('events', () => {
     expect(a.time).toBe('2026-12-11T10:00:00.000Z');
     expect(a).toMatchObject({ schemaVersion: 1, mode: null, spec: [], payload: {}, cost: null, redactions: 0, tree: 'acmecorp' });
     expect(new EventBus(base, [], {}).emit({ kind: 'turn', source: 'runtime', component: 'x' }).seq).toBe(1);
+    await bus.flush();
     expect(sink.events).toHaveLength(2);
   });
 
@@ -35,7 +37,7 @@ describe('events', () => {
     expect(() => bus.emit({ kind: 'nope', source: 'runtime', component: 'x' })).toThrow('unknown event kind: nope');
   });
 
-  it('redacts secrets and emails, counts them', () => {
+  it('redacts secrets and emails, counts them', async () => {
     const sink = new MemorySink();
     const bus = new EventBus(base, [sink], { secrets: ['hunter2-token', 'abc'] });
     const e = bus.emit({
@@ -44,6 +46,7 @@ describe('events', () => {
     });
     expect(e.payload).toEqual({ out: 'key [redacted] here', nested: ['mail me at [redacted]', 'abc'] });
     expect(e.redactions).toBe(2);
+    await bus.flush();
     expect(JSON.stringify(sink.events)).not.toContain('hunter2');
     bus.setSecrets(['zzzz']);
     expect(bus.emit({ kind: 'turn', source: 'runtime', component: 'x', payload: { t: 'zzzz zzzz' } }).redactions).toBe(2);
@@ -53,11 +56,12 @@ describe('events', () => {
     expect(redact({ 'a@b.co': 1, n: null, k: 'a@b.co' }, [])).toEqual({ value: { 'a@b.co': 1, n: null, k: '[redacted]' }, count: 1 });
   });
 
-  it('JsonlSink writes one parseable line per event, creating dirs', () => {
+  it('JsonlSink writes one parseable line per event, creating dirs', async () => {
     const p = join(mkdtempSync(join(tmpdir(), 'gf-')), 'a', 'b', 'ev.jsonl');
     const bus = new EventBus(base, [new JsonlSink(p)], {});
     bus.emit({ kind: 'run.started', source: 'runtime', component: 'x' });
     bus.emit({ kind: 'run.completed', source: 'runtime', component: 'x' });
+    await bus.flush();
     const lines = readFileSync(p, 'utf8').trim().split('\n');
     expect(lines.map((l) => JSON.parse(l).seq)).toEqual([1, 2]);
   });
@@ -92,5 +96,44 @@ describe('redact hardening', () => {
     a['self'] = a;
     const shared = { k: 'v' };
     expect(redact({ a, x: shared, y: shared }, []).value).toEqual({ a: { name: 'a', self: '[circular]' }, x: { k: 'v' }, y: { k: 'v' } });
+  });
+});
+
+describe('EventBus queue and flush', () => {
+  it('emit queues; flush writes the queue in order, one event at a time, to every sink', async () => {
+    const log: string[] = [];
+    const slow: EventSink = {
+      async write(e: RunEvent) {
+        log.push(`start ${e.seq}`);
+        await new Promise((r) => setTimeout(r, 2));
+        log.push(`end ${e.seq}`);
+      },
+    };
+    const mem = new MemorySink();
+    const bus = new EventBus(base, [slow, mem], {});
+    bus.emit({ kind: 'run.started', source: 'runtime', component: 'x' });
+    bus.emit({ kind: 'turn', source: 'runtime', component: 'x' });
+    expect(mem.events).toEqual([]);
+    const first = bus.flush();
+    bus.emit({ kind: 'run.completed', source: 'runtime', component: 'x' });
+    await Promise.all([first, bus.flush()]);
+    expect(log).toEqual(['start 1', 'end 1', 'start 2', 'end 2', 'start 3', 'end 3']);
+    expect(mem.events.map((e) => e.seq)).toEqual([1, 2, 3]);
+    await bus.flush();
+    expect(mem.events).toHaveLength(3);
+  });
+
+  it('a sink that fails keeps the unwritten events queued and rejects the flush', async () => {
+    let fail = true;
+    const mem = new MemorySink();
+    const flaky: EventSink = { async write(e) { if (fail && e.seq === 2) throw new Error('sink down'); mem.events.push(e); } };
+    const bus = new EventBus(base, [flaky], {});
+    bus.emit({ kind: 'run.started', source: 'runtime', component: 'x' });
+    bus.emit({ kind: 'turn', source: 'runtime', component: 'x' });
+    await expect(bus.flush()).rejects.toThrow('sink down');
+    expect(mem.events.map((e) => e.seq)).toEqual([1]);
+    fail = false;
+    await bus.flush();
+    expect(mem.events.map((e) => e.seq)).toEqual([1, 2]);
   });
 });

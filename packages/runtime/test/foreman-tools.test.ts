@@ -18,7 +18,7 @@ function carrierFor(dir: string) {
 function stateWith(over: Partial<RunState> = {}): RunState {
   return {
     id: 'r1', tree: 'acmecorp', treeCommit: 't', automation: 'a', mode: null, status: 'running',
-    scopes: {}, gates: [], sessions: {}, outputs: {}, driver: { worker: 'foreman', scope: '' }, inbox: {}, seq: 0,
+    scopes: {}, gates: [], sessions: {}, outputs: {}, driver: { worker: 'foreman', scope: '' }, inbox: {}, seq: 0, version: 0,
     startedAt: '2026-12-11T10:00:00.000Z', ...over,
   };
 }

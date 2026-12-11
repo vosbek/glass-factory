@@ -13,7 +13,9 @@ import type { EventInput, EventKind, EventSink } from './events/envelope.ts';
 import { FOREMAN_TOOLS, interpret, toolsFor, type ForemanAction } from './foreman-tools.ts';
 import type { Harness, Session, ToolCall, ToolDef, ToolHost, ToolResult, TurnOutcome } from './harness/port.ts';
 import { runHooks, verdictsFor, wrapHost, type HookContext } from './hooks.ts';
-import { limitsFor, type Ledger, type Limits } from './ledger.ts';
+import { limitsFor, type LedgerPort, type Limits } from './ledger.ts';
+import { DEFAULT_PRICING } from './pricing.ts';
+import type { Pricing } from './pricing.ts';
 import type { GateRecord, RunState } from './run-state.ts';
 import { sessionSpecFor, type SessionSpec } from './session-spec.ts';
 import type { RunStore } from './store.ts';
@@ -29,7 +31,7 @@ export interface EngineDeps {
    */
   harness: (host: ToolHost) => Harness;
   store: RunStore;
-  ledger: Ledger;
+  ledger: LedgerPort;
   sinks: EventSink[];
   clock: () => Date;
   newId: () => string;
@@ -37,6 +39,13 @@ export interface EngineDeps {
   tools?: ToolHost;
   /** Run limits (D-1); the engine reads `gateWaitDays`. Default: `limitsFor(tree).limits`. */
   limits?: Limits;
+  /**
+   * The values of the tree's secrets, read once per engine call. They are redacted from every event and from every tool
+   * result a session receives (D-2). Default: none.
+   */
+  secrets?: () => Promise<string[]>;
+  /** What a model turn reserves before it runs (D-1). Default: `DEFAULT_PRICING`. */
+  pricing?: Pricing;
 }
 
 /** Heads the requester's content in the first message; nothing after it changes the factory (D-6). */
@@ -51,7 +60,6 @@ export const MOVES_NOTE =
   'Runtime note: you move this run only with the runtime tools you are given. Every call states why in its `reason` field; the reason is shown in the run trace, and the runtime checks each move against the factory before carrying it out.';
 /** Sent once after a turn with no tool call; a second such turn stops the run as idle. */
 export const NUDGE = 'Make your next move with a tool, or finish.';
-const RESERVE_USD = 1;
 /** Turns in a row in which every foreman move was refused before the run stops as idle. */
 const REFUSED_TURNS = 3;
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -91,21 +99,30 @@ class Run {
   /** Foreman moves each worker tried and how many were carried out, for the no-progress rule. */
   private readonly moves = new Map<string, { tried: number; accepted: number }>();
   readonly limits: Limits;
-  /** An error of the engine itself (a store or sink failing) inside a tool call: it ends this engine call. */
+  /**
+   * An error of the engine itself (a store or sink failing, or a save that lost to another engine instance): it ends
+   * this engine call, and nothing more is flushed or saved.
+   */
   private fatal: { err: unknown } | null = null;
+  /** A save or flush failed: from then on no event is written, not even on the way out of an error. */
+  private quiet = false;
   /** Model turns in progress (`send`). A run that completes inside one writes run.completed once the turn settles. */
   private turns = 0;
   /** The payload of a run.completed not yet written. */
   private completion: Record<string, unknown> | null = null;
 
-  constructor(
+  /** A run for one engine call, with the secret values read from `deps.secrets`. */
+  static async open(deps: EngineDeps, state: RunState): Promise<Run> {
+    return new Run(deps, state, deps.secrets ? await deps.secrets() : []);
+  }
+
+  private constructor(
     readonly deps: EngineDeps,
     readonly state: RunState,
+    secrets: string[],
   ) {
     this.graph = compileGraph(deps.tree);
     this.carrier = new Carrier(deps.tree, this.graph);
-    // plan 4: secret values from Secrets Manager; none exist locally.
-    const secrets: string[] = [];
     this.bus = new EventBus(
       { run: state.id, tree: state.tree, treeCommit: deps.treeCommit, runtimeCommit: deps.runtimeCommit, specCommit: deps.specCommit },
       deps.sinks,
@@ -119,7 +136,7 @@ class Run {
       call: async (s, c) => {
         const r = await wrapped.call(s, c);
         const capped = verdictsFor(c).find((v) => !v.allow && v.rule === 'ledger.max-turns');
-        if (capped) this.stop('ledger.max-turns', capped.message ?? 'A session used up its turns.');
+        if (capped) await this.stop('ledger.max-turns', capped.message ?? 'A session used up its turns.');
         return r;
       },
     };
@@ -131,9 +148,36 @@ class Run {
     return this.deps.clock().toISOString();
   }
 
-  save(): void {
-    this.state.seq = this.bus.lastSeq;
-    this.deps.store.save(this.state);
+  /**
+   * Flushes the queued events, then saves the state at the next version. A failure (a sink, the store, or a
+   * `RunConflict` when another engine instance saved first) is fatal: no event is written and nothing is saved after
+   * it, so the loser of a conflict goes quiet.
+   */
+  async save(): Promise<void> {
+    if (this.fatal) throw this.fatal.err;
+    try {
+      this.state.seq = this.bus.lastSeq;
+      await this.bus.flush();
+      this.state.version += 1;
+      await this.deps.store.save(this.state);
+    } catch (err) {
+      this.fatal ??= { err };
+      this.quiet = true;
+      throw err;
+    }
+  }
+
+  /**
+   * Runs one engine call's work. When it throws for any reason but a failed save or flush, the events queued so far
+   * are still written (best effort), so the trace shows what happened up to the error, as it did before events queued.
+   */
+  async guard<T>(work: () => Promise<T>): Promise<T> {
+    try {
+      return await work();
+    } catch (err) {
+      if (!this.quiet) await this.bus.flush().catch(() => undefined);
+      throw err;
+    }
   }
 
   emit(e: EventInput): void {
@@ -160,44 +204,58 @@ class Run {
   // -------------------------------------------------------------------------------------------------------------
   // Ending
 
-  stop(rule: string, message: string, spec = D1, extra: Partial<EventInput> = {}): void {
+  async stop(rule: string, message: string, spec = D1, extra: Partial<EventInput> = {}): Promise<void> {
     if (this.state.status === 'stopped' || this.state.status === 'completed') return;
     this.state.status = 'stopped';
     this.state.stopReason = rule;
     this.state.endedAt = this.now();
     this.emit({ kind: 'run.stopped', source: 'runtime', component: 'engine', spec: [spec], ...extra, payload: { rule, message }, outcome: 'stopped' });
-    this.save();
+    await this.save();
   }
 
   /**
    * The run is complete. run.completed is the run's last event: when the run completes inside a model turn (a finish or
    * a transition to end), the event is written after that turn's result, turn and cost events (`flushCompletion`).
    */
-  complete(summary: string | null): void {
+  async complete(summary: string | null): Promise<void> {
     this.state.status = 'completed';
     this.state.endedAt = this.now();
     this.completion = summary === null ? {} : { summary };
-    if (this.turns === 0) this.flushCompletion();
-    else this.save();
+    if (this.turns === 0) await this.flushCompletion();
+    else await this.save();
   }
 
-  flushCompletion(): void {
+  async flushCompletion(): Promise<void> {
     if (this.completion === null) return;
     const payload = this.completion;
     this.completion = null;
+    this.emitCompleted(payload);
+    await this.save();
+  }
+
+  emitCompleted(payload: Record<string, unknown>): void {
     this.emit({ kind: 'run.completed', source: 'runtime', component: 'engine', spec: [S53], payload, outcome: 'completed' });
-    this.save();
+    this.state.completionEmitted = true;
+  }
+
+  /**
+   * A run saved as completed whose run.completed was never written (the engine call died between the two, plan 2
+   * parked item N5) gets it now, once; the caller saves. Its summary was not saved, so the payload says it was recovered.
+   */
+  recoverCompletion(): void {
+    if (this.state.status !== 'completed' || this.state.completionEmitted === true) return;
+    this.emitCompleted({ recovered: true });
   }
 
   /** A gate open longer than `gateWaitDays` stops the run with `gate.wait-expired` (D-1). True when it did. */
-  expireGates(): boolean {
+  async expireGates(): Promise<boolean> {
     const now = this.deps.clock().getTime();
     const g = this.state.gates.find((x: GateRecord) => {
       const since = x.openedAt ?? x.at;
       return x.status === 'open' && since !== undefined && now - Date.parse(since) > this.limits.gateWaitDays * DAY_MS;
     });
     if (!g) return false;
-    this.stop(
+    await this.stop(
       'gate.wait-expired',
       `Gate "${g.gate}" of stage "${g.stage}" has been open since ${g.openedAt ?? g.at}, longer than the gate wait limit of ${this.limits.gateWaitDays} day(s).`,
       D1,
@@ -207,11 +265,11 @@ class Run {
   }
 
   /** Reservations left open by an engine call that died mid-turn: settled at $0 so they do not count against the caps. */
-  settleStale(): void {
-    for (const usd of this.deps.ledger.openReservations(this.state.id)) {
-      this.deps.ledger.settle(this.state.id, usd, 0);
-      this.note('cost.settled', null, { reservedUsd: usd, actualUsd: 0, stale: true }, { spec: [D1] });
-    }
+  async settleStale(): Promise<void> {
+    const open = (await this.deps.ledger.snapshot()).open[this.state.id] ?? [];
+    if (open.length === 0) return;
+    await this.deps.ledger.settleStale(this.state.id);
+    for (const r of open) this.note('cost.settled', null, { reservedUsd: r.usd, actualUsd: 0, stale: true }, { spec: [D1] });
   }
 
   /** A blueprint run whose target worker drives no scope: one session, no blueprint tools, done on its answer. */
@@ -266,16 +324,16 @@ class Run {
       s = saved ? await this.harness.resume(spec, saved) : await this.harness.start(spec, this.deps.newId());
     } catch (err) {
       if (this.fatal) throw this.fatal.err;
-      this.stop('harness.error', `The harness could not ${saved ? 'resume' : 'start'} the session of "${worker}": ${describe(err)}`);
+      await this.stop('harness.error', `The harness could not ${saved ? 'resume' : 'start'} the session of "${worker}": ${describe(err)}`);
       return null;
     }
     if (saved) {
       this.byId.set(s.id, worker);
-      this.state.sessions[worker] = s.save();
+      this.state.sessions[worker] = await s.save();
       this.note('session.resumed', worker, { harnessType: saved.harnessType });
     } else {
       this.byId.set(s.id, worker);
-      this.state.sessions[worker] = s.save();
+      this.state.sessions[worker] = await s.save();
       this.note('session.started', worker, {
         systemPrompt: spec.systemPrompt, harness: spec.harness.type, model: spec.harness.model, runner: spec.runner,
         tools: this.toolsOf(worker).map((t) => t.name), sources: spec.sources,
@@ -283,42 +341,47 @@ class Run {
       this.note('skills.indexed', worker, { skills: spec.skills });
     }
     this.live.set(worker, s);
-    this.save();
+    await this.save();
     return s;
   }
 
-  /** One model turn: $1 reserved before, settled with the turn's usage after; a refused reservation stops the run. */
+  /**
+   * One model turn: an amount sized by the session's model reserved before (`deps.pricing`), settled with the turn's
+   * usage after; a refused reservation stops the run.
+   */
   async send(worker: string, s: Session, message: string): Promise<TurnOutcome | null> {
-    const d = this.deps.ledger.reserve(this.state.id, RESERVE_USD);
+    const h = this.specFor(worker).harness;
+    const reserved = (this.deps.pricing ?? DEFAULT_PRICING).reserveUsd(h.model || null, h.reasoningLevel);
+    const d = await this.deps.ledger.reserve(this.state.id, reserved);
     if (!d.ok) {
-      this.stop(d.rule, d.message, d.spec);
+      await this.stop(d.rule, d.message, d.spec);
       return null;
     }
-    this.note('cost.reserved', worker, { usd: RESERVE_USD }, { spec: [D1] });
+    this.note('cost.reserved', worker, { usd: reserved }, { spec: [D1] });
     let out: TurnOutcome;
     this.turns += 1;
     try {
       out = await s.send(message, this.toolsOf(worker));
     } catch (err) {
       if (this.fatal) throw this.fatal.err;
-      this.deps.ledger.settle(this.state.id, RESERVE_USD, 0);
-      this.note('cost.settled', worker, { reservedUsd: RESERVE_USD, actualUsd: 0 }, { spec: [D1] });
-      this.flushCompletion();
-      this.stop('harness.error', `The harness failed in a turn of "${worker}": ${describe(err)}`);
+      await this.deps.ledger.settle(this.state.id, reserved, 0);
+      this.note('cost.settled', worker, { reservedUsd: reserved, actualUsd: 0 }, { spec: [D1] });
+      await this.flushCompletion();
+      await this.stop('harness.error', `The harness failed in a turn of "${worker}": ${describe(err)}`);
       return null;
     } finally {
       this.turns -= 1;
     }
     if (this.fatal) throw this.fatal.err;
-    this.deps.ledger.settle(this.state.id, RESERVE_USD, out.usage.usd);
+    await this.deps.ledger.settle(this.state.id, reserved, out.usage.usd);
     this.emit({
       kind: 'turn', source: this.harness.source, component: 'harness', ...this.about(worker),
       payload: { message, text: out.text, toolCalls: out.toolCalls, final: out.final, usage: out.usage }, cost: { ...out.usage },
     });
-    this.note('cost.settled', worker, { reservedUsd: RESERVE_USD, actualUsd: out.usage.usd }, { spec: [D1] });
-    this.state.sessions[worker] = s.save();
-    this.flushCompletion();
-    this.save();
+    this.note('cost.settled', worker, { reservedUsd: reserved, actualUsd: out.usage.usd }, { spec: [D1] });
+    this.state.sessions[worker] = await s.save();
+    await this.flushCompletion();
+    await this.save();
     return out;
   }
 
@@ -354,12 +417,12 @@ class Run {
           nudged = false;
           refused = 0;
         } else if (m.tried > before.tried && ++refused >= REFUSED_TURNS) {
-          this.stop('idle', `Every move "${worker}" tried in ${REFUSED_TURNS} turns in a row was refused; the run is not progressing.`);
+          await this.stop('idle', `Every move "${worker}" tried in ${REFUSED_TURNS} turns in a row was refused; the run is not progressing.`);
           break;
         }
         if (out.toolCalls === 0) {
           if (nudged) {
-            this.stop('idle', `"${worker}" ended two turns without a tool call, and nothing else can move the run.`);
+            await this.stop('idle', `"${worker}" ended two turns without a tool call, and nothing else can move the run.`);
             break;
           }
           nudged = true;
@@ -397,7 +460,7 @@ class Run {
     this.note('child.completed', worker, { stage: frame.stage, parent: frame.parent, final }, { ...extra, spec: ['SPEC.md §5.2', S53] });
     const what = frame.stage === null ? `the run of "${worker}" you spawned` : `stage "${frame.stage}" (run by "${worker}")`;
     (this.state.inbox[frame.parent] ??= []).push(`Result of ${what}:\n${show(final)}`);
-    this.save();
+    await this.save();
     return { ok: true, content: final };
   }
 
@@ -437,17 +500,17 @@ class Run {
         const child = it.action.worker;
         const message = `"${child}" is already running in this run; it cannot be spawned again before it finishes (one session per worker per run).`;
         this.note('spawn.refused', worker, { tool: c.name, call: c.id, reason: c.args.reason, parent: worker, child, rule: 'spawn.worker-running', message }, { spec: [D21] });
-        this.save();
+        await this.save();
         return { id: c.id, ok: false, content: message };
       }
       for (const e of it.events) this.emit({ ...this.about(worker), ...e });
       if (!it.decision.ok || it.action === null) {
-        this.save();
+        await this.save();
         return { id: c.id, ok: false, content: it.decision.ok ? 'refused' : it.decision.message };
       }
       const done = await this.carryOut(it.action, worker, c);
       if (done.ok) this.movesOf(worker).accepted += 1;
-      this.save();
+      await this.save();
       return { id: c.id, ...done };
     } catch (err) {
       this.fatal ??= { err };
@@ -461,7 +524,7 @@ class Run {
       case 'dispatch':
         return this.dispatch(a.stage, worker);
       case 'transition':
-        return { ok: true, content: this.transition(a.stage, a.to) };
+        return { ok: true, content: await this.transition(a.stage, a.to) };
       case 'enter':
         st.scopes[a.scope] = { scope: a.scope, current: a.stage, done: false, dispatched: false };
         this.arrive(a.stage);
@@ -478,7 +541,7 @@ class Run {
       case 'spawn':
         return this.child(a.worker, a.brief, { stage: null, parent: worker, nested: false });
       case 'finish':
-        this.complete(a.summary);
+        await this.complete(a.summary);
         return { ok: true, content: 'The run is complete.' };
     }
   }
@@ -491,11 +554,11 @@ class Run {
       this.note('stage.inline', caller, { stage, brief }, { ...this.where(stage), spec: [S53] });
       return { ok: true, content: brief };
     }
-    this.save();
+    await this.save();
     return this.child(node.worker, brief, { stage, parent: caller, nested: node.childScope !== null });
   }
 
-  transition(stage: string, to: string): string {
+  async transition(stage: string, to: string): Promise<string> {
     const key = this.graph!.stages.get(stage)!.scope;
     const ss = this.state.scopes[key]!;
     ss.dispatched = false;
@@ -503,7 +566,7 @@ class Run {
       ss.current = null;
       ss.done = true;
       if (key === this.state.driver.scope) {
-        this.complete(null);
+        await this.complete(null);
         return `${scopeLabel(key)} reached end: the run is complete.`;
       }
       return `${scopeLabel(key)} reached end.`;
@@ -580,7 +643,7 @@ class Run {
       const out = await this.drive(w, this.message(w, lead), answered);
       if (this.state.status === 'running' && out && answered(out)) {
         this.state.outputs[w] = out.final ?? out.text;
-        this.complete(null);
+        await this.complete(null);
       }
       return;
     }
@@ -612,8 +675,8 @@ export class RunRefused extends Error {
 }
 
 /** Loads a run and checks it is pinned to the tree the caller loaded (design §5.1: moves are checked against the pinned tree). */
-function loadRun(deps: EngineDeps, runId: string): RunState {
-  const state = deps.store.load(runId);
+async function loadRun(deps: EngineDeps, runId: string): Promise<RunState> {
+  const state = await deps.store.load(runId);
   if (state === null) throw new RunRefused('run.unknown', `unknown run "${runId}"`);
   if (state.treeCommit !== deps.treeCommit)
     throw new RunRefused(
@@ -636,44 +699,46 @@ export async function startRun(deps: EngineDeps, match: Match, mode: string | nu
     driver: t.kind === 'worker'
       ? { worker: t.worker, scope: graph && graph.scopes.get(ROOT_SCOPE)?.worker === t.worker ? ROOT_SCOPE : null }
       : { worker: foreman, scope: null },
-    inbox: {}, seq: 0, startedAt: deps.clock().toISOString(),
+    inbox: {}, seq: 0, version: 0, startedAt: deps.clock().toISOString(),
   };
-  const run = new Run(deps, state);
-  run.emit({
-    kind: 'entry.received', source: 'runtime', component: 'engine', spec: ['SPEC.md §5.4'],
-    payload: entry ? { provider: entry.provider, event: entry.event, fields: entry.fields, ...(entry.schedule === undefined ? {} : { schedule: entry.schedule }) } : {},
-  });
-  run.emit({
-    kind: 'automation.matched', source: 'runtime', component: 'engine', spec: ['SPEC.md §5.4'], treeRef: match.treeRef,
-    payload: { automation: match.automation, target: t },
-  });
+  const run = await Run.open(deps, state);
+  return run.guard(async () => {
+    run.emit({
+      kind: 'entry.received', source: 'runtime', component: 'engine', spec: ['SPEC.md §5.4'],
+      payload: entry ? { provider: entry.provider, event: entry.event, fields: entry.fields, ...(entry.schedule === undefined ? {} : { schedule: entry.schedule }) } : {},
+    });
+    run.emit({
+      kind: 'automation.matched', source: 'runtime', component: 'engine', spec: ['SPEC.md §5.4'], treeRef: match.treeRef,
+      payload: { automation: match.automation, target: t },
+    });
 
-  let note = '';
-  let refused: { rule: string; message: string; spec: string } | null = null;
-  if (t.kind === 'stage') {
-    const d = run.carrier.validateStageEntry(t.stage);
-    if (d.ok) {
-      // A stage-targeted entry starts at the stage; its scope's worker drives, and the parent chain is not entered.
-      const key = graph!.stages.get(t.stage)!.scope;
-      state.driver = { worker: graph!.scopes.get(key)!.worker, scope: key };
-      state.scopes[key] = { scope: key, current: t.stage, done: false, dispatched: false };
-      note = `\n\n${REQUESTER_END}\nRuntime note: this run entered at stage "${t.stage}" of ${scopeLabel(key)}: it is the current stage; dispatch it with dispatch_stage.`;
-    } else refused = d;
-  }
-  run.emit({
-    kind: 'run.started', source: 'runtime', component: 'engine', spec: ['SPEC.md §5.4'],
-    payload: { automation: match.automation, target: t, mode, driver: state.driver },
-  });
-  run.save();
-  if (refused) {
-    run.stop(refused.rule, refused.message, refused.spec);
+    let note = '';
+    let refused: { rule: string; message: string; spec: string } | null = null;
+    if (t.kind === 'stage') {
+      const d = run.carrier.validateStageEntry(t.stage);
+      if (d.ok) {
+        // A stage-targeted entry starts at the stage; its scope's worker drives, and the parent chain is not entered.
+        const key = graph!.stages.get(t.stage)!.scope;
+        state.driver = { worker: graph!.scopes.get(key)!.worker, scope: key };
+        state.scopes[key] = { scope: key, current: t.stage, done: false, dispatched: false };
+        note = `\n\n${REQUESTER_END}\nRuntime note: this run entered at stage "${t.stage}" of ${scopeLabel(key)}: it is the current stage; dispatch it with dispatch_stage.`;
+      } else refused = d;
+    }
+    run.emit({
+      kind: 'run.started', source: 'runtime', component: 'engine', spec: ['SPEC.md §5.4'],
+      payload: { automation: match.automation, target: t, mode, driver: state.driver },
+    });
+    await run.save();
+    if (refused) {
+      await run.stop(refused.rule, refused.message, refused.spec);
+      return state;
+    }
+    // D-6 order: the automation body, the requester block, then any note of the engine's own.
+    const first = `${match.prompt}\n\n${REQUESTER_HEADER}\n${JSON.stringify(match.payload, null, 2)}${note}`;
+    await run.continueFrom(first);
+    await run.save();
     return state;
-  }
-  // D-6 order: the automation body, the requester block, then any note of the engine's own.
-  const first = `${match.prompt}\n\n${REQUESTER_HEADER}\n${JSON.stringify(match.payload, null, 2)}${note}`;
-  await run.continueFrom(first);
-  run.save();
-  return state;
+  });
 }
 
 /**
@@ -687,50 +752,58 @@ export async function answerGate(
   gate: string,
   answer: { text: string; approver: { id: string; name: string }; reason: string },
 ): Promise<RunState> {
-  const state = loadRun(deps, runId);
+  const state = await loadRun(deps, runId);
   const rec = state.gates.find((g) => g.stage === stage && g.gate === gate && g.status === 'open');
   if (state.status !== 'waiting' || !rec) throw new RunRefused('gate.not-open', `Gate "${gate}" of stage "${stage}" is not open in run "${runId}".`);
-  const run = new Run(deps, state);
-  run.settleStale();
-  if (run.expireGates()) return state;
-  const where = run.where(stage);
-  const d: Decision = answer.approver.id.trim() === '' || answer.approver.name.trim() === ''
-    ? { ok: false, rule: 'gate.approver-missing', spec: 'DEVIATIONS.md D-7', message: 'A gate answer must say who answered: the approver needs a non-empty id and name.' }
-    : run.carrier.validateGateAnswer(stage, gate, answer.text);
-  const said = { gate, answer: answer.text, approver: answer.approver, reason: answer.reason };
-  if (!d.ok) {
-    run.emit({
-      kind: 'gate.answered', source: 'runtime', component: 'carrier', spec: [d.spec], ...where,
-      payload: { ...said, accepted: false, rule: d.rule, message: d.message }, outcome: 'refused',
-    });
-    run.save();
+  const run = await Run.open(deps, state);
+  return run.guard(async () => {
+    await run.settleStale();
+    if (await run.expireGates()) return state;
+    const where = run.where(stage);
+    const d: Decision = answer.approver.id.trim() === '' || answer.approver.name.trim() === ''
+      ? { ok: false, rule: 'gate.approver-missing', spec: 'DEVIATIONS.md D-7', message: 'A gate answer must say who answered: the approver needs a non-empty id and name.' }
+      : run.carrier.validateGateAnswer(stage, gate, answer.text);
+    const said = { gate, answer: answer.text, approver: answer.approver, reason: answer.reason };
+    if (!d.ok) {
+      run.emit({
+        kind: 'gate.answered', source: 'runtime', component: 'carrier', spec: [d.spec], ...where,
+        payload: { ...said, accepted: false, rule: d.rule, message: d.message }, outcome: 'refused',
+      });
+      await run.save();
+      return state;
+    }
+    Object.assign(rec, { status: 'answered', answer: answer.text, approver: answer.approver, reason: answer.reason, at: run.now() });
+    run.emit({ kind: 'gate.answered', source: 'person', component: 'gates', spec: [S53, 'DEVIATIONS.md D-7'], ...where, payload: { ...said, accepted: true } });
+    state.status = 'running';
+    const driver = run.graph!.scopes.get(run.graph!.stages.get(stage)!.scope)!.worker;
+    (state.inbox[driver] ??= []).push(
+      `Gate "${gate}" of stage "${stage}" was answered by ${answer.approver.name} (${answer.approver.id}): "${answer.text}". Their reason: ${answer.reason}`,
+    );
+    await run.save();
+    await run.continueFrom(CONTINUE);
+    await run.save();
     return state;
-  }
-  Object.assign(rec, { status: 'answered', answer: answer.text, approver: answer.approver, reason: answer.reason, at: run.now() });
-  run.emit({ kind: 'gate.answered', source: 'person', component: 'gates', spec: [S53, 'DEVIATIONS.md D-7'], ...where, payload: { ...said, accepted: true } });
-  state.status = 'running';
-  const driver = run.graph!.scopes.get(run.graph!.stages.get(stage)!.scope)!.worker;
-  (state.inbox[driver] ??= []).push(
-    `Gate "${gate}" of stage "${stage}" was answered by ${answer.approver.name} (${answer.approver.id}): "${answer.text}". Their reason: ${answer.reason}`,
-  );
-  run.save();
-  await run.continueFrom(CONTINUE);
-  run.save();
-  return state;
+  });
 }
 
-/** Pick a run up from the store: a running run (the process stopped mid-run) goes on; any other is returned as is. */
+/**
+ * Pick a run up from the store: a running run (the process stopped mid-run) goes on; a completed run whose
+ * run.completed was never written gets it (once); any other is returned as is.
+ */
 export async function resumeRun(deps: EngineDeps, runId: string): Promise<RunState> {
-  const state = loadRun(deps, runId);
-  const run = new Run(deps, state);
-  const seq = state.seq;
-  run.settleStale();
-  if (state.status === 'waiting') run.expireGates();
-  if (state.status !== 'running') {
-    if (state.seq !== seq) run.save();
+  const state = await loadRun(deps, runId);
+  const run = await Run.open(deps, state);
+  return run.guard(async () => {
+    const seq = state.seq;
+    await run.settleStale();
+    if (state.status === 'waiting') await run.expireGates();
+    run.recoverCompletion();
+    if (state.status !== 'running') {
+      if (state.seq !== seq) await run.save();
+      return state;
+    }
+    await run.continueFrom(`${CONTINUE} It resumed after a restart.`);
+    await run.save();
     return state;
-  }
-  await run.continueFrom(`${CONTINUE} It resumed after a restart.`);
-  run.save();
-  return state;
+  });
 }

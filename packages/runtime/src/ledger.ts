@@ -1,5 +1,5 @@
-// @anchor deviation D-1: cost caps, the flat reservation per model turn and maxTurns
-import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+// @anchor deviation D-1: cost caps, the reservation per model turn and maxTurns
+import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import type { Tree } from '@glass-factory/tree';
 import type { Decision } from './carrier/carrier.ts';
@@ -56,17 +56,18 @@ export interface LedgerState {
 
 const emptyState = (): LedgerState => ({ runs: {}, days: {}, total: 0, turns: {}, open: {} });
 
+/** Where the ledger state lives. The `Ledger` does one load-modify-save per operation; an AWS store replaces it whole. */
 export interface LedgerStore {
-  load(): LedgerState;
-  save(s: LedgerState): void;
+  load(): Promise<LedgerState>;
+  save(s: LedgerState): Promise<void>;
 }
 
 export class MemoryLedgerStore implements LedgerStore {
   private state: LedgerState = emptyState();
-  load(): LedgerState {
+  async load(): Promise<LedgerState> {
     return structuredClone(this.state);
   }
-  save(s: LedgerState): void {
+  async save(s: LedgerState): Promise<void> {
     this.state = structuredClone(s);
   }
 }
@@ -74,29 +75,48 @@ export class MemoryLedgerStore implements LedgerStore {
 /** JSON file store. Writes a temp file then renames it over the target; a missing file loads as empty. */
 export class FileLedgerStore implements LedgerStore {
   constructor(private readonly path: string) {}
-  load(): LedgerState {
+  async load(): Promise<LedgerState> {
     let text: string;
     try {
-      text = readFileSync(this.path, 'utf8');
+      text = await readFile(this.path, 'utf8');
     } catch (e) {
       if ((e as NodeJS.ErrnoException).code === 'ENOENT') return emptyState();
       throw e;
     }
     return { ...emptyState(), ...(JSON.parse(text) as Partial<LedgerState>) };
   }
-  save(s: LedgerState): void {
-    mkdirSync(dirname(this.path), { recursive: true });
+  async save(s: LedgerState): Promise<void> {
+    await mkdir(dirname(this.path), { recursive: true });
     const tmp = `${this.path}.${process.pid}.tmp`;
-    writeFileSync(tmp, JSON.stringify(s));
-    renameSync(tmp, this.path);
+    await writeFile(tmp, JSON.stringify(s));
+    await rename(tmp, this.path);
   }
+}
+
+/** The ledger the engine and the worker hosts talk to (DEVIATIONS.md D-1). */
+export interface LedgerPort {
+  /** Reserve `usd` before a model turn; a cap that would be passed refuses and nothing is held. */
+  reserve(run: string, usd: number): Promise<Decision>;
+  /** Replace a reservation with what the turn really cost. */
+  settle(run: string, reservedUsd: number, actualUsd: number): Promise<void>;
+  /** Count one turn (a tool call) of a session; refuses once `maxTurns` is used up. */
+  turn(session: string, maxTurns: number): Promise<Decision>;
+  /** Settles every open reservation of the run at $0 and returns how many there were. */
+  settleStale(run: string): Promise<number>;
+  snapshot(): Promise<LedgerState>;
 }
 
 const SPEC = 'DEVIATIONS.md D-1';
 const EPS = 1e-9;
 const refuse = (rule: string, message: string): Decision => ({ ok: false, rule, message, spec: SPEC });
 
-export class Ledger {
+/**
+ * The cap rules over a `LedgerStore`. Each operation is one load-modify-save, and the operations of one `Ledger` run
+ * one at a time (an in-process mutex), so concurrent calls never lose an update.
+ */
+export class Ledger implements LedgerPort {
+  private tail: Promise<unknown> = Promise.resolve();
+
   constructor(
     private readonly store: LedgerStore,
     private readonly limits: Limits,
@@ -107,39 +127,55 @@ export class Ledger {
     return this.clock().toISOString().slice(0, 10);
   }
 
+  /** Runs `fn` after every operation started before it has finished. */
+  private exclusive<T>(fn: () => Promise<T>): Promise<T> {
+    const next = this.tail.then(fn);
+    this.tail = next.catch(() => undefined);
+    return next;
+  }
+
   /** Reserve `usd` before a model turn. Checks run, then day, then total; the first cap hit refuses and nothing is held. */
-  reserve(run: string, usd: number): Decision {
-    if (!Number.isFinite(usd) || usd < 0) return refuse('ledger.bad-amount', `Reservation amount ${usd} is not a finite, non-negative number.`);
-    const s = this.store.load();
-    const day = this.day();
-    const runSpent = s.runs[run] ?? 0;
-    const daySpent = s.days[day] ?? 0;
-    if (runSpent + usd > this.limits.runUsd + EPS) {
-      return refuse('ledger.run-cap', `Run "${run}" would reach $${(runSpent + usd).toFixed(2)}, over its cap of $${this.limits.runUsd}.`);
-    }
-    if (daySpent + usd > this.limits.dayUsd + EPS) {
-      return refuse('ledger.day-cap', `Spend today (UTC) would reach $${(daySpent + usd).toFixed(2)}, over the daily cap of $${this.limits.dayUsd}.`);
-    }
-    if (s.total + usd > this.limits.totalUsd + EPS) {
-      return refuse('ledger.total-cap', `Total spend would reach $${(s.total + usd).toFixed(2)}, over the total cap of $${this.limits.totalUsd}.`);
-    }
-    s.runs[run] = runSpent + usd;
-    s.days[day] = daySpent + usd;
-    s.total += usd;
-    (s.open[run] ??= []).push({ usd, day });
-    this.store.save(s);
-    return { ok: true };
+  reserve(run: string, usd: number): Promise<Decision> {
+    return this.exclusive(async () => {
+      if (!Number.isFinite(usd) || usd < 0) return refuse('ledger.bad-amount', `Reservation amount ${usd} is not a finite, non-negative number.`);
+      const s = await this.store.load();
+      const day = this.day();
+      const runSpent = s.runs[run] ?? 0;
+      const daySpent = s.days[day] ?? 0;
+      if (runSpent + usd > this.limits.runUsd + EPS) {
+        return refuse('ledger.run-cap', `Run "${run}" would reach $${(runSpent + usd).toFixed(2)}, over its cap of $${this.limits.runUsd}.`);
+      }
+      if (daySpent + usd > this.limits.dayUsd + EPS) {
+        return refuse('ledger.day-cap', `Spend today (UTC) would reach $${(daySpent + usd).toFixed(2)}, over the daily cap of $${this.limits.dayUsd}.`);
+      }
+      if (s.total + usd > this.limits.totalUsd + EPS) {
+        return refuse('ledger.total-cap', `Total spend would reach $${(s.total + usd).toFixed(2)}, over the total cap of $${this.limits.totalUsd}.`);
+      }
+      s.runs[run] = runSpent + usd;
+      s.days[day] = daySpent + usd;
+      s.total += usd;
+      (s.open[run] ??= []).push({ usd, day });
+      await this.store.save(s);
+      return { ok: true };
+    });
   }
 
   /**
    * Replace a reservation with what the turn really cost, on the day the reservation was made. A reservation that is
    * not open (unknown, or already settled) counts as 0 and the actual lands on today's day. Bad amounts throw.
    */
-  settle(run: string, reservedUsd: number, actualUsd: number): void {
-    for (const [name, v] of [['reservedUsd', reservedUsd], ['actualUsd', actualUsd]] as const) {
-      if (!Number.isFinite(v) || v < 0) throw new Error(`ledger: bad amount ${name}=${v}`);
-    }
-    const s = this.store.load();
+  settle(run: string, reservedUsd: number, actualUsd: number): Promise<void> {
+    return this.exclusive(async () => {
+      for (const [name, v] of [['reservedUsd', reservedUsd], ['actualUsd', actualUsd]] as const) {
+        if (!Number.isFinite(v) || v < 0) throw new Error(`ledger: bad amount ${name}=${v}`);
+      }
+      const s = await this.store.load();
+      this.settleIn(s, run, reservedUsd, actualUsd);
+      await this.store.save(s);
+    });
+  }
+
+  private settleIn(s: LedgerState, run: string, reservedUsd: number, actualUsd: number): void {
     const list = s.open[run] ?? [];
     const i = list.findIndex((r) => Math.abs(r.usd - reservedUsd) <= EPS);
     let day = this.day();
@@ -154,28 +190,46 @@ export class Ledger {
     s.runs[run] = Math.max(0, (s.runs[run] ?? 0) + delta);
     s.days[day] = Math.max(0, (s.days[day] ?? 0) + delta);
     s.total = Math.max(0, s.total + delta);
-    this.store.save(s);
   }
 
-  /** Count one model turn for a session; refuses once `maxTurns` is used up. */
-  turn(session: string): Decision {
-    const s = this.store.load();
-    const n = s.turns[session] ?? 0;
-    if (n >= this.limits.maxTurns) {
-      return refuse('ledger.max-turns', `Session "${session}" has used its ${this.limits.maxTurns} turns.`);
-    }
-    s.turns[session] = n + 1;
-    this.store.save(s);
-    return { ok: true };
+  /**
+   * Count one model turn for a session; refuses once the turns are used up. The limit is the lower of `maxTurns` and
+   * this ledger's own `limits.maxTurns` (default: the ledger's own).
+   */
+  turn(session: string, maxTurns: number = this.limits.maxTurns): Promise<Decision> {
+    return this.exclusive(async () => {
+      const cap = Number.isNaN(maxTurns) ? this.limits.maxTurns : Math.min(maxTurns, this.limits.maxTurns);
+      const s = await this.store.load();
+      const n = s.turns[session] ?? 0;
+      if (n >= cap) return refuse('ledger.max-turns', `Session "${session}" has used its ${cap} turns.`);
+      s.turns[session] = n + 1;
+      await this.store.save(s);
+      return { ok: true };
+    });
+  }
+
+  settleStale(run: string): Promise<number> {
+    return this.exclusive(async () => {
+      const s = await this.store.load();
+      const open = (s.open[run] ?? []).map((r) => r.usd);
+      if (open.length === 0) return 0;
+      for (const usd of open) this.settleIn(s, run, usd, 0);
+      await this.store.save(s);
+      return open.length;
+    });
+  }
+
+  snapshot(): Promise<LedgerState> {
+    return this.exclusive(() => this.store.load());
   }
 
   /** The amounts of the run's reservations not yet settled, oldest first. */
-  openReservations(run: string): number[] {
-    return (this.store.load().open[run] ?? []).map((r) => r.usd);
+  async openReservations(run: string): Promise<number[]> {
+    return ((await this.snapshot()).open[run] ?? []).map((r) => r.usd);
   }
 
-  spent(run: string): { run: number; day: number; total: number } {
-    const s = this.store.load();
+  async spent(run: string): Promise<{ run: number; day: number; total: number }> {
+    const s = await this.snapshot();
     return { run: s.runs[run] ?? 0, day: s.days[this.day()] ?? 0, total: s.total };
   }
 }

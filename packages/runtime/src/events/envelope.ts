@@ -42,8 +42,9 @@ export interface RunEvent {
   redactions: number;
 }
 
+/** Where events go. The bus writes one event at a time, in seq order, and waits for each write. */
 export interface EventSink {
-  write(e: RunEvent): void;
+  write(e: RunEvent): Promise<void>;
 }
 
 type Omitted =

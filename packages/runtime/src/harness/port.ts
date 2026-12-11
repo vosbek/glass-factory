@@ -37,7 +37,8 @@ export interface Session {
   id: string;
   worker: string;
   send(message: string, tools: ToolDef[]): Promise<TurnOutcome>;
-  save(): SessionState;
+  /** What resumes this session later; a harness may archive the transcript here. */
+  save(): Promise<SessionState>;
 }
 
 export interface Harness {

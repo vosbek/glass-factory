@@ -83,7 +83,7 @@ export function formatEvent(e: RunEvent): string {
   return e.source === 'scripted' ? `${line}${NOT_SPEC}` : line;
 }
 
-const printSink: EventSink = { write: (e) => void process.stdout.write(`${formatEvent(e)}\n`) };
+const printSink: EventSink = { write: async (e) => void process.stdout.write(`${formatEvent(e)}\n`) };
 
 // ---------------------------------------------------------------------------------------------------------------
 // Pieces of the engine's dependencies
@@ -398,8 +398,8 @@ register('resume', async (args) => {
 register('runs', async (args) => {
   const { values } = parseArgs({ args, options: { 'state-dir': { type: 'string' } } });
   const stateDir = values['state-dir'] ?? DEFAULT_STATE;
-  const runs = new FileRunStore(path.join(stateDir, 'runs')).list();
-  const spent = new FileLedgerStore(path.join(stateDir, 'ledger.json')).load().runs;
+  const runs = await new FileRunStore(path.join(stateDir, 'runs')).list();
+  const spent = (await new FileLedgerStore(path.join(stateDir, 'ledger.json')).load()).runs;
   for (const r of runs.sort((a, b) => a.startedAt.localeCompare(b.startedAt) || a.id.localeCompare(b.id))) {
     process.stdout.write(`${r.id} ${r.tree} ${r.automation} ${r.status} $${(spent[r.id] ?? 0).toFixed(2)}\n`);
   }

@@ -5,11 +5,11 @@ import { fileURLToPath } from 'node:url';
 import { loadTree } from '@glass-factory/tree';
 import { describe, expect, it } from 'vitest';
 import {
-  answerGate, compileGraph, DEFAULT_LIMITS, EventBus, FileRunStore, Ledger, loadScript, matchEntry, MemoryLedgerStore,
-  MemoryRunStore, MemorySink, MOVES_NOTE, NUDGE, REQUESTER_END, REQUESTER_HEADER, resumeRun, ScriptedHarness, startRun, toolsFor,
+  answerGate, compileGraph, DEFAULT_LIMITS, DEFAULT_PRICING, EventBus, FileRunStore, Ledger, loadScript, matchEntry, MemoryLedgerStore,
+  MemoryRunStore, MemorySink, MOVES_NOTE, NUDGE, REQUESTER_END, REQUESTER_HEADER, resumeRun, RunConflict, ScriptedHarness, startRun, toolsFor,
 } from '../src/index.ts';
 import type {
-  EngineDeps, Harness, LedgerStore, Limits, Match, RunEvent, RunState, RunStore, ScriptedSession, SessionSpec, ToolCall,
+  EngineDeps, Harness, LedgerStore, Limits, Match, Pricing, RunEvent, RunState, RunStore, ScriptedSession, SessionSpec, ToolCall, ToolResult,
 } from '../src/index.ts';
 
 const here = fileURLToPath(new URL('.', import.meta.url));
@@ -21,7 +21,7 @@ const clock = () => new Date('2026-12-11T10:00:00.000Z');
 const BLUEPRINT_TOOLS = toolsFor(compileGraph(loadTree(pass('gate')))).map((t) => t.name);
 
 interface Rig {
-  deps: EngineDeps;
+  deps: EngineDeps & { ledger: Ledger };
   sink: MemorySink;
   sessions: ScriptedSession[];
   specs: SessionSpec[];
@@ -42,7 +42,15 @@ interface RigOpts {
   failStart?: string;
   /** The tree commit this engine call sees (default `tc`). */
   treeCommit?: string;
+  /**
+   * Reservation sizes. Default: a flat $1 per turn, the amount the plan 2 tests were written against; 'engine' leaves
+   * `deps.pricing` unset so the engine's own default (DEFAULT_PRICING) applies.
+   */
+  pricing?: Pricing | 'engine';
+  secrets?: () => Promise<string[]>;
 }
+
+const FLAT_PRICING: Pricing = { reserveUsd: () => 1 };
 
 function rig(treeDir: string, scriptName: string, opts: RigOpts = {}): Rig {
   const now = opts.clock ?? clock;
@@ -73,13 +81,15 @@ function rig(treeDir: string, scriptName: string, opts: RigOpts = {}): Rig {
       },
     };
   };
-  const deps: EngineDeps = {
+  const deps: EngineDeps & { ledger: Ledger } = {
     tree, treeCommit: opts.treeCommit ?? 'tc', runtimeCommit: 'rc', specCommit: 'sc', harness,
     store: opts.store ?? new MemoryRunStore(),
     ledger: new Ledger(opts.ledgerStore ?? new MemoryLedgerStore(), { ...DEFAULT_LIMITS, ...opts.limits }, now),
     limits: { ...DEFAULT_LIMITS, ...opts.limits },
     sinks: [sink], clock: now, newId: () => `${prefix}-${++n}`,
   };
+  if (opts.pricing !== 'engine') deps.pricing = opts.pricing ?? FLAT_PRICING;
+  if (opts.secrets) deps.secrets = opts.secrets;
   const log = opts.toolLog;
   if (log) deps.tools = { call: async (_s, c) => { log.push(c); return { id: c.id, ok: true, content: 'ran' }; } };
   const of = (w: string) => sessions.filter((x) => x.worker === w);
@@ -162,7 +172,7 @@ describe('startRun: the first foreman message and run start', () => {
     expect(k.indexOf('turn')).toBeLessThan(k.indexOf('cost.settled'));
     expect(ofKind(es, 'cost.reserved')[0]!.payload).toMatchObject({ usd: 1 });
     expect(ofKind(es, 'cost.settled')[0]!.payload).toMatchObject({ reservedUsd: 1, actualUsd: 0.01 });
-    expect(r.deps.ledger.spent(ofKind(es, 'run.started')[0]!.run).run).toBeCloseTo(0.01);
+    expect((await r.deps.ledger.spent(ofKind(es, 'run.started')[0]!.run)).run).toBeCloseTo(0.01);
   });
 });
 
@@ -234,7 +244,7 @@ describe('gates: pause, restart, answer', () => {
     // S-080: the answer reaches the scope's worker under the gate's name, so an edge's `when` can refer to it.
     expect(b.sent('foreman')[0]).toContain('Gate "approval" of stage "draft" was answered by Grace');
     expect((await new FileRunStore(join(dir, 'runs')).list()).map((s) => s.id)).toEqual([paused.id]);
-    expect(new FileRunStore(join(dir, 'runs')).load(paused.id)!.status).toBe('completed');
+    expect((await new FileRunStore(join(dir, 'runs')).load(paused.id))!.status).toBe('completed');
   });
 
   it('a gate open longer than gateWaitDays stops the run with gate.wait-expired (answerGate and resumeRun)', async () => {
@@ -298,7 +308,7 @@ describe('gates: pause, restart, answer', () => {
     await expect(answer).rejects.toThrow(/tc.*tc2/);
     await expect(resumeRun(moved.deps, st.id)).rejects.toMatchObject({ rule: 'run.tree-changed' });
     expect(moved.sink.events).toEqual([]);
-    expect(store.load(st.id)!.status).toBe('waiting');
+    expect((await store.load(st.id))!.status).toBe('waiting');
     // The tree it started on still answers it.
     const same = rig(pass('gate'), 'gate', { store, ledgerStore });
     expect((await answerGate(same.deps, st.id, 'draft', 'approval', { text: 'approve', approver, reason: 'Fine.' })).status).toBe('completed');
@@ -310,12 +320,12 @@ describe('gates: pause, restart, answer', () => {
     const a = rig(pass('gate'), 'gate', { store, ledgerStore });
     const st = await startRun(a.deps, matchFor());
     // A crash after open_gate saved the waiting state but before the turn settled.
-    a.deps.ledger.reserve(st.id, 1);
+    await a.deps.ledger.reserve(st.id, 1);
     const b = rig(pass('gate'), 'gate', { store, ledgerStore });
     const done = await answerGate(b.deps, st.id, 'draft', 'approval', { text: 'approve', approver, reason: 'Fine.' });
     expect(done.status).toBe('completed');
     expect(b.sink.events[0]).toMatchObject({ kind: 'cost.settled', payload: { reservedUsd: 1, actualUsd: 0, stale: true } });
-    expect(b.deps.ledger.openReservations(st.id)).toEqual([]);
+    expect(await b.deps.ledger.openReservations(st.id)).toEqual([]);
   });
 
   it('throws for a gate that is not open', async () => {
@@ -551,7 +561,7 @@ describe('stopping outside the graph', () => {
     expect(st.status).toBe('stopped');
     expect(st.stopReason).toBe('harness.error');
     expect(String(ofKind(r.sink.events, 'run.stopped')[0]!.payload.message)).toContain('cannot start checker');
-    expect(r.deps.store.load(st.id)!.status).toBe('stopped');
+    expect((await r.deps.store.load(st.id))!.status).toBe('stopped');
   });
 
   it('a non-foreman tool runs through the injected tool host while the run is running', async () => {
@@ -569,7 +579,7 @@ describe('stopping outside the graph', () => {
     expect(st.status).toBe('stopped');
     expect(st.stopReason).toBe('harness.error');
     expect(String(ofKind(r.sink.events, 'run.stopped')[0]!.payload.message)).toContain('script exhausted for worker doer');
-    expect(r.deps.ledger.spent(st.id).run).toBe(0);
+    expect((await r.deps.ledger.spent(st.id)).run).toBe(0);
   });
 });
 
@@ -580,17 +590,17 @@ describe('resume after a restart while running', () => {
     // The store dies on the first save after the foreman left build: the process "crashes" mid-turn.
     class Dying extends FileRunStore {
       armed = true;
-      override save(s: RunState): void {
+      override async save(s: RunState): Promise<void> {
         if (this.armed && s.scopes['']?.current === 'ship') {
           this.armed = false;
           throw new Error('power cut');
         }
-        super.save(s);
+        return super.save(s);
       }
     }
     const a = rig(pass('blueprint-nested'), 'blueprint-nested', { store: new Dying(join(dir, 'runs')), ledgerStore });
     await expect(startRun(a.deps, matchFor())).rejects.toThrow('power cut');
-    const saved = new FileRunStore(join(dir, 'runs')).list()[0]!;
+    const saved = (await new FileRunStore(join(dir, 'runs')).list())[0]!;
     expect(saved.status).toBe('running');
     expect(saved.scopes['']!.current).toBe('build');
 
@@ -602,7 +612,7 @@ describe('resume after a restart while running', () => {
     expect(b.sink.events[0]!.seq).toBe(saved.seq + 1);
     // The interrupted turn's $1 reservation is settled at $0 on resume, so it does not count against the caps.
     expect(b.sink.events[0]).toMatchObject({ kind: 'cost.settled', payload: { reservedUsd: 1, actualUsd: 0, stale: true } });
-    expect(b.deps.ledger.spent(st.id).run).toBeLessThan(0.5);
+    expect((await b.deps.ledger.spent(st.id)).run).toBeLessThan(0.5);
   });
 
   it('a gate inside a nested scope: the answer resumes the nested scope\'s worker, then its result returns to the foreman', async () => {
@@ -678,5 +688,110 @@ describe('approved deviations and single-session runs', () => {
     expect(st.status).toBe('completed');
     const started = ofKind(r.sink.events, 'session.started');
     expect(started.map((e) => [e.worker, e.model])).toEqual([['foreman', 'claude-sonnet-5-5'], ['doer', 'claude-haiku-5-5']]);
+  });
+});
+
+describe('plan 4 ports: versioned run state, conflicts, model-sized reservations, secrets', () => {
+  it('startRun saves version 1 first and increments on each save', async () => {
+    const versions: number[] = [];
+    class Recording extends MemoryRunStore {
+      override async save(s: RunState): Promise<void> {
+        versions.push(s.version);
+        return super.save(s);
+      }
+    }
+    const store = new Recording();
+    const r = rig(pass('no-blueprint-spawnable'), 'finish', { store });
+    const st = await startRun(r.deps, matchFor());
+    expect(st.status).toBe('completed');
+    expect(versions[0]).toBe(1);
+    expect(versions).toEqual(versions.map((_, i) => i + 1));
+    expect(versions.length).toBeGreaterThan(2);
+    expect(st.version).toBe(versions.at(-1));
+    expect((await store.load(st.id))!.version).toBe(st.version);
+  });
+
+  it('a run whose save conflicts stops emitting (Review Focus 1)', async () => {
+    const log: string[] = [];
+    let saves = 0;
+    class Conflicting extends MemoryRunStore {
+      override async save(s: RunState): Promise<void> {
+        saves += 1;
+        log.push(`save ${saves}`);
+        if (saves === 3) throw new RunConflict(`run "${s.id}" was saved by another engine instance`);
+        return super.save(s);
+      }
+    }
+    const store = new Conflicting();
+    const r = rig(pass('blueprint-nested'), 'blueprint-nested', { store });
+    r.deps.sinks.push({ write: async (e) => void log.push(`event ${e.kind}`) });
+    const started = startRun(r.deps, matchFor());
+    await expect(started).rejects.toBeInstanceOf(RunConflict);
+    await expect(started).rejects.toMatchObject({ rule: 'run.conflict' });
+    const at = log.indexOf('save 3');
+    expect(at).toBeGreaterThan(0);
+    expect(log.slice(at + 1).filter((l) => l.startsWith('event '))).toEqual([]);
+    expect(log.slice(at + 1).filter((l) => l.startsWith('save '))).toEqual([]);
+    // The stored state is the one the second save wrote.
+    expect((await store.list())[0]!.version).toBe(2);
+  });
+
+  it('an engine error that is not a failed save still writes the events queued before it', async () => {
+    const r = rig(pass('no-blueprint-spawnable'), 'finish');
+    const ledger = r.deps.ledger;
+    r.deps.ledger = Object.assign(Object.create(ledger) as Ledger, { settle: async () => { throw new Error('ledger down'); } });
+    await expect(startRun(r.deps, matchFor())).rejects.toThrow('ledger down');
+    expect(kinds(r.sink.events).slice(-3)).toEqual(['cost.reserved', 'tool.call', 'tool.result']);
+  });
+
+  it('reservation follows the session\'s model', async () => {
+    const r = rig(local('engine-opus'), 'finish', { pricing: 'engine' });
+    const st = await startRun(r.deps, matchFor());
+    expect(st.status).toBe('completed');
+    const reserved = ofKind(r.sink.events, 'cost.reserved');
+    expect(reserved[0]).toMatchObject({ model: 'claude-opus-5-5' });
+    expect(reserved[0]!.payload).toMatchObject({ usd: 2 });
+    expect(ofKind(r.sink.events, 'cost.settled')[0]!.payload).toMatchObject({ reservedUsd: 2, actualUsd: 0.01 });
+    expect(DEFAULT_PRICING.reserveUsd('claude-opus-5-5', null)).toBe(2);
+    expect(await r.deps.ledger.openReservations(st.id)).toEqual([]);
+  });
+
+  it('secrets from deps are redacted in events and tool results', async () => {
+    const r = rig(pass('no-blueprint-spawnable'), 'tool-use', { secrets: async () => ['s3cr3t-value'] });
+    r.deps.tools = { call: async (_s, c) => ({ id: c.id, ok: true, content: { out: 'token s3cr3t-value here' } }) };
+    const received: ToolResult[] = [];
+    const harness = r.deps.harness;
+    r.deps.harness = (host) => harness({ call: async (s, c) => { const x = await host.call(s, c); received.push(x); return x; } });
+    const st = await startRun(r.deps, matchFor());
+    expect(st.status).toBe('completed');
+    const result = ofKind(r.sink.events, 'tool.result').find((e) => e.payload.name === 'run_check')!;
+    expect(result.payload.content).toEqual({ out: 'token [redacted] here' });
+    // What the session receives back from the tool.
+    expect(received.find((x) => x.id === result.payload.id)!.content).toEqual({ out: 'token [redacted] here' });
+    expect(JSON.stringify(r.sink.events)).not.toContain('s3cr3t-value');
+    expect(JSON.stringify(received)).not.toContain('s3cr3t-value');
+  });
+
+  it('resume emits a missing run.completed once', async () => {
+    const store = new MemoryRunStore();
+    const r = rig(pass('no-blueprint-spawnable'), 'finish', { store });
+    const st = await startRun(r.deps, matchFor());
+    expect(ofKind(r.sink.events, 'run.completed')).toHaveLength(1);
+    // A crash after the completed state was saved but before run.completed was written (plan 2 parked item N5).
+    const saved = (await store.load(st.id))!;
+    delete saved.completionEmitted;
+    saved.version += 1;
+    await store.save(saved);
+
+    const b = rig(pass('no-blueprint-spawnable'), 'finish', { store });
+    const once = await resumeRun(b.deps, st.id);
+    expect(once.status).toBe('completed');
+    expect(kinds(b.sink.events)).toEqual(['run.completed']);
+    expect(b.sink.events[0]!.seq).toBe(saved.seq + 1);
+    expect((await store.load(st.id))!.completionEmitted).toBe(true);
+
+    const c = rig(pass('no-blueprint-spawnable'), 'finish', { store });
+    expect((await resumeRun(c.deps, st.id)).status).toBe('completed');
+    expect(c.sink.events).toEqual([]);
   });
 });

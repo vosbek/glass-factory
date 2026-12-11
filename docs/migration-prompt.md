@@ -1,6 +1,6 @@
 # Migration prompt: Glass Factory into your work organisation
 
-Written against glass-factory 0667985 (plan 2: the last code commit of the final-review fix wave).
+Written against glass-factory `main` after plan 9a: the runtime code this prompt checks is the code at `main` once plan 9a (architecture anchors) merged.
 
 ## For you, before you paste
 

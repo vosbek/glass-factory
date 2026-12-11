@@ -337,6 +337,14 @@
       }
     },
     {
+      "id": "rt:module:packages/runtime/src/pricing.ts",
+      "kind": "module",
+      "label": "packages/runtime/src/pricing.ts",
+      "source": {
+        "file": "packages/runtime/src/pricing.ts"
+      }
+    },
+    {
       "id": "rt:module:packages/runtime/src/run-state.ts",
       "kind": "module",
       "label": "packages/runtime/src/run-state.ts",
@@ -1258,8 +1266,16 @@
     },
     {
       "id": "rt:symbol:packages/runtime/src/ledger.ts#Ledger",
-      "kind": "symbol",
+      "kind": "adapter",
       "label": "Ledger",
+      "source": {
+        "file": "packages/runtime/src/ledger.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/runtime/src/ledger.ts#LedgerPort",
+      "kind": "port",
+      "label": "LedgerPort",
       "source": {
         "file": "packages/runtime/src/ledger.ts"
       }
@@ -1302,6 +1318,22 @@
       "label": "limitsFor",
       "source": {
         "file": "packages/runtime/src/ledger.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/runtime/src/pricing.ts#DEFAULT_PRICING",
+      "kind": "symbol",
+      "label": "DEFAULT_PRICING",
+      "source": {
+        "file": "packages/runtime/src/pricing.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/runtime/src/pricing.ts#Pricing",
+      "kind": "symbol",
+      "label": "Pricing",
+      "source": {
+        "file": "packages/runtime/src/pricing.ts"
       }
     },
     {
@@ -1372,6 +1404,14 @@
       "id": "rt:symbol:packages/runtime/src/store.ts#MemoryRunStore",
       "kind": "adapter",
       "label": "MemoryRunStore",
+      "source": {
+        "file": "packages/runtime/src/store.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/runtime/src/store.ts#RunConflict",
+      "kind": "symbol",
+      "label": "RunConflict",
       "source": {
         "file": "packages/runtime/src/store.ts"
       }
@@ -3359,6 +3399,11 @@
     },
     {
       "from": "rt:module:packages/runtime/src/engine.ts",
+      "to": "rt:module:packages/runtime/src/pricing.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/engine.ts",
       "to": "rt:module:packages/runtime/src/run-state.ts",
       "kind": "imports"
     },
@@ -3819,6 +3864,11 @@
     },
     {
       "from": "rt:module:packages/runtime/src/index.ts",
+      "to": "rt:module:packages/runtime/src/pricing.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/index.ts",
       "to": "rt:module:packages/runtime/src/run-state.ts",
       "kind": "imports"
     },
@@ -3850,6 +3900,11 @@
     {
       "from": "rt:module:packages/runtime/src/ledger.ts",
       "to": "rt:symbol:packages/runtime/src/ledger.ts#Ledger",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/ledger.ts",
+      "to": "rt:symbol:packages/runtime/src/ledger.ts#LedgerPort",
       "kind": "contains"
     },
     {
@@ -3889,6 +3944,21 @@
     },
     {
       "from": "rt:module:packages/runtime/src/ledger.ts",
+      "to": "spec:deviation:D-1",
+      "kind": "realizes"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/pricing.ts",
+      "to": "rt:symbol:packages/runtime/src/pricing.ts#DEFAULT_PRICING",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/pricing.ts",
+      "to": "rt:symbol:packages/runtime/src/pricing.ts#Pricing",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/pricing.ts",
       "to": "spec:deviation:D-1",
       "kind": "realizes"
     },
@@ -3980,6 +4050,11 @@
     {
       "from": "rt:module:packages/runtime/src/store.ts",
       "to": "rt:symbol:packages/runtime/src/store.ts#MemoryRunStore",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/store.ts",
+      "to": "rt:symbol:packages/runtime/src/store.ts#RunConflict",
       "kind": "contains"
     },
     {
@@ -5424,6 +5499,11 @@
     },
     {
       "from": "rt:package:runtime",
+      "to": "rt:module:packages/runtime/src/pricing.ts",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:runtime",
       "to": "rt:module:packages/runtime/src/run-state.ts",
       "kind": "contains"
     },
@@ -5895,6 +5975,11 @@
     {
       "from": "rt:symbol:packages/runtime/src/ledger.ts#FileLedgerStore",
       "to": "rt:symbol:packages/runtime/src/ledger.ts#LedgerStore",
+      "kind": "implements"
+    },
+    {
+      "from": "rt:symbol:packages/runtime/src/ledger.ts#Ledger",
+      "to": "rt:symbol:packages/runtime/src/ledger.ts#LedgerPort",
       "kind": "implements"
     },
     {

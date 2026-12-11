@@ -60,6 +60,13 @@ export interface RunState {
   inbox: Record<string, string[]>;
   /** The seq of the run's last event, so events keep counting across engine instances. */
   seq: number;
+  /**
+   * Bumped by the engine before every save; the store accepts a save only over the version before it (optimistic
+   * locking: `RunConflict`). A new run is 0 until its first save, which writes 1.
+   */
+  version: number;
+  /** True once run.completed is written. A completed run without it gets its run.completed on resume (once). */
+  completionEmitted?: boolean;
   stopReason?: string;
   startedAt: string;
   endedAt?: string;

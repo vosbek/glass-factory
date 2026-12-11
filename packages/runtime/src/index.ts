@@ -10,7 +10,9 @@ export type { Edge, Gate, Graph, ReadonlyGraph, ScopeNode, StageNode } from './c
 export { Carrier, gateAlternatives } from './carrier/carrier.ts';
 export type { Decision, ScopeState, Verdict } from './carrier/carrier.ts';
 export { DEFAULT_LIMITS, limitsFor, Ledger, FileLedgerStore, MemoryLedgerStore } from './ledger.ts';
-export type { Limits, LedgerState, LedgerStore } from './ledger.ts';
+export type { Limits, LedgerPort, LedgerState, LedgerStore } from './ledger.ts';
+export { DEFAULT_PRICING } from './pricing.ts';
+export type { Pricing } from './pricing.ts';
 export { skillsFor } from './skills.ts';
 export type { SkillRef } from './skills.ts';
 export { sessionSpecFor } from './session-spec.ts';
@@ -23,7 +25,7 @@ export type { Hook, HookContext, HookVerdict, RecordedVerdict } from './hooks.ts
 export type { GateRecord, RunState, ScopeRunState } from './run-state.ts';
 export { FOREMAN_TOOLS, interpret, toolsFor } from './foreman-tools.ts';
 export type { ForemanAction, Interpretation } from './foreman-tools.ts';
-export { FileRunStore, MemoryRunStore } from './store.ts';
+export { FileRunStore, MemoryRunStore, RunConflict } from './store.ts';
 export type { RunStore } from './store.ts';
 export { answerGate, ASK_RESULT, MOVES_NOTE, NUDGE, REQUESTER_END, REQUESTER_HEADER, resumeRun, RunRefused, startRun } from './engine.ts';
 export type { EngineDeps } from './engine.ts';
