@@ -38,6 +38,15 @@ describe('matchEntry', () => {
     expect(matchEntry(t, entry({ base: 'dev' }))).toHaveLength(1);
     expect(matchEntry(t, entry({ base: 'prod' }))).toHaveLength(0);
   });
+  it('numbers and booleans in a filter compare as their string form (D-16)', () => {
+    const t = build({ a: gh('    filter:\n      pr: 42\n      draft: false\n') });
+    expect(matchEntry(t, entry({ pr: '42', draft: 'false' }))).toHaveLength(1);
+    expect(matchEntry(t, entry({ pr: '43', draft: 'false' }))).toHaveLength(0);
+    expect(matchEntry(t, entry({ pr: '42', draft: 'true' }))).toHaveLength(0);
+    const t2 = build({ a: gh('    filter:\n      pr: [7, 42]\n') });
+    expect(matchEntry(t2, entry({ pr: '42' }))).toHaveLength(1);
+    expect(matchEntry(t2, entry({ pr: '8' }))).toHaveLength(0);
+  });
   it('provider and event must match', () => {
     const t = build({ a: gh() });
     expect(matchEntry(t, { ...entry({}), event: 'issue_created' })).toHaveLength(0);

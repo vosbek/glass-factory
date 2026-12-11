@@ -6,7 +6,7 @@ import { loadTree } from '@glass-factory/tree';
 import { describe, expect, it } from 'vitest';
 import {
   answerGate, compileGraph, DEFAULT_LIMITS, EventBus, FileRunStore, Ledger, loadScript, matchEntry, MemoryLedgerStore,
-  MemoryRunStore, MemorySink, NUDGE, REQUESTER_END, REQUESTER_HEADER, resumeRun, ScriptedHarness, startRun, toolsFor,
+  MemoryRunStore, MemorySink, MOVES_NOTE, NUDGE, REQUESTER_END, REQUESTER_HEADER, resumeRun, ScriptedHarness, startRun, toolsFor,
 } from '../src/index.ts';
 import type {
   EngineDeps, Harness, LedgerStore, Limits, Match, RunEvent, RunState, RunStore, ScriptedSession, SessionSpec, ToolCall,
@@ -133,6 +133,18 @@ describe('startRun: the first foreman message and run start', () => {
     expect(r.specs[0]!.systemPrompt.startsWith('You are the foreman.')).toBe(true);
     expect(r.specs[0]!.systemPrompt).toMatch(/reason/);
     expect(started.payload.systemPrompt).toBe(r.specs[0]!.systemPrompt);
+  });
+
+  it('a session holding foreman tools has the worker body, a blank line and MOVES_NOTE as its system prompt; one without has the body alone (D-5)', async () => {
+    const r = rig(pass('blueprint-nested'), 'blueprint-nested');
+    await startRun(r.deps, matchFor());
+    const body = (w: string) => r.deps.tree.workers[w]!.body;
+    const prompt = (w: string) => r.specs.find((s) => s.worker === w)!.systemPrompt;
+    expect(r.tools('foreman')[0]!.length).toBeGreaterThan(0);
+    expect(prompt('foreman')).toBe(`${body('foreman')}\n\n${MOVES_NOTE}`);
+    expect(prompt('doer')).toBe(`${body('doer')}\n\n${MOVES_NOTE}`);
+    expect(r.tools('checker')[0]).toEqual([]);
+    expect(prompt('checker')).toBe(body('checker'));
   });
 
   it('sends one turn event per send with the text, usage and the harness source, between reserve and settle', async () => {

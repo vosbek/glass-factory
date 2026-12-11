@@ -163,13 +163,15 @@
   sources:
     - SPEC.md:59
   quote: "- For `worker.md`, the body is the worker's system prompt / instructions."
-  summary: "The `worker.md` body is the worker's system prompt. A session offered foreman tools also gets the runtime's moves note after the body (D-5)."
+  summary: "The `worker.md` body is the worker's system prompt. A session offered foreman tools gets the body followed by the runtime's moves note instead (D-5); every other session gets the body exactly."
   kind: execution
-  status: carried
+  status: deviation
   carrier: runtime.session-spec
   tests:
     - "packages/runtime/test/session-spec.test.ts::sessionSpecFor > system prompt is the worker body exactly"
     - "packages/runtime/test/engine.test.ts::startRun: the first foreman message and run start > emits entry, match and start, then a foreman session whose message is the automation body then the requester block"
+    - "packages/runtime/test/engine.test.ts::startRun: the first foreman message and run start > a session holding foreman tools has the worker body, a blank line and MOVES_NOTE as its system prompt; one without has the body alone (D-5)"
+  deviation: D-5
 - id: S-014
   section: 1-3
   sources:
@@ -635,6 +637,7 @@
   carrier: runtime.carrier
   tests:
     - "packages/runtime/test/carrier.test.ts::Carrier.validateSpawn (SPEC.md §5.2) > no blueprint: an explicit list is an exact allowlist; [] allows nobody; omitted allows only the foreman"
+    - "packages/runtime/test/carrier.test.ts::Carrier.validateSpawn (SPEC.md §5.2) > an allowlist without the foreman refuses the foreman"
     - "packages/runtime/test/engine.test.ts::no blueprint: spawn and finish > spawns an allowed worker, is refused a disallowed one, then finishes"
 - id: S-054
   section: "5.2"
@@ -1058,6 +1061,7 @@
     - "packages/runtime/test/dispatch.test.ts::matchEntry > ANDs filter keys"
     - "packages/runtime/test/dispatch.test.ts::matchEntry > absent keys are wildcards"
     - "packages/runtime/test/dispatch.test.ts::matchEntry > array filter value matches any element"
+    - "packages/runtime/test/dispatch.test.ts::matchEntry > numbers and booleans in a filter compare as their string form (D-16)"
 - id: S-088
   section: "5.4"
   sources:
