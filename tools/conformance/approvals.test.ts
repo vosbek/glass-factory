@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { main } from '../gf.ts';
 import '../commands.ts';
 import { checkApprovals, codeOwnersFor, parseCodeowners } from './approvals.ts';
+import { loadDeviations } from './deviations.ts';
 
 let repo: string;
 beforeEach(() => {
@@ -90,6 +91,17 @@ describe('checkApprovals', () => {
     expect(f[0]!.message).toMatch(/could not look up/);
   });
 
+  it('finds an approved status written with two spaces or none, as `deviations --strict` reads it', () => {
+    for (const spelling of ['- **Status:**  approved', '- **Status:**approved']) {
+      commitAs('owner', doc(entry('D-1', 'proposed')));
+      commitAs('mallory', doc(entry('D-1', 'approved')).replace('- **Status:** approved', spelling));
+      expect(loadDeviations(FILE())[0]!.status, spelling).toBe('approved');
+      const f = checkApprovals(FILE(), owners, lookup);
+      expect(f.map((x) => [x.rule, x.level, x.path]), spelling).toEqual([['deviations.approval', 'error', 'D-1']]);
+      expect(f[0]!.message, spelling).toMatch(/Status and Approved by lines were last changed by commit \w+, authored by "mallory"/);
+    }
+  });
+
   it('without a lookup (no GitHub token) each approval is a warning', () => {
     commitAs('owner', doc(entry('D-1', 'approved'), entry('D-2', 'approved')));
     const f = checkApprovals(FILE(), owners, undefined);
@@ -103,12 +115,45 @@ describe('gf deviations-approvals', () => {
     commitAs('owner', doc(entry('D-1', 'approved')), { CODEOWNERS: '* @owner\n' });
     vi.stubEnv('GH_TOKEN', '');
     vi.stubEnv('GITHUB_TOKEN', '');
+    vi.stubEnv('GITHUB_ACTIONS', '');
     const out = vi.spyOn(process.stdout, 'write').mockImplementation(() => true);
     vi.spyOn(process.stderr, 'write').mockImplementation(() => true);
     expect(await main(['deviations-approvals', '--file', FILE(), '--codeowners', path.join(repo, 'CODEOWNERS')])).toBe(0);
     const text = out.mock.calls.map((c) => String(c[0])).join('');
     expect(text).toContain('warning deviations.approval DEVIATIONS.md[D-1]: D-1: approval author not verified (no GitHub token)');
     expect(text).toContain('1 approved entries: 0 verified');
+  });
+
+  it('in CI (GITHUB_ACTIONS=true) a missing token is an error, exit 2', async () => {
+    commitAs('owner', doc(entry('D-1', 'approved')), { CODEOWNERS: '* @owner\n' });
+    vi.stubEnv('GH_TOKEN', '');
+    vi.stubEnv('GITHUB_TOKEN', '');
+    vi.stubEnv('GITHUB_ACTIONS', 'true');
+    vi.spyOn(process.stdout, 'write').mockImplementation(() => true);
+    const err = vi.spyOn(process.stderr, 'write').mockImplementation(() => true);
+    expect(await main(['deviations-approvals', '--file', FILE(), '--codeowners', path.join(repo, 'CODEOWNERS')])).toBe(2);
+    expect(err.mock.calls.map((c) => String(c[0])).join('')).toMatch(/no GitHub token in CI/);
+  });
+
+  it('in a pull request reads CODEOWNERS from the base branch, else from the working copy', async () => {
+    commitAs('owner', doc(entry('D-1', 'proposed')), { CODEOWNERS: '* @owner\n' });
+    execFileSync('git', ['update-ref', 'refs/remotes/origin/main', 'HEAD'], { cwd: repo });
+    commitAs('mallory', doc(entry('D-1', 'approved')), { CODEOWNERS: '* @mallory\n' });
+    vi.stubEnv('GH_TOKEN', '');
+    vi.stubEnv('GITHUB_TOKEN', '');
+    vi.stubEnv('GITHUB_ACTIONS', '');
+    const run = async (base: string) => {
+      vi.stubEnv('GITHUB_BASE_REF', base);
+      const out = vi.spyOn(process.stdout, 'write').mockImplementation(() => true);
+      vi.spyOn(process.stderr, 'write').mockImplementation(() => true);
+      await main(['deviations-approvals', '--file', FILE()]);
+      const text = out.mock.calls.map((c) => String(c[0])).join('');
+      vi.restoreAllMocks();
+      return text;
+    };
+    expect(await run('main')).toContain('code owners: owner\n');
+    expect(await run('')).toContain('code owners: mallory\n');
+    expect(await run('no-such-branch')).toContain('code owners: mallory\n');
   });
 
   it('exits 2 when CODEOWNERS names no owner for DEVIATIONS.md', async () => {

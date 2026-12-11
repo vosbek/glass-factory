@@ -1,22 +1,22 @@
 // Approvals of DEVIATIONS.md entries. GitHub does not let a pull request's author approve it, and the project has
 // one maintainer, so the record of an approval is a commit, not a review: the commit authored by a code owner
-// (CODEOWNERS) that sets an entry's `- **Status:** approved` and its `- **Approved by:**` line. This file checks
-// that record:
+// (CODEOWNERS) that sets an entry's `- **Status:** approved` and its `- **Approved by:**` line. For this solo
+// training project the owner has delegated approval to the build, so the build's commits (authored as the owner)
+// count. This file checks that record:
 //   deviations.approval   an approved entry's Status or Approved by line was last changed by a commit that is not
 //                         committed yet, or whose author is not a code owner (looked up through the GitHub API);
-//                         without a GitHub token, a warning that the approval author is not verified
+//                         without a GitHub token, a warning locally (in CI, a missing token is an error)
+// Approved entries are found with loadDeviations, the parser `deviations --strict` trusts, so both agree on which
+// entries are approved.
 import { execFileSync, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import type { Finding } from '@glass-factory/tree';
-import { DEVIATIONS_FILE } from './deviations.ts';
+import { DEVIATIONS_FILE, loadDeviations } from './deviations.ts';
 
-const REPO = fileURLToPath(new URL('../../', import.meta.url));
 const FILE = 'DEVIATIONS.md';
 const SPEC = 'conformance';
-const HEADING = /^## ([DL]-[1-9]\d*) · /;
 const UNCOMMITTED = /^0+$/;
 
 // ---- CODEOWNERS --------------------------------------------------------------------------------------------
@@ -28,7 +28,7 @@ export interface OwnerRule {
 
 /** Read CODEOWNERS text: one rule per non-comment line, `<pattern> <owner>...`. */
 export function parseCodeowners(text: string): OwnerRule[] {
-  return text.split(/\r\n|\r|\n/).map((l) => l.replace(/^﻿/, '').trim()).filter((l) => l !== '' && !l.startsWith('#')).map((l) => {
+  return text.split(/\r\n|\r|\n/).map((l) => l.replace(/^\uFEFF/, '').trim()).filter((l) => l !== '' && !l.startsWith('#')).map((l) => {
     const [pattern, ...owners] = l.split(/\s+/);
     return { pattern: pattern!, owners: owners.filter((o) => /^@[^/]+$/.test(o)).map((o) => o.slice(1).toLowerCase()) };
   });
@@ -64,25 +64,17 @@ interface Approval {
   lines: Array<[label: 'Status' | 'Approved by', line: number]>;
 }
 
-/** Each approved entry of `file`, with the lines of its Status and Approved by bullets. */
+/**
+ * Each approved entry of `file`, with the lines of its Status and Approved by bullets. Read with loadDeviations,
+ * so an entry counts as approved here exactly when `deviations --strict` counts it as approved.
+ */
 function approvals(file: string): Approval[] {
-  const out: Approval[] = [];
-  let cur: (Approval & { approved: boolean }) | null = null;
-  fs.readFileSync(file, 'utf8').replace(/^﻿/, '').split(/\r\n|\r|\n/).forEach((text, i) => {
-    if (/^##(?!#)/.test(text)) {
-      if (cur?.approved) out.push(cur);
-      const id = HEADING.exec(text)?.[1] ?? text.slice(2).trim();
-      cur = { id, lines: [], approved: false };
-      return;
-    }
-    if (!cur) return;
-    if (/^- \*\*Status:\*\* approved\s*$/.test(text)) {
-      cur.approved = true;
-      cur.lines.push(['Status', i + 1]);
-    } else if (/^- \*\*Approved by:\*\*/.test(text)) cur.lines.push(['Approved by', i + 1]);
-  });
-  if ((cur as (Approval & { approved: boolean }) | null)?.approved) out.push(cur!);
-  return out;
+  return loadDeviations(file)
+    .filter((d) => d.status === 'approved')
+    .map((d) => ({
+      id: d.id,
+      lines: d.bullets.flatMap(([label, , line]): Approval['lines'] => (label === 'Status' || label === 'Approved by' ? [[label, line]] : [])),
+    }));
 }
 
 /** The commit that last changed line `line` of `file` (git blame); all zeros when the line is not committed. */
@@ -147,20 +139,43 @@ function originSlug(dir: string): string | undefined {
 }
 
 /**
+ * The CODEOWNERS text to trust and where it came from. In a pull request's CI run (GITHUB_BASE_REF set) it is the
+ * base branch's copy (`origin/<base>:CODEOWNERS`), so a pull request cannot change the owners and approve under the
+ * new ones at once; when the base branch has none, or outside a pull request, it is the working copy in `dir` (the
+ * directory of DEVIATIONS.md).
+ */
+function readCodeowners(dir: string): { text: string | undefined; from: string } {
+  const base = process.env.GITHUB_BASE_REF;
+  if (base) {
+    const r = spawnSync('git', ['show', `origin/${base}:CODEOWNERS`], { cwd: dir, encoding: 'utf8' });
+    if (r.status === 0) return { text: r.stdout, from: `origin/${base}:CODEOWNERS` };
+  }
+  const file = path.join(dir, 'CODEOWNERS');
+  return { text: fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : undefined, from: file };
+}
+
+/**
  * `gf deviations-approvals [--file <DEVIATIONS.md>] [--codeowners <CODEOWNERS>] [--repo <owner/name>]`.
  * With GH_TOKEN or GITHUB_TOKEN set, looks each approving commit's author up through the GitHub API (`gh api`);
- * without one, warns. Exit 1 on an error finding, 2 when CODEOWNERS names no owner or the repo is unknown.
+ * without one, warns, or in CI (GITHUB_ACTIONS=true) fails. Exit 1 on an error finding, 2 when CODEOWNERS names no
+ * owner, the repo is unknown, or CI has no token.
  */
 export async function runDeviationsApprovals(args: string[]): Promise<number> {
   const { values } = parseArgs({ args, options: { file: { type: 'string' }, codeowners: { type: 'string' }, repo: { type: 'string' } } });
   const file = path.resolve(values.file ?? DEVIATIONS_FILE);
-  const codeowners = values.codeowners ?? path.join(REPO, 'CODEOWNERS');
-  const owners = fs.existsSync(codeowners) ? codeOwnersFor(parseCodeowners(fs.readFileSync(codeowners, 'utf8')), FILE) : [];
+  const source = values.codeowners !== undefined
+    ? { text: fs.existsSync(values.codeowners) ? fs.readFileSync(values.codeowners, 'utf8') : undefined, from: values.codeowners }
+    : readCodeowners(path.dirname(file));
+  const owners = source.text !== undefined ? codeOwnersFor(parseCodeowners(source.text), FILE) : [];
   if (owners.length === 0) {
-    process.stderr.write(`deviations-approvals: ${codeowners} names no code owner (an @login) for ${FILE}\n`);
+    process.stderr.write(`deviations-approvals: ${source.from} names no code owner (an @login) for ${FILE}\n`);
     return 2;
   }
   const token = process.env.GH_TOKEN || process.env.GITHUB_TOKEN;
+  if (!token && process.env.GITHUB_ACTIONS === 'true') {
+    process.stderr.write('deviations-approvals: no GitHub token in CI; set GH_TOKEN or GITHUB_TOKEN so approval authors can be verified\n');
+    return 2;
+  }
   let lookup: LoginLookup | undefined;
   if (token) {
     const slug = values.repo ?? process.env.GITHUB_REPOSITORY ?? originSlug(path.dirname(file));

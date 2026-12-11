@@ -43,8 +43,8 @@ export interface Deviation {
   statements: string[];
   status?: string;
   approvedBy?: string;
-  /** Every bullet as written, in order: [label, value]. */
-  bullets: Array<[label: string, value: string]>;
+  /** Every bullet as written, in order: [label, value, 1-based line]. */
+  bullets: Array<[label: string, value: string, line: number]>;
   /** Line numbers inside the entry that are neither blank nor a bullet. */
   stray: number[];
 }
@@ -77,7 +77,7 @@ export function loadDeviations(file: string = DEVIATIONS_FILE): Deviation[] {
       if (!b) return void d.stray.push(line);
       const label = b[1]!.trim();
       const value = b[2]!.trim();
-      d.bullets.push([label, value]);
+      d.bullets.push([label, value, line]);
       if (d.bullets.filter(([l]) => l === label).length > 1) return; // the first one counts; the lint reports the repeat
       if (label === 'Class') d.class = list(value);
       else if (label === 'What differs') d.whatDiffers = value;
