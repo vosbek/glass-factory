@@ -226,7 +226,7 @@ describe('diffSpec: the vendored copy against the pinned commit', () => {
 
 describe('linesOf', () => {
   it('drops a leading BOM and splits on CRLF, CR and LF', () => {
-    expect(linesOf(Buffer.from('﻿a\r\nb\rc\nd', 'utf8'))).toEqual(['a', 'b', 'c', 'd']);
+    expect(linesOf(Buffer.from('\uFEFF' + 'a\r\nb\rc\nd', 'utf8'))).toEqual(['a', 'b', 'c', 'd']);
   });
 });
 

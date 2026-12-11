@@ -224,12 +224,12 @@ describe('conformance/statements.yaml', () => {
     ]);
     const vendored = (): Array<[key: string, text: string]> => {
       const files = ['SPEC.md', ...fs.readdirSync(path.join(VENDOR_DIR, 'docs')).filter((f) => f.endsWith('.md')).sort().map((f) => `docs/${f}`)];
-      return files.flatMap((file) => fs.readFileSync(path.join(VENDOR_DIR, file), 'utf8').replace(/^﻿/, '').split(/\r\n|\r|\n/)
+      return files.flatMap((file) => fs.readFileSync(path.join(VENDOR_DIR, file), 'utf8').replace(/^\uFEFF/, '').split(/\r\n|\r|\n/)
         .map((text, i): [string, string] => [`${file}:${i + 1}`, text]));
     };
-    const covered = () => {
+    const covered = (keep: (s: Statement) => boolean = () => true) => {
       const out = new Set<string>();
-      for (const s of loadStatements()) {
+      for (const s of loadStatements().filter(keep)) {
         for (const src of s.sources) {
           const m = LINE_SOURCE.exec(src);
           if (m) for (let n = Number(m[2]); n <= Number(m[3] ?? m[2]); n++) out.add(`${m[1]}:${n}`);
@@ -254,10 +254,10 @@ describe('conformance/statements.yaml', () => {
     });
 
     it('fails when a statement is dropped', () => {
-      const have = covered();
-      const s001 = loadStatements().find((s) => s.id === 'S-001')!;
-      for (const src of s001.sources) have.delete(src);
-      expect(vendored().some(([key, text]) => NORMATIVE.test(text) && !have.has(key))).toBe(true);
+      // Drop S-001 (the only statement sourced from SPEC.md:11) and run the same filter as the coverage test.
+      const have = covered((s) => s.id !== 'S-001');
+      const missing = vendored().filter(([key, text]) => NORMATIVE.test(text) && !have.has(key) && !EXEMPT.has(key)).map(([key]) => key);
+      expect(missing).toEqual(['SPEC.md:11']);
     });
   });
 

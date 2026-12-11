@@ -16,6 +16,6 @@ while read -r local_ref local_sha remote_ref remote_sha; do
   else
     range="$remote_sha..$local_sha"
   fi
-  gf forbidden-names --commits "$range" || exit 1
+  gf forbidden-names --commits "$range" </dev/null || exit 1 # stdin holds the remaining ref lines
 done
 exit 0
