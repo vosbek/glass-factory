@@ -22,15 +22,16 @@ export function wholeWord(name: string): RegExp {
 
 const isBinary = (buf: Buffer): boolean => buf.subarray(0, BINARY_PROBE).includes(0);
 
-/** Tracked paths (`git ls-files -z` at `root`), forward slashes, without `vendor/`. */
-function trackedFiles(root: string): string[] {
-  const out = execFileSync('git', ['ls-files', '-z'], { cwd: root, maxBuffer: 1 << 28 }).toString('utf8');
-  return out.split('\0').filter((p) => p !== '' && !p.startsWith('vendor/'));
+/** `git ls-files -z` at `root`: every tracked path, in output order, unfiltered (positions index into this). */
+function lsFiles(root: string): string[] {
+  const out = execFileSync('git', ['ls-files', '-z'], { cwd: root, maxBuffer: 1 << 28, stdio: ['ignore', 'pipe', 'ignore'] }).toString('utf8');
+  return out.split('\0').filter((p) => p !== '');
 }
 
 /**
  * Scan every tracked path and every tracked text file under `root` for `names`. Skips binary files (a NUL in the
- * first 8 KiB) and `vendor/`. A content hit is reported as `file:line`; a path hit as the bare path.
+ * first 8 KiB) and `vendor/`. A content hit is reported as `file:line`; a path hit, and the content hits of a file whose path hits,
+ * as `tracked-path-<n>` (:line), n = 1-based position in `git ls-files` output.
  */
 export function findForbidden(root: string, names: string[]): Finding[] {
   const res = names.map((n) => n.trim()).filter((n) => n !== '').map(wholeWord);
@@ -38,9 +39,13 @@ export function findForbidden(root: string, names: string[]): Finding[] {
   const hit = (file: string, message: string): void => {
     findings.push({ rule: 'names.forbidden', file, message, spec: SPEC, level: 'error' });
   };
-  trackedFiles(root).forEach((rel, idx) => {
-    // Public CI logs must never print a name, and the path contains it, so report the position instead: `git ls-files` order gives its 1-based position.
-    if (res.some((re) => re.test(rel))) hit(`tracked-path-${idx + 1}`, 'forbidden name found in path');
+  lsFiles(root).forEach((rel, idx) => {
+    if (rel.startsWith('vendor/')) return;
+    // Public CI logs must never print a name, and a path can contain one, so a path that hits is never printed:
+    // it is the 1-based position in `git ls-files` output (look it up with `git ls-files | sed -n <n>p`).
+    const pathHit = res.some((re) => re.test(rel));
+    const label = pathHit ? `tracked-path-${idx + 1}` : rel;
+    if (pathHit) hit(label, 'forbidden name found in path');
     let buf: Buffer;
     try {
       buf = fs.readFileSync(path.join(root, rel));
@@ -49,7 +54,7 @@ export function findForbidden(root: string, names: string[]): Finding[] {
     }
     if (isBinary(buf)) return;
     buf.toString('utf8').split(/\r\n|\r|\n/).forEach((text, i) => {
-      if (res.some((re) => re.test(text))) hit(`${rel}:${i + 1}`, 'forbidden name found');
+      if (res.some((re) => re.test(text))) hit(`${label}:${i + 1}`, 'forbidden name found');
     });
   });
   return findings;
@@ -57,7 +62,9 @@ export function findForbidden(root: string, names: string[]): Finding[] {
 
 /** Names from `GF_FORBIDDEN_NAMES` (wins) or the file; comma-separated (the file also accepts one per line). */
 export function loadForbiddenNames(file: string, env: NodeJS.ProcessEnv = process.env): string[] {
-  const raw = env.GF_FORBIDDEN_NAMES ?? (fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '');
+  const fromEnv = env.GF_FORBIDDEN_NAMES;
+  // The file may carry `#` comment lines; the environment variable is plain comma-separated names.
+  const raw = fromEnv ?? (fs.existsSync(file) ? fs.readFileSync(file, 'utf8').split(/\r\n|\r|\n/).filter((l) => !l.trim().startsWith('#')).join('\n') : '');
   return raw.split(/[,\r\n]/).map((n) => n.trim()).filter((n) => n !== '');
 }
 
@@ -65,12 +72,24 @@ export function loadForbiddenNames(file: string, env: NodeJS.ProcessEnv = proces
 export async function runForbiddenNames(args: string[]): Promise<number> {
   const { values } = parseArgs({ args, options: { root: { type: 'string' }, file: { type: 'string' } } });
   const root = values.root ?? REPO;
-  const names = loadForbiddenNames(values.file ?? path.join(REPO, '.forbidden-names'));
+  let names: string[];
+  try {
+    names = loadForbiddenNames(values.file ?? path.join(REPO, '.forbidden-names'));
+  } catch {
+    process.stderr.write('forbidden-names: could not read the names file\n');
+    return 2;
+  }
   if (names.length === 0) {
     process.stderr.write('no forbidden names configured\n');
     return 2;
   }
-  const findings = findForbidden(root, names);
+  let findings: Finding[];
+  try {
+    findings = findForbidden(root, names);
+  } catch {
+    process.stderr.write('forbidden-names: could not list tracked files (is --root a git repository?)\n');
+    return 2;
+  }
   for (const f of findings) process.stdout.write(`error ${f.rule} ${f.file}: ${f.message}\n`);
   process.stdout.write(`${findings.length} forbidden-name findings\n`);
   return findings.length > 0 ? 1 : 0;

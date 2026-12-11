@@ -60,6 +60,30 @@ describe('findForbidden', () => {
     expect(JSON.stringify(f).toLowerCase()).not.toContain('acmecorp');
   });
 
+  it('never prints a path that hits, even for content hits inside that file', () => {
+    write('docs/acmecorp-notes.md', 'x\nacmecorp here\n');
+    write('vendor/v.md', 'y\n');
+    track();
+    const f = findForbidden(tmp, ['acmecorp']);
+    expect(f.map((x) => x.file)).toEqual(['tracked-path-1', 'tracked-path-1:2']);
+    expect(JSON.stringify(f).toLowerCase()).not.toContain('acmecorp');
+  });
+
+  it('numbers a path hit by position in the unfiltered git ls-files output', () => {
+    write('a.txt', 'x\n');
+    write('vendor/v.md', 'y\n');
+    write('zz/acmecorp.md', 'z\n');
+    track();
+    const all = execFileSync('git', ['ls-files'], { cwd: tmp }).toString().trim().split('\n');
+    expect(findForbidden(tmp, ['acmecorp']).map((x) => x.file)).toEqual([`tracked-path-${all.indexOf('zz/acmecorp.md') + 1}`]);
+  });
+
+  it('treats regex metacharacters in a name literally', () => {
+    write('a.txt', 'abc\na.c\n');
+    track();
+    expect(findForbidden(tmp, ['a.c']).map((x) => x.file)).toEqual(['a.txt:2']);
+  });
+
   it('skips binary files, vendor/ and untracked files', () => {
     write('bin.dat', Buffer.concat([Buffer.from('acmecorp'), Buffer.from([0])]));
     write('vendor/x.md', 'acmecorp\n');
@@ -85,6 +109,26 @@ describe('gf forbidden-names', () => {
     expect(await main(['forbidden-names', '--root', tmp])).toBe(1);
     vi.stubEnv('GF_FORBIDDEN_NAMES', 'othername');
     expect(await main(['forbidden-names', '--root', tmp])).toBe(0);
+  });
+
+  it('ignores # comment lines and blank lines in the file; only comments means exit 2', async () => {
+    write('a.txt', 'hello acmecorp\n');
+    track();
+    write('names', '# a comment\n\n   # another\n');
+    delete process.env.GF_FORBIDDEN_NAMES;
+    const err = vi.spyOn(process.stderr, 'write').mockImplementation(() => true);
+    vi.spyOn(process.stdout, 'write').mockImplementation(() => true);
+    expect(await main(['forbidden-names', '--root', tmp, '--file', path.join(tmp, 'names')])).toBe(2);
+    expect(String(err.mock.calls[0]![0])).toContain('no forbidden names configured');
+    write('names', '# a comment\nacmecorp\n');
+    expect(await main(['forbidden-names', '--root', tmp, '--file', path.join(tmp, 'names')])).toBe(1);
+  });
+
+  it('exits 2 with a plain message when --root is not a git repository', async () => {
+    vi.stubEnv('GF_FORBIDDEN_NAMES', 'acmecorp');
+    const err = vi.spyOn(process.stderr, 'write').mockImplementation(() => true);
+    expect(await main(['forbidden-names', '--root', tmp])).toBe(2);
+    expect(String(err.mock.calls[0]![0])).not.toContain('acmecorp');
   });
 
   it('env wins over the file; the file is used when the env var is unset', async () => {

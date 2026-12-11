@@ -4,6 +4,7 @@
 //                           string literal, in a non-test .ts file
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { loadTree } from '@glass-factory/tree';
 import type { Finding, Tree } from '@glass-factory/tree';
@@ -138,7 +139,7 @@ export async function runTreeNames(args: string[]): Promise<number> {
       return 2;
     }
   }
-  const findings = findTreeNames([values.code ?? 'packages'], trees);
+  const findings = findTreeNames([values.code ?? fileURLToPath(new URL('../../packages', import.meta.url))], trees);
   for (const f of findings) process.stdout.write(`error ${f.rule} ${f.file}: ${f.message}\n`);
   process.stdout.write(`${findings.length} tree-name findings; ${trees.length} trees\n`);
   return findings.length > 0 ? 1 : 0;
