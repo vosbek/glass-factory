@@ -1,0 +1,40 @@
+schemaVersion: "0.1"
+name: acmecorp
+repositories:
+  - owner: acmecorp
+    name: web
+workerDefaults:
+  model: claude-haiku-5-5
+blueprint:
+  worker: foreman
+  start:
+    to: draft
+  stages:
+    draft:
+      worker: foreman
+      prompt: Draft the change.
+      gates:
+        review:
+          prompt: Show the draft.
+          outputs: approve or reject
+        1:
+          prompt: Confirm once more.
+          outputs: go or hold
+      to: wrap
+    wrap:
+      worker: doer
+      start:
+        to: pack
+      stages:
+        pack:
+          worker: doer
+          prompt: Pack it.
+          gates:
+            check:
+              prompt: Show the package.
+              outputs: ok or redo
+            "2":
+              prompt: Sign it.
+              outputs: signed or unsigned
+          to: end
+      to: end

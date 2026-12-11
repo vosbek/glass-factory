@@ -9,6 +9,7 @@
     ".": "./src/index.ts"
   },
   "dependencies": {
-    "@glass-factory/tree": "*"
+    "@glass-factory/tree": "*",
+    "yaml": "^2.9.1"
   }
 }

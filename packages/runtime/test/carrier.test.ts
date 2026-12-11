@@ -200,6 +200,26 @@ describe('Carrier.validateGateOpen — gates open in declared order (SPEC.md §5
   });
 });
 
+describe('gate order survives integer-like gate names (SPEC.md §5.3 ordered pause points)', () => {
+  const { graph, carrier } = carrierFor(local('carrier-gate-order'));
+
+  it('the graph keeps declared order, not JavaScript key order', () => {
+    expect(graph!.stages.get('draft')!.gates.map((g) => g.name)).toEqual(['review', '1']);
+    expect(graph!.stages.get('pack')!.gates.map((g) => g.name)).toEqual(['check', '2']);
+  });
+
+  it('opening the integer-named gate first is refused; the first declared gate is accepted', () => {
+    expect(refused(carrier.validateGateOpen('draft', '1', []), 'gate.order', S53)).toMatch(/review/);
+    expect(carrier.validateGateOpen('draft', 'review', [])).toEqual(OK);
+    expect(carrier.validateGateOpen('draft', '1', ['review'])).toEqual(OK);
+  });
+
+  it('the same holds in a nested scope', () => {
+    refused(carrier.validateGateOpen('pack', '2', []), 'gate.order', S53);
+    expect(carrier.validateGateOpen('pack', 'check', [])).toEqual(OK);
+  });
+});
+
 describe('Carrier.validateGateAnswer — answers satisfy outputs (SPEC.md §5.3)', () => {
   const gate = carrierFor(pass('gate')).carrier;
   const paths = carrierFor(local('carrier-paths')).carrier;

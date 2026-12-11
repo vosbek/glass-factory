@@ -1,5 +1,8 @@
 // The blueprint as a graph (SPEC.md §5.3): every scope and stage, at any depth, with ordered edges and gates.
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { hasNested, walkBlueprint, type Tree } from '@glass-factory/tree';
+import { isMap, isScalar, parseDocument } from 'yaml';
 
 /** One transition. A string `to` is a single unconditional edge `{to, when: null}`. */
 export interface Edge {
@@ -69,11 +72,41 @@ function prompt(p: unknown): StageNode['prompt'] {
   return null;
 }
 
-// Gate order is the YAML mapping order. Note: JavaScript objects list integer-like keys ("1", "2") first, in numeric
-// order, so a tree that names gates with bare integers would see them reordered; no conformance tree does so.
-function gates(g: unknown): Gate[] {
+/**
+ * Each stage's gate names in source order, read from the YAML document of `factory.yaml`. Needed because the loaded
+ * tree holds plain objects, and JavaScript lists integer-like keys (`"1"`) first in numeric order, which would break
+ * ordered pause points (SPEC.md §5.3). Empty when the document cannot be read; callers then fall back to object order.
+ */
+function declaredGateOrder(root: string): Map<string, string[]> {
+  const out = new Map<string, string[]>();
+  try {
+    const doc = parseDocument(readFileSync(join(root, 'factory.yaml'), 'utf8'));
+    const keyOf = (k: unknown): string => String(isScalar(k) ? k.value : k);
+    const visit = (scope: unknown): void => {
+      if (!isMap(scope)) return;
+      const stages = scope.get('stages');
+      if (!isMap(stages)) return;
+      for (const pair of stages.items) {
+        if (!isMap(pair.value)) continue;
+        const g = pair.value.get('gates');
+        if (isMap(g)) out.set(keyOf(pair.key), g.items.map((p) => keyOf(p.key)));
+        visit(pair.value);
+      }
+    };
+    visit(doc.get('blueprint'));
+  } catch {
+    // Unreadable document: keep object order.
+  }
+  return out;
+}
+
+/** Gates in declared order: `order` when it names exactly the gates present, else object order. */
+function gates(g: unknown, order: string[] | undefined): Gate[] {
   if (!isObj(g)) return [];
-  return Object.entries(g).map(([name, raw]) => {
+  const names = Object.keys(g);
+  const same = order !== undefined && order.length === names.length && order.every((n) => Object.hasOwn(g, n));
+  return (same ? order : names).map((name) => {
+    const raw = g[name];
     const gate = isObj(raw) ? raw : {};
     return { name, prompt: text(gate.prompt) ?? '', outputs: text(gate.outputs) ?? '', when: text(gate.when) };
   });
@@ -87,6 +120,7 @@ export function compileGraph(tree: Tree): Graph | null {
   const bp = tree.factory.blueprint;
   if (!isObj(bp)) return null;
   const { scopes, stages } = walkBlueprint(bp);
+  const gateOrder = declaredGateOrder(tree.root);
   // A nested scope is walked at the same path as the stage that opens it.
   const keyByPath = new Map<string, string>([['blueprint', ROOT_SCOPE]]);
   for (const s of stages) if (hasNested(s.stage)) keyByPath.set(s.path, s.name);
@@ -111,7 +145,7 @@ export function compileGraph(tree: Tree): Graph | null {
       prompt: prompt(s.stage.prompt),
       inputs: text(s.stage.inputs),
       outputs: text(s.stage.outputs),
-      gates: gates(s.stage.gates),
+      gates: gates(s.stage.gates, gateOrder.get(s.name)),
       to: edges(s.stage.to),
       childScope: hasNested(s.stage) ? s.name : null,
     });
