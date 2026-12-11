@@ -16,7 +16,7 @@ const isObj = (v: unknown): v is Record<string, unknown> => v !== null && typeof
 export function loadScript(path: string): Script {
   const doc: unknown = parse(readFileSync(path, 'utf8'));
   if (!isObj(doc) || !isObj(doc.workers)) return bad('expected a top-level `workers` map');
-  const workers: Record<string, ScriptStep[][]> = {};
+  const workers: Record<string, ScriptStep[][]> = Object.create(null);
   for (const [w, turns] of Object.entries(doc.workers)) {
     if (!Array.isArray(turns)) return bad(`worker ${w}: turns must be an array`);
     workers[w] = turns.map((turn, ti) => {
@@ -31,7 +31,7 @@ export function loadScript(path: string): Script {
           if (extra.length > 0) return bad(`${where}: unknown step key ${extra[0]}`);
           if (typeof step.call !== 'string') return bad(`${where}: call must be a string`);
           if (!isObj(step.args)) return bad(`${where}: call needs an args map`);
-          return { call: step.call, args: step.args };
+          return { call: step.call, args: Object.fromEntries(Object.entries(step.args)) };
         }
         if (keys.length > 1) return bad(`${where}: a step has exactly one key, got ${keys.join(', ')}`);
         if (keys[0] === 'say') {
@@ -85,6 +85,10 @@ export class ScriptedSession implements Session {
   }
 }
 
+/**
+ * Cursors are per session, not per worker: two sessions of one worker started from the same harness each replay
+ * from turn 0, so concurrent runs sharing a harness never steal each other's turns. A script describes one run.
+ */
 export class ScriptedHarness implements Harness {
   readonly type = 'scripted';
   readonly source = 'scripted' as const;
@@ -94,17 +98,17 @@ export class ScriptedHarness implements Harness {
     private readonly host: ToolHost,
   ) {}
 
-  start(spec: SessionSpec, id: string): Session {
+  async start(spec: SessionSpec, id: string): Promise<Session> {
     return this.make(spec.worker, id, 0);
   }
 
-  resume(spec: SessionSpec, state: SessionState): Session {
+  async resume(spec: SessionSpec, state: SessionState): Promise<Session> {
     const d = state.data;
     const next = isObj(d) && typeof d.next === 'number' ? d.next : 0;
     return this.make(spec.worker, state.id, next);
   }
 
   private make(worker: string, id: string, next: number): ScriptedSession {
-    return new ScriptedSession(id, worker, this.type, this.script.workers[worker] ?? [], this.host, next);
+    return new ScriptedSession(id, worker, this.type, Object.hasOwn(this.script.workers, worker) ? this.script.workers[worker]! : [], this.host, next);
   }
 }

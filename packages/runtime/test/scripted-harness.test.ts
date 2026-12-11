@@ -38,7 +38,7 @@ describe('ScriptedHarness', () => {
   it('consumes turns in order per worker, with calls in order and final returned', async () => {
     const { calls, host } = recorder();
     const h = new ScriptedHarness(script, host);
-    const a = h.start(spec('alpha'), 's1');
+    const a = await h.start(spec('alpha'), 's1');
     const o1 = await a.send('hi', []);
     expect(o1.text).toBe('one\ntwo');
     expect(o1.toolCalls).toBe(2);
@@ -51,14 +51,24 @@ describe('ScriptedHarness', () => {
     const o2 = await a.send('again', []);
     expect(o2).toMatchObject({ text: 'second turn', toolCalls: 0, final: null });
     // other worker has its own cursor
-    const b = h.start(spec('beta'), 's2');
+    const b = await h.start(spec('beta'), 's2');
     expect((await b.send('m', [])).text).toBe('beta turn');
     expect((await a.send('m', [])).final).toBe('y');
   });
 
+  it('keeps cursors per session: two sessions of one worker replay independently', async () => {
+    const h = new ScriptedHarness(script, recorder().host);
+    const a = await h.start(spec('alpha'), 'r1');
+    const b = await h.start(spec('alpha'), 'r2');
+    expect((await a.send('m', [])).text).toBe('one\ntwo');
+    expect((await b.send('m', [])).text).toBe('one\ntwo');
+    expect((await a.send('m', [])).text).toBe('second turn');
+    expect((await b.send('m', [])).text).toBe('second turn');
+  });
+
   it('continues after a failed tool result', async () => {
     const { host } = recorder(false);
-    const o = await new ScriptedHarness(script, host).start(spec('alpha'), 's').send('m', []);
+    const o = await (await new ScriptedHarness(script, host).start(spec('alpha'), 's')).send('m', []);
     expect(o.toolCalls).toBe(2);
     expect(o.final).toEqual({ done: true });
   });
@@ -66,24 +76,27 @@ describe('ScriptedHarness', () => {
   it('save then resume continues at the next turn', async () => {
     const { host } = recorder();
     const h = new ScriptedHarness(script, host);
-    const a = h.start(spec('alpha'), 's1');
+    const a = await h.start(spec('alpha'), 's1');
     await a.send('m', []);
     const state = a.save();
     expect(state).toEqual({ id: 's1', worker: 'alpha', harnessType: h.type, data: { next: 1 } });
-    const r = h.resume(spec('alpha'), state);
+    const r = await h.resume(spec('alpha'), state);
     expect((await r.send('m', [])).text).toBe('second turn');
   });
 
   it('throws when the script is exhausted, and for unknown workers', async () => {
     const h = new ScriptedHarness(script, recorder().host);
-    const b = h.start(spec('beta'), 's');
+    const b = await h.start(spec('beta'), 's');
     await b.send('m', []);
     await expect(b.send('m', [])).rejects.toThrow('script exhausted for worker beta');
-    await expect(h.start(spec('nobody'), 'q').send('m', [])).rejects.toThrow('script exhausted for worker nobody');
+    await expect((await h.start(spec('nobody'), 'q')).send('m', [])).rejects.toThrow('script exhausted for worker nobody');
+    for (const name of ['constructor', 'toString', '__proto__']) {
+      await expect((await h.start(spec(name), 'q')).send('m', [])).rejects.toThrow(`script exhausted for worker ${name}`);
+    }
   });
 
   it('records message and tools on the session', async () => {
-    const s = new ScriptedHarness(script, recorder().host).start(spec('beta'), 's') as ScriptedSession;
+    const s = (await new ScriptedHarness(script, recorder().host).start(spec('beta'), 's')) as ScriptedSession;
     await s.send('hello', [{ name: 't', description: 'd', inputSchema: {} }]);
     expect(s.received).toEqual([{ message: 'hello', tools: ['t'] }]);
   });
@@ -111,5 +124,20 @@ describe('loadScript', () => {
     ['call without args object', 'workers:\n  a:\n    - - call: t\n'],
   ])('rejects %s', (_n, text) => {
     expect(() => load(text)).toThrow(/^invalid script: /);
+  });
+
+  it('keeps a __proto__ worker key as data, not as a prototype', () => {
+    const sc = load('workers:\n  __proto__:\n    - - say: hi\n');
+    expect(Object.getPrototypeOf(sc.workers)).toBeNull();
+    expect(Object.hasOwn(sc.workers, '__proto__')).toBe(true);
+  });
+
+  it('keeps a __proto__ args key as an own data key without touching the prototype', () => {
+    const sc = load('workers:\n  a:\n    - - call: t\n        args: {__proto__: {polluted: 1}, k: 2}\n');
+    const step = sc.workers.a![0]![0] as { args: Record<string, unknown> };
+    expect(Object.hasOwn(step.args, '__proto__')).toBe(true);
+    expect(Object.getPrototypeOf(step.args)).toBe(Object.prototype);
+    expect(({} as Record<string, unknown>).polluted).toBeUndefined();
+    expect(step.args.k).toBe(2);
   });
 });

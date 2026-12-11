@@ -43,6 +43,6 @@ export interface Harness {
   type: string;
   /** 'scripted' output is not spec semantics. */
   source: 'harness' | 'scripted';
-  start(spec: SessionSpec, id: string): Session;
-  resume(spec: SessionSpec, state: SessionState): Session;
+  start(spec: SessionSpec, id: string): Promise<Session>;
+  resume(spec: SessionSpec, state: SessionState): Promise<Session>;
 }
