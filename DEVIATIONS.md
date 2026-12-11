@@ -14,7 +14,7 @@ An entry is approved by a commit, not a review: a commit by a code owner (`CODEO
 
 ## D-2 · Fences enforced by harness hooks
 - **Class:** extension
-- **What differs:** Fences (the home rule and a leak scan) block tool calls through harness hooks. A tree declares them under `x-glass-factory.fences`. The same checks are also shipped as skill scripts, so a worker can run them itself.
+- **What differs:** Fences (the home rule and a leak scan) block tool calls through harness hooks. A tree declares them under `x-glass-factory.fences`. The same checks are also shipped as skill scripts, so a worker can run them itself. Egress checks inspect only `url` and `host` arguments, which is best-effort; network-level enforcement arrives with the runner sandbox in plan 4.
 - **Why:** None of the spec's controls (network policy, secrets, MCP servers, skills) can block a single tool call.
 - **Statements:** S-003
 - **Status:** approved

@@ -168,3 +168,39 @@ describe('ledgerHook', () => {
     expect(calls).toHaveLength(2);
   });
 });
+
+describe('egress normalization and bypass fixes', () => {
+  const go = async (policy: Record<string, unknown>, args: Record<string, unknown>) =>
+    (await setup(() => [egressHook()], policy).wrapped.call('s1', call('fetch', args))).ok;
+  const denyCases: Record<string, unknown>[] = [
+    { url: 'https://evil.example./x' }, { host: 'evil.example.' }, { url: 'http://[::1]:80/' }, { host: '::1' },
+    { host: 'https://evil.example' }, { host: '[::1]:8080' }, { host: ' EVIL.example:443 ' }, { url: ['https://evil.example'] }, { host: ['ok.example', 'evil.example'] },
+  ];
+  it('denylist refuses every variant', async () => {
+    for (const a of denyCases) expect(await go({ deniedHosts: ['evil.example', '::1'] }, a), JSON.stringify(a)).toBe(false);
+  });
+  it('allowlist allows every variant of an allowed host and refuses arrays of others', async () => {
+    const allow = { allowedHosts: ['evil.example', '[::1]', 'OK.example.'] };
+    for (const a of denyCases.slice(0, 8)) expect(await go(allow, a), JSON.stringify(a)).toBe(true);
+    expect(await go({ allowedHosts: ['a.example'] }, { url: ['https://b.example'] })).toBe(false);
+    expect(await go({ allowedHosts: ['a.example'] }, { url: ['https://a.example'] })).toBe(true);
+    expect(await go({ allowedHosts: ['a.example'] }, { host: ['a.example', 'b.example'] })).toBe(false);
+  });
+  it('non-string url/host values are unparseable under a policy', async () => {
+    for (const a of [{ url: 5 }, { host: { x: 1 } }, { url: [1] }]) {
+      const s = setup(() => [egressHook()], { allowedHosts: ['a.example'] });
+      const r = await s.wrapped.call('s1', call('fetch', a));
+      expect(r.ok, JSON.stringify(a)).toBe(false);
+      expect(s.sink.events[0]!.payload['reason']).toBe('unparseable');
+    }
+  });
+  it('a throwing tool yields a failed result and post hooks still run', async () => {
+    const sink = new MemorySink();
+    const bus = new EventBus(base, [sink], { secrets: ['hunter2-token'] });
+    const host: ToolHost = { async call() { throw new Error('boom hunter2-token'); } };
+    const ctx: HookContext = { run: 'r1', session: 's1', worker: 'boss', spec: spec(null), bus };
+    const r = await wrapHost(host, [tapHook(), leakHook(['hunter2-token'])], () => ctx).call('s1', call('t', {}, 'z'));
+    expect(r).toEqual({ id: 'z', ok: false, content: 'Error: boom [redacted]' });
+    expect(sink.events.map((e) => e.kind)).toEqual(['tool.call', 'tool.result']);
+  });
+});

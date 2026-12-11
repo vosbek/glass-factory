@@ -57,7 +57,13 @@ export function wrapHost(host: ToolHost, hooks: Hook[], ctxFor: (session: string
           break;
         }
       }
-      result ??= await host.call(session, c);
+      if (result === null) {
+        try {
+          result = await host.call(session, c);
+        } catch (err) {
+          result = { id: c.id, ok: false, content: String(err) };
+        }
+      }
       for (const h of hooks) if (h.post) result = h.post(ctx, c, result);
       return result;
     },
@@ -121,6 +127,23 @@ export function fenceHook(tree: Tree): Hook {
 
 type Found = { host: string } | { bad: string };
 
+/** One form for every host: parse URLs, lowercase, drop one trailing dot and IPv6 brackets, strip a port. */
+export function normHost(raw: string): string {
+  let h = raw.trim();
+  if (h.includes('://')) {
+    try {
+      h = new URL(h).hostname;
+    } catch {
+      return h.toLowerCase();
+    }
+  }
+  h = h.toLowerCase();
+  const v6 = /^\[([^\]]*)\](?::\d+)?$/.exec(h);
+  if (v6) h = v6[1]!;
+  else if ((h.match(/:/g) ?? []).length === 1) h = h.replace(/:\d+$/, '');
+  return h.endsWith('.') ? h.slice(0, -1) : h;
+}
+
 function hostsIn(v: unknown, out: Found[], seen: Set<object>): void {
   if (v === null || typeof v !== 'object' || seen.has(v)) return;
   seen.add(v);
@@ -129,23 +152,36 @@ function hostsIn(v: unknown, out: Found[], seen: Set<object>): void {
     return;
   }
   for (const [k, x] of Object.entries(v)) {
-    if (typeof x === 'string' && k === 'url') {
-      try {
-        out.push({ host: new URL(x).hostname.toLowerCase() });
-      } catch {
-        out.push({ bad: x });
+    if (k === 'url' || k === 'host') {
+      const items = Array.isArray(x) ? x : [x];
+      if (!Array.isArray(x) && x !== null && typeof x === 'object') {
+        out.push({ bad: JSON.stringify(x) });
+        continue;
       }
-    } else if (typeof x === 'string' && k === 'host') {
-      out.push({ host: x.toLowerCase().replace(/:\d+$/, '') });
+      for (const item of items) {
+        if (typeof item !== 'string') {
+          out.push({ bad: JSON.stringify(item) ?? String(item) });
+        } else if (k === 'url') {
+          try {
+            out.push({ host: normHost(new URL(item).hostname) });
+          } catch {
+            out.push({ bad: item });
+          }
+        } else {
+          out.push({ host: normHost(item) });
+        }
+      }
     } else {
       hostsIn(x, out, seen);
     }
   }
 }
 
-const norm = (h: string): string => h.toLowerCase();
-
-/** Checks every `url` / `host` string in the args against the session's `networkPolicy`. Exact host match, no wildcards. */
+/**
+ * Checks every `url` / `host` value (string, or array of strings) in the args against the session's `networkPolicy`.
+ * Exact normalized host match, no wildcards. Argument inspection is best-effort and only looks at `url`/`host` keys;
+ * network-level enforcement arrives with the runner sandbox in plan 4.
+ */
 export function egressHook(): Hook {
   return {
     name: 'egress',
@@ -166,7 +202,7 @@ export function egressHook(): Hook {
         if (policy !== null) {
           const allowed = policy['allowedHosts'];
           const denied = policy['deniedHosts'];
-          const inList = (l: unknown) => Array.isArray(l) && l.some((x) => typeof x === 'string' && norm(x) === f.host);
+          const inList = (l: unknown) => Array.isArray(l) && l.some((x) => typeof x === 'string' && normHost(x) === f.host);
           if (inList(denied)) why = 'in deniedHosts';
           else if (Object.keys(policy).filter((k) => !k.startsWith('x-')).length === 0) why = 'the policy denies all egress';
           else if (allowed !== undefined && !inList(allowed)) why = 'not in allowedHosts';
