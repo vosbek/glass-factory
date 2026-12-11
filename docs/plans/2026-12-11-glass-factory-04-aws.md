@@ -201,7 +201,7 @@ A *runtime tool* is any tool in `toolsFor(...)`: the foreman tools and `finish`.
   - `interface SessionArchive { put(session: string, file: string): Promise<string>; get(key: string, file: string): Promise<void> }`.
   - `jsonSchemaToZod(schema: object): ZodRawShape` covers the subset used by `ToolDef.inputSchema`: object with properties, string, number, boolean, enum, array of those, required/optional and description. Anything else throws `schema.unsupported`.
   - `effortFor(reasoningLevel: string | null): 'low' | 'medium' | 'high' | 'xhigh' | 'max' | undefined`. It is the identity on those five values, `null` gives `undefined`, and anything else throws `harness.reasoning-level`. This carries S-029.
-  - `sessionEnv(spec, route: ModelRoute, secrets: Record<string,string>, roleCreds?)`: refuses `route.mode === 'gateway'` with `model.route-unsupported` until Task 13. For `direct` it returns `process.env` merged with `CLAUDE_CODE_USE_BEDROCK=1`, `AWS_REGION`, `ANTHROPIC_MODEL=<arn>`, `ANTHROPIC_DEFAULT_HAIKU_MODEL=<arn>`, `CLAUDE_CONFIG_DIR=<workdir>/.claude-config`, each declared secret as an env var with the same name, and, when the worker has `cloudProviders.aws.roleArn`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` and `AWS_SESSION_TOKEN` from the assumed role. Carries S-030, S-041, S-046.
+  - `sessionEnv(spec, route: ModelRoute, secrets: Record<string,string>, roleCreds?)`: refuses `route.mode === 'gateway'` with `model.route-unsupported` until Task 13. For `direct` it returns `process.env` merged with `CLAUDE_CODE_USE_BEDROCK=1`, `AWS_REGION`, `ANTHROPIC_MODEL=<arn>`, and `ANTHROPIC_DEFAULT_HAIKU_MODEL`, `ANTHROPIC_DEFAULT_SONNET_MODEL` and `ANTHROPIC_DEFAULT_OPUS_MODEL` each set to a profile ARN, never a short name (the spike showed Claude Code rewrites short names to `us.` system profiles, which bypasses ours). It also sets a request timeout and a retry cap (the spike saw one uncapped call hang for over 4 minutes), using the env var names Claude Code documents at implementation time, `CLAUDE_CONFIG_DIR=<workdir>/.claude-config`, each declared secret as an env var with the same name, and, when the worker has `cloudProviders.aws.roleArn`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` and `AWS_SESSION_TOKEN` from the assumed role. Carries S-030, S-041, S-046.
 
 Behaviour:
 - **One `query` per live session,** in streaming-input mode, with `cwd = <workdir>/<session>` and `systemPrompt` = the spec's system prompt as a plain string (the worker body is the system prompt, SPEC §3). Further options:
@@ -522,8 +522,8 @@ Behaviour:
     10. Drift check: `aws cloudformation detect-stack-drift` for each stack, expecting `IN_SYNC`.
     11. Report back: the prompt tells Claude on the work machine to paste a summary for the owner to bring back here.
   - **sandbox-verification.md:** design §11's eight checks, rewritten for this build, each with the exact command or console step, the expected result and what to do if it fails. It adds:
-    - an application inference profile works for Fable 5.2 (unconfirmed);
-    - the model gateway spike (Task 13 gate): Claude Code through an AgentCore Gateway inference target, its auth path, a target pointing at an application inference profile, CloudFormation support for inference targets, effort pass-through and gateway pricing;
+    - Fable 5.2, only if the owner enables `aws_review` data retention (see spike 1);
+    - `effort` is honoured: compare reasoning usage at `low` and `high` on one prompt (spike 1 could not see it in the JSON);
     - `effort` is honoured on profile ARNs;
     - the cost reported for ARN-addressed models is accurate;
     - `updatedToolOutput` replaces tool output;
@@ -539,7 +539,7 @@ Behaviour:
 
 ### Task 13: Model gateway route (runs only if the owner's sandbox spike passes)
 
-**Gate:** before this task starts, the owner runs the gateway spike from `docs/sandbox/spike-01-models-and-gateway.md` on the work machine and reports the five results. If any of items 1–3 fail (Claude Code through the gateway, a target on an application inference profile, CloudFormation or CDK support), this task is skipped, and the ledger records `Ruling: model route stays direct — <failed item>`. Everything else in plan 4 already works on `direct`.
+**Gate: passed.** `docs/sandbox/spike-01-report.md` (2026-12-11) shows that Claude Code works through the gateway, that a target accepts an application profile ARN, and that CloudFormation supports inference targets. This task is built, and once it is, `gateway` becomes the default route in `deploy.config.example.json`. `direct` stays as the fallback.
 
 **Files:**
 - Modify: `packages/harness-claude/src/env.ts`, `packages/aws/src/models.ts`, `infra/lib/{config.ts,models-stack.ts}`, `infra/deploy.config.schema.json`, `docs/aws.md`, `DEVIATIONS.md`
@@ -548,13 +548,15 @@ Behaviour:
 **Interfaces:**
 - Consumes: `ModelRoute` and `ModelResolver` (Task 3), `SsmModelResolver` (Task 4) and the models stack (Task 9).
 - Produces:
-  - `sessionEnv` for `{ mode: 'gateway' }`, using exactly the env form the spike proved (recorded in the spike report and copied into the task brief at dispatch). It must never set `ANTHROPIC_API_KEY`.
-  - In the models stack, when `modelRoute: 'gateway'`: an AgentCore Gateway with IAM inbound auth, plus one inference target per logical model. Each target points at that model's application inference profile through `GATEWAY_IAM_ROLE`, with the model name equal to the logical name. Cross-model fallback is **off**, because the spec has each worker declare its model. The `global.` cross-region profile already handles regional failover for the same model. SSM `/<prefix>/models/route` is set to the gateway URL. Runner roles get permission to invoke the gateway in place of `bedrock:InvokeModel*`.
+  - `sessionEnv` for `{ mode: 'gateway' }` is the direct env, plus `ANTHROPIC_BEDROCK_BASE_URL=<gateway url>/inference`. Model names stay profile ARNs (`ModelRoute.gateway.model` holds the ARN; the gateway has no name mapping). Signing is normal SigV4, so it never sets `CLAUDE_CODE_SKIP_BEDROCK_AUTH` and never sets `ANTHROPIC_API_KEY`.
+  - In the models stack, when `modelRoute: 'gateway'`: an AgentCore Gateway with IAM inbound auth, and ONE provider inference target (`AWS::BedrockAgentCore::GatewayTarget`, `TargetConfiguration.Inference.Provider`: endpoint bedrock-runtime for the region; operations for `/model/{model}/invoke`, `/model/{model}/invoke-with-response-stream` and `/v1/messages` with `ProviderPath: /anthropic/v1/messages`; `Models` set to the configured profile ARNs; outbound auth `GATEWAY_IAM_ROLE`; and a token-limit policy on the target). The gateway role's IAM policy allows `bedrock:InvokeModel*` on those profile ARNs ONLY. The spike showed the target's model list is not an allowlist, so IAM is the real limit. With one target, there is no cross-target routing; the gateway has no model fallback setting, so no worker's declared model can be swapped. The `global.` cross-region profile already handles regional failover for the same model. SSM `/<prefix>/models/route` is set to the gateway URL. Runner roles get permission to invoke the gateway in place of `bedrock:InvokeModel*`.
   - A response interceptor Lambda that emits a `model.call` telemetry record (model, tokens, latency, run and session from request headers) to the events queue. It is tagged `support`.
   - D-25 (gap-fill): model calls go through one gateway; the spec is silent on how models are reached; cross-model fallback is off.
 - [ ] **Step 1: Write failing tests:**
-  - `gateway route env carries the logical model name, never an ARN or API key`.
-  - `the gateway stack has one target per configured model and no fallback rule`.
+  - `gateway route env sets ANTHROPIC_BEDROCK_BASE_URL and profile ARNs for every ANTHROPIC_*MODEL variable, never a short name, an API key or CLAUDE_CODE_SKIP_BEDROCK_AUTH`.
+  - `a 200 response whose body is an UnknownOperationException is a harness error` (spike surprise).
+  - `the gateway stack has one provider target listing exactly the configured profile ARNs, with the messages ProviderPath and a token limit`.
+  - `the gateway role may invoke only the configured profile ARNs`.
   - `runner roles cannot call bedrock:InvokeModel directly when the route is gateway`.
 - [ ] **Step 2:** Run the tests. Expected: FAIL.
 - [ ] **Step 3:** Implement.
