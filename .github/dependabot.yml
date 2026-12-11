@@ -1,4 +1,7 @@
 # Weekly update pull requests (repository hygiene, not part of OFS).
+# Major upgrades of the toolchain are planned work, not drive-by bumps:
+# @types/node follows the Node 22 runtime; TypeScript and Vitest majors
+# arrive as an upgrade task in a plan.
 version: 2
 updates:
   - package-ecosystem: github-actions
@@ -9,3 +12,10 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    ignore:
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "typescript"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "vitest"
+        update-types: ["version-update:semver-major"]
