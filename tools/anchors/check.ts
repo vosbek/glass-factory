@@ -98,7 +98,7 @@ export function checkAnchors(opts: { repo: string }): Finding[] {
     if (!graph) continue;
     const p = abs(repo, file);
     if (!fs.existsSync(p)) drift.push(finding('anchors.drift', file, `${file} is missing; ${REMEDY}`));
-    else if (fs.readFileSync(p, 'utf8').replace(/^﻿/, '').replace(/\r\n/g, '\n') !== serialize(graph)) {
+    else if (fs.readFileSync(p, 'utf8').replace(/^\uFEFF/, '').replace(/\r\n/g, '\n') !== serialize(graph)) {
       drift.push(finding('anchors.drift', file, `${file} differs from the graph built from the current sources; ${REMEDY}`));
     }
   }

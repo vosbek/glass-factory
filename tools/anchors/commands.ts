@@ -2,7 +2,7 @@
 //   gf anchors build                    write architecture/spec.graph.json and architecture/runtime.graph.json
 //   gf anchors check [--strict]         every anchors rule (check.ts); --strict fails on warnings too
 //   gf anchors show <id>                a node and its edges; S-013, D-5 or a repo path stand for their node ids
-//   gf anchors gaps [--milestone <n>]   planned statements by milestone, then the logged differences
+//   gf anchors gaps [--milestone <n>]   planned statements by milestone (or one), then every logged difference
 // @anchor support: the gf command over the anchors graphs, run in CI and by each plan's author
 import fs from 'node:fs';
 import path from 'node:path';
@@ -156,15 +156,14 @@ function gaps(repo: string, milestone: number | undefined, out: (s: string) => v
   }
   if (planned.length === 0) out('  (none)\n');
 
-  const differences = statements.filter(
-    (s) => (DIFFERENCES as readonly string[]).includes(s.status) && (milestone === undefined || s.milestone === milestone),
-  );
-  out(`\nlimits, gap-fills, extensions and deviations${milestone === undefined ? '' : ` for milestone ${milestone}`} (${differences.length})\n`);
+  // The differences have no milestone, so they always print in full.
+  const differences = statements.filter((s) => (DIFFERENCES as readonly string[]).includes(s.status));
+  out(`\nlimits, gap-fills, extensions and deviations (${differences.length})\n`);
   for (const s of differences) out(`  ${s.id}  ${s.status}  ${s.deviation ?? '-'}  ${line(s)}\n`);
   if (differences.length === 0) out('  (none)\n');
 
-  const count = (status: string) => statements.filter((s) => s.status === status && (milestone === undefined || s.milestone === milestone)).length;
-  out(`\n${['planned', ...DIFFERENCES].map((st) => `${count(st)} ${st}`).join(', ')}\n`);
+  const count = (status: string) => statements.filter((s) => s.status === status).length;
+  out(`\n${planned.length} planned${milestone === undefined ? '' : ` for milestone ${milestone}`}, ${DIFFERENCES.map((st) => `${count(st)} ${st}`).join(', ')}\n`);
   return 0;
 }
 

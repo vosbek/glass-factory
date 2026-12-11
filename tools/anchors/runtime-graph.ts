@@ -9,7 +9,8 @@
 //   tags      `// @anchor support: <reason>` or `// @anchor deviation D-1 D-2: <reason>` in a module's leading
 //             comment block; a deviation tag adds realizes edges to spec:deviation:<id>
 //   carriers  each statement's carrier id, as a carries edge to spec:statement:<id>; ids that resolve to no
-//             module or to more than one are returned in `unresolved`, never stored on the graph
+//             module or to more than one, and a carrier that is not a non-empty string, are returned in
+//             `unresolved`, never stored on the graph
 //   tests     each statement's test ids, as proves edges: rt:test:<path> for <path>::<name> (a `\` read as `/`),
 //             else rt:check:<id>; an id with an empty path (`::name`) is returned in `unresolvedTests`
 // @anchor support: builds the runtime graph from the syntax trees of our code
@@ -317,6 +318,10 @@ export function buildRuntimeGraph(opts: RuntimeGraphOptions): RuntimeGraph {
         if (matches.length === 1) edge(`rt:module:${matches[0]}`, stmt, 'carries');
         else unresolved.push({ id: s.carrier, statement: s.id, reason: matches.length ? 'ambiguous' : 'missing', matches });
       }
+    } else if (Object.hasOwn(s, 'carrier')) {
+      // present but not a non-empty string (a list, a number, empty or null): it names no carrier
+      const c: unknown = s.carrier;
+      unresolved.push({ id: typeof c === 'string' ? c : JSON.stringify(c ?? null), statement: s.id, reason: 'missing', matches: [] });
     }
     for (const t of Array.isArray(s.tests) ? s.tests : []) {
       if (typeof t !== 'string' || t === '') continue;

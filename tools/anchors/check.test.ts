@@ -196,6 +196,9 @@ describe('gf anchors', () => {
     expect(four.out).toContain('S-T2');
     expect(four.out).toContain('S-T3');
     expect(four.out).not.toContain('S-T4');
+    // the differences have no milestone, so they always print in full
+    expect(four.out).toMatch(/S-T5 +deviation +D-1 /);
+    expect(four.out).toMatch(/S-T7 +limit +L-1 /);
     expect((await gf(repo, 'gaps', '--milestone', 'x')).code).toBe(2);
   });
 

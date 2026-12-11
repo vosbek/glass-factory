@@ -14,7 +14,15 @@ Every module under `packages/*/src` that no statement carries (nor its package) 
 // @anchor deviation D-1 D-2: <why: the DEVIATIONS.md entries this module realizes>
 ```
 
-A tag in a `/* */` or `///` comment, without a reason, or naming an id that `DEVIATIONS.md` lacks is an error.
+| Rule | Level | When |
+|---|---|---|
+| `anchors.drift` | error | A rebuilt graph differs from the committed file |
+| `anchors.carrier-missing` / `-ambiguous` | error | A statement's carrier resolves to no module, or to more than one (or is not a non-empty string) |
+| `anchors.untagged` | error | A module under `packages/*/src` that nothing carries (nor its package) has no tag |
+| `anchors.tag` | error | A tag is malformed, in a `/* */` or `///` comment, has no reason, or names an id `DEVIATIONS.md` lacks |
+| `anchors.source` | error | A statement source points at no section or field; a spec node's source file is missing |
+| `anchors.test` | error | A statement names a test file that does not exist, or a test id with an empty path |
+| `anchors.carried-untested` | warning | A carried statement has no `proves` edge |
 
 Commands: `gf anchors build` writes both graphs (run it and commit the result when `check` reports drift); `gf anchors show <id>` prints a node and its edges (`S-013`, `D-5` or a repo path also work); `gf anchors gaps [--milestone <n>]` lists planned statements by milestone, then the limits, gap-fills, extensions and deviations.
 

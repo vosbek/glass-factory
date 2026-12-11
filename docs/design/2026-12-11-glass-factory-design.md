@@ -239,7 +239,7 @@ The event stream is the one source of truth, for the live surface and for later 
 
 ### 8.3 The Architecture tab
 
-Left: the spec's architecture, rendered from `statements.yaml` at the pinned commit. Right: `architecture.json` from the deployed build, overlaid with live stack state. Lines between them come from the tags. The tab shows the deployed runtime commit against the repo head, so being behind is visible.
+Left: the spec's architecture, rendered from `architecture/spec.graph.json` (the pinned spec's sections, schemas, statements and deviations). Right: our architecture, rendered from `architecture/runtime.graph.json` of the deployed build (with the AWS resources plan 4 adds), overlaid with live stack state. Lines between them are the graphs' `carries`, `proves` and `realizes` edges. The tab shows the deployed runtime commit against the repo head, so being behind is visible.
 
 ### 8.4 Tracking the spec as it changes (owner requirement)
 

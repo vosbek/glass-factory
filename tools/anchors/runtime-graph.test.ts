@@ -199,6 +199,29 @@ describe('buildRuntimeGraph', () => {
     expect(r.unresolvedTests).toEqual([]);
   });
 
+  it('a carrier that is present but not a non-empty string is unresolved as missing', () => {
+    const file = path.join(tmp, 'bad-carriers.yaml');
+    fs.writeFileSync(file, [
+      '- id: S-T1',
+      '  carrier: [alpha, beta]',
+      '- id: S-T2',
+      "  carrier: ''",
+      '- id: S-T3',
+      '  carrier: 5',
+      '- id: S-T4',
+      '  carrier:',
+      '- id: S-T5',
+    ].join('\n'));
+    const t = buildRuntimeGraph({ repo: FIXTURE, statementsFile: file });
+    expect(t.graph.edges.filter((e) => e.kind === 'carries')).toEqual([]);
+    expect(t.unresolved).toEqual([
+      { id: '["alpha","beta"]', statement: 'S-T1', reason: 'missing', matches: [] },
+      { id: '', statement: 'S-T2', reason: 'missing', matches: [] },
+      { id: '5', statement: 'S-T3', reason: 'missing', matches: [] },
+      { id: 'null', statement: 'S-T4', reason: 'missing', matches: [] },
+    ]);
+  });
+
   it('CRLF and BOM give identical output', () => {
     const dir = path.join(tmp, 'crlf');
     crlfCopy(FIXTURE, dir);

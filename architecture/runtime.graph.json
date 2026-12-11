@@ -1922,7 +1922,7 @@
       "label": "DEFAULT_ROOTS",
       "source": {
         "file": "tools/anchors/runtime-graph.ts",
-        "line": 23
+        "line": 24
       }
     },
     {
@@ -1931,7 +1931,7 @@
       "label": "ModuleTag",
       "source": {
         "file": "tools/anchors/runtime-graph.ts",
-        "line": 34
+        "line": 35
       }
     },
     {
@@ -1940,7 +1940,7 @@
       "label": "RuntimeGraph",
       "source": {
         "file": "tools/anchors/runtime-graph.ts",
-        "line": 52
+        "line": 53
       }
     },
     {
@@ -1949,7 +1949,7 @@
       "label": "RuntimeGraphOptions",
       "source": {
         "file": "tools/anchors/runtime-graph.ts",
-        "line": 27
+        "line": 28
       }
     },
     {
@@ -1958,7 +1958,7 @@
       "label": "UnresolvedCarrier",
       "source": {
         "file": "tools/anchors/runtime-graph.ts",
-        "line": 41
+        "line": 42
       }
     },
     {
@@ -1967,7 +1967,7 @@
       "label": "UnresolvedTest",
       "source": {
         "file": "tools/anchors/runtime-graph.ts",
-        "line": 48
+        "line": 49
       }
     },
     {
@@ -1976,7 +1976,7 @@
       "label": "buildRuntimeGraph",
       "source": {
         "file": "tools/anchors/runtime-graph.ts",
-        "line": 197
+        "line": 198
       }
     },
     {
@@ -1985,7 +1985,7 @@
       "label": "readAnchorTags",
       "source": {
         "file": "tools/anchors/runtime-graph.ts",
-        "line": 71
+        "line": 72
       }
     },
     {
