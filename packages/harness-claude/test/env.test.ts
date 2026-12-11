@@ -1,0 +1,105 @@
+import { join } from 'node:path';
+import type { SessionSpec } from '@glass-factory/runtime';
+import { describe, expect, it } from 'vitest';
+import { effortFor, sessionEnv } from '../src/index.ts';
+import type { EnvHost, ModelRoute } from '../src/index.ts';
+
+// Stand-ins for profile ARNs: the code never checks more than the `arn:` prefix, so tests use no real ARN shape.
+const route: ModelRoute = { mode: 'direct', arn: 'arn:test:profile/sonnet' };
+const tiers = {
+  haiku: { mode: 'direct', arn: 'arn:test:profile/haiku' },
+  sonnet: { mode: 'direct', arn: 'arn:test:profile/sonnet' },
+  opus: { mode: 'direct', arn: 'arn:test:profile/opus' },
+} satisfies EnvHost['tiers'];
+
+const spec = (over: Partial<SessionSpec> = {}): SessionSpec => ({
+  worker: 'builder', systemPrompt: 'Build it.', harness: { type: 'claude-code', model: 'claude-sonnet-5-5', reasoningLevel: null, auth: null },
+  runner: null, networkPolicy: null, secrets: ['NPM_READ_TOKEN'], mcpServers: {}, skills: [], requiredRepos: [], sources: {}, ...over,
+});
+const host = (over: Partial<EnvHost> = {}): EnvHost => ({ workdir: '/work', region: 'region-1', session: 'sess-0001', tiers, base: { PATH: '/bin' }, ...over });
+
+describe('sessionEnv', () => {
+  it('sessionEnv maps model, secrets and role credentials', () => {
+    const env = sessionEnv(spec(), route, { NPM_READ_TOKEN: 'tok-1234', OTHER: 'not declared' }, {
+      accessKeyId: 'AKIDEXAMPLE', secretAccessKey: 'secret-example', sessionToken: 'token-example',
+    }, host());
+    expect(env).toMatchObject({
+      PATH: '/bin',
+      CLAUDE_CODE_USE_BEDROCK: '1',
+      AWS_REGION: 'region-1',
+      ANTHROPIC_MODEL: 'arn:test:profile/sonnet',
+      ANTHROPIC_DEFAULT_HAIKU_MODEL: 'arn:test:profile/haiku',
+      ANTHROPIC_DEFAULT_SONNET_MODEL: 'arn:test:profile/sonnet',
+      ANTHROPIC_DEFAULT_OPUS_MODEL: 'arn:test:profile/opus',
+      API_TIMEOUT_MS: '300000',
+      CLAUDE_CODE_MAX_RETRIES: '3',
+      CLAUDE_CONFIG_DIR: join('/work', '.claude-config'),
+      CLAUDE_CODE_PROJECT_DIR_NAME: 'sess-0001',
+      NPM_READ_TOKEN: 'tok-1234',
+      AWS_ACCESS_KEY_ID: 'AKIDEXAMPLE',
+      AWS_SECRET_ACCESS_KEY: 'secret-example',
+      AWS_SESSION_TOKEN: 'token-example',
+    });
+    // Only declared secrets go in.
+    expect(env).not.toHaveProperty('OTHER');
+  });
+
+  it('never contains a key named ANTHROPIC_API_KEY', () => {
+    const base = { PATH: '/bin', ANTHROPIC_API_KEY: 'k', ANTHROPIC_AUTH_TOKEN: 't', CLAUDE_CODE_SKIP_BEDROCK_AUTH: '1', ANTHROPIC_BEDROCK_BASE_URL: 'u', ANTHROPIC_SMALL_FAST_MODEL: 'haiku' };
+    const env = sessionEnv(spec({ secrets: [] }), route, {}, undefined, host({ base, extraEnv: { ANTHROPIC_API_KEY: 'x', CLAUDE_CODE_SKIP_BEDROCK_AUTH: '1' } }));
+    for (const k of ['ANTHROPIC_API_KEY', 'ANTHROPIC_AUTH_TOKEN', 'CLAUDE_CODE_SKIP_BEDROCK_AUTH', 'ANTHROPIC_BEDROCK_BASE_URL', 'ANTHROPIC_SMALL_FAST_MODEL']) {
+      expect(env).not.toHaveProperty(k);
+    }
+  });
+
+  it('every model variable is a profile ARN: a tier the resolver did not map takes the session profile', () => {
+    const env = sessionEnv(spec({ secrets: [] }), route, {}, undefined, host({ tiers: {} }));
+    for (const k of ['ANTHROPIC_MODEL', 'ANTHROPIC_DEFAULT_HAIKU_MODEL', 'ANTHROPIC_DEFAULT_SONNET_MODEL', 'ANTHROPIC_DEFAULT_OPUS_MODEL']) {
+      expect(env[k]).toBe('arn:test:profile/sonnet');
+    }
+  });
+
+  it('extraEnv tunes the timeout and retry cap but cannot replace the model or the region', () => {
+    const env = sessionEnv(spec({ secrets: [] }), route, {}, undefined, host({ extraEnv: { API_TIMEOUT_MS: '60000', CLAUDE_CODE_MAX_RETRIES: '2', ANTHROPIC_MODEL: 'sonnet', AWS_REGION: 'elsewhere' } }));
+    expect(env).toMatchObject({ API_TIMEOUT_MS: '60000', CLAUDE_CODE_MAX_RETRIES: '2', ANTHROPIC_MODEL: 'arn:test:profile/sonnet', AWS_REGION: 'region-1' });
+  });
+
+  it('without role credentials the ambient AWS credentials stay (auth.source environment)', () => {
+    const env = sessionEnv(spec({ secrets: [], harness: { type: 'claude-code', model: 'claude-sonnet-5-5', reasoningLevel: null, auth: { source: 'environment' } } }), route, {}, undefined,
+      host({ base: { PATH: '/bin', AWS_CONTAINER_CREDENTIALS_FULL_URI: 'http://169.254.170.23/v1/credentials' } }));
+    expect(env.AWS_CONTAINER_CREDENTIALS_FULL_URI).toBe('http://169.254.170.23/v1/credentials');
+    expect(env).not.toHaveProperty('AWS_ACCESS_KEY_ID');
+  });
+
+  it('refuses a gateway route until Task 13 adds it', () => {
+    const gw: ModelRoute = { mode: 'gateway', url: 'https://gateway.invalid/inference', model: 'claude-sonnet-5-5' };
+    expect(() => sessionEnv(spec(), gw, { NPM_READ_TOKEN: 'x' }, undefined, host())).toThrow(/^model\.route-unsupported/);
+    expect(() => sessionEnv(spec(), route, { NPM_READ_TOKEN: 'x' }, undefined, host({ tiers: { haiku: gw } }))).toThrow(/^model\.route-unsupported/);
+  });
+
+  it('refuses a model that is not a profile ARN', () => {
+    expect(() => sessionEnv(spec({ secrets: [] }), { mode: 'direct', arn: 'claude-sonnet-5-5' }, {}, undefined, host())).toThrow(/^model\.not-a-profile/);
+  });
+
+  it('refuses a declared secret with no value, and one whose name the harness sets itself', () => {
+    expect(() => sessionEnv(spec(), route, {}, undefined, host())).toThrow(/^secret\.missing: .*NPM_READ_TOKEN/);
+    expect(() => sessionEnv(spec({ secrets: ['ANTHROPIC_MODEL'] }), route, { ANTHROPIC_MODEL: 'x' }, undefined, host())).toThrow(/^secret\.reserved-name/);
+    expect(() => sessionEnv(spec({ secrets: ['AWS_SESSION_TOKEN'] }), route, { AWS_SESSION_TOKEN: 'x' }, undefined, host())).toThrow(/^secret\.reserved-name/);
+  });
+
+  it('refuses harness credentials from a managed secret (L-1)', () => {
+    const s = spec({ secrets: [], harness: { type: 'claude-code', model: 'claude-sonnet-5-5', reasoningLevel: null, auth: { source: 'secret', secretName: 'KEY' } } });
+    expect(() => sessionEnv(s, route, {}, undefined, host())).toThrow(/^harness\.auth-unsupported/);
+  });
+});
+
+describe('effortFor', () => {
+  it('is the identity on the five SDK effort levels, and null gives undefined', () => {
+    for (const l of ['low', 'medium', 'high', 'xhigh', 'max'] as const) expect(effortFor(l)).toBe(l);
+    expect(effortFor(null)).toBeUndefined();
+  });
+
+  it('effortFor rejects unknown levels', () => {
+    for (const l of ['', 'minimal', 'HIGH', 'auto']) expect(() => effortFor(l)).toThrow(/^harness\.reasoning-level/);
+  });
+});

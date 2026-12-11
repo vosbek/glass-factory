@@ -23,7 +23,7 @@ export interface WorkerHostOptions {
   /** Secret values: redacted from tool results and from every event before it leaves the host. Read once per session. */
   secrets: () => Promise<string[]>;
   clock: () => Date;
-  /** Runs a session's own tools. Default: nothing runs. */
+  /** Runs a session's own tools. Default: the driver's `ownTools`, else nothing runs. Not with a driver that has `ownTools`. */
   sandbox?: ToolHost;
   /** A session waiting this long for its next turn is dropped from memory; that turn resumes it from `req.state`. Default: 15 minutes. */
   idleMs?: number;
@@ -37,7 +37,7 @@ interface Slot {
   worker: string;
   spec: SessionSpec;
   secrets: string[];
-  /** The hook events of the step in progress. */
+  /** The hook events not yet sent: those of the step in progress, and any since the last step returned. */
   events: EventInput[];
   /** The last step returned a runtime tool call: the next step must be its result. */
   paused: boolean;
@@ -54,7 +54,10 @@ export class WorkerHost {
   private readonly sandbox: ToolHost;
 
   constructor(private readonly o: WorkerHostOptions) {
-    this.sandbox = o.sandbox ?? { call: async (_s, c) => ({ id: c.id, ok: true, content: NO_SANDBOX }) };
+    if (o.sandbox !== undefined && o.driver.ownTools !== undefined) {
+      throw new Error('agent-host.config: this driver runs its own tools in its agent; the worker host takes no sandbox for it');
+    }
+    this.sandbox = o.sandbox ?? o.driver.ownTools ?? { call: async (_s, c) => ({ id: c.id, ok: true, content: NO_SANDBOX }) };
   }
 
   /** The number of sessions held in memory. */
@@ -90,13 +93,14 @@ export class WorkerHost {
         throw new Error(`step.no-session: session "${req.session}" has no tool call waiting on this host; a paused step cannot go on elsewhere`);
       if (req.input.hold !== undefined) slot.hold = req.input.hold;
     }
-    slot.events = [];
+    // slot.events may already hold events of an own tool that ran on after the last step returned (an agent's
+    // parallel tool calls): they go out with this step.
     let res: StepResponse;
     try {
       res = await slot.live!.step(req.input);
     } catch (err) {
       // Only the request holding the session's lock gets here: it drops the slot it stepped, never a newer one.
-      if (this.sessions.get(req.session) === slot) this.sessions.delete(req.session);
+      if (this.sessions.get(req.session) === slot) this.drop(req.session, slot);
       throw err;
     }
     slot.paused = res.kind === 'tool-call';
@@ -140,7 +144,13 @@ export class WorkerHost {
     const idle = this.o.idleMs ?? IDLE_MS;
     const paused = this.o.pausedMs ?? PAUSED_SESSION_MS;
     for (const [id, s] of this.sessions) {
-      if (!this.busy.has(id) && now - s.lastUsed > (s.paused ? paused : idle)) this.sessions.delete(id);
+      if (!this.busy.has(id) && now - s.lastUsed > (s.paused ? paused : idle)) this.drop(id, s);
     }
+  }
+
+  /** Forgets a session and closes it; a close that fails cannot keep it. */
+  private drop(id: string, s: Slot): void {
+    this.sessions.delete(id);
+    void s.live?.close?.().catch(() => undefined);
   }
 }

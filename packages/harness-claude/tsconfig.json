@@ -1,0 +1,6 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": { "emitDeclarationOnly": true, "outDir": "../../.tsbuild/harness-claude", "rootDir": ".", "allowImportingTsExtensions": true, "rewriteRelativeImportExtensions": true },
+  "include": ["src", "test"],
+  "references": [{ "path": "../tree" }, { "path": "../runtime" }, { "path": "../agent-host" }]
+}

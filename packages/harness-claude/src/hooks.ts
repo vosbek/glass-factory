@@ -1,0 +1,172 @@
+// A Claude session's own tools run inside Claude Code, but they pass the worker host's hook pipeline (leak, tap,
+// ledger, fences, egress: D-2) all the same. The PreToolUse hook starts the call through the host's wrapped tool host;
+// the call's inner tool host is this bridge, which the pipeline reaches only when every pre hook allowed it. The
+// PostToolUse hook hands the tool's real output to the bridge, and the post hooks' result (redacted) goes back to
+// the model as `updatedToolOutput`. So the tap's events, verdicts and the hold refusal are exactly the host's own.
+// @anchor deviation D-2: Claude Code's own tool calls pass the worker host's fence, leak and egress hooks through the SDK's PreToolUse and PostToolUse hooks
+import type { HookCallbackMatcher, HookEvent, HookJSONOutput, PostToolUseFailureHookInput, PostToolUseHookInput, PreToolUseHookInput } from '@anthropic-ai/claude-agent-sdk';
+import { verdictsFor } from '@glass-factory/runtime';
+import type { ToolCall, ToolHost, ToolResult } from '@glass-factory/runtime';
+import { runtimeName } from './tools.ts';
+
+interface Deferred<T> {
+  promise: Promise<T>;
+  resolve: (v: T) => void;
+}
+const deferred = <T>(): Deferred<T> => {
+  let resolve!: (v: T) => void;
+  const promise = new Promise<T>((r) => (resolve = r));
+  return { promise, resolve };
+};
+
+interface Pending {
+  id: string;
+  reached: Deferred<void>;
+  output: Deferred<ToolResult>;
+  /** The wrapped call, once every pre hook allowed it: resolves with the post hooks' result. */
+  done: Promise<ToolResult> | null;
+}
+
+/** What the model reads when the post hooks fail: the original output may hold a secret, so none of it goes. */
+export const POST_FAILED = '[redacted: the output could not be checked]';
+const NOT_FINISHED = 'The tool did not finish before the turn ended.';
+
+const isObj = (v: unknown): v is Record<string, unknown> => v !== null && typeof v === 'object' && !Array.isArray(v);
+const text = (v: unknown): string => (typeof v === 'string' ? v : (JSON.stringify(v) ?? String(v)));
+
+/**
+ * The tool host the worker host's pipeline calls last for a Claude session's own tool: it does not run the tool, it
+ * lets Claude Code run it and returns the output Claude Code reports. One per driver; calls are keyed by session and
+ * tool_use id.
+ */
+export class OwnToolBridge {
+  private readonly open = new Map<string, Pending>();
+  readonly host: ToolHost = { call: (session, c) => this.reach(session, c) };
+
+  expect(session: string, id: string): Pending {
+    const p: Pending = { id, reached: deferred(), output: deferred(), done: null };
+    this.open.set(key(session, id), p);
+    return p;
+  }
+
+  take(session: string, id: string): Pending | undefined {
+    const k = key(session, id);
+    const p = this.open.get(k);
+    this.open.delete(k);
+    return p;
+  }
+
+  /** The calls of a session that Claude Code started and has not reported on. */
+  running(session: string): Pending[] {
+    const out: Pending[] = [];
+    for (const [k, p] of this.open) {
+      if (k.startsWith(`${session}\u0000`) && p.done !== null) {
+        out.push(p);
+        this.open.delete(k);
+      }
+    }
+    return out;
+  }
+
+  private reach(session: string, c: ToolCall): Promise<ToolResult> {
+    const p = this.open.get(key(session, c.id));
+    if (p === undefined) return Promise.resolve({ id: c.id, ok: false, content: 'harness.unknown-call: Claude Code did not start this tool call' });
+    p.reached.resolve();
+    return p.output.promise;
+  }
+}
+
+const key = (session: string, id: string): string => `${session}\u0000${id}`;
+
+export interface SessionHooks {
+  hooks: Partial<Record<HookEvent, HookCallbackMatcher[]>>;
+  /** Ends every own call still open (Claude Code never reported it) so its post hooks and tap events run in this turn. */
+  settle(): Promise<void>;
+}
+
+/**
+ * The SDK hooks of one session. `sandboxHost` is the worker host's wrapped tool host. Runtime tools (`mcp__rt__*`) are
+ * the driver's: their PreToolUse only reports the call (`onRuntime`), so the driver can use its tool_use id.
+ */
+export function sessionHooks(bridge: OwnToolBridge, session: string, sandboxHost: ToolHost, onRuntime: (id: string, name: string, args: unknown) => void): SessionHooks {
+  // The pre phase of one call at a time: the ledger's turn count and the events stay in call order.
+  let chain: Promise<unknown> = Promise.resolve();
+  const serial = <T>(f: () => Promise<T>): Promise<T> => {
+    const run = chain.then(f, f);
+    chain = run.catch(() => undefined);
+    return run;
+  };
+
+  const pre = async (input: unknown): Promise<HookJSONOutput> => {
+    const i = input as PreToolUseHookInput;
+    const rt = runtimeName(i.tool_name);
+    if (rt !== null) {
+      onRuntime(i.tool_use_id, rt, i.tool_input);
+      return {};
+    }
+    const c: ToolCall = { id: i.tool_use_id, name: i.tool_name, args: isObj(i.tool_input) ? i.tool_input : { input: i.tool_input } };
+    const p = bridge.expect(session, c.id);
+    return serial(async () => {
+      const done = sandboxHost.call(session, c);
+      let reached: boolean;
+      try {
+        reached = await Promise.race([p.reached.promise.then(() => true), done.then(() => false)]);
+      } catch (err) {
+        // A hook threw: the callback fails, and `onFailure: 'block'` blocks the call.
+        bridge.take(session, c.id);
+        throw err;
+      }
+      if (reached) {
+        p.done = done;
+        return {};
+      }
+      bridge.take(session, c.id);
+      // Refused before the tool: by a pre hook (its rule leads the reason), or held because the run is not running.
+      const r = await done;
+      const v = verdictsFor(c).find((x) => !x.allow);
+      const reason = v?.rule !== undefined ? `${v.rule}: ${text(r.content)}` : text(r.content);
+      return { hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: reason } };
+    });
+  };
+
+  const post = async (input: unknown): Promise<HookJSONOutput> => {
+    const i = input as PostToolUseHookInput;
+    if (runtimeName(i.tool_name) !== null) return {};
+    const p = bridge.take(session, i.tool_use_id);
+    if (p?.done == null) return {};
+    p.output.resolve({ id: i.tool_use_id, ok: true, content: i.tool_response });
+    try {
+      const r = await p.done;
+      // Only a real change is returned: hooks run in parallel on the original output and the last rewrite wins, so an
+      // identity copy could undo another hook's redaction.
+      if (JSON.stringify(r.content) === JSON.stringify(i.tool_response)) return {};
+      return { hookSpecificOutput: { hookEventName: 'PostToolUse', updatedToolOutput: r.content } };
+    } catch {
+      return { hookSpecificOutput: { hookEventName: 'PostToolUse', updatedToolOutput: POST_FAILED } };
+    }
+  };
+
+  const failed = async (input: unknown): Promise<HookJSONOutput> => {
+    const i = input as PostToolUseFailureHookInput;
+    if (runtimeName(i.tool_name) !== null) return {};
+    const p = bridge.take(session, i.tool_use_id);
+    if (p?.done == null) return {};
+    p.output.resolve({ id: i.tool_use_id, ok: false, content: i.error });
+    await p.done.catch(() => undefined);
+    return {};
+  };
+
+  return {
+    hooks: {
+      // A PreToolUse callback that fails blocks the call (the guard fails closed).
+      PreToolUse: [{ hooks: [pre], onFailure: 'block' }],
+      PostToolUse: [{ hooks: [post] }],
+      PostToolUseFailure: [{ hooks: [failed] }],
+    },
+    async settle() {
+      const open = bridge.running(session);
+      for (const p of open) p.output.resolve({ id: p.id, ok: false, content: NOT_FINISHED });
+      await Promise.all(open.map((p) => p.done!.catch(() => undefined)));
+    },
+  };
+}

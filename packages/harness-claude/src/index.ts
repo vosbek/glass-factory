@@ -1,0 +1,12 @@
+// @anchor support: the harness-claude package entry: the Claude Agent SDK session driver and its parts
+export { ClaudeSessionDriver, HARNESS_TYPE } from './driver.ts';
+export type { ClaudeSessionData, ClaudeSessionDriverOptions } from './driver.ts';
+export { configDir, effortFor, projectDirName, REQUEST_DEFAULTS, sessionEnv, TIER_MODELS } from './env.ts';
+export type { EnvHost, ModelResolver, ModelRoute, RoleCreds, Tier } from './env.ts';
+export { findTranscript, restoreTranscript } from './archive.ts';
+export type { SessionArchive } from './archive.ts';
+export { OwnToolBridge, POST_FAILED, sessionHooks } from './hooks.ts';
+export type { SessionHooks } from './hooks.ts';
+export { jsonSchemaToZod } from './schema-to-zod.ts';
+export { placeSkills } from './skills.ts';
+export { RT, runtimeName, runtimeServer, toCallToolResult, treeMcpServers } from './tools.ts';

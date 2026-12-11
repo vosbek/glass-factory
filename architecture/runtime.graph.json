@@ -265,6 +265,70 @@
       }
     },
     {
+      "id": "rt:module:packages/harness-claude/src/archive.ts",
+      "kind": "module",
+      "label": "packages/harness-claude/src/archive.ts",
+      "source": {
+        "file": "packages/harness-claude/src/archive.ts"
+      }
+    },
+    {
+      "id": "rt:module:packages/harness-claude/src/driver.ts",
+      "kind": "module",
+      "label": "packages/harness-claude/src/driver.ts",
+      "source": {
+        "file": "packages/harness-claude/src/driver.ts"
+      }
+    },
+    {
+      "id": "rt:module:packages/harness-claude/src/env.ts",
+      "kind": "module",
+      "label": "packages/harness-claude/src/env.ts",
+      "source": {
+        "file": "packages/harness-claude/src/env.ts"
+      }
+    },
+    {
+      "id": "rt:module:packages/harness-claude/src/hooks.ts",
+      "kind": "module",
+      "label": "packages/harness-claude/src/hooks.ts",
+      "source": {
+        "file": "packages/harness-claude/src/hooks.ts"
+      }
+    },
+    {
+      "id": "rt:module:packages/harness-claude/src/index.ts",
+      "kind": "module",
+      "label": "packages/harness-claude/src/index.ts",
+      "source": {
+        "file": "packages/harness-claude/src/index.ts"
+      }
+    },
+    {
+      "id": "rt:module:packages/harness-claude/src/schema-to-zod.ts",
+      "kind": "module",
+      "label": "packages/harness-claude/src/schema-to-zod.ts",
+      "source": {
+        "file": "packages/harness-claude/src/schema-to-zod.ts"
+      }
+    },
+    {
+      "id": "rt:module:packages/harness-claude/src/skills.ts",
+      "kind": "module",
+      "label": "packages/harness-claude/src/skills.ts",
+      "source": {
+        "file": "packages/harness-claude/src/skills.ts"
+      }
+    },
+    {
+      "id": "rt:module:packages/harness-claude/src/tools.ts",
+      "kind": "module",
+      "label": "packages/harness-claude/src/tools.ts",
+      "source": {
+        "file": "packages/harness-claude/src/tools.ts"
+      }
+    },
+    {
       "id": "rt:module:packages/runtime/src/carrier/carrier.ts",
       "kind": "module",
       "label": "packages/runtime/src/carrier/carrier.ts",
@@ -705,6 +769,14 @@
       }
     },
     {
+      "id": "rt:package:harness-claude",
+      "kind": "package",
+      "label": "harness-claude",
+      "source": {
+        "file": "packages/harness-claude/src"
+      }
+    },
+    {
       "id": "rt:package:runtime",
       "kind": "package",
       "label": "runtime",
@@ -782,6 +854,238 @@
       "label": "WorkerHostOptions",
       "source": {
         "file": "packages/agent-host/src/worker.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/harness-claude/src/archive.ts#SessionArchive",
+      "kind": "symbol",
+      "label": "SessionArchive",
+      "source": {
+        "file": "packages/harness-claude/src/archive.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/harness-claude/src/archive.ts#findTranscript",
+      "kind": "symbol",
+      "label": "findTranscript",
+      "source": {
+        "file": "packages/harness-claude/src/archive.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/harness-claude/src/archive.ts#restoreTranscript",
+      "kind": "symbol",
+      "label": "restoreTranscript",
+      "source": {
+        "file": "packages/harness-claude/src/archive.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/harness-claude/src/driver.ts#ClaudeSessionData",
+      "kind": "symbol",
+      "label": "ClaudeSessionData",
+      "source": {
+        "file": "packages/harness-claude/src/driver.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/harness-claude/src/driver.ts#ClaudeSessionDriver",
+      "kind": "adapter",
+      "label": "ClaudeSessionDriver",
+      "source": {
+        "file": "packages/harness-claude/src/driver.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/harness-claude/src/driver.ts#ClaudeSessionDriverOptions",
+      "kind": "symbol",
+      "label": "ClaudeSessionDriverOptions",
+      "source": {
+        "file": "packages/harness-claude/src/driver.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/harness-claude/src/driver.ts#HARNESS_TYPE",
+      "kind": "symbol",
+      "label": "HARNESS_TYPE",
+      "source": {
+        "file": "packages/harness-claude/src/driver.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/harness-claude/src/env.ts#EnvHost",
+      "kind": "symbol",
+      "label": "EnvHost",
+      "source": {
+        "file": "packages/harness-claude/src/env.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/harness-claude/src/env.ts#ModelResolver",
+      "kind": "symbol",
+      "label": "ModelResolver",
+      "source": {
+        "file": "packages/harness-claude/src/env.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/harness-claude/src/env.ts#ModelRoute",
+      "kind": "symbol",
+      "label": "ModelRoute",
+      "source": {
+        "file": "packages/harness-claude/src/env.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/harness-claude/src/env.ts#REQUEST_DEFAULTS",
+      "kind": "symbol",
+      "label": "REQUEST_DEFAULTS",
+      "source": {
+        "file": "packages/harness-claude/src/env.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/harness-claude/src/env.ts#RoleCreds",
+      "kind": "symbol",
+      "label": "RoleCreds",
+      "source": {
+        "file": "packages/harness-claude/src/env.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/harness-claude/src/env.ts#TIER_MODELS",
+      "kind": "symbol",
+      "label": "TIER_MODELS",
+      "source": {
+        "file": "packages/harness-claude/src/env.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/harness-claude/src/env.ts#Tier",
+      "kind": "symbol",
+      "label": "Tier",
+      "source": {
+        "file": "packages/harness-claude/src/env.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/harness-claude/src/env.ts#configDir",
+      "kind": "symbol",
+      "label": "configDir",
+      "source": {
+        "file": "packages/harness-claude/src/env.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/harness-claude/src/env.ts#effortFor",
+      "kind": "symbol",
+      "label": "effortFor",
+      "source": {
+        "file": "packages/harness-claude/src/env.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/harness-claude/src/env.ts#projectDirName",
+      "kind": "symbol",
+      "label": "projectDirName",
+      "source": {
+        "file": "packages/harness-claude/src/env.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/harness-claude/src/env.ts#sessionEnv",
+      "kind": "symbol",
+      "label": "sessionEnv",
+      "source": {
+        "file": "packages/harness-claude/src/env.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/harness-claude/src/hooks.ts#OwnToolBridge",
+      "kind": "symbol",
+      "label": "OwnToolBridge",
+      "source": {
+        "file": "packages/harness-claude/src/hooks.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/harness-claude/src/hooks.ts#POST_FAILED",
+      "kind": "symbol",
+      "label": "POST_FAILED",
+      "source": {
+        "file": "packages/harness-claude/src/hooks.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/harness-claude/src/hooks.ts#SessionHooks",
+      "kind": "symbol",
+      "label": "SessionHooks",
+      "source": {
+        "file": "packages/harness-claude/src/hooks.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/harness-claude/src/hooks.ts#sessionHooks",
+      "kind": "symbol",
+      "label": "sessionHooks",
+      "source": {
+        "file": "packages/harness-claude/src/hooks.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/harness-claude/src/schema-to-zod.ts#jsonSchemaToZod",
+      "kind": "symbol",
+      "label": "jsonSchemaToZod",
+      "source": {
+        "file": "packages/harness-claude/src/schema-to-zod.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/harness-claude/src/skills.ts#placeSkills",
+      "kind": "symbol",
+      "label": "placeSkills",
+      "source": {
+        "file": "packages/harness-claude/src/skills.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/harness-claude/src/tools.ts#RT",
+      "kind": "symbol",
+      "label": "RT",
+      "source": {
+        "file": "packages/harness-claude/src/tools.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/harness-claude/src/tools.ts#runtimeName",
+      "kind": "symbol",
+      "label": "runtimeName",
+      "source": {
+        "file": "packages/harness-claude/src/tools.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/harness-claude/src/tools.ts#runtimeServer",
+      "kind": "symbol",
+      "label": "runtimeServer",
+      "source": {
+        "file": "packages/harness-claude/src/tools.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/harness-claude/src/tools.ts#toCallToolResult",
+      "kind": "symbol",
+      "label": "toCallToolResult",
+      "source": {
+        "file": "packages/harness-claude/src/tools.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/harness-claude/src/tools.ts#treeMcpServers",
+      "kind": "symbol",
+      "label": "treeMcpServers",
+      "source": {
+        "file": "packages/harness-claude/src/tools.ts"
       }
     },
     {
@@ -2897,6 +3201,30 @@
       }
     },
     {
+      "id": "rt:test:packages/harness-claude/test/driver.test.ts",
+      "kind": "test",
+      "label": "packages/harness-claude/test/driver.test.ts",
+      "source": {
+        "file": "packages/harness-claude/test/driver.test.ts"
+      }
+    },
+    {
+      "id": "rt:test:packages/harness-claude/test/env.test.ts",
+      "kind": "test",
+      "label": "packages/harness-claude/test/env.test.ts",
+      "source": {
+        "file": "packages/harness-claude/test/env.test.ts"
+      }
+    },
+    {
+      "id": "rt:test:packages/harness-claude/test/skills.test.ts",
+      "kind": "test",
+      "label": "packages/harness-claude/test/skills.test.ts",
+      "source": {
+        "file": "packages/harness-claude/test/skills.test.ts"
+      }
+    },
+    {
       "id": "rt:test:packages/runtime/test/carrier.test.ts",
       "kind": "test",
       "label": "packages/runtime/test/carrier.test.ts",
@@ -3373,6 +3701,281 @@
       "from": "rt:module:packages/agent-host/src/worker.ts",
       "to": "spec:deviation:D-2",
       "kind": "realizes"
+    },
+    {
+      "from": "rt:module:packages/harness-claude/src/archive.ts",
+      "to": "rt:symbol:packages/harness-claude/src/archive.ts#SessionArchive",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/harness-claude/src/archive.ts",
+      "to": "rt:symbol:packages/harness-claude/src/archive.ts#findTranscript",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/harness-claude/src/archive.ts",
+      "to": "rt:symbol:packages/harness-claude/src/archive.ts#restoreTranscript",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/harness-claude/src/driver.ts",
+      "to": "rt:symbol:packages/harness-claude/src/driver.ts#ClaudeSessionData",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/harness-claude/src/driver.ts",
+      "to": "rt:symbol:packages/harness-claude/src/driver.ts#ClaudeSessionDriver",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/harness-claude/src/driver.ts",
+      "to": "rt:symbol:packages/harness-claude/src/driver.ts#ClaudeSessionDriverOptions",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/harness-claude/src/driver.ts",
+      "to": "rt:symbol:packages/harness-claude/src/driver.ts#HARNESS_TYPE",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/harness-claude/src/driver.ts",
+      "to": "rt:module:packages/harness-claude/src/archive.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/harness-claude/src/driver.ts",
+      "to": "rt:module:packages/harness-claude/src/env.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/harness-claude/src/driver.ts",
+      "to": "rt:module:packages/harness-claude/src/hooks.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/harness-claude/src/driver.ts",
+      "to": "rt:module:packages/harness-claude/src/skills.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/harness-claude/src/driver.ts",
+      "to": "rt:module:packages/harness-claude/src/tools.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/harness-claude/src/driver.ts",
+      "to": "rt:package:agent-host",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/harness-claude/src/driver.ts",
+      "to": "rt:package:runtime",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/harness-claude/src/env.ts",
+      "to": "spec:statement:S-029",
+      "kind": "carries"
+    },
+    {
+      "from": "rt:module:packages/harness-claude/src/env.ts",
+      "to": "spec:statement:S-030",
+      "kind": "carries"
+    },
+    {
+      "from": "rt:module:packages/harness-claude/src/env.ts",
+      "to": "spec:statement:S-041",
+      "kind": "carries"
+    },
+    {
+      "from": "rt:module:packages/harness-claude/src/env.ts",
+      "to": "spec:statement:S-046",
+      "kind": "carries"
+    },
+    {
+      "from": "rt:module:packages/harness-claude/src/env.ts",
+      "to": "rt:symbol:packages/harness-claude/src/env.ts#EnvHost",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/harness-claude/src/env.ts",
+      "to": "rt:symbol:packages/harness-claude/src/env.ts#ModelResolver",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/harness-claude/src/env.ts",
+      "to": "rt:symbol:packages/harness-claude/src/env.ts#ModelRoute",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/harness-claude/src/env.ts",
+      "to": "rt:symbol:packages/harness-claude/src/env.ts#REQUEST_DEFAULTS",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/harness-claude/src/env.ts",
+      "to": "rt:symbol:packages/harness-claude/src/env.ts#RoleCreds",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/harness-claude/src/env.ts",
+      "to": "rt:symbol:packages/harness-claude/src/env.ts#TIER_MODELS",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/harness-claude/src/env.ts",
+      "to": "rt:symbol:packages/harness-claude/src/env.ts#Tier",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/harness-claude/src/env.ts",
+      "to": "rt:symbol:packages/harness-claude/src/env.ts#configDir",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/harness-claude/src/env.ts",
+      "to": "rt:symbol:packages/harness-claude/src/env.ts#effortFor",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/harness-claude/src/env.ts",
+      "to": "rt:symbol:packages/harness-claude/src/env.ts#projectDirName",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/harness-claude/src/env.ts",
+      "to": "rt:symbol:packages/harness-claude/src/env.ts#sessionEnv",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/harness-claude/src/env.ts",
+      "to": "rt:package:runtime",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/harness-claude/src/hooks.ts",
+      "to": "rt:symbol:packages/harness-claude/src/hooks.ts#OwnToolBridge",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/harness-claude/src/hooks.ts",
+      "to": "rt:symbol:packages/harness-claude/src/hooks.ts#POST_FAILED",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/harness-claude/src/hooks.ts",
+      "to": "rt:symbol:packages/harness-claude/src/hooks.ts#SessionHooks",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/harness-claude/src/hooks.ts",
+      "to": "rt:symbol:packages/harness-claude/src/hooks.ts#sessionHooks",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/harness-claude/src/hooks.ts",
+      "to": "rt:module:packages/harness-claude/src/tools.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/harness-claude/src/hooks.ts",
+      "to": "rt:package:runtime",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/harness-claude/src/hooks.ts",
+      "to": "spec:deviation:D-2",
+      "kind": "realizes"
+    },
+    {
+      "from": "rt:module:packages/harness-claude/src/index.ts",
+      "to": "rt:module:packages/harness-claude/src/archive.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/harness-claude/src/index.ts",
+      "to": "rt:module:packages/harness-claude/src/driver.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/harness-claude/src/index.ts",
+      "to": "rt:module:packages/harness-claude/src/env.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/harness-claude/src/index.ts",
+      "to": "rt:module:packages/harness-claude/src/hooks.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/harness-claude/src/index.ts",
+      "to": "rt:module:packages/harness-claude/src/schema-to-zod.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/harness-claude/src/index.ts",
+      "to": "rt:module:packages/harness-claude/src/skills.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/harness-claude/src/index.ts",
+      "to": "rt:module:packages/harness-claude/src/tools.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/harness-claude/src/schema-to-zod.ts",
+      "to": "rt:symbol:packages/harness-claude/src/schema-to-zod.ts#jsonSchemaToZod",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/harness-claude/src/skills.ts",
+      "to": "spec:statement:S-127",
+      "kind": "carries"
+    },
+    {
+      "from": "rt:module:packages/harness-claude/src/skills.ts",
+      "to": "rt:symbol:packages/harness-claude/src/skills.ts#placeSkills",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/harness-claude/src/skills.ts",
+      "to": "rt:package:runtime",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/harness-claude/src/tools.ts",
+      "to": "rt:symbol:packages/harness-claude/src/tools.ts#RT",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/harness-claude/src/tools.ts",
+      "to": "rt:symbol:packages/harness-claude/src/tools.ts#runtimeName",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/harness-claude/src/tools.ts",
+      "to": "rt:symbol:packages/harness-claude/src/tools.ts#runtimeServer",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/harness-claude/src/tools.ts",
+      "to": "rt:symbol:packages/harness-claude/src/tools.ts#toCallToolResult",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/harness-claude/src/tools.ts",
+      "to": "rt:symbol:packages/harness-claude/src/tools.ts#treeMcpServers",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/harness-claude/src/tools.ts",
+      "to": "rt:module:packages/harness-claude/src/schema-to-zod.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/harness-claude/src/tools.ts",
+      "to": "rt:package:runtime",
+      "kind": "imports"
     },
     {
       "from": "rt:module:packages/runtime/src/carrier/carrier.ts",
@@ -5825,6 +6428,46 @@
       "kind": "contains"
     },
     {
+      "from": "rt:package:harness-claude",
+      "to": "rt:module:packages/harness-claude/src/archive.ts",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:harness-claude",
+      "to": "rt:module:packages/harness-claude/src/driver.ts",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:harness-claude",
+      "to": "rt:module:packages/harness-claude/src/env.ts",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:harness-claude",
+      "to": "rt:module:packages/harness-claude/src/hooks.ts",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:harness-claude",
+      "to": "rt:module:packages/harness-claude/src/index.ts",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:harness-claude",
+      "to": "rt:module:packages/harness-claude/src/schema-to-zod.ts",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:harness-claude",
+      "to": "rt:module:packages/harness-claude/src/skills.ts",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:harness-claude",
+      "to": "rt:module:packages/harness-claude/src/tools.ts",
+      "kind": "contains"
+    },
+    {
       "from": "rt:package:runtime",
       "to": "rt:module:packages/runtime/src/carrier/carrier.ts",
       "kind": "contains"
@@ -6355,6 +6998,11 @@
       "kind": "implements"
     },
     {
+      "from": "rt:symbol:packages/harness-claude/src/driver.ts#ClaudeSessionDriver",
+      "to": "rt:symbol:packages/agent-host/src/session-driver.ts#SessionDriver",
+      "kind": "implements"
+    },
+    {
       "from": "rt:symbol:packages/runtime/src/events/bus.ts#JsonlSink",
       "to": "rt:symbol:packages/runtime/src/events/envelope.ts#EventSink",
       "kind": "implements"
@@ -6408,6 +7056,41 @@
       "from": "rt:symbol:packages/runtime/src/store.ts#MemoryRunStore",
       "to": "rt:symbol:packages/runtime/src/store.ts#RunStore",
       "kind": "implements"
+    },
+    {
+      "from": "rt:test:packages/harness-claude/test/driver.test.ts",
+      "to": "spec:statement:S-029",
+      "kind": "proves"
+    },
+    {
+      "from": "rt:test:packages/harness-claude/test/driver.test.ts",
+      "to": "spec:statement:S-127",
+      "kind": "proves"
+    },
+    {
+      "from": "rt:test:packages/harness-claude/test/env.test.ts",
+      "to": "spec:statement:S-029",
+      "kind": "proves"
+    },
+    {
+      "from": "rt:test:packages/harness-claude/test/env.test.ts",
+      "to": "spec:statement:S-030",
+      "kind": "proves"
+    },
+    {
+      "from": "rt:test:packages/harness-claude/test/env.test.ts",
+      "to": "spec:statement:S-041",
+      "kind": "proves"
+    },
+    {
+      "from": "rt:test:packages/harness-claude/test/env.test.ts",
+      "to": "spec:statement:S-046",
+      "kind": "proves"
+    },
+    {
+      "from": "rt:test:packages/harness-claude/test/skills.test.ts",
+      "to": "spec:statement:S-127",
+      "kind": "proves"
     },
     {
       "from": "rt:test:packages/runtime/test/carrier.test.ts",

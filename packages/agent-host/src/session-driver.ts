@@ -14,9 +14,17 @@ export interface LiveSession {
    */
   step(input: StepInput): Promise<StepResponse>;
   save(): Promise<SessionState>;
+  /** Frees what the session holds (an agent process). The host calls it when it drops the session. */
+  close?(): Promise<void>;
 }
 
 export interface SessionDriver {
+  /**
+   * For a driver whose agent runs the session's own tools itself (Claude Code): the host calls this last, in place of
+   * its sandbox, once every pre hook allowed the call; it returns the output the agent reports. Such a host takes no
+   * `sandbox`.
+   */
+  readonly ownTools?: ToolHost;
   /** `sandboxHost` runs the session's own tools, behind the worker host's hooks. */
   start(spec: SessionSpec, sessionId: string, sandboxHost: ToolHost): Promise<LiveSession>;
   resume(spec: SessionSpec, state: SessionState, sandboxHost: ToolHost): Promise<LiveSession>;

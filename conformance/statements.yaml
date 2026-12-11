@@ -372,7 +372,12 @@
   quote: Optional reasoning effort level supported by the harness/model. Null or empty clears an inherited value.
   summary: "`harness.reasoningLevel` sets the reasoning effort."
   kind: execution
-  status: planned
+  status: carried
+  carrier: harness-claude.env
+  tests:
+    - "packages/harness-claude/test/env.test.ts::effortFor > is the identity on the five SDK effort levels, and null gives undefined"
+    - "packages/harness-claude/test/env.test.ts::effortFor > effortFor rejects unknown levels"
+    - "packages/harness-claude/test/driver.test.ts::ClaudeSessionDriver > a runtime tool call pauses the step"
   milestone: 4
   # Not plan 2: the tree resolves reasoningLevel (plan 1), but only a real model harness can apply an effort (plan 4; design §11 item 7).
 - id: S-030
@@ -382,7 +387,11 @@
   quote: "Where harness credentials are sourced from: secret (a named managed secret) or environment (ambient runtime environment variables)."
   summary: "`auth.source: environment` uses the ambient environment."
   kind: execution
-  status: planned
+  status: carried
+  carrier: harness-claude.env
+  tests:
+    - "packages/harness-claude/test/env.test.ts::sessionEnv > without role credentials the ambient AWS credentials stay (auth.source environment)"
+    - "packages/harness-claude/test/env.test.ts::sessionEnv > never contains a key named ANTHROPIC_API_KEY"
   milestone: 4
 - id: S-031
   section: "4"
@@ -503,6 +512,10 @@
   summary: "`secrets` lists names only; values are runtime-managed and never in files."
   kind: execution
   status: planned
+  carrier: harness-claude.env
+  tests:
+    - "packages/harness-claude/test/env.test.ts::sessionEnv > sessionEnv maps model, secrets and role credentials"
+    - "packages/harness-claude/test/env.test.ts::sessionEnv > refuses a declared secret with no value, and one whose name the harness sets itself"
   milestone: 4
 - id: S-042
   section: "5.1"
@@ -558,6 +571,9 @@
   summary: "`cloudProviders.aws.roleArn` federates worker runs into AWS."
   kind: execution
   status: planned
+  carrier: harness-claude.env
+  tests:
+    - "packages/harness-claude/test/env.test.ts::sessionEnv > sessionEnv maps model, secrets and role credentials"
   milestone: 4
 - id: S-047
   section: "5.1"
@@ -1494,6 +1510,10 @@
   quote: "**Skills** package repeatable procedures, domain knowledge, and checklists that workers load on demand when a task matches a skill's description. The Open Factory Spec uses the open [Agent Skills (`SKILL.md`)](https://github.com/agentskills/agentskills) format."
   summary: Workers load a skill on demand when the task matches its description.
   kind: prose-judged
-  status: planned
+  status: carried
+  carrier: harness-claude.skills
+  tests:
+    - "packages/harness-claude/test/skills.test.ts::placeSkills > skills are placed under .claude/skills"
+    - "packages/harness-claude/test/driver.test.ts::ClaudeSessionDriver > places the session skills before the first step"
   milestone: 4
   # Not plan 2: choosing a skill from its description is the model harness's job; the scripted harness only shows the index (S-034).

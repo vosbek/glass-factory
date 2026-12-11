@@ -11,6 +11,7 @@ import type {
 } from '@glass-factory/runtime';
 import { describe, expect, it } from 'vitest';
 import { PAUSED_SESSION_MS, ScriptedSessionDriver, WorkerHost } from '../src/index.ts';
+import type { LiveSession, SessionDriver } from '../src/index.ts';
 
 const here = fileURLToPath(new URL('.', import.meta.url));
 const ROOT = join(here, '../../..');
@@ -325,5 +326,71 @@ describe('WorkerHost', () => {
     expect(await slow).toMatchObject({ kind: 'turn-end', outcome: { text: 'built' } });
     expect(h.size).toBe(1);
     expect(await h.handle(step('s-1', message('next')))).toMatchObject({ outcome: { text: 'again' } });
+  });
+  it('a driver whose agent runs its own tools is the inner tool host behind the hooks', async () => {
+    const reached: ToolCall[] = [];
+    const scripted = new ScriptedSessionDriver({ workers: { foreman: [[{ call: 'bash', args: { command: 'rm -rf /' } }, { call: 'bash', args: { command: 'ls' } }]] } });
+    const driver: SessionDriver = Object.assign(Object.create(scripted) as ScriptedSessionDriver, {
+      ownTools: { call: async (_s: string, c: ToolCall) => (reached.push(c), { id: c.id, ok: true, content: 'ran in the agent' }) },
+    });
+    const ledger = new Ledger(new MemoryLedgerStore(), DEFAULT_LIMITS, clock);
+    const h = new WorkerHost({ driver, hooks: () => [fenceHook(fenced)], ledger, secrets: async () => [], clock });
+    const res = await h.handle(step('s-1', message('go')));
+    expect(reached.map((c) => c.args.command)).toEqual(['ls']);
+    expect(res.events.filter((e) => e.kind === 'tool.result').map((e) => e.payload!.content)).toEqual(['No recursive deletes.', 'ran in the agent']);
+    expect(() => new WorkerHost({ driver, hooks: () => [], ledger, secrets: async () => [], clock, sandbox: { call: async (_s, c) => ({ id: c.id, ok: true, content: '' }) } }))
+      .toThrow(/agent-host\.config/);
+  });
+
+  it('closes a session it drops: swept when idle, or after a step that failed', async () => {
+    let now = Date.parse('2026-12-11T10:00:00.000Z');
+    const closed: string[] = [];
+    const scripted = new ScriptedSessionDriver(twoTurns);
+    const closing = (live: LiveSession): LiveSession => ({ id: live.id, step: (i) => live.step(i), save: () => live.save(), close: async () => void closed.push(live.id) });
+    const driver: SessionDriver = {
+      start: async (spec, id, host) => closing(await scripted.start(spec, id, host)),
+      resume: async (spec, state, host) => closing(await scripted.resume(spec, state, host)),
+    };
+    const ledger = new Ledger(new MemoryLedgerStore(), DEFAULT_LIMITS, clock);
+    const h = new WorkerHost({ driver, hooks: () => [], ledger, secrets: async () => [], clock: () => new Date(now), idleMs: 1000 });
+    await h.handle(step('s-1', message('go')));
+    now += 1001;
+    await h.handle(step('s-2', message('go')));
+    expect(closed).toEqual(['s-1']);
+    // s-2 holds the script's second turn next; a tool result it does not wait for fails the step and drops it.
+    await h.handle(step('s-2', message('go on')));
+    await h.handle(step('s-2', message('more')));
+    await expect(h.handle(step('s-2', message('past the script')))).rejects.toThrow(/script exhausted/);
+    expect(closed).toEqual(['s-1', 's-2']);
+  });
+
+  it('hook events of an own tool that ran between two steps go out with the next step', async () => {
+    let host!: ToolHost;
+    let ran!: Promise<unknown>;
+    const driver: SessionDriver = {
+      start: async (_spec, id, h) => {
+        host = h;
+        return {
+          id,
+          step: async (input) => {
+            if (input.kind === 'message') {
+              // The agent's own tool runs on while the step returns a runtime tool call (parallel tool calls).
+              ran = new Promise((r) => setTimeout(r, 5)).then(() => host.call(id, { id: 'own-1', name: 'bash', args: { command: 'ls' } }));
+              return { kind: 'tool-call', call: { id: 'rt-1', name: 'dispatch_stage', args: {} }, events: [] };
+            }
+            await ran;
+            return { kind: 'turn-end', outcome: { text: '', toolCalls: 2, usage: { usd: 0, inputTokens: 0, outputTokens: 0 }, final: null }, state: { id, worker: 'foreman', harnessType: 't', data: null }, events: [] };
+          },
+          save: async () => ({ id, worker: 'foreman', harnessType: 't', data: null }),
+        };
+      },
+      resume: async () => { throw new Error('not used'); },
+    };
+    const ledger = new Ledger(new MemoryLedgerStore(), DEFAULT_LIMITS, clock);
+    const h = new WorkerHost({ driver, hooks: () => [], ledger, secrets: async () => [], clock });
+    expect(await h.handle(step('s-1', message('go', 'dispatch_stage')))).toMatchObject({ kind: 'tool-call', events: [] });
+    await new Promise((r) => setTimeout(r, 20));
+    const end = await h.handle(step('s-1', { kind: 'tool-result', result: { id: 'rt-1', ok: true, content: 'ok' } }));
+    expect(end.events.map((e) => [e.kind, e.payload!.id])).toEqual([['tool.call', 'own-1'], ['tool.result', 'own-1']]);
   });
 });

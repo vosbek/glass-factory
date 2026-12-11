@@ -1,0 +1,331 @@
+// The Claude Agent SDK behind the step protocol: one streaming `query` per live session. A step runs the session until
+// its next runtime tool call (the tool's MCP handler waits for the driver's result) or the end of its turn (the next
+// `result` message). Own tools run inside Claude Code behind the worker host's hooks (hooks.ts); models are Bedrock
+// application inference profiles (env.ts); transcripts outlive the host through the archive (archive.ts).
+// @anchor support: the Claude Agent SDK session driver behind the step protocol
+import { randomUUID } from 'node:crypto';
+import { mkdir } from 'node:fs/promises';
+import { join } from 'node:path';
+import type { Options, Query, query as sdkQuery, SDKMessage, SDKResultMessage, SDKUserMessage } from '@anthropic-ai/claude-agent-sdk';
+import { PAUSED_SESSION_MS } from '@glass-factory/agent-host';
+import type { LiveSession, SessionDriver, StepInput } from '@glass-factory/agent-host';
+import { DEFAULT_LIMITS } from '@glass-factory/runtime';
+import type { SessionSpec, SessionState, StepResponse, ToolCall, ToolDef, ToolHost, ToolResult, TurnOutcome } from '@glass-factory/runtime';
+import { findTranscript, restoreTranscript } from './archive.ts';
+import type { SessionArchive } from './archive.ts';
+import { configDir, effortFor, sessionEnv, TIER_MODELS } from './env.ts';
+import type { ModelResolver, ModelRoute, RoleCreds, Tier } from './env.ts';
+import { OwnToolBridge, sessionHooks } from './hooks.ts';
+import type { SessionHooks } from './hooks.ts';
+import { placeSkills } from './skills.ts';
+import { RT, runtimeServer, treeMcpServers } from './tools.ts';
+
+export const HARNESS_TYPE = 'claude-code';
+
+export interface ClaudeSessionDriverOptions {
+  /** The SDK's `query`, injected so tests can pass a fake. */
+  query: typeof sdkQuery;
+  models: ModelResolver;
+  archive: SessionArchive;
+  /** Sessions run in `<workdir>/<session>`; Claude Code's config and transcripts live in `<workdir>/.claude-config`. */
+  workdir: string;
+  region: string;
+  extraEnv?: Record<string, string>;
+  /** The tree checkout a `SkillRef.path` is relative to. Default: `workdir`. */
+  treeDir?: string;
+  /** The values of a session's declared secrets, by name. Default: none (a session that declares one is refused). */
+  secrets?: (names: string[]) => Promise<Record<string, string>>;
+  /** The worker's assumed-role credentials, when it has `cloudProviders.aws.roleArn`. Default: none (the ambient role). */
+  roleCreds?: (spec: SessionSpec) => Promise<RoleCreds | undefined>;
+  /** The SDK's `maxTurns` per turn, a backstop under the ledger's own count. Default: `DEFAULT_LIMITS.maxTurns`. */
+  maxTurns?: number;
+  /** How long a runtime tool call waits for the driver's result. Default: `PAUSED_SESSION_MS`, the worker host's own bound. */
+  runtimeToolTimeoutMs?: number;
+  /** The ambient environment. Default: `process.env`. */
+  baseEnv?: Record<string, string | undefined>;
+}
+
+/** What `save()` returns in `SessionState.data`, and `resume` reads back. */
+export interface ClaudeSessionData {
+  sdkSessionId: string | null;
+  archiveKey: string | null;
+  /** The transcript's path under the config directory: `resume` restores it there. */
+  transcript: string | null;
+  /** The cumulative `total_cost_usd` so far: a resumed session's first total carries the earlier turns. */
+  usd: number;
+}
+
+const EMPTY: ClaudeSessionData = { sdkSessionId: null, archiveKey: null, transcript: null, usd: 0 };
+const isObj = (v: unknown): v is Record<string, unknown> => v !== null && typeof v === 'object' && !Array.isArray(v);
+/** JSON with object keys sorted: the model's key order and the schema's need not agree. */
+const canonical = (v: unknown): string =>
+  JSON.stringify(v, (_k, x: unknown) => (isObj(x) ? Object.fromEntries(Object.entries(x).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) : x));
+const strOrNull = (v: unknown): v is string | null => v === null || typeof v === 'string';
+
+function dataOf(state: SessionState): ClaudeSessionData {
+  const d = state.data;
+  if (state.harnessType !== HARNESS_TYPE || !isObj(d) || !strOrNull(d.sdkSessionId) || !strOrNull(d.archiveKey) || !strOrNull(d.transcript) || typeof d.usd !== 'number') {
+    throw new Error(`session.state: session "${state.id}" was not saved by the ${HARNESS_TYPE} harness`);
+  }
+  return { sdkSessionId: d.sdkSessionId, archiveKey: d.archiveKey, transcript: d.transcript, usd: d.usd };
+}
+
+export class ClaudeSessionDriver implements SessionDriver {
+  readonly type = HARNESS_TYPE;
+  private readonly bridge = new OwnToolBridge();
+  /** The worker host's inner tool host for own tools: Claude Code runs them; the host's hooks wrap them. */
+  readonly ownTools: ToolHost = this.bridge.host;
+
+  constructor(private readonly o: ClaudeSessionDriverOptions) {}
+
+  start(spec: SessionSpec, sessionId: string, sandboxHost: ToolHost): Promise<LiveSession> {
+    return this.open(spec, sessionId, sandboxHost, EMPTY);
+  }
+
+  resume(spec: SessionSpec, state: SessionState, sandboxHost: ToolHost): Promise<LiveSession> {
+    return this.open(spec, state.id, sandboxHost, dataOf(state));
+  }
+
+  private async open(spec: SessionSpec, id: string, sandboxHost: ToolHost, saved: ClaudeSessionData): Promise<LiveSession> {
+    if (spec.harness.type !== HARNESS_TYPE) throw new Error(`harness.type: this worker host runs ${HARNESS_TYPE} sessions, not "${spec.harness.type}"`);
+    const effort = effortFor(spec.harness.reasoningLevel);
+    const route = await this.o.models.route(spec.harness.model);
+    const env = sessionEnv(spec, route, await (this.o.secrets ?? (async () => ({})))(spec.secrets), await this.o.roleCreds?.(spec), {
+      workdir: this.o.workdir, region: this.o.region, session: id, tiers: await this.tiers(),
+      ...(this.o.extraEnv ? { extraEnv: this.o.extraEnv } : {}), ...(this.o.baseEnv ? { base: this.o.baseEnv } : {}),
+    });
+    const servers = treeMcpServers(spec.mcpServers);
+    const cwd = join(this.o.workdir, id);
+    await mkdir(cwd, { recursive: true });
+    await placeSkills(spec.skills, this.o.treeDir ?? this.o.workdir, cwd);
+    if (saved.archiveKey !== null && saved.transcript !== null) await restoreTranscript(this.o.archive, saved.archiveKey, configDir(this.o.workdir), saved.transcript);
+    const options: Options = {
+      cwd,
+      systemPrompt: spec.systemPrompt,
+      env,
+      permissionMode: 'bypassPermissions',
+      allowDangerouslySkipPermissions: true,
+      settingSources: ['project'],
+      maxTurns: this.o.maxTurns ?? DEFAULT_LIMITS.maxTurns,
+      ...(effort === undefined ? {} : { effort }),
+      ...(saved.sdkSessionId === null ? {} : { resume: saved.sdkSessionId }),
+    };
+    return new ClaudeLiveSession(id, spec.worker, {
+      query: this.o.query, options, servers, archive: this.o.archive, configDir: configDir(this.o.workdir), saved,
+      timeoutMs: this.o.runtimeToolTimeoutMs ?? PAUSED_SESSION_MS, bridge: this.bridge, sandboxHost,
+    });
+  }
+
+  /** The profile behind each model alias. A logical model this deployment does not map leaves its alias on the session's profile. */
+  private async tiers(): Promise<Partial<Record<Tier, ModelRoute>>> {
+    const out: Partial<Record<Tier, ModelRoute>> = {};
+    for (const [tier, logical] of Object.entries(TIER_MODELS) as Array<[Tier, string]>) {
+      try {
+        out[tier] = await this.o.models.route(logical);
+      } catch (err) {
+        if (!(err instanceof Error && err.message.startsWith('model.unknown'))) throw err;
+      }
+    }
+    return out;
+  }
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+
+/** A queue read by one consumer at a time. */
+class Channel<T> {
+  private readonly items: T[] = [];
+  private waiter: ((v: T) => void) | null = null;
+
+  push(v: T): void {
+    const w = this.waiter;
+    if (w) {
+      this.waiter = null;
+      w(v);
+    } else this.items.push(v);
+  }
+
+  next(): Promise<T> {
+    if (this.items.length > 0) return Promise.resolve(this.items.shift()!);
+    return new Promise((r) => (this.waiter = r));
+  }
+}
+
+/** The streaming prompt: one user message per turn, ended when the session closes. */
+class Input implements AsyncIterable<SDKUserMessage> {
+  private readonly ch = new Channel<SDKUserMessage | null>();
+  private ended = false;
+
+  send(m: SDKUserMessage): void {
+    if (!this.ended) this.ch.push(m);
+  }
+
+  end(): void {
+    if (!this.ended) this.ch.push(null);
+    this.ended = true;
+  }
+
+  async *[Symbol.asyncIterator](): AsyncIterator<SDKUserMessage> {
+    for (;;) {
+      const m = await this.ch.next();
+      if (m === null) return;
+      yield m;
+    }
+  }
+}
+
+type Event =
+  | { kind: 'message'; message: SDKMessage }
+  | { kind: 'runtime-call'; call: ToolCall; answer: (r: ToolResult) => void }
+  | { kind: 'end' }
+  | { kind: 'error'; error: unknown };
+
+interface SessionDeps {
+  query: typeof sdkQuery;
+  options: Options;
+  servers: Record<string, NonNullable<Options['mcpServers']>[string]>;
+  archive: SessionArchive;
+  configDir: string;
+  saved: ClaudeSessionData;
+  timeoutMs: number;
+  bridge: OwnToolBridge;
+  sandboxHost: ToolHost;
+}
+
+class ClaudeLiveSession implements LiveSession {
+  private q: Query | null = null;
+  private readonly input = new Input();
+  private readonly events = new Channel<Event>();
+  private readonly hooks: SessionHooks;
+  private saved: ClaudeSessionData;
+  private sdkSessionId: string | null;
+  /** The runtime tools of the `rt` server, by name, and their definitions as offered. */
+  private runtime = new Set<string>();
+  private offered = '[]';
+  /** tool_use ids of runtime calls whose PreToolUse came before their handler. */
+  private readonly runtimeIds: Array<{ id: string; name: string; args: string }> = [];
+  private waiting: { id: string; answer: (r: ToolResult) => void } | null = null;
+  private turn: { toolCalls: number } | null = null;
+  private closed = false;
+
+  constructor(
+    readonly id: string,
+    private readonly worker: string,
+    private readonly d: SessionDeps,
+  ) {
+    this.saved = d.saved;
+    this.sdkSessionId = d.saved.sdkSessionId;
+    this.hooks = sessionHooks(d.bridge, id, d.sandboxHost, (toolUseId, name, args) => this.runtimeIds.push({ id: toolUseId, name, args: canonical(args) }));
+  }
+
+  async step(input: StepInput): Promise<StepResponse> {
+    if (this.closed) throw new Error(`session "${this.id}" is closed`);
+    if (input.kind === 'message') {
+      if (this.turn !== null) throw new Error(`session "${this.id}" is in a turn; a new turn cannot start before it ends`);
+      this.turn = { toolCalls: 0 };
+      await this.offer(input.tools);
+      this.input.send({ type: 'user', message: { role: 'user', content: input.text }, parent_tool_use_id: null });
+    } else {
+      const w = this.waiting;
+      if (w === null) throw new Error(`session "${this.id}" has no tool call waiting for a result`);
+      if (input.result.id !== w.id) throw new Error(`session "${this.id}" waits for the result of ${w.id}, not ${input.result.id}`);
+      this.waiting = null;
+      w.answer(input.result);
+    }
+    return this.run();
+  }
+
+  async save(): Promise<SessionState> {
+    if (this.sdkSessionId !== null) {
+      const transcript = await findTranscript(this.d.configDir, this.sdkSessionId);
+      if (transcript === null) throw new Error(`session.no-transcript: Claude Code wrote no transcript for session "${this.id}"`);
+      const archiveKey = await this.d.archive.put(this.id, join(this.d.configDir, ...transcript.split('/')));
+      this.saved = { sdkSessionId: this.sdkSessionId, archiveKey, transcript, usd: this.saved.usd };
+    }
+    return { id: this.id, worker: this.worker, harnessType: HARNESS_TYPE, data: { ...this.saved } };
+  }
+
+  async close(): Promise<void> {
+    if (this.closed) return;
+    this.closed = true;
+    const w = this.waiting;
+    this.waiting = null;
+    w?.answer({ id: w.id, ok: false, content: 'The session was closed.' });
+    this.input.end();
+    this.q?.close();
+  }
+
+  /** Starts the query on the first turn; on a later turn that offers other runtime tools, replaces the `rt` server. */
+  private async offer(tools: ToolDef[]): Promise<void> {
+    const offered = JSON.stringify(tools);
+    if (this.q !== null && offered === this.offered) return;
+    this.offered = offered;
+    this.runtime = new Set(tools.map((t) => t.name));
+    const servers = { ...this.d.servers, ...(tools.length > 0 ? { [RT]: runtimeServer(tools, (name, args) => this.runtimeCall(name, args), this.d.timeoutMs) } : {}) };
+    if (this.q !== null) {
+      await this.q.setMcpServers(servers);
+      return;
+    }
+    this.q = this.d.query({ prompt: this.input, options: { ...this.d.options, mcpServers: servers, hooks: this.hooks.hooks } });
+    void this.pump(this.q);
+  }
+
+  private async pump(q: Query): Promise<void> {
+    try {
+      for await (const message of q) this.events.push({ kind: 'message', message });
+      this.events.push({ kind: 'end' });
+    } catch (error) {
+      this.events.push({ kind: 'error', error });
+    }
+  }
+
+  /** A runtime tool's MCP handler: the step that reaches it returns the call, and the next step's result answers it. */
+  private runtimeCall(name: string, args: Record<string, unknown>): Promise<ToolResult> {
+    if (!this.runtime.has(name)) return Promise.resolve({ id: name, ok: false, content: `The tool "${name}" is not offered in this turn.` });
+    // The tool_use id from the call's PreToolUse: the same arguments if any match (the model may call one tool twice),
+    // else the first call of that name; an id of our own when no PreToolUse came.
+    const json = canonical(args);
+    let at = this.runtimeIds.findIndex((r) => r.name === name && r.args === json);
+    if (at < 0) at = this.runtimeIds.findIndex((r) => r.name === name);
+    const id = at >= 0 ? this.runtimeIds.splice(at, 1)[0]!.id : `rt-${randomUUID()}`;
+    return new Promise((answer) => this.events.push({ kind: 'runtime-call', call: { id, name, args }, answer }));
+  }
+
+  private async run(): Promise<StepResponse> {
+    for (;;) {
+      const ev = await this.events.next();
+      if (ev.kind === 'runtime-call') {
+        this.waiting = { id: ev.call.id, answer: ev.answer };
+        return { kind: 'tool-call', call: ev.call, events: [] };
+      }
+      if (ev.kind === 'end') throw new Error(`harness.ended: Claude Code ended session "${this.id}" during a turn`);
+      if (ev.kind === 'error') throw ev.error;
+      const m = ev.message;
+      if (typeof (m as { session_id?: unknown }).session_id === 'string') this.sdkSessionId = (m as { session_id: string }).session_id;
+      if (m.type === 'assistant' && m.parent_tool_use_id === null && this.turn !== null) {
+        this.turn.toolCalls += m.message.content.filter((b) => b.type === 'tool_use').length;
+      }
+      if (m.type === 'result') {
+        await this.hooks.settle();
+        return this.endTurn(m);
+      }
+    }
+  }
+
+  private async endTurn(m: SDKResultMessage): Promise<StepResponse> {
+    // total_cost_usd is cumulative for the query; a total below the last one means the count started again.
+    const total = m.total_cost_usd;
+    const usd = total >= this.saved.usd ? total - this.saved.usd : total;
+    this.saved = { ...this.saved, usd: total };
+    const u = m.usage;
+    const outcome: TurnOutcome = {
+      text: m.subtype === 'success' ? m.result : `${m.subtype}: ${m.errors.join('\n')}`,
+      toolCalls: this.turn?.toolCalls ?? 0,
+      usage: { usd, inputTokens: u.input_tokens + (u.cache_creation_input_tokens ?? 0) + (u.cache_read_input_tokens ?? 0), outputTokens: u.output_tokens },
+      final: m.subtype === 'success' && m.structured_output !== undefined ? m.structured_output : null,
+    };
+    this.turn = null;
+    this.runtimeIds.length = 0;
+    return { kind: 'turn-end', outcome, state: await this.save(), events: [] };
+  }
+}

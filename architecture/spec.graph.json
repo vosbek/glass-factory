@@ -4630,9 +4630,15 @@
       "kind": "statement",
       "label": "`harness.reasoningLevel` sets the reasoning effort.",
       "data": {
-        "status": "planned",
+        "status": "carried",
         "kind": "execution",
-        "milestone": 4
+        "milestone": 4,
+        "carrier": "harness-claude.env",
+        "tests": [
+          "packages/harness-claude/test/env.test.ts::effortFor > is the identity on the five SDK effort levels, and null gives undefined",
+          "packages/harness-claude/test/env.test.ts::effortFor > effortFor rejects unknown levels",
+          "packages/harness-claude/test/driver.test.ts::ClaudeSessionDriver > a runtime tool call pauses the step"
+        ]
       }
     },
     {
@@ -4640,9 +4646,14 @@
       "kind": "statement",
       "label": "`auth.source: environment` uses the ambient environment.",
       "data": {
-        "status": "planned",
+        "status": "carried",
         "kind": "execution",
-        "milestone": 4
+        "milestone": 4,
+        "carrier": "harness-claude.env",
+        "tests": [
+          "packages/harness-claude/test/env.test.ts::sessionEnv > without role credentials the ambient AWS credentials stay (auth.source environment)",
+          "packages/harness-claude/test/env.test.ts::sessionEnv > never contains a key named ANTHROPIC_API_KEY"
+        ]
       }
     },
     {
@@ -4775,7 +4786,12 @@
       "data": {
         "status": "planned",
         "kind": "execution",
-        "milestone": 4
+        "milestone": 4,
+        "carrier": "harness-claude.env",
+        "tests": [
+          "packages/harness-claude/test/env.test.ts::sessionEnv > sessionEnv maps model, secrets and role credentials",
+          "packages/harness-claude/test/env.test.ts::sessionEnv > refuses a declared secret with no value, and one whose name the harness sets itself"
+        ]
       }
     },
     {
@@ -4833,7 +4849,11 @@
       "data": {
         "status": "planned",
         "kind": "execution",
-        "milestone": 4
+        "milestone": 4,
+        "carrier": "harness-claude.env",
+        "tests": [
+          "packages/harness-claude/test/env.test.ts::sessionEnv > sessionEnv maps model, secrets and role credentials"
+        ]
       }
     },
     {
@@ -5867,9 +5887,14 @@
       "kind": "statement",
       "label": "Workers load a skill on demand when the task matches its description.",
       "data": {
-        "status": "planned",
+        "status": "carried",
         "kind": "prose-judged",
-        "milestone": 4
+        "milestone": 4,
+        "carrier": "harness-claude.skills",
+        "tests": [
+          "packages/harness-claude/test/skills.test.ts::placeSkills > skills are placed under .claude/skills",
+          "packages/harness-claude/test/driver.test.ts::ClaudeSessionDriver > places the session skills before the first step"
+        ]
       }
     }
   ],

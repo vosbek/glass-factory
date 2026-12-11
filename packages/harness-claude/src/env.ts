@@ -1,0 +1,129 @@
+// What a Claude Code session is given: its effort level (S-029), and its environment. Bedrock only, through
+// application inference profiles; credentials come from the ambient environment (S-030) or the worker's assumed role
+// (S-046), and declared secrets are set as variables of the same name (S-041), never written to a file.
+// @anchor support: the Claude session's effort level and environment: Bedrock profile ARNs, timeouts, secrets and role credentials
+import { join } from 'node:path';
+import type { EffortLevel } from '@anthropic-ai/claude-agent-sdk';
+import type { SessionSpec } from '@glass-factory/runtime';
+
+/** How a logical model is reached. Plan 4 implements `direct`; Task 13 adds `gateway` without changing this port. */
+export type ModelRoute = { mode: 'direct'; arn: string } | { mode: 'gateway'; url: string; model: string };
+
+/** Maps a logical model name to its route. Refuses (`model.unknown`) any name it does not map, and any non-logical value. */
+export interface ModelResolver {
+  route(logical: string): Promise<ModelRoute>;
+}
+
+/** Credentials from the worker's assumed role (`cloudProviders.aws.roleArn`). */
+export interface RoleCreds {
+  accessKeyId: string;
+  secretAccessKey: string;
+  sessionToken: string;
+}
+
+export type Tier = 'haiku' | 'sonnet' | 'opus';
+
+/** The logical model behind each Claude Code model alias: background work uses the haiku one. */
+export const TIER_MODELS: Record<Tier, string> = { haiku: 'claude-haiku-5-5', sonnet: 'claude-sonnet-5-5', opus: 'claude-opus-5-5' };
+
+/** Where the session runs. */
+export interface EnvHost {
+  workdir: string;
+  region: string;
+  /** The engine session id: it names the transcript directory, so a resumed session finds its transcript. */
+  session: string;
+  /** The route of each alias; a tier left out takes the session's own profile. */
+  tiers?: Partial<Record<Tier, ModelRoute>>;
+  /** Host configuration, applied over the defaults (timeout, retry cap) but under everything the harness sets itself. */
+  extraEnv?: Record<string, string>;
+  /** The ambient environment. Default: `process.env`. */
+  base?: Record<string, string | undefined>;
+}
+
+/**
+ * The documented Claude Code variables: `API_TIMEOUT_MS` bounds each request attempt until its response headers, and
+ * `CLAUDE_CODE_MAX_RETRIES` caps the retries of a failed request (default 10). Without them one call hung for over
+ * four minutes in the sandbox spike.
+ */
+export const REQUEST_DEFAULTS: Readonly<Record<string, string>> = { API_TIMEOUT_MS: '300000', CLAUDE_CODE_MAX_RETRIES: '3' };
+
+/** Never in a session's environment: models are reached through Bedrock profiles with SigV4, never a key or a skipped auth. */
+const NEVER = ['ANTHROPIC_API_KEY', 'ANTHROPIC_AUTH_TOKEN', 'CLAUDE_CODE_SKIP_BEDROCK_AUTH', 'ANTHROPIC_BEDROCK_BASE_URL', 'ANTHROPIC_SMALL_FAST_MODEL'];
+const ROLE_KEYS = ['AWS_ACCESS_KEY_ID', 'AWS_SECRET_ACCESS_KEY', 'AWS_SESSION_TOKEN'];
+const EFFORTS: readonly EffortLevel[] = ['low', 'medium', 'high', 'xhigh', 'max'];
+
+/** `harness.reasoningLevel` as the SDK's `effort` (S-029): the identity on the SDK's levels; null sets none. */
+export function effortFor(reasoningLevel: string | null): EffortLevel | undefined {
+  if (reasoningLevel === null) return undefined;
+  if ((EFFORTS as readonly string[]).includes(reasoningLevel)) return reasoningLevel as EffortLevel;
+  throw new Error(`harness.reasoning-level: "${reasoningLevel}" is not an effort level of this harness (${EFFORTS.join(', ')})`);
+}
+
+/** The ARN of a direct route. A gateway route is refused until Task 13; a value that is not an ARN is refused too. */
+function profileArn(route: ModelRoute, what: string): string {
+  if (route.mode !== 'direct') throw new Error(`model.route-unsupported: ${what} has a ${route.mode} route; this runtime reaches models directly only`);
+  // Claude Code rewrites a short model name to a system profile, which bypasses ours: only an ARN is safe here.
+  if (!route.arn.startsWith('arn:')) throw new Error(`model.not-a-profile: ${what} must be an application inference profile ARN`);
+  return route.arn;
+}
+
+/** Claude Code's config directory on this host: settings, transcripts. */
+export const configDir = (workdir: string): string => join(workdir, '.claude-config');
+
+/** A directory name from the session id: what Claude Code stores this session's transcripts under. */
+export const projectDirName = (session: string): string => session.replace(/[^A-Za-z0-9_-]/g, '-');
+
+/**
+ * The session's environment (`options.env` replaces the subprocess environment, so this is all of it): the ambient
+ * environment, then the request defaults, then `extraEnv`, then the declared secrets, then what the harness sets
+ * itself (Bedrock, profile ARNs, config dir, role credentials). Keys in `NEVER` are removed whatever their source.
+ */
+export function sessionEnv(
+  spec: SessionSpec,
+  route: ModelRoute,
+  secrets: Record<string, string>,
+  roleCreds: RoleCreds | undefined,
+  host: EnvHost,
+): Record<string, string> {
+  const auth = spec.harness.auth as { source?: unknown } | null;
+  if (auth !== null && typeof auth === 'object' && auth.source === 'secret') {
+    throw new Error('harness.auth-unsupported: harness credentials from a managed secret are not offered (L-1); this runtime reaches models through Bedrock with the runtime role');
+  }
+  const model = profileArn(route, `model "${spec.harness.model}"`);
+  const tier = (t: Tier): string => {
+    const r = host.tiers?.[t];
+    return r === undefined ? model : profileArn(r, `the ${t} alias`);
+  };
+  const own: Record<string, string> = {
+    CLAUDE_CODE_USE_BEDROCK: '1',
+    AWS_REGION: host.region,
+    ANTHROPIC_MODEL: model,
+    ANTHROPIC_DEFAULT_HAIKU_MODEL: tier('haiku'),
+    ANTHROPIC_DEFAULT_SONNET_MODEL: tier('sonnet'),
+    ANTHROPIC_DEFAULT_OPUS_MODEL: tier('opus'),
+    CLAUDE_CONFIG_DIR: configDir(host.workdir),
+    CLAUDE_CODE_PROJECT_DIR_NAME: projectDirName(host.session),
+  };
+  if (roleCreds !== undefined) {
+    own.AWS_ACCESS_KEY_ID = roleCreds.accessKeyId;
+    own.AWS_SECRET_ACCESS_KEY = roleCreds.secretAccessKey;
+    own.AWS_SESSION_TOKEN = roleCreds.sessionToken;
+  }
+
+  const declared: Record<string, string> = {};
+  for (const name of spec.secrets) {
+    if (Object.hasOwn(own, name) || ROLE_KEYS.includes(name) || NEVER.includes(name) || Object.hasOwn(REQUEST_DEFAULTS, name)) {
+      throw new Error(`secret.reserved-name: secret "${name}" has the name of a variable the harness sets itself`);
+    }
+    const value = Object.hasOwn(secrets, name) ? secrets[name] : undefined;
+    if (value === undefined) throw new Error(`secret.missing: no value for the declared secret "${name}"`);
+    declared[name] = value;
+  }
+
+  const env: Record<string, string> = {};
+  for (const layer of [host.base ?? process.env, REQUEST_DEFAULTS, host.extraEnv ?? {}, declared, own]) {
+    for (const [k, v] of Object.entries(layer)) if (v !== undefined) env[k] = v;
+  }
+  for (const k of NEVER) delete env[k];
+  return env;
+}
