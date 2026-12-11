@@ -61,8 +61,10 @@ jobs:
       - name: Find tree roots
         id: trees
         run: |
-          roots=$(find trees -name factory.yaml -not -path '*/node_modules/*' -not -path '*/.git/*' -exec dirname {} \; | sort | tr '\n' ' ')
-          if [ -z "$roots" ]; then echo "no tree roots found" >&2; exit 1; fi
+          found=$(find trees -name factory.yaml -not -path '*/node_modules/*' -not -path '*/.git/*' -exec dirname {} \; | sort)
+          if printf '%s\n' "$found" | grep -q '[[:space:]]'; then echo "a tree path contains whitespace; tree directory names must be kebab-case" >&2; exit 1; fi
+          roots=$(printf '%s\n' "$found" | tr '\n' ' ')
+          if [ -z "$found" ]; then echo "no tree roots found" >&2; exit 1; fi
           echo "roots=${roots}" >> "$GITHUB_OUTPUT"
           echo "tree roots: ${roots:-none}"
 

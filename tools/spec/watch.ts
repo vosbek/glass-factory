@@ -51,6 +51,8 @@ export interface DiffOptions {
   deviationsFile?: string;
   /** Tree dirs to check against the upstream schemas; defaults to every conformance/fixtures/pass/* fixture. */
   trees?: string[];
+  /** Also check the pass fixtures (default true). Only tests of unrelated behavior turn this off. */
+  fixtures?: boolean;
 }
 
 const REPO = fileURLToPath(new URL('../../', import.meta.url));
@@ -64,6 +66,17 @@ const NORMATIVE = /\b(?:MUST|SHOULD)\b|\brequired\b/;
 /** Every pass fixture directory, sorted. */
 export function passFixtures(): string[] {
   return fs.readdirSync(PASS_FIXTURES, { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => path.join(PASS_FIXTURES, e.name)).sort();
+}
+
+/** The pass fixtures plus any extra trees, de-duplicated by resolved path. Tree impact always covers the fixtures. */
+export function withPassFixtures(extra: string[] = []): string[] {
+  const seen = new Set<string>();
+  return [...passFixtures(), ...extra].filter((t) => {
+    const k = path.resolve(t);
+    if (seen.has(k)) return false;
+    seen.add(k);
+    return true;
+  });
 }
 
 // ---- text helpers ------------------------------------------------------------------------------------------
@@ -635,7 +648,7 @@ export function diffSpec(vendorDir: string, upstreamClone: string, ref = 'HEAD',
       sections: [...sections.values()],
       statements: classified.statements,
       newNormative,
-      treeImpact: treeImpact(opts.trees ?? passFixtures(), path.join(vendorDir, 'schemas'), path.join(tmp, 'schemas')),
+      treeImpact: treeImpact(opts.fixtures === false ? (opts.trees ?? []) : withPassFixtures(opts.trees), path.join(vendorDir, 'schemas'), path.join(tmp, 'schemas')),
       newUpstreamPaths: newTopLevel(upstreamClone, upstream, pinnedFound ? pin.commit : undefined),
     };
     return { ...partial, actions: buildActions(partial, statements, opts.deviationsFile ?? DEVIATIONS_FILE, schemaChanges) };
@@ -700,7 +713,7 @@ export async function runSpecWatch(args: string[], io: WatchIo = {}): Promise<nu
       process.stdout.write('spec is current\n');
       return 0;
     }
-    const trees = [...passFixtures(), ...(values.trees ?? []), ...positionals];
+    const trees = withPassFixtures([...(values.trees ?? []), ...positionals]);
     const change = diffSpec(vendorDir, values.upstream, head, { trees });
     const date = (io.now ?? (() => new Date()))().toISOString().slice(0, 10);
     const file = path.join(outDir, `${date}-${head.slice(0, 7)}.md`);

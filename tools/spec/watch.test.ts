@@ -144,6 +144,19 @@ describe('diffSpec: the 0.1 → 0.2 fixture', () => {
     }
   });
 
+  it('with extra trees, tree impact still covers the pass fixtures and a fixture-only break ranks breaking', () => {
+    const extra = join(root, 'extra-tree');
+    mkdirSync(extra, { recursive: true });
+    writeFileSync(join(extra, 'factory.yaml'), 'schemaVersion: "0.2"\nname: extra\nrepositories:\n  - owner: o\n    name: r\nworkerDefaults:\n  model: m\n');
+    const fixtureDir = join(__dirname, '..', '..', 'conformance', 'fixtures', 'pass', 'tiny');
+    const c = diffSpec(vendor, upstream, 'HEAD', { trees: [extra, fixtureDir] });
+    const names = c.treeImpact.map((t) => t.tree);
+    expect(names).toContain('conformance/fixtures/pass/tiny');
+    expect(names.filter((n) => n === 'conformance/fixtures/pass/tiny')).toHaveLength(1); // de-duplicated
+    expect(names).toHaveLength(readdirSync(join(__dirname, '..', '..', 'conformance', 'fixtures', 'pass')).length + 1);
+    expect(c.actions.some((a) => a.rank === 'breaking' && a.text.includes('conformance/fixtures/pass/tiny'))).toBe(true);
+  });
+
   it('ranks the actions: breaking and new-feature present, breaking first', () => {
     const ranks = change.actions.map((a) => a.rank);
     expect(ranks).toContain('breaking');
@@ -269,7 +282,7 @@ describe('diffSpec on a small spec: moved, changed and removed across lines, ran
     ].join(''));
   });
 
-  const run = () => diffSpec(smallVendor, small, 'HEAD', { statementsFile, trees: [], deviationsFile: join(root, 'none.md') });
+  const run = () => diffSpec(smallVendor, small, 'HEAD', { statementsFile, fixtures: false, deviationsFile: join(root, 'none.md') });
 
   it('classifies each statement', () => {
     const c = run();
@@ -353,7 +366,7 @@ describe('diffSpec on schema constraint changes', () => {
     writeFileSync(statementsFile, `- id: S-001\n  section: "1-3"\n  sources: ["${FILE}#/properties/src"]\n  quote: The source of the run.\n  summary: x\n  kind: format\n  status: carried\n  carrier: tree\n`);
   });
 
-  const run = (ref: string) => diffSpec(pinned, repo, ref, { statementsFile, trees: [], deviationsFile: join(root, 'none.md') });
+  const run = (ref: string) => diffSpec(pinned, repo, ref, { statementsFile, fixtures: false, deviationsFile: join(root, 'none.md') });
   const ranked = (c: SpecChange, rank: string) => c.actions.filter((x) => x.rank === rank).map((x) => x.text);
 
   it('a narrowed enum under a carried statement and additionalProperties true → false are breaking', () => {
