@@ -35,7 +35,7 @@ jobs:
         id: trees
         run: |
           found=$(find trees -name factory.yaml -not -path '*/node_modules/*' -not -path '*/.git/*' -exec dirname {} \; | sort)
-          if printf '%s\n' "$found" | grep -q '[[:space:]]'; then echo "a tree path contains whitespace; tree directory names must be kebab-case" >&2; exit 1; fi
+          if grep -q '[[:space:]]' <<< "$found"; then echo "a tree path contains whitespace; tree directory names must be kebab-case" >&2; exit 1; fi
           roots=$(printf '%s\n' "$found" | tr '\n' ' ')
           if [ -z "$found" ]; then echo "no tree roots found" >&2; exit 1; fi
           echo "roots=${roots}" >> "$GITHUB_OUTPUT"
@@ -52,6 +52,7 @@ jobs:
           from=$(sed -n 's/^schemaVersion: "\(.*\)"$/\1/p' vendor/open-factory-spec/PINNED.yaml)
           echo "from=${from}" >> "$GITHUB_OUTPUT"
           set +e
+          # shellcheck disable=SC2086 # ROOTS (and STRICT) are split into words on purpose
           npm run gf -- spec-watch --upstream "$RUNNER_TEMP/upstream" --write --trees $ROOTS
           code=$?
           set -e
@@ -114,6 +115,7 @@ jobs:
           run_check spec-integrity npm run gf -- spec-integrity
           run_check statements npm run gf -- statements
           run_check check-tree npm run gf -- check-tree conformance/fixtures/pass/*
+          # shellcheck disable=SC2086 # ROOTS (and STRICT) are split into words on purpose
           run_check trees-check-tree npm run gf -- check-tree $ROOTS
 
           title="Spec update available: OFS ${FROM} → ${to} (${short})"

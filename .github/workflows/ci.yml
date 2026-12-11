@@ -47,6 +47,13 @@ jobs:
           fi
           npm run gf -- forbidden-names --commits "$range"
 
+      # Lint the workflow files on every change (repository hygiene, not part of OFS). actionlint also runs
+      # shellcheck on each run: script.
+      - name: actionlint
+        run: |
+          bash <(curl -sSfL https://raw.githubusercontent.com/rhysd/actionlint/v1.7.12/scripts/download-actionlint.bash) 1.7.12 "$RUNNER_TEMP"
+          "$RUNNER_TEMP/actionlint" -color
+
       - run: npm run typecheck
       - run: npm test
       - run: npm run gf -- spec-integrity
@@ -87,7 +94,7 @@ jobs:
         id: trees
         run: |
           found=$(find trees -name factory.yaml -not -path '*/node_modules/*' -not -path '*/.git/*' -exec dirname {} \; | sort)
-          if printf '%s\n' "$found" | grep -q '[[:space:]]'; then echo "a tree path contains whitespace; tree directory names must be kebab-case" >&2; exit 1; fi
+          if grep -q '[[:space:]]' <<< "$found"; then echo "a tree path contains whitespace; tree directory names must be kebab-case" >&2; exit 1; fi
           roots=$(printf '%s\n' "$found" | tr '\n' ' ')
           if [ -z "$found" ]; then echo "no tree roots found" >&2; exit 1; fi
           echo "roots=${roots}" >> "$GITHUB_OUTPUT"
@@ -100,9 +107,12 @@ jobs:
         run: |
           STRICT=""
           if [ "$GITHUB_EVENT_NAME" = pull_request ] || [ "$GITHUB_REF" = refs/heads/main ]; then STRICT=--strict; fi
+          # shellcheck disable=SC2086 # ROOTS (and STRICT) are split into words on purpose
           npm run gf -- deviations $STRICT --trees $ROOTS
 
       - name: tree-names
         env:
           ROOTS: ${{ steps.trees.outputs.roots }}
-        run: npm run gf -- tree-names --trees $ROOTS
+        run: |
+          # shellcheck disable=SC2086 # ROOTS (and STRICT) are split into words on purpose
+          npm run gf -- tree-names --trees $ROOTS
