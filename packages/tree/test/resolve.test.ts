@@ -174,7 +174,7 @@ describe('resolveWorker networkPolicy', () => {
   });
 
   it('a workerDefaults networkPolicy reaches a worker that declares none', () => {
-    const r = resolveWorker(tree({ factory: WD(`  ${policy('d.example').replace('\n', '\n  ')}\n`), doer: 'description: d' }), 'doer');
+    const r = resolveWorker(tree({ factory: WD(`  ${policy('d.example').replaceAll('\n', '\n  ')}\n`), doer: 'description: d' }), 'doer');
     expect(r.networkPolicy).toEqual({ allowedHosts: ['d.example'] });
     expect(r.sources.networkPolicy).toBe('workerDefaults');
   });
@@ -186,7 +186,7 @@ describe('resolveWorker networkPolicy', () => {
   });
 
   it("a worker's own policy replaces the inherited one (no merge); {} replaces too (deny all)", () => {
-    const factory = `${WD(`  ${policy('d.example').replace('\n', '\n  ')}\n`)}${policy('f.example')}\n`;
+    const factory = `${WD(`  ${policy('d.example').replaceAll('\n', '\n  ')}\n`)}${policy('f.example')}\n`;
     const own = resolveWorker(tree({ factory, doer: 'networkPolicy:\n  deniedHosts: [w.example]' }), 'doer');
     expect(own.networkPolicy).toEqual({ deniedHosts: ['w.example'] });
     expect(own.sources.networkPolicy).toBe('worker');

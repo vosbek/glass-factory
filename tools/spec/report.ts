@@ -5,7 +5,7 @@ import type { Rank, SpecChange } from './watch.ts';
 const short = (sha: string) => sha.slice(0, 7);
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 /** A table cell: one line, pipes escaped. */
-const cell = (s: string) => s.replace(/\r?\n/g, ' ').replace(/\|/g, '\\|');
+const cell = (s: string) => s.replace(/\r?\n/g, ' ').replace(/\\/g, '\\\\').replace(/\|/g, '\\|');
 /** A code fence longer than any backtick run inside `lines`. */
 const fenceFor = (lines: string[]) => '`'.repeat(Math.max(3, ...lines.map((l) => Math.max(0, ...(l.match(/`+/g) ?? []).map((r) => r.length + 1)))));
 const RANK_LABEL: Record<Rank, string> = { breaking: 'Breaking', 'new-feature': 'New feature', wording: 'Wording' };
