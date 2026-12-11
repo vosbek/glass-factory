@@ -17,7 +17,7 @@ export type { SessionSpec } from './session-spec.ts';
 export type { Harness, Session, SessionState, ToolCall, ToolDef, ToolHost, ToolResult, TurnOutcome } from './harness/port.ts';
 export { ScriptedHarness, ScriptedSession, loadScript } from './harness/scripted.ts';
 export type { Script, ScriptStep } from './harness/scripted.ts';
-export { wrapHost, ledgerHook, fenceHook, egressHook, leakHook, tapHook, verdictsFor } from './hooks.ts';
+export { wrapHost, ledgerHook, fenceHook, egressHook, leakHook, runHooks, tapHook, verdictsFor } from './hooks.ts';
 export type { Hook, HookContext, HookVerdict, RecordedVerdict } from './hooks.ts';
 export type { GateRecord, RunState, ScopeRunState } from './run-state.ts';
 export { FOREMAN_TOOLS, interpret, toolsFor } from './foreman-tools.ts';

@@ -226,8 +226,8 @@ describe('gates: pause, restart, answer', () => {
     expect(res[0]).toMatchObject({ worker: 'foreman', session: paused.sessions.foreman!.id });
     expect(done.sessions.foreman!.id).toBe(paused.sessions.foreman!.id);
     expect(ofKind(es, 'transition.validated').map((e) => e.payload.to)).toEqual(['ship', 'end']);
-    // The run completes inside the last tool call; that call's result and its turn are written after it.
-    expect(kinds(es).slice(-4)).toEqual(['run.completed', 'tool.result', 'turn', 'cost.settled']);
+    // The run completes inside the last tool call; run.completed is written once that turn has settled, as the last event.
+    expect(kinds(es).slice(-4)).toEqual(['tool.result', 'turn', 'cost.settled', 'run.completed']);
     expect(es.map((e) => e.seq)).toEqual(es.map((_, i) => lastSeq + 1 + i));
     expect(b.sent('foreman')[0]).toContain('approve');
     expect(b.sent('foreman')[0]).toContain('Grace');
@@ -354,7 +354,7 @@ describe('inline stages, child runs and nested scopes', () => {
     const st = await startRun(r.deps, matchFor());
     expect(st.status).toBe('completed');
     const es = r.sink.events;
-    expect(ofKind(es, 'scope.entered').map((e) => [e.worker, e.scope])).toEqual([['foreman', 'root'], ['doer', 'build']]);
+    expect(ofKind(es, 'scope.entered').map((e) => [e.worker, e.scope])).toEqual([['foreman', '/'], ['doer', 'build']]);
     expect(ofKind(es, 'stage.inline').map((e) => [e.stage, e.worker])).toEqual([['plan', 'foreman'], ['make', 'doer'], ['ship', 'foreman']]);
     const kids = ofKind(es, 'child.completed');
     expect(kids.map((e) => [e.stage, e.worker, e.payload.final])).toEqual([['verify', 'checker', 'verified'], ['build', 'doer', 'built']]);
@@ -369,8 +369,8 @@ describe('inline stages, child runs and nested scopes', () => {
     // Scope workers get the blueprint tools; other workers get none.
     expect(r.tools('doer')[0]).toEqual(BLUEPRINT_TOOLS);
     expect(r.tools('checker')[0]).toEqual([]);
-    // The run completes inside the last tool call; that call's result and its turn are written after it.
-    expect(kinds(es).slice(-4)).toEqual(['run.completed', 'tool.result', 'turn', 'cost.settled']);
+    // The run completes inside the last tool call; run.completed is written once that turn has settled, as the last event.
+    expect(kinds(es).slice(-4)).toEqual(['tool.result', 'turn', 'cost.settled', 'run.completed']);
     expect(ofKind(es, 'session.started').map((e) => e.worker)).toEqual(['foreman', 'doer', 'checker']);
   });
 

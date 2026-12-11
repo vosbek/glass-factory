@@ -5,7 +5,7 @@ import { loadTree } from '@glass-factory/tree';
 import { describe, expect, it } from 'vitest';
 import {
   DEFAULT_LIMITS, EventBus, Ledger, MemoryLedgerStore, MemorySink,
-  egressHook, fenceHook, ledgerHook, leakHook, tapHook, wrapHost,
+  egressHook, fenceHook, ledgerHook, leakHook, runHooks, tapHook, wrapHost,
 } from '../src/index.ts';
 import type { Hook, HookContext, SessionSpec, ToolCall, ToolHost, ToolResult } from '../src/index.ts';
 
@@ -137,6 +137,20 @@ describe('leakHook', () => {
     expect(r.content).toEqual({ out: 'key [redacted] here' });
     expect(JSON.stringify(sink.events)).not.toContain('hunter2');
     expect(sink.events.find((e) => e.kind === 'tool.result')!.redactions).toBe(1);
+  });
+});
+
+describe('runHooks: the engine\'s hook list', () => {
+  it('redacts a secret in the result before the tap writes tool.result, even where the bus knows no secret (D-2)', async () => {
+    const tree = treeWith('');
+    const ledger = new Ledger(new MemoryLedgerStore(), DEFAULT_LIMITS, () => new Date('2026-12-11T10:00:00.000Z'));
+    const { wrapped, sink, setContent } = setup(() => runHooks(tree, ledger, ['hunter2-token']));
+    setContent({ out: 'key hunter2-token here' });
+    const r = await wrapped.call('s1', call('read'));
+    expect(r.content).toEqual({ out: 'key [redacted] here' });
+    expect(sink.events.map((e) => e.kind)).toEqual(['tool.call', 'tool.result']);
+    expect(sink.events[1]!.payload['content']).toEqual({ out: 'key [redacted] here' });
+    expect(sink.events[1]!.payload['verdicts']).toEqual([{ hook: 'ledger', allow: true }, { hook: 'fence', allow: true }, { hook: 'egress', allow: true }]);
   });
 });
 

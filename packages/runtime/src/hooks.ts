@@ -240,7 +240,11 @@ export function leakHook(secretValues: string[]): Hook {
   };
 }
 
-/** Put first: `tool.call` goes out before any refusal; `tool.result` carries the verdicts of every pre hook that ran. */
+/**
+ * Put first among the hooks with a `pre`: `tool.call` goes out before any refusal; `tool.result` carries the verdicts of
+ * every pre hook that ran. A post-only hook that changes the result (leak) goes before it, so the tap reports the result
+ * as changed.
+ */
 export function tapHook(): Hook {
   const who = (ctx: HookContext) => ({ source: 'runtime' as const, component: 'hooks.tap', session: ctx.session, worker: ctx.worker });
   return {
@@ -255,4 +259,13 @@ export function tapHook(): Hook {
       return r;
     },
   };
+}
+
+/**
+ * The hooks every tool call of a run passes through, in order. The leak hook has only a `post`, so it comes first: it
+ * redacts the result before the tap writes `tool.result` (D-2), while the tap is still the first `pre`, so `tool.call`
+ * goes out before any refusal.
+ */
+export function runHooks(tree: Tree, ledger: Ledger, secretValues: string[]): Hook[] {
+  return [leakHook(secretValues), tapHook(), ledgerHook(ledger), fenceHook(tree), egressHook()];
 }

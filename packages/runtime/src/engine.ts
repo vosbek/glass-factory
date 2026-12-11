@@ -11,7 +11,7 @@ import { EventBus } from './events/bus.ts';
 import type { EventInput, EventKind, EventSink } from './events/envelope.ts';
 import { FOREMAN_TOOLS, interpret, toolsFor, type ForemanAction } from './foreman-tools.ts';
 import type { Harness, Session, ToolCall, ToolDef, ToolHost, ToolResult, TurnOutcome } from './harness/port.ts';
-import { egressHook, fenceHook, leakHook, ledgerHook, tapHook, verdictsFor, wrapHost, type HookContext } from './hooks.ts';
+import { runHooks, verdictsFor, wrapHost, type HookContext } from './hooks.ts';
 import { limitsFor, type Ledger, type Limits } from './ledger.ts';
 import type { GateRecord, RunState } from './run-state.ts';
 import { sessionSpecFor, type SessionSpec } from './session-spec.ts';
@@ -61,7 +61,8 @@ const CONTINUE = 'Continue the run.';
 const FOREMAN_NAMES = new Set(FOREMAN_TOOLS.map((t) => t.name));
 
 const own = <T>(o: Record<string, T>, k: string): T | undefined => (Object.hasOwn(o, k) ? o[k] : undefined);
-const scopeName = (key: string): string => (key === ROOT_SCOPE ? 'root' : key);
+/** The scope in event fields: "/" for the root (as enter_scope names it), so a stage named "root" is not confused with it. */
+const scopeName = (key: string): string => (key === ROOT_SCOPE ? '/' : key);
 const show = (v: unknown): string => (typeof v === 'string' ? v : JSON.stringify(v, null, 2) ?? String(v));
 const describe = (err: unknown): string => (err instanceof Error ? err.message : String(err));
 
@@ -91,6 +92,10 @@ class Run {
   readonly limits: Limits;
   /** An error of the engine itself (a store or sink failing) inside a tool call: it ends this engine call. */
   private fatal: { err: unknown } | null = null;
+  /** Model turns in progress (`send`). A run that completes inside one writes run.completed once the turn settles. */
+  private turns = 0;
+  /** The payload of a run.completed not yet written. */
+  private completion: Record<string, unknown> | null = null;
 
   constructor(
     readonly deps: EngineDeps,
@@ -107,7 +112,7 @@ class Run {
     );
     this.limits = deps.limits ?? limitsFor(deps.tree).limits;
     const engineHost: ToolHost = { call: (s, c) => this.call(s, c) };
-    const wrapped = wrapHost(engineHost, [tapHook(), ledgerHook(deps.ledger), fenceHook(deps.tree), egressHook(), leakHook(secrets)], (s) => this.ctx(s));
+    const wrapped = wrapHost(engineHost, runHooks(deps.tree, deps.ledger, secrets), (s) => this.ctx(s));
     // A session that used up maxTurns has reached a cap: the run ends there (D-1), not just that call.
     this.host = {
       call: async (s, c) => {
@@ -163,10 +168,23 @@ class Run {
     this.save();
   }
 
+  /**
+   * The run is complete. run.completed is the run's last event: when the run completes inside a model turn (a finish or
+   * a transition to end), the event is written after that turn's result, turn and cost events (`flushCompletion`).
+   */
   complete(summary: string | null): void {
     this.state.status = 'completed';
     this.state.endedAt = this.now();
-    this.emit({ kind: 'run.completed', source: 'runtime', component: 'engine', spec: [S53], payload: summary === null ? {} : { summary }, outcome: 'completed' });
+    this.completion = summary === null ? {} : { summary };
+    if (this.turns === 0) this.flushCompletion();
+    else this.save();
+  }
+
+  flushCompletion(): void {
+    if (this.completion === null) return;
+    const payload = this.completion;
+    this.completion = null;
+    this.emit({ kind: 'run.completed', source: 'runtime', component: 'engine', spec: [S53], payload, outcome: 'completed' });
     this.save();
   }
 
@@ -277,14 +295,18 @@ class Run {
     }
     this.note('cost.reserved', worker, { usd: RESERVE_USD }, { spec: [D1] });
     let out: TurnOutcome;
+    this.turns += 1;
     try {
       out = await s.send(message, this.toolsOf(worker));
     } catch (err) {
       if (this.fatal) throw this.fatal.err;
       this.deps.ledger.settle(this.state.id, RESERVE_USD, 0);
       this.note('cost.settled', worker, { reservedUsd: RESERVE_USD, actualUsd: 0 }, { spec: [D1] });
+      this.flushCompletion();
       this.stop('harness.error', `The harness failed in a turn of "${worker}": ${describe(err)}`);
       return null;
+    } finally {
+      this.turns -= 1;
     }
     if (this.fatal) throw this.fatal.err;
     this.deps.ledger.settle(this.state.id, RESERVE_USD, out.usage.usd);
@@ -294,6 +316,7 @@ class Run {
     });
     this.note('cost.settled', worker, { reservedUsd: RESERVE_USD, actualUsd: out.usage.usd }, { spec: [D1] });
     this.state.sessions[worker] = s.save();
+    this.flushCompletion();
     this.save();
     return out;
   }

@@ -172,14 +172,16 @@ describe('interpret: blueprint moves', () => {
     expect(msg).toContain('edge 0');
     const ok = interpret(call('enter_scope', { scope: '/', verdicts: [v(0, false), v(1, true)], choice: 1, reason: 'small' }), carrier, stateWith(), 'foreman');
     const [e] = accepted(ok, { kind: 'enter', scope: ROOT_SCOPE, stage: 'quick' }, ['scope.entered']);
-    expect(e).toMatchObject({ component: 'carrier', spec: [S53], scope: 'root', payload: { reason: 'small', stage: 'quick', choice: 1 } });
+    expect(e).toMatchObject({ component: 'carrier', spec: [S53], scope: '/', payload: { reason: 'small', stage: 'quick', choice: 1 } });
     // A finished root may be entered again.
     accepted(interpret(call('enter_scope', { scope: '/', verdicts: [v(0, true)], choice: 0, reason: 'r' }), carrier, at({ [ROOT_SCOPE]: { current: 'quick', done: true } }), 'foreman'), { kind: 'enter', scope: ROOT_SCOPE, stage: 'triage' }, ['scope.entered']);
   });
 
   it('enter_scope: "/" is the root scope; "root" is only the stage of that name, and no other alias exists', () => {
     const inRoot = at({ [ROOT_SCOPE]: { current: 'root', dispatched: true } });
-    accepted(interpret(call('enter_scope', { scope: 'root', verdicts: [], choice: 0, reason: 'go in' }), carrier, inRoot, 'doer'), { kind: 'enter', scope: 'root', stage: 'inner' }, ['scope.entered']);
+    const [nested] = accepted(interpret(call('enter_scope', { scope: 'root', verdicts: [], choice: 0, reason: 'go in' }), carrier, inRoot, 'doer'), { kind: 'enter', scope: 'root', stage: 'inner' }, ['scope.entered']);
+    // In events the root scope is "/", so the nested scope of a stage named "root" is not mistaken for it.
+    expect(nested!.scope).toBe('root');
     const gate = carrierFor(pass('gate')).carrier;
     accepted(interpret(call('enter_scope', { scope: '/', verdicts: [], choice: 0, reason: 'begin' }), gate, stateWith(), 'foreman'), { kind: 'enter', scope: ROOT_SCOPE, stage: 'draft' }, ['scope.entered']);
     refused(interpret(call('enter_scope', { scope: 'root', verdicts: [], choice: 0, reason: 'begin' }), gate, stateWith(), 'foreman'), 'scope.unknown', 'move.rejected', 'carrier', S53);
@@ -198,8 +200,10 @@ describe('interpret: blueprint moves', () => {
     refused(enter(at({ [ROOT_SCOPE]: { current: 'root' } })), 'enter.not-dispatched', 'move.rejected', 'carrier', S53);
     refused(enter(at({ [ROOT_SCOPE]: { current: 'root', dispatched: true, done: true } })), 'move.not-current', 'move.rejected', 'carrier', S53);
     refused(enter(at({ [ROOT_SCOPE]: { current: 'root', dispatched: true }, root: { current: 'inner' } })), 'move.not-current', 'move.rejected', 'carrier', S53);
-    // A loop revisit: the nested scope finished before, so it may be entered again.
-    accepted(enter(at({ [ROOT_SCOPE]: { current: 'root', dispatched: true }, root: { current: 'inner', done: true } })), { kind: 'enter', scope: 'root', stage: 'inner' }, ['scope.entered']);
+    // A nested scope that reached end is done until its stage is left: end completes the scope (SPEC.md §5.3). A loop
+    // back into the stage goes through a transition, which deletes the nested scope's state.
+    const m = refused(enter(at({ [ROOT_SCOPE]: { current: 'root', dispatched: true }, root: { current: null, done: true } })), 'move.scope-done', 'move.rejected', 'carrier', S53);
+    expect(m).toContain('already reached end');
   });
 
   it('enter_scope: only the entered scope\'s own worker may enter it', () => {
@@ -212,7 +216,7 @@ describe('interpret: blueprint moves', () => {
   it('dispatch_stage: checks against the stage\'s scope state', () => {
     const ok = interpret(call('dispatch_stage', { stage: 'quick', reason: 'it is small' }), carrier, at({ [ROOT_SCOPE]: { current: 'quick' } }), 'foreman');
     const [e] = accepted(ok, { kind: 'dispatch', stage: 'quick' }, ['dispatch.validated']);
-    expect(e).toMatchObject({ component: 'carrier', spec: [S53], stage: 'quick', scope: 'root', worker: 'foreman', payload: { reason: 'it is small' } });
+    expect(e).toMatchObject({ component: 'carrier', spec: [S53], stage: 'quick', scope: '/', worker: 'foreman', payload: { reason: 'it is small' } });
     const msg = refused(interpret(call('dispatch_stage', { stage: 'triage', reason: 'r' }), carrier, at({ [ROOT_SCOPE]: { current: 'quick' } }), 'foreman'), 'dispatch.not-current', 'move.rejected', 'carrier', S53);
     expect(msg).toContain('"quick"');
     accepted(interpret(call('dispatch_stage', { stage: 'inner', reason: 'r' }), carrier, at({ root: { current: 'inner' } }), 'doer'), { kind: 'dispatch', stage: 'inner' }, ['dispatch.validated']);
@@ -287,7 +291,7 @@ describe('interpret: blueprint moves', () => {
     const verdicts = [v(0, false), v(1, true)];
     const out = interpret(call('transition', { stage: 'triage', verdicts, choice: 1, reason: 'review said revise' }), carrier, atTriage(allTriageGates), 'foreman');
     const [judged, validated] = accepted(out, { kind: 'transition', stage: 'triage', to: 'quick' }, ['transition.judged', 'transition.validated']);
-    expect(judged).toMatchObject({ stage: 'triage', scope: 'root', spec: [S53], payload: { verdicts, choice: 1, reason: 'review said revise' } });
+    expect(judged).toMatchObject({ stage: 'triage', scope: '/', spec: [S53], payload: { verdicts, choice: 1, reason: 'review said revise' } });
     expect(validated).toMatchObject({ component: 'carrier', spec: [S53], stage: 'triage', payload: { reason: 'review said revise', choice: 1, to: 'quick' } });
     // Gates of another stage, or of another name, are not answers for this one.
     const elsewhere = atTriage([{ stage: 'quick', gate: 'review', status: 'answered', answer: 'approve' }]);

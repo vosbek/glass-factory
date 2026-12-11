@@ -164,7 +164,8 @@ function badArg(fields: Fields, args: Record<string, unknown>): [string, string]
 
 type Refusal = Extract<Decision, { ok: false }>;
 const refuse = (rule: string, spec: string, message: string): Refusal => ({ ok: false, rule, message, spec });
-const scopeName = (key: string): string => (key === ROOT_SCOPE ? 'root' : key);
+/** The scope in event fields: "/" for the root (as enter_scope names it), so a stage named "root" is not confused with it. */
+const scopeName = (key: string): string => (key === ROOT_SCOPE ? '/' : key);
 
 /**
  * Turn one foreman tool call into a carrier decision, the action for the engine (null when refused) and the events.
@@ -297,6 +298,10 @@ export function interpret(call: ToolCall, carrier: Carrier, state: RunState, cal
         if (caller !== scopeNode.worker)
           return refusedBy(refuse('move.wrong-worker', S53, `"${caller}" cannot enter ${label}: it is driven by "${scopeNode.worker}".`));
         const own = scopeOf(key);
+        // end completes a scope (SPEC.md §5.3): a nested scope that reached end is not entered again while its stage is
+        // current; a loop back into the stage goes through a transition, which deletes the scope's state.
+        if (key !== ROOT_SCOPE && own?.done)
+          return refusedBy(refuse('move.scope-done', S53, `${label} already reached end; leave its stage "${key}" with transition.`));
         if (own && !own.done && own.current !== null)
           return refusedBy(refuse('move.not-current', S53, `${label} was already entered and is at "${own.current}".`));
         if (key !== ROOT_SCOPE) {
