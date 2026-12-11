@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { register } from '../gf.ts';
 import { checkIntegrity } from './integrity.ts';
 import { writePin } from './pin.ts';
+import { runSpecWatch } from './watch.ts';
 
 const VENDOR_DIR = fileURLToPath(new URL('../../vendor/open-factory-spec', import.meta.url));
 
@@ -23,3 +24,5 @@ register('spec-pin', async (args) => {
   process.stdout.write(`pinned ${pin.commit} (${Object.keys(pin.files).length} files, schemaVersion ${pin.schemaVersion})\n`);
   return 0;
 });
+
+register('spec-watch', (args) => runSpecWatch(args));
