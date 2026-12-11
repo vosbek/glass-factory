@@ -1,33 +1,55 @@
-const EMAIL = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g;
+const EMAIL_SRC = '[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}';
 export const REDACTED = '[redacted]';
+export const CIRCULAR = '[circular]';
 
-/** Replace secrets (length >= 4) and email addresses in every string value, deeply. Keys are left alone. */
+const escapeRe = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+const isPlain = (v: object): boolean => {
+  const p = Object.getPrototypeOf(v) as unknown;
+  return p === Object.prototype || p === null;
+};
+
+/** Non-plain objects (Date, Error, Map, class instances) become plain data through a JSON round-trip. */
+function plainify(v: object): unknown {
+  try {
+    if (v instanceof Error) return JSON.parse(JSON.stringify({ ...v, name: v.name, message: v.message }));
+    return JSON.parse(JSON.stringify(v));
+  } catch {
+    return CIRCULAR;
+  }
+}
+
+/**
+ * Replace secrets (length >= 4) and email addresses in every string value, deeply. Keys are left alone.
+ * One pass per string: a single alternation of the secrets (longest first) and the email pattern, so a later
+ * secret cannot match inside an earlier `[redacted]` marker. A revisited ancestor object becomes `[circular]`.
+ */
 export function redact(value: unknown, secrets: string[]): { value: unknown; count: number } {
   const usable = [...new Set(secrets.filter((s) => s.length >= 4))].sort((a, b) => b.length - a.length);
+  const re = new RegExp([...usable.map(escapeRe), EMAIL_SRC].join('|'), 'g');
   let count = 0;
-  const str = (s: string): string => {
-    let out = s;
-    for (const secret of usable) {
-      const parts = out.split(secret);
-      if (parts.length > 1) {
-        count += parts.length - 1;
-        out = parts.join(REDACTED);
-      }
-    }
-    return out.replace(EMAIL, () => {
+  const str = (s: string): string =>
+    s.replace(re, () => {
       count += 1;
       return REDACTED;
     });
-  };
+  const ancestors = new Set<object>();
   const walk = (v: unknown): unknown => {
     if (typeof v === 'string') return str(v);
-    if (Array.isArray(v)) return v.map(walk);
-    if (v !== null && typeof v === 'object') {
+    if (v === null || typeof v !== 'object') return v;
+    if (ancestors.has(v)) return CIRCULAR;
+    ancestors.add(v);
+    try {
+      if (Array.isArray(v)) return v.map(walk);
+      const src = isPlain(v) ? v : plainify(v);
+      if (src === null || typeof src !== 'object') return walk(src);
+      if (Array.isArray(src)) return src.map(walk);
       const o: Record<string, unknown> = {};
-      for (const [k, x] of Object.entries(v)) o[k] = walk(x);
+      for (const [k, x] of Object.entries(src)) o[k] = walk(x);
       return o;
+    } finally {
+      ancestors.delete(v);
     }
-    return v;
   };
   const result = walk(value);
   return { value: result, count };

@@ -58,3 +58,35 @@ describe('events', () => {
     expect(lines.map((l) => JSON.parse(l).seq)).toEqual([1, 2]);
   });
 });
+
+describe('redact hardening', () => {
+  it('a later secret cannot corrupt an earlier [redacted] marker', () => {
+    expect(redact('token-abc and dact', ['token-abc', 'dact', 'reda']).value).toBe('[redacted] and [redacted]');
+    expect(redact('xx secret1 yy', ['secret1', 'redacted', 'cret']).value).toBe('xx [redacted] yy');
+  });
+  it('covers partial overlaps and prefers the longest secret', () => {
+    expect(redact('abcdefgh', ['abcdef', 'cdefgh']).value).toBe('[redacted]gh');
+    expect(redact('abcdefgh', ['abcd', 'abcdefgh']).value).toEqual('[redacted]');
+  });
+  it('escapes regex metacharacters in secrets', () => {
+    expect(redact('a.b*c(d', ['a.b*c(d']).value).toBe('[redacted]');
+    expect(redact('axb', ['a.b+']).value).toBe('axb');
+  });
+  it('passes Date, Error, Map and class instances through a JSON round-trip', () => {
+    class Box { constructor(public note: string) {} }
+    const r = redact({ d: new Date('2026-12-11T10:00:00.000Z'), e: new Error('boom hunter2-token'), m: new Map([[1, 2]]), b: new Box('x hunter2-token') }, ['hunter2-token']);
+    expect(r.value).toEqual({
+      d: '2026-12-11T10:00:00.000Z',
+      e: { name: 'Error', message: 'boom [redacted]' },
+      m: {},
+      b: { note: 'x [redacted]' },
+    });
+    expect(r.count).toBe(2);
+  });
+  it('replaces a revisited ancestor with [circular]; shared siblings are fine', () => {
+    const a: Record<string, unknown> = { name: 'a' };
+    a['self'] = a;
+    const shared = { k: 'v' };
+    expect(redact({ a, x: shared, y: shared }, []).value).toEqual({ a: { name: 'a', self: '[circular]' }, x: { k: 'v' }, y: { k: 'v' } });
+  });
+});
