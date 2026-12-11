@@ -105,7 +105,7 @@ describe('loadVocabulary', () => {
       providers: {
         chat: { events: ['command', 'mention'], filterKeys: ['command', 'mode'] },
         schedule: { events: ['cron_fired'], filterKeys: [] },
-        github: { events: ['issues_opened', 'issue_comment_created', 'pull_request_review_submitted'], filterKeys: ['repository', 'label'] },
+        github: { events: ['issues_opened', 'issue_comment_created', 'pull_request_opened', 'pull_request_review_submitted'], filterKeys: ['repository', 'label'] },
         webhook: { events: ['delivery'], filterKeys: [] },
       },
       signatureSchemes: ['github-sha256'],

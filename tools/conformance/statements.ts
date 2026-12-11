@@ -13,6 +13,7 @@ import { parseArgs } from 'node:util';
 import YAML from 'yaml';
 import { RULE_IDS } from '@glass-factory/tree';
 import type { Finding, Level } from '@glass-factory/tree';
+import { deviationStatuses } from './deviations.ts';
 
 export const KINDS = ['format', 'cross-file', 'execution', 'prose-judged', 'silent'] as const;
 export const STATUSES = ['carried', 'planned', 'limit', 'gap-fill', 'extension', 'deviation'] as const;
@@ -36,7 +37,6 @@ export interface Statement {
 
 const REPO = fileURLToPath(new URL('../../', import.meta.url));
 export const STATEMENTS_FILE = path.join(REPO, 'conformance', 'statements.yaml');
-export const DEVIATIONS_FILE = path.join(REPO, 'DEVIATIONS.md');
 export const VENDOR_DIR = path.join(REPO, 'vendor', 'open-factory-spec');
 const FILE = 'conformance/statements.yaml';
 const SPEC = 'conformance';
@@ -88,27 +88,6 @@ export function loadStatements(file: string = STATEMENTS_FILE): Statement[] {
   const doc: unknown = YAML.parse(fs.readFileSync(file, 'utf8').replace(BOM, ''), { uniqueKeys: true });
   if (!Array.isArray(doc)) throw new Error(`${file}: must be a YAML list of statements`);
   return doc as Statement[];
-}
-
-/**
- * Deviation ids and their status from DEVIATIONS.md (`## <id> · <title>` headings, each followed by a
- * `- **Status:** approved | proposed` bullet). A missing file is an empty map: every deviation is then unlogged.
- */
-export function loadDeviationMap(file: string = DEVIATIONS_FILE): Map<string, 'approved' | 'proposed'> {
-  const map = new Map<string, 'approved' | 'proposed'>();
-  if (!fs.existsSync(file)) return map;
-  let current: string | null = null;
-  for (const line of fs.readFileSync(file, 'utf8').split(/\r?\n/)) {
-    const h = /^##\s+([DL]-\d+)\b/.exec(line);
-    if (h) {
-      current = h[1]!;
-      map.set(current, 'proposed');
-      continue;
-    }
-    const s = /^-\s+\*\*Status:\*\*\s*(approved|proposed)\b/.exec(line);
-    if (s && current) map.set(current, s[1] as 'approved' | 'proposed');
-  }
-  return map;
 }
 
 // ---- lint --------------------------------------------------------------------------------------------------
@@ -230,7 +209,7 @@ export async function runStatements(args: string[], io: StatementsIo = {}): Prom
   const findings = lintStatements(statements, io.vendorDir ?? VENDOR_DIR, {
     strict: values.strict ?? false,
     testIds: await (io.testIds ?? collectTestIds)(),
-    deviationIds: loadDeviationMap(values.deviations),
+    deviationIds: deviationStatuses(values.deviations),
   });
   for (const f of findings) process.stdout.write(`${f.level} ${f.rule} ${f.file}: ${f.message}\n`);
   const errors = findings.filter((f) => f.level === 'error').length;

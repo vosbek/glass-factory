@@ -5,7 +5,8 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import YAML from 'yaml';
 import { main } from '../gf.ts';
 import '../commands.ts';
-import { collectTestIds, lintStatements, loadDeviationMap, loadStatements, runStatements, sourceText, totals, VENDOR_DIR } from './statements.ts';
+import { deviationStatuses } from './deviations.ts';
+import { collectTestIds, lintStatements, loadStatements, runStatements, sourceText, totals, VENDOR_DIR } from './statements.ts';
 import type { Statement } from './statements.ts';
 
 // A small invented vendor directory, so the tests do not depend on the wording of the real spec.
@@ -181,7 +182,7 @@ describe('lintStatements', () => {
   });
 });
 
-describe('loadStatements and loadDeviationMap', () => {
+describe('loadStatements and deviationStatuses', () => {
   it('loads a YAML list and rejects a duplicate key or a non-list', () => {
     const f = path.join(tmp, 's.yaml');
     fs.writeFileSync(f, YAML.stringify([ok()]));
@@ -193,10 +194,10 @@ describe('loadStatements and loadDeviationMap', () => {
   });
 
   it('reads ids and status from DEVIATIONS.md; a missing file is an empty map', () => {
-    expect(loadDeviationMap(path.join(tmp, 'none.md')).size).toBe(0);
+    expect(deviationStatuses(path.join(tmp, 'none.md')).size).toBe(0);
     const f = path.join(tmp, 'DEVIATIONS.md');
     fs.writeFileSync(f, '# Deviations\n\n## D-1 · Caps\n- **Class:** extension\n- **Status:** approved\n\n## L-1 · macOS\n- **Class:** limit\n- **Status:** proposed\n');
-    expect([...loadDeviationMap(f)]).toEqual([['D-1', 'approved'], ['L-1', 'proposed']]);
+    expect([...deviationStatuses(f)]).toEqual([['D-1', 'approved'], ['L-1', 'proposed']]);
   });
 });
 
@@ -211,7 +212,7 @@ describe('conformance/statements.yaml', () => {
 
   it('has no error finding against the vendored spec and this checkout\'s tests', async () => {
     const statements = loadStatements();
-    const findings = lintStatements(statements, VENDOR_DIR, { strict: false, testIds: await collectTestIds(), deviationIds: loadDeviationMap() });
+    const findings = lintStatements(statements, VENDOR_DIR, { strict: false, testIds: await collectTestIds(), deviationIds: deviationStatuses() });
     expect(findings.filter((f) => f.level === 'error')).toEqual([]);
     expect(statements.length).toBeGreaterThanOrEqual(122);
   });

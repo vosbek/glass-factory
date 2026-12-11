@@ -981,10 +981,14 @@
   sources:
     - SPEC.md:135
   quote: "- Trigger `filter` predicates combine with logical AND; absent keys act as wildcards. Specific provider/event names and filter keys are runtime-defined."
-  summary: Provider names, event names and filter keys are runtime-defined.
+  summary: Provider names, event names and filter keys are runtime-defined. This runtime publishes them in conformance/vocabulary.yaml, and `gf deviations --trees` rejects a trigger that uses any other.
   kind: silent
-  status: planned
-  milestone: 1
+  status: carried
+  carrier: conformance.deviations
+  tests:
+    - "tools/conformance/deviations.test.ts::lintDeviations: deviations.vocabulary > an automation trigger with a provider outside the vocabulary gives deviations.vocabulary"
+    - "tools/conformance/deviations.test.ts::lintDeviations: deviations.vocabulary > an automation trigger with an event outside its provider's vocabulary gives deviations.vocabulary"
+    - "tools/conformance/deviations.test.ts::lintDeviations: deviations.vocabulary > an automation trigger with a filter key outside its provider's vocabulary gives deviations.vocabulary"
 - id: S-089
   section: "5.4"
   sources:
