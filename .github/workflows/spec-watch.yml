@@ -1,0 +1,79 @@
+name: spec-watch
+
+on:
+  schedule:
+    - cron: '0 6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - name: Clone upstream
+        run: git clone https://github.com/warpdotdev/open-factory-spec.git "$RUNNER_TEMP/upstream"
+
+      - name: Run the watch
+        id: watch
+        run: |
+          from=$(sed -n 's/^schemaVersion: "\(.*\)"$/\1/p' vendor/open-factory-spec/PINNED.yaml)
+          echo "from=${from}" >> "$GITHUB_OUTPUT"
+          set +e
+          npm run gf -- spec-watch --upstream "$RUNNER_TEMP/upstream" --write
+          code=$?
+          set -e
+          echo "exit code: ${code}"
+          if [ "$code" -ne 0 ] && [ "$code" -ne 3 ]; then exit "$code"; fi
+          echo "breaking=$([ "$code" -eq 3 ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+
+      - name: Open a pull request
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          FROM: ${{ steps.watch.outputs.from }}
+          BREAKING: ${{ steps.watch.outputs.breaking }}
+        run: |
+          if [ -z "$(git status --porcelain)" ]; then
+            echo "spec is current; nothing to do"
+            exit 0
+          fi
+          to=$(sed -n 's/^schemaVersion: "\(.*\)"$/\1/p' vendor/open-factory-spec/PINNED.yaml)
+          sha=$(sed -n 's/^commit: "\(.*\)"$/\1/p' vendor/open-factory-spec/PINNED.yaml)
+          short=${sha:0:7}
+          branch="spec-watch/${short}"
+          report=$(git status --porcelain --untracked-files=all -- conformance/spec-changes | sed -n 's/^?? //p' | grep -v README.md | head -n 1)
+          if [ -z "$report" ]; then
+            echo "no new report file found" >&2
+            exit 1
+          fi
+          if [ -n "$(gh pr list --head "$branch" --state open --json number --jq '.[].number')" ]; then
+            echo "a pull request from ${branch} is already open"
+            exit 0
+          fi
+          title="Spec update available: OFS ${FROM} → ${to} (${short})"
+          body="$RUNNER_TEMP/pr-body.md"
+          : > "$body"
+          if [ "$BREAKING" = "true" ]; then
+            printf '**Breaking changes — see "What we must do".**\n\n' >> "$body"
+          fi
+          cat "$report" >> "$body"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -b "$branch"
+          git add -A
+          git commit -m "chore(spec): re-pin Open Factory Spec to ${short}"
+          git push origin "$branch"
+          gh pr create --base "${{ github.event.repository.default_branch }}" --head "$branch" --title "$title" --body-file "$body"

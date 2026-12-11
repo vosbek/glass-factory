@@ -1,0 +1,71 @@
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+      - 'plan-*'
+
+permissions:
+  contents: read
+
+jobs:
+  conformance:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run gf -- spec-integrity
+      - run: npm run gf -- check-tree conformance/fixtures/pass/*
+      - run: npm run gf -- statements
+      - run: npm run gf -- deviations
+
+      # Exits 2 when the secret is missing, which fails the job. The value is never printed.
+      - name: forbidden-names
+        env:
+          GF_FORBIDDEN_NAMES: ${{ secrets.GF_FORBIDDEN_NAMES }}
+        run: npm run gf -- forbidden-names
+
+      # Trees live in a second repo. Use the branch with this run's name when it exists, else main.
+      - name: Pick trees branch
+        id: trees-ref
+        env:
+          BRANCH: ${{ github.head_ref || github.ref_name }}
+        run: |
+          if git ls-remote --exit-code --heads "https://github.com/vosbek/glass-factory-trees.git" "refs/heads/${BRANCH}" > /dev/null; then
+            echo "ref=${BRANCH}" >> "$GITHUB_OUTPUT"
+          else
+            echo "ref=main" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/checkout@v4
+        with:
+          repository: vosbek/glass-factory-trees
+          ref: ${{ steps.trees-ref.outputs.ref }}
+          path: trees
+
+      - name: Find tree roots
+        id: trees
+        run: |
+          roots=$(find trees -name factory.yaml -not -path '*/node_modules/*' -not -path '*/.git/*' -exec dirname {} \; | sort | tr '\n' ' ')
+          echo "roots=${roots}" >> "$GITHUB_OUTPUT"
+          echo "tree roots: ${roots:-none}"
+
+      # remove in Task 11
+      - name: deviations against trees
+        continue-on-error: true
+        run: npm run gf -- deviations --trees ${{ steps.trees.outputs.roots }}
+
+      # remove in Task 11
+      - name: tree-names
+        continue-on-error: true
+        run: npm run gf -- tree-names --trees ${{ steps.trees.outputs.roots }}
