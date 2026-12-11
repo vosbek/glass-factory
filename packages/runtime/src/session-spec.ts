@@ -9,6 +9,10 @@ export interface SessionSpec {
   worker: string;
   /** The worker.md body, exactly. */
   systemPrompt: string;
+  /**
+   * `model` is "" when nothing resolved it, which is indistinguishable from an explicit "harness default" ("").
+   * To tell them apart check `sources['harness.model'] === 'default'`.
+   */
   harness: { type: string; model: string; reasoningLevel: string | null; auth: unknown };
   runner: string | null;
   networkPolicy: Record<string, unknown> | null;
@@ -31,14 +35,14 @@ export function sessionSpecFor(tree: Tree, worker: string, automation?: string):
       type: r.harness.type ?? DEFAULT_HARNESS,
       model: r.harness.model ?? '',
       reasoningLevel: r.harness.reasoningLevel,
-      auth: r.harness.auth,
+      auth: structuredClone(r.harness.auth),
     },
     runner: r.runner,
-    networkPolicy: np !== null && typeof np === 'object' && !Array.isArray(np) ? (np as Record<string, unknown>) : null,
+    networkPolicy: np !== null && typeof np === 'object' && !Array.isArray(np) ? (structuredClone(np) as Record<string, unknown>) : null,
     secrets: r.secrets,
-    mcpServers: r.mcpServers,
+    mcpServers: structuredClone(r.mcpServers),
     skills: skillsFor(tree, worker),
-    requiredRepos: r.requiredRepos,
+    requiredRepos: structuredClone(r.requiredRepos),
     sources: r.sources,
   };
 }
