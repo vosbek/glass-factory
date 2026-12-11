@@ -153,10 +153,10 @@ function depsFor(tree: Tree, treeDir: string, scriptFile: string, stateDir: stri
 // Results
 
 function openGateCommand(state: RunState, stateDir: string, scriptFile: string, allowed: Map<string, string>): string[] {
-  const extra = `${stateDir === DEFAULT_STATE ? '' : ` --state-dir ${stateDir}`} --script ${scriptFile}`;
+  const extra = `${stateDir === DEFAULT_STATE ? '' : ` --state-dir ${quote(stateDir)}`} --script ${quote(scriptFile)}`;
   return state.gates.filter((g) => g.status === 'open').map((g) => {
     const answers = allowed.get(`${g.stage}/${g.gate}`) ?? 'answer';
-    return `gf answer --run ${state.id} --stage ${g.stage} --gate ${g.gate} --answer <${answers}> --by <name> --reason <text>${extra}`;
+    return `gf answer --run ${state.id} --stage ${g.stage} --gate ${g.gate} --answer ${quote(`<${answers}>`)} --by "<name>" --reason "<text>"${extra}`;
   });
 }
 
@@ -185,6 +185,9 @@ function finish(state: RunState, stateDir: string, scriptFile: string): number {
   }
   return state.status === 'completed' ? 0 : 1;
 }
+
+/** Quote a word for a shell command line when it has spaces or shell characters. */
+const quote = (w: string): string => (/^[\w./:@%+=,-]+$/.test(w) ? w : `"${w.replace(/(["\\$`])/g, '\\$1')}"`);
 
 const worst = (codes: number[]): number => (codes.includes(1) ? 1 : codes.includes(EXIT_WAITING) ? EXIT_WAITING : 0);
 
@@ -285,8 +288,9 @@ register('answer', async (args) => {
     const state = await answerGate(deps, run, stage, gate, { text: answer, approver: { id: by, name: by }, reason });
     return finish(state, stateDir, scriptFile);
   } catch (e) {
+    // Every throw of answerGate is an operator error (unknown run, wrong stage or gate, gate not open, run finished).
     process.stderr.write(`${e instanceof Error ? e.message : String(e)}\n`);
-    return 1;
+    return 2;
   }
 });
 

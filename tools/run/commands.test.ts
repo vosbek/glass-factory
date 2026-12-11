@@ -73,7 +73,7 @@ describe('gf run', () => {
     expect(run.code).toBe(10);
     const [id] = runIds(state);
     expect(run.out).toMatch(/^run r-\d{14}-[0-9a-f]{4}: waiting$/m);
-    expect(run.out).toContain(`gf answer --run ${id} --stage draft --gate approval --answer <approve or reject> --by <name> --reason <text>`);
+    expect(run.out).toContain(`gf answer --run ${id} --stage draft --gate approval --answer "<approve or reject>" --by "<name>" --reason "<text>"`);
     expect(events(state, id!).map((e) => e.kind)).toContain('gate.opened');
 
     const listed = await gf('runs', '--state-dir', state);
@@ -94,6 +94,19 @@ describe('gf run', () => {
     // the same session carries on after the answer
     expect(es.filter((e) => e.kind === 'session.started')).toHaveLength(1);
     expect(es.filter((e) => e.kind === 'session.resumed')).toHaveLength(1);
+  });
+
+  it('gf answer returns 2 for operator errors: unknown run, wrong gate, answered gate', async () => {
+    const state = stateDir();
+    await gf('run', '--tree', GATE, '--entry', 'chat/command', '--field', 'command=review', '--script', GATE_SCRIPT, '--state-dir', state);
+    const [id] = runIds(state);
+    const ans = (run: string, stage: string, gate: string) =>
+      gf('answer', '--run', run, '--stage', stage, '--gate', gate, '--answer', 'approve', '--by', 'Grace', '--reason', 'ok', '--script', GATE_SCRIPT, '--state-dir', state);
+    expect((await ans('r-nope', 'draft', 'approval')).code).toBe(2);
+    expect((await ans(id!, 'ship', 'approval')).code).toBe(2);
+    expect((await ans(id!, 'draft', 'nogate')).code).toBe(2);
+    expect((await ans(id!, 'draft', 'approval')).code).toBe(0);
+    expect((await ans(id!, 'draft', 'approval')).code).toBe(2); // run finished
   });
 
   it('exits 2 and says why per automation when nothing matches', async () => {

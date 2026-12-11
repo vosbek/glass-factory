@@ -57,7 +57,7 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run gf -- spec-integrity
-      - run: npm run gf -- check-tree conformance/fixtures/pass/*
+      - run: npm run gf -- check-tree conformance/fixtures/pass/* examples/trees/*
       - run: npm run gf -- statements
       # strict at the merge gate: an unapproved DEVIATIONS.md entry blocks merging to main
       - name: deviations
