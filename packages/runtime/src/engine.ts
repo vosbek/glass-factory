@@ -56,6 +56,7 @@ const REFUSED_TURNS = 3;
 const DAY_MS = 24 * 60 * 60 * 1000;
 const D1 = 'DEVIATIONS.md D-1';
 const S53 = 'SPEC.md §5.3';
+const D21 = 'DEVIATIONS.md D-21';
 const CONTINUE = 'Continue the run.';
 const FOREMAN_NAMES = new Set(FOREMAN_TOOLS.map((t) => t.name));
 
@@ -404,6 +405,15 @@ class Run {
       if (it.action?.kind === 'finish' && worker !== this.state.driver.worker) {
         const message = `"${worker}" cannot finish the run: only the session driving it ("${this.state.driver.worker}") can.`;
         this.note('move.rejected', worker, { tool: c.name, call: c.id, rule: 'move.not-available', message }, { spec: [S53] });
+        return { id: c.id, ok: false, content: message };
+      }
+      // One session per worker per run (D-21): a worker still running cannot be spawned again until it finishes. Checked
+      // before any event, so the trace never says a spawn was validated that the engine then refuses.
+      if (it.action?.kind === 'spawn' && this.busy.has(it.action.worker)) {
+        const child = it.action.worker;
+        const message = `"${child}" is already running in this run; it cannot be spawned again before it finishes (one session per worker per run).`;
+        this.note('spawn.refused', worker, { tool: c.name, call: c.id, reason: c.args.reason, parent: worker, child, rule: 'spawn.worker-running', message }, { spec: [D21] });
+        this.save();
         return { id: c.id, ok: false, content: message };
       }
       for (const e of it.events) this.emit({ ...this.about(worker), ...e });

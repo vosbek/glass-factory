@@ -674,6 +674,7 @@
     - "packages/runtime/test/carrier.test.ts::Carrier.validateSpawn (SPEC.md §5.2) > no blueprint: an explicit list is an exact allowlist; [] allows nobody; omitted allows only the foreman"
     - "packages/runtime/test/carrier.test.ts::Carrier.validateSpawn (SPEC.md §5.2) > an allowlist without the foreman refuses the foreman"
     - "packages/runtime/test/engine.test.ts::no blueprint: spawn and finish > spawns an allowed worker, is refused a disallowed one, then finishes"
+    - "packages/runtime/test/engine.test.ts::one session per worker per run (D-21) > a worker still running cannot be spawned again: spawn.refused with spawn.worker-running, never spawn.validated"
 - id: S-057
   section: "5.2"
   sources:

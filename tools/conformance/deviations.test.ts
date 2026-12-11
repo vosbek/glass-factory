@@ -348,11 +348,11 @@ describe('the repository', () => {
     expect(lintDeviations(devs, statements, [], loadVocabulary(), { strict: true })).toEqual([]);
   });
 
-  it('logs D-1 to D-20 and L-1 to L-11, one L- entry per limit statement, every entry approved under the owner\'s delegation', () => {
+  it('logs D-1 to D-21 and L-1 to L-11, one L- entry per limit statement, every entry approved under the owner\'s delegation', () => {
     const byId = new Map(devs.map((d) => [d.id, d]));
-    for (let n = 1; n <= 20; n++) expect(byId.get(`D-${n}`)?.status, `D-${n}`).toBe('approved');
+    for (let n = 1; n <= 21; n++) expect(byId.get(`D-${n}`)?.status, `D-${n}`).toBe('approved');
     for (let n = 1; n <= 11; n++) expect(byId.get(`L-${n}`)?.status, `L-${n}`).toBe('approved');
-    expect(devs).toHaveLength(31);
+    expect(devs).toHaveLength(32);
     for (const d of devs) {
       expect(d.status, d.id).toBe('approved');
       expect(d.approvedBy, d.id).toBe('owner, 2026-12-11, owner instruction: solo training tool, agents may approve and merge');

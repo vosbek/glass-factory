@@ -228,6 +228,14 @@ An entry is approved by a commit, not a review: a commit by a code owner (`CODEO
 - **Status:** approved
 - **Approved by:** owner, 2026-12-11, owner instruction: solo training tool, agents may approve and merge
 
+## D-21 · One session per worker per run
+- **Class:** gap-fill
+- **What differs:** A run keeps one session per worker. A worker that is already running in the run cannot be spawned again until it finishes: the spawn is refused before it starts (`spawn.refused`, rule `spawn.worker-running`), and the spawning session gets a failed result saying so. Without a blueprint this can happen when `spawnableBy` lets two workers spawn each other, or lets a worker spawn itself.
+- **Why:** SPEC.md §5.2 makes a non-empty `spawnableBy` an exact allowlist, which allows such cycles, and the blueprint guidance says stages of the same worker share one conversation, but the spec does not say what happens when a worker is asked to start while its own conversation is still waiting on a child. One conversation cannot take two turns at once, so the runtime refuses the second start and logs why.
+- **Statements:** S-056, S-068
+- **Status:** approved
+- **Approved by:** owner, 2026-12-11, owner instruction: solo training tool, agents may approve and merge
+
 ## L-9 · Local runs use a scripted harness, not a model
 - **Class:** limit
 - **What differs:** Local runs (`gf run`, `gf answer`) use a scripted harness: a YAML script says what each worker does, turn by turn, in place of a model. Every event it produces carries `source: scripted`, and the CLI prints "(not spec semantics)" beside it. The runtime checks each scripted move against the tree exactly as it would a model's, but the judgements the spec leaves to a worker, such as whether a `when` holds or which skill fits a task, come from the script. Real model sessions arrive with plan 4.

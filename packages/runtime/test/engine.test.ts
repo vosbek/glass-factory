@@ -461,6 +461,24 @@ describe('no blueprint: spawn and finish', () => {
   });
 });
 
+describe('one session per worker per run (D-21)', () => {
+  it('a worker still running cannot be spawned again: spawn.refused with spawn.worker-running, never spawn.validated', async () => {
+    const r = rig(local('engine-mutual-spawn'), 'mutual-spawn');
+    const st = await startRun(r.deps, matchFor());
+    expect(st.status).toBe('completed');
+    const es = r.sink.events;
+    expect(ofKind(es, 'spawn.validated').map((e) => [e.payload.parent, e.payload.child])).toEqual([['foreman', 'alpha'], ['alpha', 'beta']]);
+    const refused = ofKind(es, 'spawn.refused');
+    expect(refused.map((e) => [e.worker, e.payload.parent, e.payload.child, e.payload.rule])).toEqual([['beta', 'beta', 'alpha', 'spawn.worker-running']]);
+    expect(refused[0]).toMatchObject({ component: 'engine', spec: ['DEVIATIONS.md D-21'] });
+    expect(String(refused[0]!.payload.message)).toContain('"alpha" is already running in this run');
+    const result = ofKind(es, 'tool.result').find((e) => e.worker === 'beta' && e.payload.name === 'spawn_worker')!;
+    expect(result.payload).toMatchObject({ ok: false });
+    expect(ofKind(es, 'child.completed').map((e) => [e.worker, e.payload.final])).toEqual([['beta', 'review done'], ['alpha', 'draft reviewed']]);
+    expect(ofKind(es, 'session.started').map((e) => e.worker)).toEqual(['foreman', 'alpha', 'beta']);
+  });
+});
+
 describe('stopping outside the graph', () => {
   it('a run whose script exceeds the run cap stops with ledger.run-cap', async () => {
     const r = rig(pass('no-blueprint-spawnable'), 'run-cap', { limits: { runUsd: 1.02 } });
