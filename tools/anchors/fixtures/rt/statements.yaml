@@ -1,0 +1,18 @@
+# Invented statements for the runtime graph tests.
+- id: S-T1
+  carrier: alpha.file-store
+  tests:
+    - packages/alpha/test/a.test.ts::x > y
+    - packages/alpha/test/a.test.ts::x > z
+    - schema:worker
+- id: S-T2
+  carrier: alpha
+  tests:
+    - crossfile:widgets.name-unique
+- id: S-T3
+  carrier: alpha.index
+- id: S-T4
+  carrier: alpha.nope
+- id: S-T5
+  carrier: x.cmd
+- id: S-T6

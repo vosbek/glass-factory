@@ -1,0 +1,323 @@
+// The runtime graph: the structure of our own code, built from each module's TypeScript syntax tree (no type
+// checker, one file at a time, so it is fast and deterministic), and linked to the spec graph by statement and
+// deviation ids only.
+//   packages  rt:package:<dir> for each packages/<dir>/src, and rt:package:tools for tools/
+//   modules   every .ts file under the roots, except *.test.ts, *.d.ts and anything under a fixtures/ directory
+//   imports   relative import / export … from specifiers, and @glass-factory/<pkg> imports (to the package)
+//   symbols   exported function, class, interface, type alias and const declarations; an exported interface that
+//             an exported class implements is a port, and the class an adapter
+//   tags      `// @anchor support: <reason>` or `// @anchor deviation D-1 D-2: <reason>` in a module's leading
+//             comment block; a deviation tag adds realizes edges to spec:deviation:<id>
+//   carriers  each statement's carrier id, as a carries edge to spec:statement:<id>; ids that resolve to no
+//             module or to more than one are returned in `unresolved`, never stored on the graph
+//   tests     each statement's test ids, as proves edges: rt:test:<path> for <path>::<name>, else rt:check:<id>
+import fs from 'node:fs';
+import path from 'node:path';
+import ts from 'typescript';
+import { loadStatements } from '../conformance/statements.ts';
+import { sortGraph } from './graph.ts';
+import type { EdgeKind, Graph, GraphEdge, GraphNode, NodeKind } from './graph.ts';
+
+export const DEFAULT_ROOTS = ['packages/*/src', 'tools'];
+/** The npm scope of our workspace packages: `@glass-factory/<dir>` is the package in packages/<dir>. */
+const SCOPE = '@glass-factory/';
+
+export interface RuntimeGraphOptions {
+  /** The repository root; every path in the graph is relative to it, with `/` separators. */
+  repo: string;
+  statementsFile: string;
+  /** Directories to scan, relative to `repo`; a `*` segment matches any directory. */
+  roots?: string[];
+}
+export interface ModuleTag {
+  module: string;
+  kind: 'support' | 'deviation';
+  ids: string[];
+  reason: string;
+  line: number;
+}
+export interface UnresolvedCarrier {
+  id: string;
+  statement: string;
+  reason: 'missing' | 'ambiguous';
+  matches: string[];
+}
+export interface RuntimeGraph {
+  graph: Graph;
+  tags: ModuleTag[];
+  unresolved: UnresolvedCarrier[];
+}
+
+const cmp = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
+const readText = (file: string): string => fs.readFileSync(file, 'utf8').replace(/^﻿/, '');
+
+// ---- anchor tags ---------------------------------------------------------------------------------------------
+const ANCHOR = /^@anchor(?=\s|:|$)/;
+const TAG = /^@anchor\s+(support|deviation)((?:\s+[DL]-\d+)*)\s*:\s*(\S(?:.*\S)?)\s*$/;
+
+/**
+ * The `// @anchor` lines in a module's leading comment block (the comments before its first statement). A line
+ * that starts `// @anchor` but is not a well-formed tag is returned in `malformed`: a support tag takes no ids, a
+ * deviation tag takes one or more (D-n or L-n), and both need a reason after the colon.
+ */
+export function readAnchorTags(text: string): { tags: Omit<ModuleTag, 'module'>[]; malformed: { line: number; text: string }[] } {
+  const src = text.replace(/^﻿/, '');
+  const tags: Omit<ModuleTag, 'module'>[] = [];
+  const malformed: { line: number; text: string }[] = [];
+  for (const c of ts.getLeadingCommentRanges(src, 0) ?? []) {
+    if (c.kind !== ts.SyntaxKind.SingleLineCommentTrivia) continue;
+    const raw = src.slice(c.pos, c.end).trimEnd();
+    const body = raw.slice(2).trim();
+    if (!ANCHOR.test(body)) continue;
+    const line = src.slice(0, c.pos).split('\n').length;
+    const m = TAG.exec(body);
+    const kind = m?.[1] as ModuleTag['kind'] | undefined;
+    const ids = m?.[2]?.trim().split(/\s+/).filter(Boolean) ?? [];
+    if (!m || !kind || (kind === 'support') !== (ids.length === 0)) malformed.push({ line, text: raw });
+    else tags.push({ kind, ids, reason: m[3]!, line });
+  }
+  return { tags, malformed };
+}
+
+// ---- reading one module --------------------------------------------------------------------------------------
+type DeclKind = 'function' | 'class' | 'interface' | 'type' | 'const';
+interface ModuleInfo {
+  path: string;
+  pkg: string;
+  /** Every `import … from` / `export … from` specifier, in source order. */
+  specifiers: string[];
+  /** Local name → the specifier and the name it is imported as. */
+  imported: Map<string, { spec: string; name: string }>;
+  /** Exported declarations, by name (the first declaration of an overloaded or merged name). */
+  declared: Map<string, { kind: DeclKind; line: number }>;
+  /** `export { a as b } from` (b → a), `export * from` (name null), and `export { a as b }` of a local name. */
+  reexports: { spec: string | null; names: Map<string, string> | null }[];
+  /** Exported classes and the names in their `implements` clauses. */
+  classes: { name: string; implements: string[] }[];
+  tags: Omit<ModuleTag, 'module'>[];
+}
+
+const isExported = (n: ts.Node): boolean => ts.canHaveModifiers(n) && (ts.getModifiers(n) ?? []).some((m) => m.kind === ts.SyntaxKind.ExportKeyword);
+
+function readModule(repo: string, rel: string, pkg: string): ModuleInfo {
+  const text = readText(path.join(repo, rel));
+  const sf = ts.createSourceFile(rel, text, ts.ScriptTarget.Latest, false, ts.ScriptKind.TS);
+  const info: ModuleInfo = { path: rel, pkg, specifiers: [], imported: new Map(), declared: new Map(), reexports: [], classes: [], tags: readAnchorTags(text).tags };
+  const lineOf = (n: ts.Node) => sf.getLineAndCharacterOfPosition(n.getStart(sf)).line + 1;
+  const declare = (name: string, kind: DeclKind, n: ts.Node) => {
+    if (!info.declared.has(name)) info.declared.set(name, { kind, line: lineOf(n) });
+  };
+
+  for (const st of sf.statements) {
+    if (ts.isImportDeclaration(st) && ts.isStringLiteral(st.moduleSpecifier)) {
+      const spec = st.moduleSpecifier.text;
+      info.specifiers.push(spec);
+      const bindings = st.importClause?.namedBindings;
+      if (bindings && ts.isNamedImports(bindings)) {
+        for (const el of bindings.elements) info.imported.set(el.name.text, { spec, name: (el.propertyName ?? el.name).text });
+      }
+    } else if (ts.isExportDeclaration(st)) {
+      const spec = st.moduleSpecifier && ts.isStringLiteral(st.moduleSpecifier) ? st.moduleSpecifier.text : null;
+      if (spec !== null) info.specifiers.push(spec);
+      const clause = st.exportClause;
+      if (!clause) info.reexports.push({ spec, names: null });
+      else if (ts.isNamedExports(clause)) {
+        info.reexports.push({ spec, names: new Map(clause.elements.map((el) => [el.name.text, (el.propertyName ?? el.name).text])) });
+      }
+    } else if (!isExported(st)) continue;
+    else if (ts.isFunctionDeclaration(st) && st.name) declare(st.name.text, 'function', st);
+    else if (ts.isInterfaceDeclaration(st)) declare(st.name.text, 'interface', st);
+    else if (ts.isTypeAliasDeclaration(st)) declare(st.name.text, 'type', st);
+    else if (ts.isClassDeclaration(st) && st.name) {
+      declare(st.name.text, 'class', st);
+      const names = (st.heritageClauses ?? [])
+        .filter((h) => h.token === ts.SyntaxKind.ImplementsKeyword)
+        .flatMap((h) => h.types.map((t) => t.expression))
+        .filter(ts.isIdentifier)
+        .map((id) => id.text);
+      info.classes.push({ name: st.name.text, implements: names });
+    } else if (ts.isVariableStatement(st) && st.declarationList.flags & ts.NodeFlags.Const) {
+      for (const d of st.declarationList.declarations) if (ts.isIdentifier(d.name)) declare(d.name.text, 'const', d);
+    }
+  }
+  return info;
+}
+
+// ---- finding the modules -------------------------------------------------------------------------------------
+/** The directories a root names, relative to `repo`, in sorted order; `*` matches any directory. */
+function expandRoot(repo: string, root: string): string[] {
+  let dirs = [''];
+  for (const seg of root.split(/[\\/]/).filter(Boolean)) {
+    dirs = dirs.flatMap((d) => {
+      const abs = path.join(repo, d);
+      if (seg !== '*') return fs.existsSync(path.join(abs, seg)) && fs.statSync(path.join(abs, seg)).isDirectory() ? [d ? `${d}/${seg}` : seg] : [];
+      if (!fs.existsSync(abs)) return [];
+      return fs
+        .readdirSync(abs, { withFileTypes: true })
+        .filter((e) => e.isDirectory())
+        .map((e) => (d ? `${d}/${e.name}` : e.name))
+        .sort(cmp);
+    });
+  }
+  return dirs.filter(Boolean);
+}
+
+/** `packages/<dir>/…` belongs to package <dir>; anything else to its top directory (so tools/… is `tools`). */
+const packageOf = (dir: string): string => {
+  const s = dir.split('/');
+  return s[0] === 'packages' && s[1] ? s[1] : s[0]!;
+};
+
+function walk(repo: string, dir: string, out: string[]): void {
+  const entries = fs.readdirSync(path.join(repo, dir), { withFileTypes: true }).sort((a, b) => cmp(a.name, b.name));
+  for (const e of entries) {
+    const rel = `${dir}/${e.name}`;
+    if (e.isDirectory()) {
+      if (e.name !== 'fixtures' && e.name !== 'node_modules') walk(repo, rel, out);
+    } else if (e.isFile() && e.name.endsWith('.ts') && !e.name.endsWith('.test.ts') && !e.name.endsWith('.d.ts')) out.push(rel);
+  }
+}
+
+// ---- the builder ---------------------------------------------------------------------------------------------
+export function buildRuntimeGraph(opts: RuntimeGraphOptions): RuntimeGraph {
+  const { repo } = opts;
+  const nodes = new Map<string, GraphNode>();
+  const edges: GraphEdge[] = [];
+  const addNode = (n: GraphNode) => {
+    if (!nodes.has(n.id)) nodes.set(n.id, n);
+  };
+  const edge = (from: string, to: string, kind: EdgeKind) => edges.push({ from, to, kind });
+
+  // packages and modules: a file under two roots belongs to the first
+  const modules = new Map<string, ModuleInfo>();
+  const packageRoots = new Map<string, string>();
+  for (const root of opts.roots ?? DEFAULT_ROOTS) {
+    for (const dir of expandRoot(repo, root)) {
+      const pkg = packageOf(dir);
+      if (!packageRoots.has(pkg)) packageRoots.set(pkg, dir);
+      addNode({ id: `rt:package:${pkg}`, kind: 'package', label: pkg, source: { file: packageRoots.get(pkg)! } });
+      const files: string[] = [];
+      walk(repo, dir, files);
+      for (const f of files) if (!modules.has(f)) modules.set(f, readModule(repo, f, pkg));
+    }
+  }
+
+  /** The module a relative specifier names, trying `.js` → `.ts`, then `<spec>.ts` and `<spec>/index.ts`. */
+  const resolveRelative = (from: string, spec: string): string | undefined => {
+    const base = path.posix.normalize(path.posix.join(path.posix.dirname(from), spec));
+    return [base, base.replace(/\.js$/, '.ts'), `${base}.ts`, `${base}/index.ts`].find((c) => modules.has(c));
+  };
+  const workspacePackage = (spec: string): string | undefined => {
+    if (!spec.startsWith(SCOPE)) return undefined;
+    const pkg = spec.slice(SCOPE.length).split('/')[0]!;
+    return packageRoots.has(pkg) ? pkg : undefined;
+  };
+  /** The module a specifier names, for following names: a workspace package's entry is its src index.ts. */
+  const targetModule = (from: string, spec: string): string | undefined => {
+    if (spec.startsWith('.')) return resolveRelative(from, spec);
+    const pkg = workspacePackage(spec);
+    const entry = pkg === undefined ? undefined : `${packageRoots.get(pkg)}/index.ts`;
+    return entry !== undefined && modules.has(entry) ? entry : undefined;
+  };
+
+  // an exported interface by name: declared in the module, or re-exported from another
+  const findExport = (mod: string | undefined, name: string, seen: Set<string>): string | undefined => {
+    const info = mod === undefined ? undefined : modules.get(mod);
+    if (!info || seen.has(`${mod}#${name}`)) return undefined;
+    seen.add(`${mod}#${name}`);
+    if (info.declared.get(name)?.kind === 'interface') return `${info.path}#${name}`;
+    for (const r of info.reexports) {
+      if (r.names === null) {
+        const hit = r.spec === null ? undefined : findExport(targetModule(info.path, r.spec), name, seen);
+        if (hit) return hit;
+        continue;
+      }
+      const orig = r.names.get(name);
+      if (orig === undefined) continue;
+      const hit = r.spec === null ? findLocal(info, orig, seen) : findExport(targetModule(info.path, r.spec), orig, seen);
+      if (hit) return hit;
+    }
+    return undefined;
+  };
+  // a name as a module uses it: through its import of that name, else its own exported declaration
+  const findLocal = (info: ModuleInfo, name: string, seen: Set<string>): string | undefined => {
+    const imp = info.imported.get(name);
+    if (imp) return findExport(targetModule(info.path, imp.spec), imp.name, seen);
+    return info.declared.get(name)?.kind === 'interface' ? `${info.path}#${name}` : undefined;
+  };
+
+  const ports = new Set<string>();
+  const adapters = new Set<string>();
+  const tags: ModuleTag[] = [];
+  for (const info of modules.values()) {
+    const mid = `rt:module:${info.path}`;
+    addNode({ id: mid, kind: 'module', label: info.path, source: { file: info.path } });
+    edge(`rt:package:${info.pkg}`, mid, 'contains');
+    for (const spec of info.specifiers) {
+      const rel = spec.startsWith('.') ? resolveRelative(info.path, spec) : undefined;
+      const pkg = workspacePackage(spec);
+      if (rel !== undefined) edge(mid, `rt:module:${rel}`, 'imports');
+      else if (pkg !== undefined) edge(mid, `rt:package:${pkg}`, 'imports');
+    }
+    for (const c of info.classes) {
+      for (const name of c.implements) {
+        const port = findLocal(info, name, new Set());
+        if (port === undefined) continue;
+        ports.add(port);
+        adapters.add(`${info.path}#${c.name}`);
+        edge(`rt:symbol:${info.path}#${c.name}`, `rt:symbol:${port}`, 'implements');
+      }
+    }
+    for (const t of info.tags) {
+      tags.push({ module: info.path, ...t });
+      for (const id of t.ids) edge(mid, `spec:deviation:${id}`, 'realizes');
+    }
+  }
+  for (const info of modules.values()) {
+    for (const [name, d] of info.declared) {
+      const key = `${info.path}#${name}`;
+      const kind: NodeKind = ports.has(key) ? 'port' : adapters.has(key) ? 'adapter' : 'symbol';
+      addNode({ id: `rt:symbol:${key}`, kind, label: name, source: { file: info.path, line: d.line } });
+      edge(`rt:module:${info.path}`, `rt:symbol:${key}`, 'contains');
+    }
+  }
+
+  // carriers and tests
+  const unresolved: UnresolvedCarrier[] = [];
+  for (const s of loadStatements(opts.statementsFile)) {
+    if (s === null || typeof s !== 'object' || typeof s.id !== 'string') continue;
+    const stmt = `spec:statement:${s.id}`;
+    if (typeof s.carrier === 'string' && s.carrier !== '') {
+      const dot = s.carrier.indexOf('.');
+      if (dot < 0) {
+        if (packageRoots.has(s.carrier)) edge(`rt:package:${s.carrier}`, stmt, 'carries');
+        else unresolved.push({ id: s.carrier, statement: s.id, reason: 'missing', matches: [] });
+      } else {
+        const pkg = s.carrier.slice(0, dot);
+        const file = `${s.carrier.slice(dot + 1)}.ts`;
+        const matches = [...modules.keys()]
+          .filter((m) => (m.startsWith(`packages/${pkg}/src/`) || m.startsWith(`tools/${pkg}/`)) && path.posix.basename(m) === file)
+          .sort(cmp);
+        if (matches.length === 1) edge(`rt:module:${matches[0]}`, stmt, 'carries');
+        else unresolved.push({ id: s.carrier, statement: s.id, reason: matches.length ? 'ambiguous' : 'missing', matches });
+      }
+    }
+    for (const t of Array.isArray(s.tests) ? s.tests : []) {
+      if (typeof t !== 'string' || t === '') continue;
+      const sep = t.indexOf('::');
+      if (sep > 0) {
+        const file = t.slice(0, sep);
+        addNode({ id: `rt:test:${file}`, kind: 'test', label: file, source: { file } });
+        edge(`rt:test:${file}`, stmt, 'proves');
+      } else {
+        addNode({ id: `rt:check:${t}`, kind: 'check', label: t });
+        edge(`rt:check:${t}`, stmt, 'proves');
+      }
+    }
+  }
+  unresolved.sort((a, b) => cmp(a.statement, b.statement) || cmp(a.id, b.id));
+  tags.sort((a, b) => cmp(a.module, b.module) || a.line - b.line);
+
+  const graph = sortGraph({ schemaVersion: 1, name: 'runtime', nodes: [...nodes.values()], edges });
+  return { graph, tags, unresolved };
+}
