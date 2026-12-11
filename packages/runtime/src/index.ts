@@ -14,3 +14,6 @@ export { skillsFor } from './skills.ts';
 export type { SkillRef } from './skills.ts';
 export { sessionSpecFor } from './session-spec.ts';
 export type { SessionSpec } from './session-spec.ts';
+export type { Harness, Session, SessionState, ToolCall, ToolDef, ToolHost, ToolResult, TurnOutcome } from './harness/port.ts';
+export { ScriptedHarness, ScriptedSession, loadScript } from './harness/scripted.ts';
+export type { Script, ScriptStep } from './harness/scripted.ts';
