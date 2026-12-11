@@ -86,6 +86,51 @@ describe('Ledger.settle and spent', () => {
   });
 });
 
+describe('Ledger amount and settle guards', () => {
+  it('refuses a bad reserve amount and changes nothing', () => {
+    const { ledger, store } = mk();
+    const before = store.load();
+    for (const bad of [NaN, -1, Infinity]) expect(ledger.reserve('r', bad)).toMatchObject({ ok: false, rule: 'ledger.bad-amount', spec: 'DEVIATIONS.md D-1' });
+    expect(store.load()).toEqual(before);
+  });
+  it('throws on a bad settle amount and changes nothing', () => {
+    const { ledger, store } = mk();
+    ledger.reserve('r', 2);
+    const before = store.load();
+    expect(() => ledger.settle('r', 2, -1)).toThrow('ledger: bad amount');
+    expect(() => ledger.settle('r', NaN, 1)).toThrow('ledger: bad amount');
+    expect(() => ledger.settle('r', 2, NaN)).toThrow('ledger: bad amount');
+    expect(store.load()).toEqual(before);
+  });
+  it('double settle never lowers spend below the actual', () => {
+    const { ledger } = mk();
+    ledger.reserve('r', 4);
+    ledger.settle('r', 4, 1);
+    ledger.settle('r', 4, 1);
+    const s = ledger.spent('r');
+    expect(s.run).toBeGreaterThanOrEqual(1);
+    expect(s.total).toBeGreaterThanOrEqual(1);
+  });
+  it('settle across UTC midnight books to the reservation day', () => {
+    let now = '2026-12-11T23:59:00Z';
+    const ledger = new Ledger(new MemoryLedgerStore(), DEFAULT_LIMITS, () => new Date(now));
+    ledger.reserve('r', 5);
+    now = '2026-12-12T00:01:00Z';
+    ledger.settle('r', 5, 2);
+    expect(ledger.spent('r')).toEqual({ run: 2, day: 0, total: 2 });
+    now = '2026-12-11T12:00:00Z';
+    expect(ledger.spent('r').day).toBe(2);
+  });
+  it('open reservations survive a FileLedgerStore round-trip', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'gf-ledger-open-'));
+    const path = join(dir, 'l.json');
+    new Ledger(new FileLedgerStore(path), DEFAULT_LIMITS, at('2026-12-11T10:00:00Z')).reserve('r', 3);
+    const l2 = new Ledger(new FileLedgerStore(path), DEFAULT_LIMITS, at('2026-12-11T10:00:00Z'));
+    l2.settle('r', 3, 1);
+    expect(l2.spent('r')).toEqual({ run: 1, day: 1, total: 1 });
+  });
+});
+
 describe('Ledger.turn', () => {
   it('allows maxTurns turns per session and refuses the next', () => {
     const { ledger } = mk();

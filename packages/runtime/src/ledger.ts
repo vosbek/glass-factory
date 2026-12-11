@@ -49,9 +49,11 @@ export interface LedgerState {
   total: number;
   /** Model turns taken per session id. */
   turns: Record<string, number>;
+  /** Open reservations per run id, oldest first; `day` is the UTC day the turn started. */
+  open: Record<string, { usd: number; day: string }[]>;
 }
 
-const emptyState = (): LedgerState => ({ runs: {}, days: {}, total: 0, turns: {} });
+const emptyState = (): LedgerState => ({ runs: {}, days: {}, total: 0, turns: {}, open: {} });
 
 export interface LedgerStore {
   load(): LedgerState;
@@ -106,6 +108,7 @@ export class Ledger {
 
   /** Reserve `usd` before a model turn. Checks run, then day, then total; the first cap hit refuses and nothing is held. */
   reserve(run: string, usd: number): Decision {
+    if (!Number.isFinite(usd) || usd < 0) return refuse('ledger.bad-amount', `Reservation amount ${usd} is not a finite, non-negative number.`);
     const s = this.store.load();
     const day = this.day();
     const runSpent = s.runs[run] ?? 0;
@@ -122,18 +125,34 @@ export class Ledger {
     s.runs[run] = runSpent + usd;
     s.days[day] = daySpent + usd;
     s.total += usd;
+    (s.open[run] ??= []).push({ usd, day });
     this.store.save(s);
     return { ok: true };
   }
 
-  /** Replace a reservation with what the turn really cost. An unknown reservation counts as 0. */
+  /**
+   * Replace a reservation with what the turn really cost, on the day the reservation was made. A reservation that is
+   * not open (unknown, or already settled) counts as 0 and the actual lands on today's day. Bad amounts throw.
+   */
   settle(run: string, reservedUsd: number, actualUsd: number): void {
+    for (const [name, v] of [['reservedUsd', reservedUsd], ['actualUsd', actualUsd]] as const) {
+      if (!Number.isFinite(v) || v < 0) throw new Error(`ledger: bad amount ${name}=${v}`);
+    }
     const s = this.store.load();
-    const day = this.day();
-    const delta = actualUsd - reservedUsd;
-    s.runs[run] = (s.runs[run] ?? 0) + delta;
-    s.days[day] = (s.days[day] ?? 0) + delta;
-    s.total += delta;
+    const list = s.open[run] ?? [];
+    const i = list.findIndex((r) => Math.abs(r.usd - reservedUsd) <= EPS);
+    let day = this.day();
+    let reserved = 0;
+    if (i >= 0) {
+      ({ day } = list[i]!);
+      reserved = list[i]!.usd;
+      list.splice(i, 1);
+      if (list.length === 0) delete s.open[run];
+    }
+    const delta = actualUsd - reserved;
+    s.runs[run] = Math.max(0, (s.runs[run] ?? 0) + delta);
+    s.days[day] = Math.max(0, (s.days[day] ?? 0) + delta);
+    s.total = Math.max(0, s.total + delta);
     this.store.save(s);
   }
 
