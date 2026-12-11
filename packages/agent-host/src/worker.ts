@@ -68,6 +68,8 @@ export class WorkerHost {
    * for the run loses at the run's version check anyway). The paused turn is never dropped or replayed here.
    */
   async handle(req: StepRequest): Promise<StepResponse> {
+    // Sweep before taking the lock, so this session's own expired pause is dropped too (a retry after a lost response).
+    this.sweep();
     if (this.busy.has(req.session)) throw new Error(`step.busy: session "${req.session}" is handling another step`);
     this.busy.add(req.session);
     try {
@@ -78,7 +80,6 @@ export class WorkerHost {
   }
 
   private async locked(req: StepRequest): Promise<StepResponse> {
-    this.sweep();
     let slot = this.sessions.get(req.session);
     if (req.input.kind === 'message') {
       if (slot?.paused) throw new Error(`step.busy: session "${req.session}" is paused on a runtime tool call and waits for its result`);

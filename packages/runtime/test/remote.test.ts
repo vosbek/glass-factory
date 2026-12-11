@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { LocalInvoker, RemoteHarness, WORKER_EVENT_KINDS } from '../src/index.ts';
 import type { AgentInvoker, EventInput, SessionSpec, StepRequest, StepResponse, ToolCall, ToolHost } from '../src/index.ts';
 
@@ -119,6 +119,26 @@ describe('RemoteHarness', () => {
     expect(r.emitted).toEqual([]);
     expect(WORKER_EVENT_KINDS).toContain('tool.result');
     expect(WORKER_EVENT_KINDS).not.toContain('run.completed');
+  });
+
+  it('the step timer does not keep the process alive', async () => {
+    const timers: Array<{ hasRef(): boolean }> = [];
+    const real = globalThis.setTimeout;
+    const spy = vi.spyOn(globalThis, 'setTimeout').mockImplementation(((fn: () => void, ms?: number) => {
+      const t = real(fn, ms);
+      timers.push(t);
+      return t;
+    }) as typeof setTimeout);
+    try {
+      const r = rig(['hang'], { stepTimeoutMs: 20 });
+      const s = await r.h.start(spec('foreman'), 's-1');
+      const sent = s.send('Go.', []);
+      await expect(sent).rejects.toThrow(/step\.timeout/);
+      expect(timers.length).toBeGreaterThan(0);
+      expect(timers.every((t) => !t.hasRef())).toBe(true);
+    } finally {
+      spy.mockRestore();
+    }
   });
 
   it('a step whose response never comes fails after stepTimeoutMs', async () => {

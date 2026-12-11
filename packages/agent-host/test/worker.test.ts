@@ -276,6 +276,22 @@ describe('WorkerHost', () => {
     expect(PAUSED_SESSION_MS).toBe(4 * STEP_TIMEOUT_MS);
   });
 
+  it('an expired paused session is swept by its own next step: a retry after a lost response resumes from req.state', async () => {
+    let now = Date.parse('2026-12-11T10:00:00.000Z');
+    const ledger = new Ledger(new MemoryLedgerStore(), DEFAULT_LIMITS, clock);
+    const script: Script = { workers: { foreman: [[{ say: 'one' }], [{ call: 'dispatch_stage', args: { stage: 'draft', reason: 'r' } }, { say: 'lost' }]] } };
+    const h = new WorkerHost({ driver: new ScriptedSessionDriver(script), hooks: () => [], ledger, secrets: async () => [], clock: () => new Date(now), pausedMs: 10_000 });
+    const first = await h.handle(step('s-1', message('go')));
+    if (first.kind !== 'turn-end') throw new Error('expected turn-end');
+    expect(await h.handle(step('s-1', message('next', 'dispatch_stage')))).toMatchObject({ kind: 'tool-call' });
+    // Still paused: a retry is refused.
+    await expect(h.handle(step('s-1', message('retry', 'dispatch_stage'), { state: first.state }))).rejects.toThrow(/step\.busy/);
+    now += 10_001;
+    // Past pausedMs, with no other session stepping in between: the late result finds no session, the retry resumes.
+    await expect(h.handle(step('s-1', { kind: 'tool-result', result: { id: 's-1-1-0', ok: true, content: 'ok' } }))).rejects.toThrow(/step\.no-session/);
+    expect(await h.handle(step('s-1', message('retry', 'dispatch_stage'), { state: first.state }))).toMatchObject({ kind: 'tool-call', call: { id: 's-1-1-0' } });
+  });
+
   it('a tool-result for a session it does not hold is refused', async () => {
     const h = host(twoTurns);
     await expect(h.handle(step('s-9', { kind: 'tool-result', result: { id: 'x', ok: true, content: null } }))).rejects.toThrow(/s-9/);

@@ -143,6 +143,8 @@ class RemoteSession implements Session {
     let timer: ReturnType<typeof setTimeout> | undefined;
     const late = new Promise<never>((_, reject) => {
       timer = setTimeout(() => reject(new Error(`step.timeout: no response from session "${this.id}" within ${ms} ms`)), ms);
+      // An abandoned invoke must not keep the process alive for the timer's sake.
+      timer.unref?.();
     });
     return Promise.race([call, late]).finally(() => clearTimeout(timer));
   }
