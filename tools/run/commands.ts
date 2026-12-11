@@ -3,7 +3,7 @@
 // semantics: the line says so.
 import { execFileSync } from 'node:child_process';
 import { createHash, randomBytes } from 'node:crypto';
-import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
@@ -13,7 +13,7 @@ import {
   answerGate, explainMatch, fenceHook, FileLedgerStore, FileRunStore, JsonlSink, Ledger, limitsFor, loadScript, matchEntry, resumeRun,
   RunRefused, ScriptedHarness, startRun,
 } from '@glass-factory/runtime';
-import type { Entry, EngineDeps, EventSink, RunEvent, RunState } from '@glass-factory/runtime';
+import type { Entry, EngineDeps, EventSink, RunEvent, RunState, Script } from '@glass-factory/runtime';
 import { parse } from 'yaml';
 import { register } from '../gf.ts';
 
@@ -108,29 +108,55 @@ function idSource(first?: string): () => string {
 }
 
 function gitHead(dir: string): string | null {
+  const out = git(dir, 'rev-parse', 'HEAD')?.trim() ?? '';
+  return /^[0-9a-f]{40}$/.test(out) ? out : null;
+}
+
+const git = (dir: string, ...args: string[]): string | null => {
   try {
-    const out = execFileSync('git', ['-C', dir, 'rev-parse', 'HEAD'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
-    return /^[0-9a-f]{40}$/.test(out) ? out : null;
+    return execFileSync('git', ['-C', dir, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
   } catch {
     return null;
   }
+};
+
+/** The tree layout of SPEC.md §2: only these paths are a tree's content. Anything else in its folder (a state dir) is not. */
+const LAYOUT = ['factory.yaml', 'stages', 'workers', 'skills', 'automations', 'runners', 'webhooks', 'scorers', 'benchmarks'];
+
+/** The first 12 hex digits of a SHA-256 over the layout files' tree-relative paths and contents, in path order. */
+function layoutHash(dir: string): string {
+  const files: string[] = [];
+  for (const top of LAYOUT) {
+    const p = path.join(dir, top);
+    let isDir: boolean;
+    try {
+      isDir = statSync(p).isDirectory();
+    } catch {
+      continue;
+    }
+    if (!isDir) files.push(top);
+    else
+      for (const e of readdirSync(p, { recursive: true, withFileTypes: true }))
+        if (e.isFile()) files.push(path.relative(dir, path.join(e.parentPath, e.name)).split(path.sep).join('/'));
+  }
+  const h = createHash('sha256');
+  for (const f of files.sort()) h.update(`${f}\0`).update(readFileSync(path.join(dir, f))).update('\0');
+  return h.digest('hex').slice(0, 12);
 }
 
 /**
- * The commit a run is pinned to: the git HEAD of the tree's repository, or, for a tree outside git,
- * `local-` and the first 12 hex digits of a SHA-256 over its files' paths and contents, in path order. `gf run` records
- * it; `gf answer` and `gf resume` compute it again and the engine refuses the run when it differs (run.tree-changed).
+ * What a run is pinned to. A tree in git: the git tree object of its folder at HEAD (so a commit elsewhere in the repo
+ * does not move it), with `-dirty-<layout hash>` appended when the layout has uncommitted or untracked changes. A tree
+ * outside git (or not yet committed): `local-<layout hash>`. Only the SPEC.md §2 layout counts, so a state dir inside
+ * the tree folder does not. `gf run` records it; `gf answer` and `gf resume` compute it again and the engine refuses
+ * the run when it differs (run.tree-changed).
  */
 export function treeCommitOf(dir: string): string {
-  const head = gitHead(dir);
-  if (head !== null) return head;
-  const files = readdirSync(dir, { recursive: true, withFileTypes: true })
-    .filter((e) => e.isFile())
-    .map((e) => path.relative(dir, path.join(e.parentPath, e.name)).split(path.sep).join('/'))
-    .sort();
-  const h = createHash('sha256');
-  for (const f of files) h.update(`${f}\0`).update(readFileSync(path.join(dir, f))).update('\0');
-  return `local-${h.digest('hex').slice(0, 12)}`;
+  const prefix = git(dir, 'rev-parse', '--show-prefix')?.trim().replace(/\/$/, '');
+  const object = prefix === undefined ? null : git(dir, 'rev-parse', prefix === '' ? 'HEAD^{tree}' : `HEAD:${prefix}`)?.trim() ?? null;
+  if (object === null || !/^[0-9a-f]{40}$/.test(object)) return `local-${layoutHash(dir)}`;
+  const status = git(dir, 'status', '--porcelain', '--untracked-files=all', '--', ...LAYOUT);
+  return status === null || status.trim() !== '' ? `${object}-dirty-${layoutHash(dir)}` : object;
 }
 
 function specCommit(): string {
@@ -147,10 +173,19 @@ interface RunMeta {
 
 const metaPath = (stateDir: string, id: string): string => path.join(stateDir, 'runs', id, 'meta.json');
 
-function depsFor(tree: Tree, treeDir: string, scriptFile: string, stateDir: string, id: string | undefined, runId: string): EngineDeps {
+/** The scripted harness's script, or null after saying why (an operator error: exit 2). */
+function readScript(file: string): Script | null {
+  try {
+    return loadScript(file);
+  } catch (e) {
+    process.stderr.write(`cannot load script ${file}: ${e instanceof Error ? e.message : String(e)}\n`);
+    return null;
+  }
+}
+
+function depsFor(tree: Tree, treeDir: string, script: Script, stateDir: string, id: string | undefined, runId: string): EngineDeps {
   const { limits, warnings } = limitsFor(tree);
   for (const w of warnings) process.stdout.write(`warning: ${w}\n`);
-  const script = loadScript(scriptFile);
   return {
     tree,
     treeCommit: treeCommitOf(treeDir),
@@ -248,7 +283,9 @@ function reopen(run: string, stateDir: string, script: string | undefined): { de
     process.stderr.write(`cannot load tree ${meta.tree}: ${e instanceof Error ? e.message : String(e)}\n`);
     return 2;
   }
-  return { deps: depsFor(tree, meta.tree, scriptFile, stateDir, undefined, run), scriptFile };
+  const loaded = readScript(scriptFile);
+  if (loaded === null) return 2;
+  return { deps: depsFor(tree, meta.tree, loaded, stateDir, undefined, run), scriptFile };
 }
 
 register('run', async (args) => {
@@ -295,6 +332,8 @@ register('run', async (args) => {
     process.stderr.write(`invalid x-glass-factory in tree ${values.tree}: ${e instanceof Error ? e.message : String(e)}\n`);
     return 2;
   }
+  const script = readScript(scriptFile);
+  if (script === null) return 2;
   const matches = matchEntry(tree, entry);
   if (matches.length === 0) {
     process.stdout.write(`no automation matches ${entry.provider}/${entry.event}\n`);
@@ -306,7 +345,7 @@ register('run', async (args) => {
     const id = newRunId();
     mkdirSync(path.join(stateDir, 'runs', id), { recursive: true });
     writeFileSync(metaPath(stateDir, id), `${JSON.stringify({ tree: treeDir, script: path.resolve(scriptFile) } satisfies RunMeta, null, 2)}\n`);
-    const deps = depsFor(tree, treeDir, scriptFile, stateDir, id, id);
+    const deps = depsFor(tree, treeDir, script, stateDir, id, id);
     const state = await startRun(deps, m, values.mode ?? null, entry);
     codes.push(finish(state, stateDir, scriptFile));
   }

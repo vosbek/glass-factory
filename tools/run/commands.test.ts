@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import { appendFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -42,6 +43,24 @@ const gateCopy = (): string => {
   const d = path.join(stateDir(), 'tree');
   cpSync(GATE, d, { recursive: true });
   return d;
+};
+
+/** A git repo (invented identity) holding a copy of gate-demo at trees/gate beside an unrelated file; returns both paths. */
+const gitRepoWithGate = (): { repo: string; tree: string } => {
+  const repo = stateDir();
+  const git = (...a: string[]) => execFileSync('git', ['-C', repo, '-c', 'user.name=Acme Bot', '-c', 'user.email=bot@acmecorp.invalid', '-c', 'core.autocrlf=false', ...a], { stdio: 'ignore' });
+  git('init', '-q');
+  const tree = path.join(repo, 'trees', 'gate');
+  cpSync(GATE, tree, { recursive: true });
+  writeFileSync(path.join(repo, 'NOTES.md'), 'first\n');
+  git('add', '-A');
+  git('commit', '-q', '-m', 'trees');
+  return { repo, tree };
+};
+const commitIn = (repo: string, file: string, text: string): void => {
+  writeFileSync(path.join(repo, file), text);
+  for (const a of [['add', '-A'], ['commit', '-q', '-m', 'unrelated']])
+    execFileSync('git', ['-C', repo, '-c', 'user.name=Acme Bot', '-c', 'user.email=bot@acmecorp.invalid', '-c', 'core.autocrlf=false', ...a], { stdio: 'ignore' });
 };
 
 const runIds = (state: string): string[] => readdirSync(path.join(state, 'runs'));
@@ -145,7 +164,7 @@ describe('tree pinning, gf resume, exit codes', () => {
   const answerArgs = (id: string, state: string, answer = 'approve') =>
     ['answer', '--run', id, '--stage', 'draft', '--gate', 'approval', '--answer', answer, '--by', 'Grace', '--reason', 'ok', '--script', GATE_SCRIPT, '--state-dir', state];
 
-  it('a tree outside git is pinned by a hash of its files: same files, same id; any change, another', () => {
+  it('a tree outside git is pinned by a hash of its layout files: same files, same id; any change, another', () => {
     const a = gateCopy();
     const b = gateCopy();
     expect(treeCommitOf(a)).toMatch(/^local-[0-9a-f]{12}$/);
@@ -153,7 +172,7 @@ describe('tree pinning, gf resume, exit codes', () => {
     appendFileSync(path.join(b, 'factory.yaml'), '# edited\n');
     expect(treeCommitOf(b)).not.toBe(treeCommitOf(a));
     const c = gateCopy();
-    writeFileSync(path.join(c, 'extra.md'), 'x');
+    writeFileSync(path.join(c, 'workers', 'foreman', 'extra.md'), 'x');
     expect(treeCommitOf(c)).not.toBe(treeCommitOf(a));
     expect(treeCommitOf(GATE)).toMatch(/^[0-9a-f]{40}$/);
   });
@@ -237,6 +256,84 @@ describe('tree pinning, gf resume, exit codes', () => {
     expect(r.code).toBe(2);
     expect(r.err).toContain('x-glass-factory.fences must be a list');
     expect(existsSync(path.join(state, 'runs'))).toBe(false);
+  });
+});
+
+describe('tree pinning follow-up: layout-only hash, tree objects, dirty trees, bad scripts', () => {
+  const runGate = (tree: string, state: string, script = GATE_SCRIPT) =>
+    gf('run', '--tree', tree, '--entry', 'chat/command', '--field', 'command=review', '--script', script, '--state-dir', state);
+  const approve = (id: string, state: string, ...extra: string[]) =>
+    gf('answer', '--run', id, '--stage', 'draft', '--gate', 'approval', '--answer', 'approve', '--by', 'Grace', '--reason', 'ok', '--state-dir', state, ...extra);
+
+  it('a state dir inside a tree outside git does not change its pin: the run is answered', async () => {
+    const tree = gateCopy();
+    const state = path.join(tree, '.glass');
+    const before = treeCommitOf(tree);
+    expect((await runGate(tree, state)).code).toBe(10);
+    expect(treeCommitOf(tree)).toBe(before);
+    const [id] = runIds(state);
+    const r = await approve(id!, state);
+    expect(r.err).toBe('');
+    expect(r.code).toBe(0);
+    // Files outside the SPEC §2 layout never count; files inside it do.
+    writeFileSync(path.join(tree, 'README.md'), 'notes');
+    expect(treeCommitOf(tree)).toBe(before);
+    writeFileSync(path.join(tree, 'workers', 'foreman', 'notes.md'), 'x');
+    expect(treeCommitOf(tree)).not.toBe(before);
+  });
+
+  it('a git tree is pinned to its tree object: an unrelated commit in the repo still lets the answer through', async () => {
+    const { repo, tree } = gitRepoWithGate();
+    const pin = treeCommitOf(tree);
+    expect(pin).toMatch(/^[0-9a-f]{40}$/);
+    const state = stateDir();
+    expect((await runGate(tree, state)).code).toBe(10);
+    const [id] = runIds(state);
+    commitIn(repo, 'NOTES.md', 'second\n');
+    expect(treeCommitOf(tree)).toBe(pin);
+    expect((await approve(id!, state)).code).toBe(0);
+  });
+
+  it('an uncommitted edit to a git tree\'s factory.yaml refuses the waiting run with run.tree-changed', async () => {
+    const { tree } = gitRepoWithGate();
+    const state = stateDir();
+    const pin = treeCommitOf(tree);
+    expect((await runGate(tree, state)).code).toBe(10);
+    const [id] = runIds(state);
+    appendFileSync(path.join(tree, 'factory.yaml'), '# edited, not committed\n');
+    const dirty = treeCommitOf(tree);
+    expect(dirty).toMatch(new RegExp(`^${pin}-dirty-[0-9a-f]{12}$`));
+    const r = await approve(id!, state);
+    expect(r.code).toBe(2);
+    expect(r.err).toContain('run.tree-changed');
+    expect(r.err).toContain(dirty);
+  });
+
+  it('a state dir inside a git tree does not make it dirty', async () => {
+    const { tree } = gitRepoWithGate();
+    const pin = treeCommitOf(tree);
+    const state = path.join(tree, '.glass');
+    expect((await runGate(tree, state)).code).toBe(10);
+    expect(treeCommitOf(tree)).toBe(pin);
+    const [id] = runIds(state);
+    expect((await approve(id!, state)).code).toBe(0);
+  });
+
+  it('a bad --script exits 2: gf run before writing any run file, gf answer and gf resume', async () => {
+    const state = stateDir();
+    const missing = path.join(state, 'no-such-script.yaml');
+    const run = await runGate(GATE, state, missing);
+    expect(run.code).toBe(2);
+    expect(run.err).toContain('cannot load script');
+    expect(existsSync(path.join(state, 'runs'))).toBe(false);
+    expect((await runGate(GATE, state)).code).toBe(10);
+    const [id] = runIds(state);
+    const ans = await approve(id!, state, '--script', missing);
+    expect(ans.code).toBe(2);
+    expect(ans.err).toContain('cannot load script');
+    const res = await gf('resume', '--run', id!, '--state-dir', state, '--script', missing);
+    expect(res.code).toBe(2);
+    expect(res.err).toContain('cannot load script');
   });
 });
 
