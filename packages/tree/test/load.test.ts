@@ -90,7 +90,7 @@ describe('loadTree', () => {
 
   it('a CRLF + BOM worker.md loads exactly like its LF twin', () => {
     const lf = '---\ndescription: Does the work.\nrunner: default\n---\nLine one.\n\nLine two.\n';
-    const crlfBom = '﻿' + lf.replace(/\n/g, '\r\n');
+    const crlfBom = '\uFEFF' + lf.replace(/\n/g, '\r\n');
     const cr = lf.replace(/\n/g, '\r');
     const a = loadTree(copyWith({ 'workers/doer/worker.md': lf }));
     const b = loadTree(copyWith({ 'workers/doer/worker.md': crlfBom }));
@@ -106,7 +106,7 @@ describe('loadTree', () => {
 
   it('a CRLF + BOM factory.yaml loads like its LF twin', () => {
     const lf = fs.readFileSync(path.join(SMALL, 'factory.yaml'), 'utf8').replace(/\r\n/g, '\n');
-    const t = loadTree(copyWith({ 'factory.yaml': '﻿' + lf.replace(/\n/g, '\r\n') }));
+    const t = loadTree(copyWith({ 'factory.yaml': '\uFEFF' + lf.replace(/\n/g, '\r\n') }));
     expect(t.parseErrors).toEqual([]);
     expect(t.factory).toEqual(loadTree(SMALL).factory);
   });
@@ -166,6 +166,41 @@ describe('loadTree', () => {
   it('skips .git', () => {
     const t = loadTree(copyWith({ '.git/HEAD': 'ref: refs/heads/main\n', '.git/skills/x/SKILL.md': 'x\n' }));
     expect(t.files.some((f) => f.startsWith('.git'))).toBe(false);
+  });
+
+  it('the small fixture has no tree.ignored warning', () => {
+    expect(loadTree(SMALL).parseErrors).toEqual([]);
+  });
+
+  it('a file the loader skips is a tree.ignored warning, and the tree still loads', () => {
+    const t = loadTree(copyWith({
+      'workers/helper/notes.md': 'no worker.md here\n',
+      'workers/README.md': 'loose file\n',
+      'automations/later/notes.md': 'no automation.md\n',
+      'scorers/draft/rubric.md': 'no scorer.md\n',
+      'runners/big.yml': 'platform: {os: linux}\n',
+      'runners/nested/x.yaml': 'platform: {os: linux}\n',
+      'webhooks/hook2.yml': 'description: x\n',
+      'benchmarks/other/tasks/t1.yaml': 'title: x\n',
+      'benchmarks/core/tasks/t3.yml': 'title: x\n',
+    }));
+    const ignored = t.parseErrors.filter((f) => f.rule === 'tree.ignored');
+    expect(ignored.every((f) => f.level === 'warning' && f.spec === 'SPEC.md §2')).toBe(true);
+    expect(ignored.map((f) => f.file)).toEqual([
+      'automations/later',
+      'benchmarks/core/tasks/t3.yml',
+      'benchmarks/other',
+      'runners/big.yml',
+      'runners/nested',
+      'scorers/draft',
+      'webhooks/hook2.yml',
+      'workers/README.md',
+      'workers/helper',
+    ]);
+    expect(ignored.find((f) => f.file === 'workers/helper')!.message).toMatch(/no worker\.md/);
+    expect(ignored.find((f) => f.file === 'webhooks/hook2.yml')!.message).toMatch(/\.yaml/);
+    expect(t.parseErrors.filter((f) => f.rule !== 'tree.ignored')).toEqual([]);
+    expect(Object.keys(t.workers).sort()).toEqual(['doer', 'foreman']);
   });
 
   it('missing factory.yaml throws', () => {

@@ -1,0 +1,21 @@
+#!/bin/sh
+# Stops a push that would publish a forbidden name: these repos are public, and CI only finds a name after the
+# push. Scans the tracked files, then the messages and author/committer identities of the commits being pushed.
+# Install once per clone:  git config core.hooksPath tools/hooks
+# Needs the names list: GF_FORBIDDEN_NAMES or the git-ignored .forbidden-names file. Never prints a name.
+set -u
+root=$(git rev-parse --show-toplevel) || exit 1
+zero=0000000000000000000000000000000000000000
+gf() { npm --prefix "$root" run --silent gf -- "$@"; }
+
+gf forbidden-names || exit 1
+while read -r local_ref local_sha remote_ref remote_sha; do
+  [ "$local_sha" = "$zero" ] && continue # deleting a remote branch pushes no commits
+  if [ "$remote_sha" = "$zero" ] || ! git cat-file -e "$remote_sha^{commit}" 2>/dev/null; then
+    range="origin/main..$local_sha" # a new branch (or a rewritten one): every commit not on origin/main
+  else
+    range="$remote_sha..$local_sha"
+  fi
+  gf forbidden-names --commits "$range" || exit 1
+done
+exit 0

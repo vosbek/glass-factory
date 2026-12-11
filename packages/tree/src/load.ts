@@ -1,7 +1,8 @@
 // Read an Open Factory Spec tree from disk into a typed Tree.
 // Reading never validates: a file that will not parse becomes a `parse` finding in
 // tree.parseErrors and the tree still loads. Only a missing factory.yaml throws.
-// Symlinks are never followed (SPEC.md §2); each one becomes a `tree.symlink` warning.
+// Symlinks are never followed (SPEC.md §2); each one becomes a `tree.symlink` warning. A file or directory the
+// loader skips under workers/, automations/, scorers/, runners/, webhooks/ or benchmarks/ is a `tree.ignored` warning.
 import fs from 'node:fs';
 import path from 'node:path';
 import YAML from 'yaml';
@@ -15,7 +16,7 @@ type Mapping = Record<string, unknown>;
 const isMapping = (v: unknown): v is Mapping => v !== null && typeof v === 'object' && !Array.isArray(v);
 
 /** Strip a leading BOM and normalize CRLF / CR to LF (SPEC.md §3). */
-const normalize = (text: string): string => text.replace(/^﻿/, '').replace(/\r\n?/g, '\n');
+const normalize = (text: string): string => text.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n');
 
 /** Parse YAML, rejecting duplicate keys (SPEC.md §3). Throws an Error naming the file. */
 function parseYaml(text: string, file: string): unknown {
@@ -155,6 +156,21 @@ export function loadTree(dir: string): Tree {
     if (!hasFile(`benchmarks/${s}/suite.yaml`)) continue;
     benchmarks[s] = { suite: readYaml(`benchmarks/${s}/suite.yaml`), tasks: yamlDir(`benchmarks/${s}/tasks`) };
   }
+
+  // Files and directories the loader skips under the resource directories: each is a tree.ignored warning, so a
+  // misnamed file (webhooks/x.yml) or a directory missing its main file does not just disappear.
+  const ignored: Array<[rel: string, why: string]> = [];
+  const looseFiles = (base: string) => files.filter((f) => f.startsWith(`${base}/`) && !f.slice(base.length + 1).includes('/'));
+  for (const [base, main, noun] of [['workers', 'worker.md', 'worker'], ['automations', 'automation.md', 'automation'], ['scorers', 'scorer.md', 'scorer'], ['benchmarks', 'suite.yaml', 'benchmark suite']] as const) {
+    for (const n of subdirs(base)) if (!hasFile(`${base}/${n}/${main}`)) ignored.push([`${base}/${n}`, `no ${main} in it, so it is not read as a ${noun}`]);
+    for (const f of looseFiles(base)) ignored.push([f, `${base}/ holds <name>/${main} directories; a file directly inside it is not read`]);
+  }
+  for (const base of ['runners', 'webhooks', ...Object.keys(benchmarks).map((s) => `benchmarks/${s}/tasks`)]) {
+    for (const f of looseFiles(base)) if (!f.endsWith('.yaml')) ignored.push([f, `only <name>.yaml files are read in ${base}/ (not .yml or any other extension)`]);
+    for (const d of subdirs(base)) ignored.push([`${base}/${d}`, `only <name>.yaml files directly inside ${base}/ are read; a subdirectory is not`]);
+  }
+  ignored.sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+  for (const [rel, why] of ignored) parseErrors.push({ rule: 'tree.ignored', file: rel, message: `${rel}: ignored: ${why}`, spec: SPEC_LAYOUT, level: 'warning' });
 
   return {
     name: typeof factory.name === 'string' ? factory.name : path.basename(root),

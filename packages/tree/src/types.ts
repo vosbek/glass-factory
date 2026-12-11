@@ -41,6 +41,6 @@ export interface Tree {
   webhooks: Record<string, unknown>;
   /** Every regular file in the tree, tree-relative, forward slashes, sorted. Excludes .git and symlinks. */
   files: string[];
-  /** Findings raised while reading: `parse` errors and `tree.symlink` warnings. */
+  /** Findings raised while reading: `parse` errors, and `tree.symlink` and `tree.ignored` warnings. */
   parseErrors: Finding[];
 }
