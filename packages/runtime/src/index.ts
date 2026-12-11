@@ -1,3 +1,4 @@
+// @anchor support: the package entry that re-exports the runtime's public API
 export { EVENT_KINDS } from './events/envelope.ts';
 export type { EventKind, RunEvent, EventSink, EventInput } from './events/envelope.ts';
 export { MemorySink, JsonlSink, EventBus } from './events/bus.ts';

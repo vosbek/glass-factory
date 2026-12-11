@@ -4,6 +4,7 @@
 //   statements.quote      a quote no longer matches its source (the spec moved or changed under it)
 //   statements.tests      a carried statement has no test, or a test id does not exist
 //   statements.deviation  a limit / gap-fill / extension / deviation lacks an approved DEVIATIONS.md entry
+// @anchor support: loads and lints statements.yaml, the map from spec statements to their carriers and tests
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import { createRequire } from 'node:module';

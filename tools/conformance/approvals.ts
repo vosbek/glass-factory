@@ -8,6 +8,7 @@
 //                         without a GitHub token, a warning locally (in CI, a missing token is an error)
 // Approved entries are found with loadDeviations, the parser `deviations --strict` trusts, so both agree on which
 // entries are approved.
+// @anchor support: checks that each approved DEVIATIONS.md entry was approved by a code owner's commit
 import { execFileSync, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';

@@ -1,0 +1,30 @@
+# Three invented statements for the anchors tests.
+- id: S-T1
+  section: '5.2'
+  sources:
+    - SPEC.md:12
+  quote: '- A worker MUST declare a `name`.'
+  summary: A worker declares a name.
+  kind: format
+  status: carried
+  carrier: tree
+  tests:
+    - schema:worker
+- id: S-T2
+  section: '5.2'
+  sources:
+    - schemas/worker.schema.json#/properties/harness
+  quote: The harness the worker uses.
+  summary: A worker may name a harness.
+  kind: format
+  status: planned
+  milestone: 3
+- id: S-T3
+  section: '5.2'
+  sources:
+    - docs/widgets.md:6
+  quote: '- A widget SHOULD be blue.'
+  summary: Widgets are blue.
+  kind: prose-judged
+  status: deviation
+  deviation: D-T1

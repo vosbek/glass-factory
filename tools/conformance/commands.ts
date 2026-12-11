@@ -1,3 +1,4 @@
+// @anchor support: registers the statements and deviations commands
 import { register } from '../gf.ts';
 import { runDeviationsApprovals } from './approvals.ts';
 import { runDeviations } from './deviations.ts';

@@ -1,6 +1,7 @@
 // The runtime's published vocabulary: the names SPEC.md leaves to the runtime (harness types, trigger providers,
 // events and filter keys, webhook signature schemes, logical model names, x- extension keys). Read from
 // conformance/vocabulary.yaml.
+// @anchor support: loads conformance/vocabulary.yaml, the names the runtime.* rules check trees against
 import fs from 'node:fs';
 import YAML from 'yaml';
 import { findUp } from './repo.ts';

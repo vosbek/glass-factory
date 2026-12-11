@@ -1,0 +1,6346 @@
+{
+  "schemaVersion": 1,
+  "name": "runtime",
+  "nodes": [
+    {
+      "id": "rt:check:crossfile:automations.schedule-cron",
+      "kind": "check",
+      "label": "crossfile:automations.schedule-cron"
+    },
+    {
+      "id": "rt:check:crossfile:automations.schedule-on-non-schedule",
+      "kind": "check",
+      "label": "crossfile:automations.schedule-on-non-schedule"
+    },
+    {
+      "id": "rt:check:crossfile:automations.schedule-unnamed",
+      "kind": "check",
+      "label": "crossfile:automations.schedule-unnamed"
+    },
+    {
+      "id": "rt:check:crossfile:automations.stage-missing",
+      "kind": "check",
+      "label": "crossfile:automations.stage-missing"
+    },
+    {
+      "id": "rt:check:crossfile:automations.stage-needs-blueprint",
+      "kind": "check",
+      "label": "crossfile:automations.stage-needs-blueprint"
+    },
+    {
+      "id": "rt:check:crossfile:automations.stage-overrides",
+      "kind": "check",
+      "label": "crossfile:automations.stage-overrides"
+    },
+    {
+      "id": "rt:check:crossfile:automations.worker-missing",
+      "kind": "check",
+      "label": "crossfile:automations.worker-missing"
+    },
+    {
+      "id": "rt:check:crossfile:benchmarks.config-name-unique",
+      "kind": "check",
+      "label": "crossfile:benchmarks.config-name-unique"
+    },
+    {
+      "id": "rt:check:crossfile:benchmarks.config-worker-missing",
+      "kind": "check",
+      "label": "crossfile:benchmarks.config-worker-missing"
+    },
+    {
+      "id": "rt:check:crossfile:benchmarks.name-unique",
+      "kind": "check",
+      "label": "crossfile:benchmarks.name-unique"
+    },
+    {
+      "id": "rt:check:crossfile:benchmarks.repo-ref-sha",
+      "kind": "check",
+      "label": "crossfile:benchmarks.repo-ref-sha"
+    },
+    {
+      "id": "rt:check:crossfile:benchmarks.target-one",
+      "kind": "check",
+      "label": "crossfile:benchmarks.target-one"
+    },
+    {
+      "id": "rt:check:crossfile:benchmarks.tasks-match",
+      "kind": "check",
+      "label": "crossfile:benchmarks.tasks-match"
+    },
+    {
+      "id": "rt:check:crossfile:blueprint.containment-acyclic",
+      "kind": "check",
+      "label": "crossfile:blueprint.containment-acyclic"
+    },
+    {
+      "id": "rt:check:crossfile:blueprint.edge-target",
+      "kind": "check",
+      "label": "crossfile:blueprint.edge-target"
+    },
+    {
+      "id": "rt:check:crossfile:blueprint.end-reachable",
+      "kind": "check",
+      "label": "crossfile:blueprint.end-reachable"
+    },
+    {
+      "id": "rt:check:crossfile:blueprint.foreman-nested",
+      "kind": "check",
+      "label": "crossfile:blueprint.foreman-nested"
+    },
+    {
+      "id": "rt:check:crossfile:blueprint.leaf-needs-prompt",
+      "kind": "check",
+      "label": "crossfile:blueprint.leaf-needs-prompt"
+    },
+    {
+      "id": "rt:check:crossfile:blueprint.prompt-file-missing",
+      "kind": "check",
+      "label": "crossfile:blueprint.prompt-file-missing"
+    },
+    {
+      "id": "rt:check:crossfile:blueprint.root-worker-foreman",
+      "kind": "check",
+      "label": "crossfile:blueprint.root-worker-foreman"
+    },
+    {
+      "id": "rt:check:crossfile:blueprint.stage-name-reserved",
+      "kind": "check",
+      "label": "crossfile:blueprint.stage-name-reserved"
+    },
+    {
+      "id": "rt:check:crossfile:blueprint.stage-name-unique",
+      "kind": "check",
+      "label": "crossfile:blueprint.stage-name-unique"
+    },
+    {
+      "id": "rt:check:crossfile:blueprint.start-target",
+      "kind": "check",
+      "label": "crossfile:blueprint.start-target"
+    },
+    {
+      "id": "rt:check:crossfile:factory.codeforge-required",
+      "kind": "check",
+      "label": "crossfile:factory.codeforge-required"
+    },
+    {
+      "id": "rt:check:crossfile:factory.required-repos-match",
+      "kind": "check",
+      "label": "crossfile:factory.required-repos-match"
+    },
+    {
+      "id": "rt:check:crossfile:runners.linux-image",
+      "kind": "check",
+      "label": "crossfile:runners.linux-image"
+    },
+    {
+      "id": "rt:check:crossfile:runners.platform-mix",
+      "kind": "check",
+      "label": "crossfile:runners.platform-mix"
+    },
+    {
+      "id": "rt:check:crossfile:runtime.harness-unsupported",
+      "kind": "check",
+      "label": "crossfile:runtime.harness-unsupported"
+    },
+    {
+      "id": "rt:check:crossfile:scorers.body-empty",
+      "kind": "check",
+      "label": "crossfile:scorers.body-empty"
+    },
+    {
+      "id": "rt:check:crossfile:scorers.labels",
+      "kind": "check",
+      "label": "crossfile:scorers.labels"
+    },
+    {
+      "id": "rt:check:crossfile:scorers.name-unique",
+      "kind": "check",
+      "label": "crossfile:scorers.name-unique"
+    },
+    {
+      "id": "rt:check:crossfile:scorers.stages-missing",
+      "kind": "check",
+      "label": "crossfile:scorers.stages-missing"
+    },
+    {
+      "id": "rt:check:crossfile:scorers.target-one",
+      "kind": "check",
+      "label": "crossfile:scorers.target-one"
+    },
+    {
+      "id": "rt:check:crossfile:scorers.workers-missing",
+      "kind": "check",
+      "label": "crossfile:scorers.workers-missing"
+    },
+    {
+      "id": "rt:check:crossfile:webhooks.delivery-header",
+      "kind": "check",
+      "label": "crossfile:webhooks.delivery-header"
+    },
+    {
+      "id": "rt:check:crossfile:webhooks.signature-scheme",
+      "kind": "check",
+      "label": "crossfile:webhooks.signature-scheme"
+    },
+    {
+      "id": "rt:check:crossfile:workers.at-least-one",
+      "kind": "check",
+      "label": "crossfile:workers.at-least-one"
+    },
+    {
+      "id": "rt:check:crossfile:workers.one-foreman",
+      "kind": "check",
+      "label": "crossfile:workers.one-foreman"
+    },
+    {
+      "id": "rt:check:crossfile:workers.runner-missing",
+      "kind": "check",
+      "label": "crossfile:workers.runner-missing"
+    },
+    {
+      "id": "rt:check:crossfile:workers.spawnable-by-unknown",
+      "kind": "check",
+      "label": "crossfile:workers.spawnable-by-unknown"
+    },
+    {
+      "id": "rt:check:crossfile:workers.spawnable-by-with-blueprint",
+      "kind": "check",
+      "label": "crossfile:workers.spawnable-by-with-blueprint"
+    },
+    {
+      "id": "rt:check:schema:automation",
+      "kind": "check",
+      "label": "schema:automation"
+    },
+    {
+      "id": "rt:check:schema:common",
+      "kind": "check",
+      "label": "schema:common"
+    },
+    {
+      "id": "rt:check:schema:factory",
+      "kind": "check",
+      "label": "schema:factory"
+    },
+    {
+      "id": "rt:check:schema:scorer",
+      "kind": "check",
+      "label": "schema:scorer"
+    },
+    {
+      "id": "rt:check:schema:webhook",
+      "kind": "check",
+      "label": "schema:webhook"
+    },
+    {
+      "id": "rt:module:packages/runtime/src/carrier/carrier.ts",
+      "kind": "module",
+      "label": "packages/runtime/src/carrier/carrier.ts",
+      "source": {
+        "file": "packages/runtime/src/carrier/carrier.ts"
+      }
+    },
+    {
+      "id": "rt:module:packages/runtime/src/carrier/graph.ts",
+      "kind": "module",
+      "label": "packages/runtime/src/carrier/graph.ts",
+      "source": {
+        "file": "packages/runtime/src/carrier/graph.ts"
+      }
+    },
+    {
+      "id": "rt:module:packages/runtime/src/dispatch.ts",
+      "kind": "module",
+      "label": "packages/runtime/src/dispatch.ts",
+      "source": {
+        "file": "packages/runtime/src/dispatch.ts"
+      }
+    },
+    {
+      "id": "rt:module:packages/runtime/src/engine.ts",
+      "kind": "module",
+      "label": "packages/runtime/src/engine.ts",
+      "source": {
+        "file": "packages/runtime/src/engine.ts"
+      }
+    },
+    {
+      "id": "rt:module:packages/runtime/src/events/bus.ts",
+      "kind": "module",
+      "label": "packages/runtime/src/events/bus.ts",
+      "source": {
+        "file": "packages/runtime/src/events/bus.ts"
+      }
+    },
+    {
+      "id": "rt:module:packages/runtime/src/events/envelope.ts",
+      "kind": "module",
+      "label": "packages/runtime/src/events/envelope.ts",
+      "source": {
+        "file": "packages/runtime/src/events/envelope.ts"
+      }
+    },
+    {
+      "id": "rt:module:packages/runtime/src/events/redact.ts",
+      "kind": "module",
+      "label": "packages/runtime/src/events/redact.ts",
+      "source": {
+        "file": "packages/runtime/src/events/redact.ts"
+      }
+    },
+    {
+      "id": "rt:module:packages/runtime/src/foreman-tools.ts",
+      "kind": "module",
+      "label": "packages/runtime/src/foreman-tools.ts",
+      "source": {
+        "file": "packages/runtime/src/foreman-tools.ts"
+      }
+    },
+    {
+      "id": "rt:module:packages/runtime/src/harness/port.ts",
+      "kind": "module",
+      "label": "packages/runtime/src/harness/port.ts",
+      "source": {
+        "file": "packages/runtime/src/harness/port.ts"
+      }
+    },
+    {
+      "id": "rt:module:packages/runtime/src/harness/scripted.ts",
+      "kind": "module",
+      "label": "packages/runtime/src/harness/scripted.ts",
+      "source": {
+        "file": "packages/runtime/src/harness/scripted.ts"
+      }
+    },
+    {
+      "id": "rt:module:packages/runtime/src/hooks.ts",
+      "kind": "module",
+      "label": "packages/runtime/src/hooks.ts",
+      "source": {
+        "file": "packages/runtime/src/hooks.ts"
+      }
+    },
+    {
+      "id": "rt:module:packages/runtime/src/index.ts",
+      "kind": "module",
+      "label": "packages/runtime/src/index.ts",
+      "source": {
+        "file": "packages/runtime/src/index.ts"
+      }
+    },
+    {
+      "id": "rt:module:packages/runtime/src/ledger.ts",
+      "kind": "module",
+      "label": "packages/runtime/src/ledger.ts",
+      "source": {
+        "file": "packages/runtime/src/ledger.ts"
+      }
+    },
+    {
+      "id": "rt:module:packages/runtime/src/run-state.ts",
+      "kind": "module",
+      "label": "packages/runtime/src/run-state.ts",
+      "source": {
+        "file": "packages/runtime/src/run-state.ts"
+      }
+    },
+    {
+      "id": "rt:module:packages/runtime/src/session-spec.ts",
+      "kind": "module",
+      "label": "packages/runtime/src/session-spec.ts",
+      "source": {
+        "file": "packages/runtime/src/session-spec.ts"
+      }
+    },
+    {
+      "id": "rt:module:packages/runtime/src/skills.ts",
+      "kind": "module",
+      "label": "packages/runtime/src/skills.ts",
+      "source": {
+        "file": "packages/runtime/src/skills.ts"
+      }
+    },
+    {
+      "id": "rt:module:packages/runtime/src/store.ts",
+      "kind": "module",
+      "label": "packages/runtime/src/store.ts",
+      "source": {
+        "file": "packages/runtime/src/store.ts"
+      }
+    },
+    {
+      "id": "rt:module:packages/tree/src/blueprint.ts",
+      "kind": "module",
+      "label": "packages/tree/src/blueprint.ts",
+      "source": {
+        "file": "packages/tree/src/blueprint.ts"
+      }
+    },
+    {
+      "id": "rt:module:packages/tree/src/check.ts",
+      "kind": "module",
+      "label": "packages/tree/src/check.ts",
+      "source": {
+        "file": "packages/tree/src/check.ts"
+      }
+    },
+    {
+      "id": "rt:module:packages/tree/src/crossfile.ts",
+      "kind": "module",
+      "label": "packages/tree/src/crossfile.ts",
+      "source": {
+        "file": "packages/tree/src/crossfile.ts"
+      }
+    },
+    {
+      "id": "rt:module:packages/tree/src/index.ts",
+      "kind": "module",
+      "label": "packages/tree/src/index.ts",
+      "source": {
+        "file": "packages/tree/src/index.ts"
+      }
+    },
+    {
+      "id": "rt:module:packages/tree/src/load.ts",
+      "kind": "module",
+      "label": "packages/tree/src/load.ts",
+      "source": {
+        "file": "packages/tree/src/load.ts"
+      }
+    },
+    {
+      "id": "rt:module:packages/tree/src/repo.ts",
+      "kind": "module",
+      "label": "packages/tree/src/repo.ts",
+      "source": {
+        "file": "packages/tree/src/repo.ts"
+      }
+    },
+    {
+      "id": "rt:module:packages/tree/src/resolve.ts",
+      "kind": "module",
+      "label": "packages/tree/src/resolve.ts",
+      "source": {
+        "file": "packages/tree/src/resolve.ts"
+      }
+    },
+    {
+      "id": "rt:module:packages/tree/src/schema.ts",
+      "kind": "module",
+      "label": "packages/tree/src/schema.ts",
+      "source": {
+        "file": "packages/tree/src/schema.ts"
+      }
+    },
+    {
+      "id": "rt:module:packages/tree/src/types.ts",
+      "kind": "module",
+      "label": "packages/tree/src/types.ts",
+      "source": {
+        "file": "packages/tree/src/types.ts"
+      }
+    },
+    {
+      "id": "rt:module:packages/tree/src/values.ts",
+      "kind": "module",
+      "label": "packages/tree/src/values.ts",
+      "source": {
+        "file": "packages/tree/src/values.ts"
+      }
+    },
+    {
+      "id": "rt:module:packages/tree/src/vocabulary.ts",
+      "kind": "module",
+      "label": "packages/tree/src/vocabulary.ts",
+      "source": {
+        "file": "packages/tree/src/vocabulary.ts"
+      }
+    },
+    {
+      "id": "rt:module:tools/anchors/check.ts",
+      "kind": "module",
+      "label": "tools/anchors/check.ts",
+      "source": {
+        "file": "tools/anchors/check.ts"
+      }
+    },
+    {
+      "id": "rt:module:tools/anchors/commands.ts",
+      "kind": "module",
+      "label": "tools/anchors/commands.ts",
+      "source": {
+        "file": "tools/anchors/commands.ts"
+      }
+    },
+    {
+      "id": "rt:module:tools/anchors/graph.ts",
+      "kind": "module",
+      "label": "tools/anchors/graph.ts",
+      "source": {
+        "file": "tools/anchors/graph.ts"
+      }
+    },
+    {
+      "id": "rt:module:tools/anchors/html-client.ts",
+      "kind": "module",
+      "label": "tools/anchors/html-client.ts",
+      "source": {
+        "file": "tools/anchors/html-client.ts"
+      }
+    },
+    {
+      "id": "rt:module:tools/anchors/html.ts",
+      "kind": "module",
+      "label": "tools/anchors/html.ts",
+      "source": {
+        "file": "tools/anchors/html.ts"
+      }
+    },
+    {
+      "id": "rt:module:tools/anchors/runtime-graph.ts",
+      "kind": "module",
+      "label": "tools/anchors/runtime-graph.ts",
+      "source": {
+        "file": "tools/anchors/runtime-graph.ts"
+      }
+    },
+    {
+      "id": "rt:module:tools/anchors/spec-graph.ts",
+      "kind": "module",
+      "label": "tools/anchors/spec-graph.ts",
+      "source": {
+        "file": "tools/anchors/spec-graph.ts"
+      }
+    },
+    {
+      "id": "rt:module:tools/commands.ts",
+      "kind": "module",
+      "label": "tools/commands.ts",
+      "source": {
+        "file": "tools/commands.ts"
+      }
+    },
+    {
+      "id": "rt:module:tools/conformance/approvals.ts",
+      "kind": "module",
+      "label": "tools/conformance/approvals.ts",
+      "source": {
+        "file": "tools/conformance/approvals.ts"
+      }
+    },
+    {
+      "id": "rt:module:tools/conformance/commands.ts",
+      "kind": "module",
+      "label": "tools/conformance/commands.ts",
+      "source": {
+        "file": "tools/conformance/commands.ts"
+      }
+    },
+    {
+      "id": "rt:module:tools/conformance/deviations.ts",
+      "kind": "module",
+      "label": "tools/conformance/deviations.ts",
+      "source": {
+        "file": "tools/conformance/deviations.ts"
+      }
+    },
+    {
+      "id": "rt:module:tools/conformance/seed.ts",
+      "kind": "module",
+      "label": "tools/conformance/seed.ts",
+      "source": {
+        "file": "tools/conformance/seed.ts"
+      }
+    },
+    {
+      "id": "rt:module:tools/conformance/statements.ts",
+      "kind": "module",
+      "label": "tools/conformance/statements.ts",
+      "source": {
+        "file": "tools/conformance/statements.ts"
+      }
+    },
+    {
+      "id": "rt:module:tools/gf.ts",
+      "kind": "module",
+      "label": "tools/gf.ts",
+      "source": {
+        "file": "tools/gf.ts"
+      }
+    },
+    {
+      "id": "rt:module:tools/names/commands.ts",
+      "kind": "module",
+      "label": "tools/names/commands.ts",
+      "source": {
+        "file": "tools/names/commands.ts"
+      }
+    },
+    {
+      "id": "rt:module:tools/names/forbidden.ts",
+      "kind": "module",
+      "label": "tools/names/forbidden.ts",
+      "source": {
+        "file": "tools/names/forbidden.ts"
+      }
+    },
+    {
+      "id": "rt:module:tools/names/tree-names.ts",
+      "kind": "module",
+      "label": "tools/names/tree-names.ts",
+      "source": {
+        "file": "tools/names/tree-names.ts"
+      }
+    },
+    {
+      "id": "rt:module:tools/run/commands.ts",
+      "kind": "module",
+      "label": "tools/run/commands.ts",
+      "source": {
+        "file": "tools/run/commands.ts"
+      }
+    },
+    {
+      "id": "rt:module:tools/spec/commands.ts",
+      "kind": "module",
+      "label": "tools/spec/commands.ts",
+      "source": {
+        "file": "tools/spec/commands.ts"
+      }
+    },
+    {
+      "id": "rt:module:tools/spec/integrity.ts",
+      "kind": "module",
+      "label": "tools/spec/integrity.ts",
+      "source": {
+        "file": "tools/spec/integrity.ts"
+      }
+    },
+    {
+      "id": "rt:module:tools/spec/pin.ts",
+      "kind": "module",
+      "label": "tools/spec/pin.ts",
+      "source": {
+        "file": "tools/spec/pin.ts"
+      }
+    },
+    {
+      "id": "rt:module:tools/spec/report.ts",
+      "kind": "module",
+      "label": "tools/spec/report.ts",
+      "source": {
+        "file": "tools/spec/report.ts"
+      }
+    },
+    {
+      "id": "rt:module:tools/spec/watch.ts",
+      "kind": "module",
+      "label": "tools/spec/watch.ts",
+      "source": {
+        "file": "tools/spec/watch.ts"
+      }
+    },
+    {
+      "id": "rt:module:tools/tree/commands.ts",
+      "kind": "module",
+      "label": "tools/tree/commands.ts",
+      "source": {
+        "file": "tools/tree/commands.ts"
+      }
+    },
+    {
+      "id": "rt:package:runtime",
+      "kind": "package",
+      "label": "runtime",
+      "source": {
+        "file": "packages/runtime/src"
+      }
+    },
+    {
+      "id": "rt:package:tools",
+      "kind": "package",
+      "label": "tools",
+      "source": {
+        "file": "tools"
+      }
+    },
+    {
+      "id": "rt:package:tree",
+      "kind": "package",
+      "label": "tree",
+      "source": {
+        "file": "packages/tree/src"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/runtime/src/carrier/carrier.ts#Carrier",
+      "kind": "symbol",
+      "label": "Carrier",
+      "source": {
+        "file": "packages/runtime/src/carrier/carrier.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/runtime/src/carrier/carrier.ts#Decision",
+      "kind": "symbol",
+      "label": "Decision",
+      "source": {
+        "file": "packages/runtime/src/carrier/carrier.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/runtime/src/carrier/carrier.ts#ScopeState",
+      "kind": "symbol",
+      "label": "ScopeState",
+      "source": {
+        "file": "packages/runtime/src/carrier/carrier.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/runtime/src/carrier/carrier.ts#Verdict",
+      "kind": "symbol",
+      "label": "Verdict",
+      "source": {
+        "file": "packages/runtime/src/carrier/carrier.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/runtime/src/carrier/carrier.ts#gateAlternatives",
+      "kind": "symbol",
+      "label": "gateAlternatives",
+      "source": {
+        "file": "packages/runtime/src/carrier/carrier.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/runtime/src/carrier/graph.ts#Edge",
+      "kind": "symbol",
+      "label": "Edge",
+      "source": {
+        "file": "packages/runtime/src/carrier/graph.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/runtime/src/carrier/graph.ts#Gate",
+      "kind": "symbol",
+      "label": "Gate",
+      "source": {
+        "file": "packages/runtime/src/carrier/graph.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/runtime/src/carrier/graph.ts#Graph",
+      "kind": "symbol",
+      "label": "Graph",
+      "source": {
+        "file": "packages/runtime/src/carrier/graph.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/runtime/src/carrier/graph.ts#ROOT_SCOPE",
+      "kind": "symbol",
+      "label": "ROOT_SCOPE",
+      "source": {
+        "file": "packages/runtime/src/carrier/graph.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/runtime/src/carrier/graph.ts#ReadonlyGraph",
+      "kind": "symbol",
+      "label": "ReadonlyGraph",
+      "source": {
+        "file": "packages/runtime/src/carrier/graph.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/runtime/src/carrier/graph.ts#ScopeNode",
+      "kind": "symbol",
+      "label": "ScopeNode",
+      "source": {
+        "file": "packages/runtime/src/carrier/graph.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/runtime/src/carrier/graph.ts#StageNode",
+      "kind": "symbol",
+      "label": "StageNode",
+      "source": {
+        "file": "packages/runtime/src/carrier/graph.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/runtime/src/carrier/graph.ts#compileGraph",
+      "kind": "symbol",
+      "label": "compileGraph",
+      "source": {
+        "file": "packages/runtime/src/carrier/graph.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/runtime/src/carrier/graph.ts#scopeLabel",
+      "kind": "symbol",
+      "label": "scopeLabel",
+      "source": {
+        "file": "packages/runtime/src/carrier/graph.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/runtime/src/dispatch.ts#Entry",
+      "kind": "symbol",
+      "label": "Entry",
+      "source": {
+        "file": "packages/runtime/src/dispatch.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/runtime/src/dispatch.ts#Match",
+      "kind": "symbol",
+      "label": "Match",
+      "source": {
+        "file": "packages/runtime/src/dispatch.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/runtime/src/dispatch.ts#Target",
+      "kind": "symbol",
+      "label": "Target",
+      "source": {
+        "file": "packages/runtime/src/dispatch.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/runtime/src/dispatch.ts#explainMatch",
+      "kind": "symbol",
+      "label": "explainMatch",
+      "source": {
+        "file": "packages/runtime/src/dispatch.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/runtime/src/dispatch.ts#matchEntry",
+      "kind": "symbol",
+      "label": "matchEntry",
+      "source": {
+        "file": "packages/runtime/src/dispatch.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/runtime/src/engine.ts#ASK_RESULT",
+      "kind": "symbol",
+      "label": "ASK_RESULT",
+      "source": {
+        "file": "packages/runtime/src/engine.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/runtime/src/engine.ts#EngineDeps",
+      "kind": "symbol",
+      "label": "EngineDeps",
+      "source": {
+        "file": "packages/runtime/src/engine.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/runtime/src/engine.ts#MOVES_NOTE",
+      "kind": "symbol",
+      "label": "MOVES_NOTE",
+      "source": {
+        "file": "packages/runtime/src/engine.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/runtime/src/engine.ts#NUDGE",
+      "kind": "symbol",
+      "label": "NUDGE",
+      "source": {
+        "file": "packages/runtime/src/engine.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/runtime/src/engine.ts#REQUESTER_END",
+      "kind": "symbol",
+      "label": "REQUESTER_END",
+      "source": {
+        "file": "packages/runtime/src/engine.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/runtime/src/engine.ts#REQUESTER_HEADER",
+      "kind": "symbol",
+      "label": "REQUESTER_HEADER",
+      "source": {
+        "file": "packages/runtime/src/engine.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/runtime/src/engine.ts#RunRefused",
+      "kind": "symbol",
+      "label": "RunRefused",
+      "source": {
+        "file": "packages/runtime/src/engine.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/runtime/src/engine.ts#answerGate",
+      "kind": "symbol",
+      "label": "answerGate",
+      "source": {
+        "file": "packages/runtime/src/engine.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/runtime/src/engine.ts#resumeRun",
+      "kind": "symbol",
+      "label": "resumeRun",
+      "source": {
+        "file": "packages/runtime/src/engine.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/runtime/src/engine.ts#startRun",
+      "kind": "symbol",
+      "label": "startRun",
+      "source": {
+        "file": "packages/runtime/src/engine.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/runtime/src/events/bus.ts#EventBus",
+      "kind": "symbol",
+      "label": "EventBus",
+      "source": {
+        "file": "packages/runtime/src/events/bus.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/runtime/src/events/bus.ts#JsonlSink",
+      "kind": "adapter",
+      "label": "JsonlSink",
+      "source": {
+        "file": "packages/runtime/src/events/bus.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/runtime/src/events/bus.ts#MemorySink",
+      "kind": "adapter",
+      "label": "MemorySink",
+      "source": {
+        "file": "packages/runtime/src/events/bus.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/runtime/src/events/envelope.ts#EVENT_KINDS",
+      "kind": "symbol",
+      "label": "EVENT_KINDS",
+      "source": {
+        "file": "packages/runtime/src/events/envelope.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/runtime/src/events/envelope.ts#EventInput",
+      "kind": "symbol",
+      "label": "EventInput",
+      "source": {
+        "file": "packages/runtime/src/events/envelope.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/runtime/src/events/envelope.ts#EventKind",
+      "kind": "symbol",
+      "label": "EventKind",
+      "source": {
+        "file": "packages/runtime/src/events/envelope.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/runtime/src/events/envelope.ts#EventSink",
+      "kind": "port",
+      "label": "EventSink",
+      "source": {
+        "file": "packages/runtime/src/events/envelope.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/runtime/src/events/envelope.ts#RunEvent",
+      "kind": "symbol",
+      "label": "RunEvent",
+      "source": {
+        "file": "packages/runtime/src/events/envelope.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/runtime/src/events/redact.ts#CIRCULAR",
+      "kind": "symbol",
+      "label": "CIRCULAR",
+      "source": {
+        "file": "packages/runtime/src/events/redact.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/runtime/src/events/redact.ts#REDACTED",
+      "kind": "symbol",
+      "label": "REDACTED",
+      "source": {
+        "file": "packages/runtime/src/events/redact.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/runtime/src/events/redact.ts#redact",
+      "kind": "symbol",
+      "label": "redact",
+      "source": {
+        "file": "packages/runtime/src/events/redact.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/runtime/src/foreman-tools.ts#FOREMAN_TOOLS",
+      "kind": "symbol",
+      "label": "FOREMAN_TOOLS",
+      "source": {
+        "file": "packages/runtime/src/foreman-tools.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/runtime/src/foreman-tools.ts#ForemanAction",
+      "kind": "symbol",
+      "label": "ForemanAction",
+      "source": {
+        "file": "packages/runtime/src/foreman-tools.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/runtime/src/foreman-tools.ts#Interpretation",
+      "kind": "symbol",
+      "label": "Interpretation",
+      "source": {
+        "file": "packages/runtime/src/foreman-tools.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/runtime/src/foreman-tools.ts#interpret",
+      "kind": "symbol",
+      "label": "interpret",
+      "source": {
+        "file": "packages/runtime/src/foreman-tools.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/runtime/src/foreman-tools.ts#toolsFor",
+      "kind": "symbol",
+      "label": "toolsFor",
+      "source": {
+        "file": "packages/runtime/src/foreman-tools.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/runtime/src/harness/port.ts#Harness",
+      "kind": "port",
+      "label": "Harness",
+      "source": {
+        "file": "packages/runtime/src/harness/port.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/runtime/src/harness/port.ts#Session",
+      "kind": "port",
+      "label": "Session",
+      "source": {
+        "file": "packages/runtime/src/harness/port.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/runtime/src/harness/port.ts#SessionState",
+      "kind": "symbol",
+      "label": "SessionState",
+      "source": {
+        "file": "packages/runtime/src/harness/port.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/runtime/src/harness/port.ts#ToolCall",
+      "kind": "symbol",
+      "label": "ToolCall",
+      "source": {
+        "file": "packages/runtime/src/harness/port.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/runtime/src/harness/port.ts#ToolDef",
+      "kind": "symbol",
+      "label": "ToolDef",
+      "source": {
+        "file": "packages/runtime/src/harness/port.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/runtime/src/harness/port.ts#ToolHost",
+      "kind": "symbol",
+      "label": "ToolHost",
+      "source": {
+        "file": "packages/runtime/src/harness/port.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/runtime/src/harness/port.ts#ToolResult",
+      "kind": "symbol",
+      "label": "ToolResult",
+      "source": {
+        "file": "packages/runtime/src/harness/port.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/runtime/src/harness/port.ts#TurnOutcome",
+      "kind": "symbol",
+      "label": "TurnOutcome",
+      "source": {
+        "file": "packages/runtime/src/harness/port.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/runtime/src/harness/scripted.ts#Script",
+      "kind": "symbol",
+      "label": "Script",
+      "source": {
+        "file": "packages/runtime/src/harness/scripted.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/runtime/src/harness/scripted.ts#ScriptStep",
+      "kind": "symbol",
+      "label": "ScriptStep",
+      "source": {
+        "file": "packages/runtime/src/harness/scripted.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/runtime/src/harness/scripted.ts#ScriptedHarness",
+      "kind": "adapter",
+      "label": "ScriptedHarness",
+      "source": {
+        "file": "packages/runtime/src/harness/scripted.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/runtime/src/harness/scripted.ts#ScriptedSession",
+      "kind": "adapter",
+      "label": "ScriptedSession",
+      "source": {
+        "file": "packages/runtime/src/harness/scripted.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/runtime/src/harness/scripted.ts#loadScript",
+      "kind": "symbol",
+      "label": "loadScript",
+      "source": {
+        "file": "packages/runtime/src/harness/scripted.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/runtime/src/hooks.ts#Hook",
+      "kind": "symbol",
+      "label": "Hook",
+      "source": {
+        "file": "packages/runtime/src/hooks.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/runtime/src/hooks.ts#HookContext",
+      "kind": "symbol",
+      "label": "HookContext",
+      "source": {
+        "file": "packages/runtime/src/hooks.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/runtime/src/hooks.ts#HookVerdict",
+      "kind": "symbol",
+      "label": "HookVerdict",
+      "source": {
+        "file": "packages/runtime/src/hooks.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/runtime/src/hooks.ts#RecordedVerdict",
+      "kind": "symbol",
+      "label": "RecordedVerdict",
+      "source": {
+        "file": "packages/runtime/src/hooks.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/runtime/src/hooks.ts#egressHook",
+      "kind": "symbol",
+      "label": "egressHook",
+      "source": {
+        "file": "packages/runtime/src/hooks.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/runtime/src/hooks.ts#fenceHook",
+      "kind": "symbol",
+      "label": "fenceHook",
+      "source": {
+        "file": "packages/runtime/src/hooks.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/runtime/src/hooks.ts#leakHook",
+      "kind": "symbol",
+      "label": "leakHook",
+      "source": {
+        "file": "packages/runtime/src/hooks.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/runtime/src/hooks.ts#ledgerHook",
+      "kind": "symbol",
+      "label": "ledgerHook",
+      "source": {
+        "file": "packages/runtime/src/hooks.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/runtime/src/hooks.ts#normHost",
+      "kind": "symbol",
+      "label": "normHost",
+      "source": {
+        "file": "packages/runtime/src/hooks.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/runtime/src/hooks.ts#runHooks",
+      "kind": "symbol",
+      "label": "runHooks",
+      "source": {
+        "file": "packages/runtime/src/hooks.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/runtime/src/hooks.ts#tapHook",
+      "kind": "symbol",
+      "label": "tapHook",
+      "source": {
+        "file": "packages/runtime/src/hooks.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/runtime/src/hooks.ts#verdictsFor",
+      "kind": "symbol",
+      "label": "verdictsFor",
+      "source": {
+        "file": "packages/runtime/src/hooks.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/runtime/src/hooks.ts#wrapHost",
+      "kind": "symbol",
+      "label": "wrapHost",
+      "source": {
+        "file": "packages/runtime/src/hooks.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/runtime/src/ledger.ts#DEFAULT_LIMITS",
+      "kind": "symbol",
+      "label": "DEFAULT_LIMITS",
+      "source": {
+        "file": "packages/runtime/src/ledger.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/runtime/src/ledger.ts#FileLedgerStore",
+      "kind": "adapter",
+      "label": "FileLedgerStore",
+      "source": {
+        "file": "packages/runtime/src/ledger.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/runtime/src/ledger.ts#Ledger",
+      "kind": "symbol",
+      "label": "Ledger",
+      "source": {
+        "file": "packages/runtime/src/ledger.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/runtime/src/ledger.ts#LedgerState",
+      "kind": "symbol",
+      "label": "LedgerState",
+      "source": {
+        "file": "packages/runtime/src/ledger.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/runtime/src/ledger.ts#LedgerStore",
+      "kind": "port",
+      "label": "LedgerStore",
+      "source": {
+        "file": "packages/runtime/src/ledger.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/runtime/src/ledger.ts#Limits",
+      "kind": "symbol",
+      "label": "Limits",
+      "source": {
+        "file": "packages/runtime/src/ledger.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/runtime/src/ledger.ts#MemoryLedgerStore",
+      "kind": "adapter",
+      "label": "MemoryLedgerStore",
+      "source": {
+        "file": "packages/runtime/src/ledger.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/runtime/src/ledger.ts#limitsFor",
+      "kind": "symbol",
+      "label": "limitsFor",
+      "source": {
+        "file": "packages/runtime/src/ledger.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/runtime/src/run-state.ts#GateRecord",
+      "kind": "symbol",
+      "label": "GateRecord",
+      "source": {
+        "file": "packages/runtime/src/run-state.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/runtime/src/run-state.ts#RunState",
+      "kind": "symbol",
+      "label": "RunState",
+      "source": {
+        "file": "packages/runtime/src/run-state.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/runtime/src/run-state.ts#ScopeRunState",
+      "kind": "symbol",
+      "label": "ScopeRunState",
+      "source": {
+        "file": "packages/runtime/src/run-state.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/runtime/src/session-spec.ts#SessionSpec",
+      "kind": "symbol",
+      "label": "SessionSpec",
+      "source": {
+        "file": "packages/runtime/src/session-spec.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/runtime/src/session-spec.ts#sessionSpecFor",
+      "kind": "symbol",
+      "label": "sessionSpecFor",
+      "source": {
+        "file": "packages/runtime/src/session-spec.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/runtime/src/skills.ts#SkillRef",
+      "kind": "symbol",
+      "label": "SkillRef",
+      "source": {
+        "file": "packages/runtime/src/skills.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/runtime/src/skills.ts#skillsFor",
+      "kind": "symbol",
+      "label": "skillsFor",
+      "source": {
+        "file": "packages/runtime/src/skills.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/runtime/src/store.ts#FileRunStore",
+      "kind": "adapter",
+      "label": "FileRunStore",
+      "source": {
+        "file": "packages/runtime/src/store.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/runtime/src/store.ts#MemoryRunStore",
+      "kind": "adapter",
+      "label": "MemoryRunStore",
+      "source": {
+        "file": "packages/runtime/src/store.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/runtime/src/store.ts#RunStore",
+      "kind": "port",
+      "label": "RunStore",
+      "source": {
+        "file": "packages/runtime/src/store.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/tree/src/blueprint.ts#Scope",
+      "kind": "symbol",
+      "label": "Scope",
+      "source": {
+        "file": "packages/tree/src/blueprint.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/tree/src/blueprint.ts#Stage",
+      "kind": "symbol",
+      "label": "Stage",
+      "source": {
+        "file": "packages/tree/src/blueprint.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/tree/src/blueprint.ts#endReachable",
+      "kind": "symbol",
+      "label": "endReachable",
+      "source": {
+        "file": "packages/tree/src/blueprint.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/tree/src/blueprint.ts#hasNested",
+      "kind": "symbol",
+      "label": "hasNested",
+      "source": {
+        "file": "packages/tree/src/blueprint.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/tree/src/blueprint.ts#targets",
+      "kind": "symbol",
+      "label": "targets",
+      "source": {
+        "file": "packages/tree/src/blueprint.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/tree/src/blueprint.ts#walkBlueprint",
+      "kind": "symbol",
+      "label": "walkBlueprint",
+      "source": {
+        "file": "packages/tree/src/blueprint.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/tree/src/check.ts#checkTree",
+      "kind": "symbol",
+      "label": "checkTree",
+      "source": {
+        "file": "packages/tree/src/check.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/tree/src/crossfile.ts#RULE_IDS",
+      "kind": "symbol",
+      "label": "RULE_IDS",
+      "source": {
+        "file": "packages/tree/src/crossfile.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/tree/src/crossfile.ts#checkCrossFile",
+      "kind": "symbol",
+      "label": "checkCrossFile",
+      "source": {
+        "file": "packages/tree/src/crossfile.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/tree/src/load.ts#loadTree",
+      "kind": "symbol",
+      "label": "loadTree",
+      "source": {
+        "file": "packages/tree/src/load.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/tree/src/load.ts#parseFrontmatter",
+      "kind": "symbol",
+      "label": "parseFrontmatter",
+      "source": {
+        "file": "packages/tree/src/load.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/tree/src/repo.ts#findUp",
+      "kind": "symbol",
+      "label": "findUp",
+      "source": {
+        "file": "packages/tree/src/repo.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/tree/src/resolve.ts#DEFAULT_HARNESS",
+      "kind": "symbol",
+      "label": "DEFAULT_HARNESS",
+      "source": {
+        "file": "packages/tree/src/resolve.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/tree/src/resolve.ts#Resolved",
+      "kind": "symbol",
+      "label": "Resolved",
+      "source": {
+        "file": "packages/tree/src/resolve.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/tree/src/resolve.ts#resolveScorer",
+      "kind": "symbol",
+      "label": "resolveScorer",
+      "source": {
+        "file": "packages/tree/src/resolve.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/tree/src/resolve.ts#resolveWorker",
+      "kind": "symbol",
+      "label": "resolveWorker",
+      "source": {
+        "file": "packages/tree/src/resolve.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/tree/src/schema.ts#pruneErrors",
+      "kind": "symbol",
+      "label": "pruneErrors",
+      "source": {
+        "file": "packages/tree/src/schema.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/tree/src/schema.ts#validateSchemas",
+      "kind": "symbol",
+      "label": "validateSchemas",
+      "source": {
+        "file": "packages/tree/src/schema.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/tree/src/types.ts#Doc",
+      "kind": "symbol",
+      "label": "Doc",
+      "source": {
+        "file": "packages/tree/src/types.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/tree/src/types.ts#Finding",
+      "kind": "symbol",
+      "label": "Finding",
+      "source": {
+        "file": "packages/tree/src/types.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/tree/src/types.ts#Level",
+      "kind": "symbol",
+      "label": "Level",
+      "source": {
+        "file": "packages/tree/src/types.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/tree/src/types.ts#Skill",
+      "kind": "symbol",
+      "label": "Skill",
+      "source": {
+        "file": "packages/tree/src/types.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/tree/src/types.ts#Tree",
+      "kind": "symbol",
+      "label": "Tree",
+      "source": {
+        "file": "packages/tree/src/types.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/tree/src/values.ts#Obj",
+      "kind": "symbol",
+      "label": "Obj",
+      "source": {
+        "file": "packages/tree/src/values.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/tree/src/values.ts#arr",
+      "kind": "symbol",
+      "label": "arr",
+      "source": {
+        "file": "packages/tree/src/values.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/tree/src/values.ts#has",
+      "kind": "symbol",
+      "label": "has",
+      "source": {
+        "file": "packages/tree/src/values.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/tree/src/values.ts#isObj",
+      "kind": "symbol",
+      "label": "isObj",
+      "source": {
+        "file": "packages/tree/src/values.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/tree/src/values.ts#obj",
+      "kind": "symbol",
+      "label": "obj",
+      "source": {
+        "file": "packages/tree/src/values.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/tree/src/values.ts#str",
+      "kind": "symbol",
+      "label": "str",
+      "source": {
+        "file": "packages/tree/src/values.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/tree/src/vocabulary.ts#Vocabulary",
+      "kind": "symbol",
+      "label": "Vocabulary",
+      "source": {
+        "file": "packages/tree/src/vocabulary.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/tree/src/vocabulary.ts#loadVocabulary",
+      "kind": "symbol",
+      "label": "loadVocabulary",
+      "source": {
+        "file": "packages/tree/src/vocabulary.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/anchors/check.ts#ARCH_DIR",
+      "kind": "symbol",
+      "label": "ARCH_DIR",
+      "source": {
+        "file": "tools/anchors/check.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/anchors/check.ts#BuiltGraphs",
+      "kind": "symbol",
+      "label": "BuiltGraphs",
+      "source": {
+        "file": "tools/anchors/check.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/anchors/check.ts#DEVIATIONS",
+      "kind": "symbol",
+      "label": "DEVIATIONS",
+      "source": {
+        "file": "tools/anchors/check.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/anchors/check.ts#GRAPH_FILES",
+      "kind": "symbol",
+      "label": "GRAPH_FILES",
+      "source": {
+        "file": "tools/anchors/check.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/anchors/check.ts#LINKS",
+      "kind": "symbol",
+      "label": "LINKS",
+      "source": {
+        "file": "tools/anchors/check.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/anchors/check.ts#REMEDY",
+      "kind": "symbol",
+      "label": "REMEDY",
+      "source": {
+        "file": "tools/anchors/check.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/anchors/check.ts#SPEC_DIR",
+      "kind": "symbol",
+      "label": "SPEC_DIR",
+      "source": {
+        "file": "tools/anchors/check.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/anchors/check.ts#STATEMENTS",
+      "kind": "symbol",
+      "label": "STATEMENTS",
+      "source": {
+        "file": "tools/anchors/check.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/anchors/check.ts#buildGraphs",
+      "kind": "symbol",
+      "label": "buildGraphs",
+      "source": {
+        "file": "tools/anchors/check.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/anchors/check.ts#checkAnchors",
+      "kind": "symbol",
+      "label": "checkAnchors",
+      "source": {
+        "file": "tools/anchors/check.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/anchors/check.ts#specSourcePath",
+      "kind": "symbol",
+      "label": "specSourcePath",
+      "source": {
+        "file": "tools/anchors/check.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/anchors/commands.ts#AnchorsIo",
+      "kind": "symbol",
+      "label": "AnchorsIo",
+      "source": {
+        "file": "tools/anchors/commands.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/anchors/commands.ts#runAnchors",
+      "kind": "symbol",
+      "label": "runAnchors",
+      "source": {
+        "file": "tools/anchors/commands.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/anchors/graph.ts#EdgeKind",
+      "kind": "symbol",
+      "label": "EdgeKind",
+      "source": {
+        "file": "tools/anchors/graph.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/anchors/graph.ts#Graph",
+      "kind": "symbol",
+      "label": "Graph",
+      "source": {
+        "file": "tools/anchors/graph.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/anchors/graph.ts#GraphEdge",
+      "kind": "symbol",
+      "label": "GraphEdge",
+      "source": {
+        "file": "tools/anchors/graph.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/anchors/graph.ts#GraphNode",
+      "kind": "symbol",
+      "label": "GraphNode",
+      "source": {
+        "file": "tools/anchors/graph.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/anchors/graph.ts#NodeKind",
+      "kind": "symbol",
+      "label": "NodeKind",
+      "source": {
+        "file": "tools/anchors/graph.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/anchors/graph.ts#serialize",
+      "kind": "symbol",
+      "label": "serialize",
+      "source": {
+        "file": "tools/anchors/graph.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/anchors/graph.ts#sortGraph",
+      "kind": "symbol",
+      "label": "sortGraph",
+      "source": {
+        "file": "tools/anchors/graph.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/anchors/html-client.ts#CLIENT_CORE",
+      "kind": "symbol",
+      "label": "CLIENT_CORE",
+      "source": {
+        "file": "tools/anchors/html-client.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/anchors/html-client.ts#CLIENT_PAGE",
+      "kind": "symbol",
+      "label": "CLIENT_PAGE",
+      "source": {
+        "file": "tools/anchors/html-client.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/anchors/html-client.ts#PAGE_CSS",
+      "kind": "symbol",
+      "label": "PAGE_CSS",
+      "source": {
+        "file": "tools/anchors/html-client.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/anchors/html-client.ts#PAGE_SCRIPT",
+      "kind": "symbol",
+      "label": "PAGE_SCRIPT",
+      "source": {
+        "file": "tools/anchors/html-client.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/anchors/html.ts#AnchorsView",
+      "kind": "symbol",
+      "label": "AnchorsView",
+      "source": {
+        "file": "tools/anchors/html.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/anchors/html.ts#PageTag",
+      "kind": "symbol",
+      "label": "PageTag",
+      "source": {
+        "file": "tools/anchors/html.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/anchors/html.ts#RenderOptions",
+      "kind": "symbol",
+      "label": "RenderOptions",
+      "source": {
+        "file": "tools/anchors/html.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/anchors/html.ts#RowType",
+      "kind": "symbol",
+      "label": "RowType",
+      "source": {
+        "file": "tools/anchors/html.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/anchors/html.ts#STATUSES",
+      "kind": "symbol",
+      "label": "STATUSES",
+      "source": {
+        "file": "tools/anchors/html.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/anchors/html.ts#ViewRow",
+      "kind": "symbol",
+      "label": "ViewRow",
+      "source": {
+        "file": "tools/anchors/html.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/anchors/html.ts#anchorsView",
+      "kind": "symbol",
+      "label": "anchorsView",
+      "source": {
+        "file": "tools/anchors/html.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/anchors/html.ts#hashKey",
+      "kind": "symbol",
+      "label": "hashKey",
+      "source": {
+        "file": "tools/anchors/html.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/anchors/html.ts#renderAnchorsHtml",
+      "kind": "symbol",
+      "label": "renderAnchorsHtml",
+      "source": {
+        "file": "tools/anchors/html.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/anchors/runtime-graph.ts#DEFAULT_ROOTS",
+      "kind": "symbol",
+      "label": "DEFAULT_ROOTS",
+      "source": {
+        "file": "tools/anchors/runtime-graph.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/anchors/runtime-graph.ts#ModuleTag",
+      "kind": "symbol",
+      "label": "ModuleTag",
+      "source": {
+        "file": "tools/anchors/runtime-graph.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/anchors/runtime-graph.ts#RuntimeGraph",
+      "kind": "symbol",
+      "label": "RuntimeGraph",
+      "source": {
+        "file": "tools/anchors/runtime-graph.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/anchors/runtime-graph.ts#RuntimeGraphOptions",
+      "kind": "symbol",
+      "label": "RuntimeGraphOptions",
+      "source": {
+        "file": "tools/anchors/runtime-graph.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/anchors/runtime-graph.ts#UnresolvedCarrier",
+      "kind": "symbol",
+      "label": "UnresolvedCarrier",
+      "source": {
+        "file": "tools/anchors/runtime-graph.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/anchors/runtime-graph.ts#UnresolvedTest",
+      "kind": "symbol",
+      "label": "UnresolvedTest",
+      "source": {
+        "file": "tools/anchors/runtime-graph.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/anchors/runtime-graph.ts#buildRuntimeGraph",
+      "kind": "symbol",
+      "label": "buildRuntimeGraph",
+      "source": {
+        "file": "tools/anchors/runtime-graph.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/anchors/runtime-graph.ts#readAnchorTags",
+      "kind": "symbol",
+      "label": "readAnchorTags",
+      "source": {
+        "file": "tools/anchors/runtime-graph.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/anchors/spec-graph.ts#LINKS_FILE",
+      "kind": "symbol",
+      "label": "LINKS_FILE",
+      "source": {
+        "file": "tools/anchors/spec-graph.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/anchors/spec-graph.ts#SpecGraphOptions",
+      "kind": "symbol",
+      "label": "SpecGraphOptions",
+      "source": {
+        "file": "tools/anchors/spec-graph.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/anchors/spec-graph.ts#buildSpecGraph",
+      "kind": "symbol",
+      "label": "buildSpecGraph",
+      "source": {
+        "file": "tools/anchors/spec-graph.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/anchors/spec-graph.ts#slug",
+      "kind": "symbol",
+      "label": "slug",
+      "source": {
+        "file": "tools/anchors/spec-graph.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/conformance/approvals.ts#LoginLookup",
+      "kind": "symbol",
+      "label": "LoginLookup",
+      "source": {
+        "file": "tools/conformance/approvals.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/conformance/approvals.ts#OwnerRule",
+      "kind": "symbol",
+      "label": "OwnerRule",
+      "source": {
+        "file": "tools/conformance/approvals.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/conformance/approvals.ts#checkApprovals",
+      "kind": "symbol",
+      "label": "checkApprovals",
+      "source": {
+        "file": "tools/conformance/approvals.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/conformance/approvals.ts#codeOwnersFor",
+      "kind": "symbol",
+      "label": "codeOwnersFor",
+      "source": {
+        "file": "tools/conformance/approvals.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/conformance/approvals.ts#parseCodeowners",
+      "kind": "symbol",
+      "label": "parseCodeowners",
+      "source": {
+        "file": "tools/conformance/approvals.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/conformance/approvals.ts#runDeviationsApprovals",
+      "kind": "symbol",
+      "label": "runDeviationsApprovals",
+      "source": {
+        "file": "tools/conformance/approvals.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/conformance/deviations.ts#CLASSES",
+      "kind": "symbol",
+      "label": "CLASSES",
+      "source": {
+        "file": "tools/conformance/deviations.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/conformance/deviations.ts#DEVIATIONS_FILE",
+      "kind": "symbol",
+      "label": "DEVIATIONS_FILE",
+      "source": {
+        "file": "tools/conformance/deviations.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/conformance/deviations.ts#Deviation",
+      "kind": "symbol",
+      "label": "Deviation",
+      "source": {
+        "file": "tools/conformance/deviations.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/conformance/deviations.ts#deviationStatuses",
+      "kind": "symbol",
+      "label": "deviationStatuses",
+      "source": {
+        "file": "tools/conformance/deviations.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/conformance/deviations.ts#lintDeviations",
+      "kind": "symbol",
+      "label": "lintDeviations",
+      "source": {
+        "file": "tools/conformance/deviations.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/conformance/deviations.ts#loadDeviations",
+      "kind": "symbol",
+      "label": "loadDeviations",
+      "source": {
+        "file": "tools/conformance/deviations.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/conformance/deviations.ts#runDeviations",
+      "kind": "symbol",
+      "label": "runDeviations",
+      "source": {
+        "file": "tools/conformance/deviations.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/conformance/seed.ts#readRows",
+      "kind": "symbol",
+      "label": "readRows",
+      "source": {
+        "file": "tools/conformance/seed.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/conformance/seed.ts#seed",
+      "kind": "symbol",
+      "label": "seed",
+      "source": {
+        "file": "tools/conformance/seed.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/conformance/statements.ts#KINDS",
+      "kind": "symbol",
+      "label": "KINDS",
+      "source": {
+        "file": "tools/conformance/statements.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/conformance/statements.ts#LINE_SOURCE",
+      "kind": "symbol",
+      "label": "LINE_SOURCE",
+      "source": {
+        "file": "tools/conformance/statements.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/conformance/statements.ts#LintOptions",
+      "kind": "symbol",
+      "label": "LintOptions",
+      "source": {
+        "file": "tools/conformance/statements.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/conformance/statements.ts#NORMATIVE",
+      "kind": "symbol",
+      "label": "NORMATIVE",
+      "source": {
+        "file": "tools/conformance/statements.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/conformance/statements.ts#SCHEMA_SOURCE",
+      "kind": "symbol",
+      "label": "SCHEMA_SOURCE",
+      "source": {
+        "file": "tools/conformance/statements.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/conformance/statements.ts#SECTIONS",
+      "kind": "symbol",
+      "label": "SECTIONS",
+      "source": {
+        "file": "tools/conformance/statements.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/conformance/statements.ts#STATEMENTS_FILE",
+      "kind": "symbol",
+      "label": "STATEMENTS_FILE",
+      "source": {
+        "file": "tools/conformance/statements.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/conformance/statements.ts#STATUSES",
+      "kind": "symbol",
+      "label": "STATUSES",
+      "source": {
+        "file": "tools/conformance/statements.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/conformance/statements.ts#Statement",
+      "kind": "symbol",
+      "label": "Statement",
+      "source": {
+        "file": "tools/conformance/statements.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/conformance/statements.ts#StatementsIo",
+      "kind": "symbol",
+      "label": "StatementsIo",
+      "source": {
+        "file": "tools/conformance/statements.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/conformance/statements.ts#VENDOR_DIR",
+      "kind": "symbol",
+      "label": "VENDOR_DIR",
+      "source": {
+        "file": "tools/conformance/statements.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/conformance/statements.ts#collectTestIds",
+      "kind": "symbol",
+      "label": "collectTestIds",
+      "source": {
+        "file": "tools/conformance/statements.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/conformance/statements.ts#isSourceForm",
+      "kind": "symbol",
+      "label": "isSourceForm",
+      "source": {
+        "file": "tools/conformance/statements.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/conformance/statements.ts#lintStatements",
+      "kind": "symbol",
+      "label": "lintStatements",
+      "source": {
+        "file": "tools/conformance/statements.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/conformance/statements.ts#loadStatements",
+      "kind": "symbol",
+      "label": "loadStatements",
+      "source": {
+        "file": "tools/conformance/statements.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/conformance/statements.ts#runStatements",
+      "kind": "symbol",
+      "label": "runStatements",
+      "source": {
+        "file": "tools/conformance/statements.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/conformance/statements.ts#schemaTestIds",
+      "kind": "symbol",
+      "label": "schemaTestIds",
+      "source": {
+        "file": "tools/conformance/statements.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/conformance/statements.ts#sourceText",
+      "kind": "symbol",
+      "label": "sourceText",
+      "source": {
+        "file": "tools/conformance/statements.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/conformance/statements.ts#totals",
+      "kind": "symbol",
+      "label": "totals",
+      "source": {
+        "file": "tools/conformance/statements.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/conformance/statements.ts#vitestTestIds",
+      "kind": "symbol",
+      "label": "vitestTestIds",
+      "source": {
+        "file": "tools/conformance/statements.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/gf.ts#CommandRun",
+      "kind": "symbol",
+      "label": "CommandRun",
+      "source": {
+        "file": "tools/gf.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/gf.ts#main",
+      "kind": "symbol",
+      "label": "main",
+      "source": {
+        "file": "tools/gf.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/gf.ts#register",
+      "kind": "symbol",
+      "label": "register",
+      "source": {
+        "file": "tools/gf.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/names/forbidden.ts#DEFAULT_COMMIT_RANGE",
+      "kind": "symbol",
+      "label": "DEFAULT_COMMIT_RANGE",
+      "source": {
+        "file": "tools/names/forbidden.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/names/forbidden.ts#findForbidden",
+      "kind": "symbol",
+      "label": "findForbidden",
+      "source": {
+        "file": "tools/names/forbidden.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/names/forbidden.ts#findForbiddenInCommits",
+      "kind": "symbol",
+      "label": "findForbiddenInCommits",
+      "source": {
+        "file": "tools/names/forbidden.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/names/forbidden.ts#loadForbiddenNames",
+      "kind": "symbol",
+      "label": "loadForbiddenNames",
+      "source": {
+        "file": "tools/names/forbidden.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/names/forbidden.ts#runForbiddenNames",
+      "kind": "symbol",
+      "label": "runForbiddenNames",
+      "source": {
+        "file": "tools/names/forbidden.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/names/forbidden.ts#wholeWord",
+      "kind": "symbol",
+      "label": "wholeWord",
+      "source": {
+        "file": "tools/names/forbidden.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/names/tree-names.ts#findTreeNames",
+      "kind": "symbol",
+      "label": "findTreeNames",
+      "source": {
+        "file": "tools/names/tree-names.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/names/tree-names.ts#runTreeNames",
+      "kind": "symbol",
+      "label": "runTreeNames",
+      "source": {
+        "file": "tools/names/tree-names.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/names/tree-names.ts#tokenize",
+      "kind": "symbol",
+      "label": "tokenize",
+      "source": {
+        "file": "tools/names/tree-names.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/names/tree-names.ts#treeNames",
+      "kind": "symbol",
+      "label": "treeNames",
+      "source": {
+        "file": "tools/names/tree-names.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/run/commands.ts#EXIT_WAITING",
+      "kind": "symbol",
+      "label": "EXIT_WAITING",
+      "source": {
+        "file": "tools/run/commands.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/run/commands.ts#formatEvent",
+      "kind": "symbol",
+      "label": "formatEvent",
+      "source": {
+        "file": "tools/run/commands.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/run/commands.ts#newRunId",
+      "kind": "symbol",
+      "label": "newRunId",
+      "source": {
+        "file": "tools/run/commands.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/run/commands.ts#summarize",
+      "kind": "symbol",
+      "label": "summarize",
+      "source": {
+        "file": "tools/run/commands.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/run/commands.ts#treeCommitOf",
+      "kind": "symbol",
+      "label": "treeCommitOf",
+      "source": {
+        "file": "tools/run/commands.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/spec/integrity.ts#PIN_SPEC",
+      "kind": "symbol",
+      "label": "PIN_SPEC",
+      "source": {
+        "file": "tools/spec/integrity.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/spec/integrity.ts#checkIntegrity",
+      "kind": "symbol",
+      "label": "checkIntegrity",
+      "source": {
+        "file": "tools/spec/integrity.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/spec/pin.ts#PIN_FILE",
+      "kind": "symbol",
+      "label": "PIN_FILE",
+      "source": {
+        "file": "tools/spec/pin.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/spec/pin.ts#Pin",
+      "kind": "symbol",
+      "label": "Pin",
+      "source": {
+        "file": "tools/spec/pin.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/spec/pin.ts#UPSTREAM_URL",
+      "kind": "symbol",
+      "label": "UPSTREAM_URL",
+      "source": {
+        "file": "tools/spec/pin.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/spec/pin.ts#VENDORED",
+      "kind": "symbol",
+      "label": "VENDORED",
+      "source": {
+        "file": "tools/spec/pin.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/spec/pin.ts#git",
+      "kind": "symbol",
+      "label": "git",
+      "source": {
+        "file": "tools/spec/pin.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/spec/pin.ts#listFiles",
+      "kind": "symbol",
+      "label": "listFiles",
+      "source": {
+        "file": "tools/spec/pin.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/spec/pin.ts#parseSchemaVersion",
+      "kind": "symbol",
+      "label": "parseSchemaVersion",
+      "source": {
+        "file": "tools/spec/pin.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/spec/pin.ts#readPin",
+      "kind": "symbol",
+      "label": "readPin",
+      "source": {
+        "file": "tools/spec/pin.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/spec/pin.ts#readUpstreamFiles",
+      "kind": "symbol",
+      "label": "readUpstreamFiles",
+      "source": {
+        "file": "tools/spec/pin.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/spec/pin.ts#resolveCommit",
+      "kind": "symbol",
+      "label": "resolveCommit",
+      "source": {
+        "file": "tools/spec/pin.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/spec/pin.ts#sha256",
+      "kind": "symbol",
+      "label": "sha256",
+      "source": {
+        "file": "tools/spec/pin.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/spec/pin.ts#vendorPath",
+      "kind": "symbol",
+      "label": "vendorPath",
+      "source": {
+        "file": "tools/spec/pin.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/spec/pin.ts#writePin",
+      "kind": "symbol",
+      "label": "writePin",
+      "source": {
+        "file": "tools/spec/pin.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/spec/report.ts#renderReport",
+      "kind": "symbol",
+      "label": "renderReport",
+      "source": {
+        "file": "tools/spec/report.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/spec/watch.ts#DiffOptions",
+      "kind": "symbol",
+      "label": "DiffOptions",
+      "source": {
+        "file": "tools/spec/watch.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/spec/watch.ts#Rank",
+      "kind": "symbol",
+      "label": "Rank",
+      "source": {
+        "file": "tools/spec/watch.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/spec/watch.ts#SPEC_WATCH_HELP",
+      "kind": "symbol",
+      "label": "SPEC_WATCH_HELP",
+      "source": {
+        "file": "tools/spec/watch.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/spec/watch.ts#SpecChange",
+      "kind": "symbol",
+      "label": "SpecChange",
+      "source": {
+        "file": "tools/spec/watch.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/spec/watch.ts#StatementState",
+      "kind": "symbol",
+      "label": "StatementState",
+      "source": {
+        "file": "tools/spec/watch.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/spec/watch.ts#WatchIo",
+      "kind": "symbol",
+      "label": "WatchIo",
+      "source": {
+        "file": "tools/spec/watch.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/spec/watch.ts#diffSpec",
+      "kind": "symbol",
+      "label": "diffSpec",
+      "source": {
+        "file": "tools/spec/watch.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/spec/watch.ts#lineDiff",
+      "kind": "symbol",
+      "label": "lineDiff",
+      "source": {
+        "file": "tools/spec/watch.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/spec/watch.ts#linesOf",
+      "kind": "symbol",
+      "label": "linesOf",
+      "source": {
+        "file": "tools/spec/watch.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/spec/watch.ts#passFixtures",
+      "kind": "symbol",
+      "label": "passFixtures",
+      "source": {
+        "file": "tools/spec/watch.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/spec/watch.ts#rankSchemaChange",
+      "kind": "symbol",
+      "label": "rankSchemaChange",
+      "source": {
+        "file": "tools/spec/watch.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/spec/watch.ts#runSpecWatch",
+      "kind": "symbol",
+      "label": "runSpecWatch",
+      "source": {
+        "file": "tools/spec/watch.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/spec/watch.ts#vendoredMismatch",
+      "kind": "symbol",
+      "label": "vendoredMismatch",
+      "source": {
+        "file": "tools/spec/watch.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/spec/watch.ts#withPassFixtures",
+      "kind": "symbol",
+      "label": "withPassFixtures",
+      "source": {
+        "file": "tools/spec/watch.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/tree/commands.ts#formatFinding",
+      "kind": "symbol",
+      "label": "formatFinding",
+      "source": {
+        "file": "tools/tree/commands.ts"
+      }
+    },
+    {
+      "id": "rt:test:packages/runtime/test/carrier.test.ts",
+      "kind": "test",
+      "label": "packages/runtime/test/carrier.test.ts",
+      "source": {
+        "file": "packages/runtime/test/carrier.test.ts"
+      }
+    },
+    {
+      "id": "rt:test:packages/runtime/test/dispatch.test.ts",
+      "kind": "test",
+      "label": "packages/runtime/test/dispatch.test.ts",
+      "source": {
+        "file": "packages/runtime/test/dispatch.test.ts"
+      }
+    },
+    {
+      "id": "rt:test:packages/runtime/test/engine.test.ts",
+      "kind": "test",
+      "label": "packages/runtime/test/engine.test.ts",
+      "source": {
+        "file": "packages/runtime/test/engine.test.ts"
+      }
+    },
+    {
+      "id": "rt:test:packages/runtime/test/foreman-tools.test.ts",
+      "kind": "test",
+      "label": "packages/runtime/test/foreman-tools.test.ts",
+      "source": {
+        "file": "packages/runtime/test/foreman-tools.test.ts"
+      }
+    },
+    {
+      "id": "rt:test:packages/runtime/test/session-spec.test.ts",
+      "kind": "test",
+      "label": "packages/runtime/test/session-spec.test.ts",
+      "source": {
+        "file": "packages/runtime/test/session-spec.test.ts"
+      }
+    },
+    {
+      "id": "rt:test:packages/tree/test/conformance.test.ts",
+      "kind": "test",
+      "label": "packages/tree/test/conformance.test.ts",
+      "source": {
+        "file": "packages/tree/test/conformance.test.ts"
+      }
+    },
+    {
+      "id": "rt:test:packages/tree/test/crossfile.test.ts",
+      "kind": "test",
+      "label": "packages/tree/test/crossfile.test.ts",
+      "source": {
+        "file": "packages/tree/test/crossfile.test.ts"
+      }
+    },
+    {
+      "id": "rt:test:packages/tree/test/load.test.ts",
+      "kind": "test",
+      "label": "packages/tree/test/load.test.ts",
+      "source": {
+        "file": "packages/tree/test/load.test.ts"
+      }
+    },
+    {
+      "id": "rt:test:packages/tree/test/resolve.test.ts",
+      "kind": "test",
+      "label": "packages/tree/test/resolve.test.ts",
+      "source": {
+        "file": "packages/tree/test/resolve.test.ts"
+      }
+    },
+    {
+      "id": "rt:test:packages/tree/test/schema.test.ts",
+      "kind": "test",
+      "label": "packages/tree/test/schema.test.ts",
+      "source": {
+        "file": "packages/tree/test/schema.test.ts"
+      }
+    },
+    {
+      "id": "rt:test:tools/conformance/deviations.test.ts",
+      "kind": "test",
+      "label": "tools/conformance/deviations.test.ts",
+      "source": {
+        "file": "tools/conformance/deviations.test.ts"
+      }
+    },
+    {
+      "id": "rt:test:tools/run/commands.test.ts",
+      "kind": "test",
+      "label": "tools/run/commands.test.ts",
+      "source": {
+        "file": "tools/run/commands.test.ts"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": "rt:check:crossfile:automations.schedule-cron",
+      "to": "spec:statement:S-089",
+      "kind": "proves"
+    },
+    {
+      "from": "rt:check:crossfile:automations.schedule-on-non-schedule",
+      "to": "spec:statement:S-090",
+      "kind": "proves"
+    },
+    {
+      "from": "rt:check:crossfile:automations.schedule-unnamed",
+      "to": "spec:statement:S-090",
+      "kind": "proves"
+    },
+    {
+      "from": "rt:check:crossfile:automations.stage-missing",
+      "to": "spec:statement:S-085",
+      "kind": "proves"
+    },
+    {
+      "from": "rt:check:crossfile:automations.stage-needs-blueprint",
+      "to": "spec:statement:S-085",
+      "kind": "proves"
+    },
+    {
+      "from": "rt:check:crossfile:automations.stage-overrides",
+      "to": "spec:statement:S-085",
+      "kind": "proves"
+    },
+    {
+      "from": "rt:check:crossfile:automations.worker-missing",
+      "to": "spec:statement:S-084",
+      "kind": "proves"
+    },
+    {
+      "from": "rt:check:crossfile:benchmarks.config-name-unique",
+      "to": "spec:statement:S-121",
+      "kind": "proves"
+    },
+    {
+      "from": "rt:check:crossfile:benchmarks.config-worker-missing",
+      "to": "spec:statement:S-121",
+      "kind": "proves"
+    },
+    {
+      "from": "rt:check:crossfile:benchmarks.name-unique",
+      "to": "spec:statement:S-008",
+      "kind": "proves"
+    },
+    {
+      "from": "rt:check:crossfile:benchmarks.name-unique",
+      "to": "spec:statement:S-119",
+      "kind": "proves"
+    },
+    {
+      "from": "rt:check:crossfile:benchmarks.repo-ref-sha",
+      "to": "spec:statement:S-124",
+      "kind": "proves"
+    },
+    {
+      "from": "rt:check:crossfile:benchmarks.target-one",
+      "to": "spec:statement:S-119",
+      "kind": "proves"
+    },
+    {
+      "from": "rt:check:crossfile:benchmarks.tasks-match",
+      "to": "spec:statement:S-009",
+      "kind": "proves"
+    },
+    {
+      "from": "rt:check:crossfile:benchmarks.tasks-match",
+      "to": "spec:statement:S-120",
+      "kind": "proves"
+    },
+    {
+      "from": "rt:check:crossfile:blueprint.containment-acyclic",
+      "to": "spec:statement:S-070",
+      "kind": "proves"
+    },
+    {
+      "from": "rt:check:crossfile:blueprint.edge-target",
+      "to": "spec:statement:S-072",
+      "kind": "proves"
+    },
+    {
+      "from": "rt:check:crossfile:blueprint.end-reachable",
+      "to": "spec:statement:S-075",
+      "kind": "proves"
+    },
+    {
+      "from": "rt:check:crossfile:blueprint.foreman-nested",
+      "to": "spec:statement:S-070",
+      "kind": "proves"
+    },
+    {
+      "from": "rt:check:crossfile:blueprint.leaf-needs-prompt",
+      "to": "spec:statement:S-062",
+      "kind": "proves"
+    },
+    {
+      "from": "rt:check:crossfile:blueprint.prompt-file-missing",
+      "to": "spec:statement:S-062",
+      "kind": "proves"
+    },
+    {
+      "from": "rt:check:crossfile:blueprint.root-worker-foreman",
+      "to": "spec:statement:S-061",
+      "kind": "proves"
+    },
+    {
+      "from": "rt:check:crossfile:blueprint.stage-name-reserved",
+      "to": "spec:statement:S-064",
+      "kind": "proves"
+    },
+    {
+      "from": "rt:check:crossfile:blueprint.stage-name-unique",
+      "to": "spec:statement:S-064",
+      "kind": "proves"
+    },
+    {
+      "from": "rt:check:crossfile:blueprint.start-target",
+      "to": "spec:statement:S-071",
+      "kind": "proves"
+    },
+    {
+      "from": "rt:check:crossfile:factory.codeforge-required",
+      "to": "spec:statement:S-038",
+      "kind": "proves"
+    },
+    {
+      "from": "rt:check:crossfile:factory.required-repos-match",
+      "to": "spec:statement:S-040",
+      "kind": "proves"
+    },
+    {
+      "from": "rt:check:crossfile:runners.linux-image",
+      "to": "spec:statement:S-094",
+      "kind": "proves"
+    },
+    {
+      "from": "rt:check:crossfile:runners.platform-mix",
+      "to": "spec:statement:S-094",
+      "kind": "proves"
+    },
+    {
+      "from": "rt:check:crossfile:runners.platform-mix",
+      "to": "spec:statement:S-100",
+      "kind": "proves"
+    },
+    {
+      "from": "rt:check:crossfile:runtime.harness-unsupported",
+      "to": "spec:statement:S-027",
+      "kind": "proves"
+    },
+    {
+      "from": "rt:check:crossfile:scorers.body-empty",
+      "to": "spec:statement:S-015",
+      "kind": "proves"
+    },
+    {
+      "from": "rt:check:crossfile:scorers.labels",
+      "to": "spec:statement:S-115",
+      "kind": "proves"
+    },
+    {
+      "from": "rt:check:crossfile:scorers.name-unique",
+      "to": "spec:statement:S-008",
+      "kind": "proves"
+    },
+    {
+      "from": "rt:check:crossfile:scorers.name-unique",
+      "to": "spec:statement:S-114",
+      "kind": "proves"
+    },
+    {
+      "from": "rt:check:crossfile:scorers.stages-missing",
+      "to": "spec:statement:S-113",
+      "kind": "proves"
+    },
+    {
+      "from": "rt:check:crossfile:scorers.target-one",
+      "to": "spec:statement:S-113",
+      "kind": "proves"
+    },
+    {
+      "from": "rt:check:crossfile:scorers.workers-missing",
+      "to": "spec:statement:S-113",
+      "kind": "proves"
+    },
+    {
+      "from": "rt:check:crossfile:webhooks.delivery-header",
+      "to": "spec:statement:S-108",
+      "kind": "proves"
+    },
+    {
+      "from": "rt:check:crossfile:webhooks.signature-scheme",
+      "to": "spec:statement:S-106",
+      "kind": "proves"
+    },
+    {
+      "from": "rt:check:crossfile:workers.at-least-one",
+      "to": "spec:statement:S-050",
+      "kind": "proves"
+    },
+    {
+      "from": "rt:check:crossfile:workers.one-foreman",
+      "to": "spec:statement:S-051",
+      "kind": "proves"
+    },
+    {
+      "from": "rt:check:crossfile:workers.runner-missing",
+      "to": "spec:statement:S-059",
+      "kind": "proves"
+    },
+    {
+      "from": "rt:check:crossfile:workers.spawnable-by-unknown",
+      "to": "spec:statement:S-055",
+      "kind": "proves"
+    },
+    {
+      "from": "rt:check:crossfile:workers.spawnable-by-with-blueprint",
+      "to": "spec:statement:S-057",
+      "kind": "proves"
+    },
+    {
+      "from": "rt:check:schema:automation",
+      "to": "spec:statement:S-083",
+      "kind": "proves"
+    },
+    {
+      "from": "rt:check:schema:automation",
+      "to": "spec:statement:S-084",
+      "kind": "proves"
+    },
+    {
+      "from": "rt:check:schema:common",
+      "to": "spec:statement:S-025",
+      "kind": "proves"
+    },
+    {
+      "from": "rt:check:schema:factory",
+      "to": "spec:statement:S-001",
+      "kind": "proves"
+    },
+    {
+      "from": "rt:check:schema:factory",
+      "to": "spec:statement:S-002",
+      "kind": "proves"
+    },
+    {
+      "from": "rt:check:schema:factory",
+      "to": "spec:statement:S-025",
+      "kind": "proves"
+    },
+    {
+      "from": "rt:check:schema:factory",
+      "to": "spec:statement:S-036",
+      "kind": "proves"
+    },
+    {
+      "from": "rt:check:schema:factory",
+      "to": "spec:statement:S-058",
+      "kind": "proves"
+    },
+    {
+      "from": "rt:check:schema:factory",
+      "to": "spec:statement:S-063",
+      "kind": "proves"
+    },
+    {
+      "from": "rt:check:schema:factory",
+      "to": "spec:statement:S-064",
+      "kind": "proves"
+    },
+    {
+      "from": "rt:check:schema:scorer",
+      "to": "spec:statement:S-115",
+      "kind": "proves"
+    },
+    {
+      "from": "rt:check:schema:scorer",
+      "to": "spec:statement:S-118",
+      "kind": "proves"
+    },
+    {
+      "from": "rt:check:schema:webhook",
+      "to": "spec:statement:S-107",
+      "kind": "proves"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/carrier/carrier.ts",
+      "to": "spec:statement:S-053",
+      "kind": "carries"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/carrier/carrier.ts",
+      "to": "spec:statement:S-054",
+      "kind": "carries"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/carrier/carrier.ts",
+      "to": "spec:statement:S-056",
+      "kind": "carries"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/carrier/carrier.ts",
+      "to": "spec:statement:S-073",
+      "kind": "carries"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/carrier/carrier.ts",
+      "to": "spec:statement:S-077",
+      "kind": "carries"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/carrier/carrier.ts",
+      "to": "spec:statement:S-078",
+      "kind": "carries"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/carrier/carrier.ts",
+      "to": "spec:statement:S-079",
+      "kind": "carries"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/carrier/carrier.ts",
+      "to": "rt:symbol:packages/runtime/src/carrier/carrier.ts#Carrier",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/carrier/carrier.ts",
+      "to": "rt:symbol:packages/runtime/src/carrier/carrier.ts#Decision",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/carrier/carrier.ts",
+      "to": "rt:symbol:packages/runtime/src/carrier/carrier.ts#ScopeState",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/carrier/carrier.ts",
+      "to": "rt:symbol:packages/runtime/src/carrier/carrier.ts#Verdict",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/carrier/carrier.ts",
+      "to": "rt:symbol:packages/runtime/src/carrier/carrier.ts#gateAlternatives",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/carrier/carrier.ts",
+      "to": "rt:module:packages/runtime/src/carrier/graph.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/carrier/carrier.ts",
+      "to": "rt:package:tree",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/carrier/carrier.ts",
+      "to": "spec:deviation:D-15",
+      "kind": "realizes"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/carrier/carrier.ts",
+      "to": "spec:deviation:D-17",
+      "kind": "realizes"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/carrier/graph.ts",
+      "to": "rt:symbol:packages/runtime/src/carrier/graph.ts#Edge",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/carrier/graph.ts",
+      "to": "rt:symbol:packages/runtime/src/carrier/graph.ts#Gate",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/carrier/graph.ts",
+      "to": "rt:symbol:packages/runtime/src/carrier/graph.ts#Graph",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/carrier/graph.ts",
+      "to": "rt:symbol:packages/runtime/src/carrier/graph.ts#ROOT_SCOPE",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/carrier/graph.ts",
+      "to": "rt:symbol:packages/runtime/src/carrier/graph.ts#ReadonlyGraph",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/carrier/graph.ts",
+      "to": "rt:symbol:packages/runtime/src/carrier/graph.ts#ScopeNode",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/carrier/graph.ts",
+      "to": "rt:symbol:packages/runtime/src/carrier/graph.ts#StageNode",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/carrier/graph.ts",
+      "to": "rt:symbol:packages/runtime/src/carrier/graph.ts#compileGraph",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/carrier/graph.ts",
+      "to": "rt:symbol:packages/runtime/src/carrier/graph.ts#scopeLabel",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/carrier/graph.ts",
+      "to": "rt:package:tree",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/dispatch.ts",
+      "to": "spec:statement:S-014",
+      "kind": "carries"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/dispatch.ts",
+      "to": "spec:statement:S-052",
+      "kind": "carries"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/dispatch.ts",
+      "to": "spec:statement:S-087",
+      "kind": "carries"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/dispatch.ts",
+      "to": "spec:statement:S-091",
+      "kind": "carries"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/dispatch.ts",
+      "to": "rt:symbol:packages/runtime/src/dispatch.ts#Entry",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/dispatch.ts",
+      "to": "rt:symbol:packages/runtime/src/dispatch.ts#Match",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/dispatch.ts",
+      "to": "rt:symbol:packages/runtime/src/dispatch.ts#Target",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/dispatch.ts",
+      "to": "rt:symbol:packages/runtime/src/dispatch.ts#explainMatch",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/dispatch.ts",
+      "to": "rt:symbol:packages/runtime/src/dispatch.ts#matchEntry",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/dispatch.ts",
+      "to": "rt:package:tree",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/dispatch.ts",
+      "to": "spec:deviation:D-16",
+      "kind": "realizes"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/dispatch.ts",
+      "to": "spec:deviation:D-6",
+      "kind": "realizes"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/engine.ts",
+      "to": "spec:statement:S-066",
+      "kind": "carries"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/engine.ts",
+      "to": "spec:statement:S-067",
+      "kind": "carries"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/engine.ts",
+      "to": "spec:statement:S-068",
+      "kind": "carries"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/engine.ts",
+      "to": "spec:statement:S-080",
+      "kind": "carries"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/engine.ts",
+      "to": "rt:symbol:packages/runtime/src/engine.ts#ASK_RESULT",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/engine.ts",
+      "to": "rt:symbol:packages/runtime/src/engine.ts#EngineDeps",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/engine.ts",
+      "to": "rt:symbol:packages/runtime/src/engine.ts#MOVES_NOTE",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/engine.ts",
+      "to": "rt:symbol:packages/runtime/src/engine.ts#NUDGE",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/engine.ts",
+      "to": "rt:symbol:packages/runtime/src/engine.ts#REQUESTER_END",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/engine.ts",
+      "to": "rt:symbol:packages/runtime/src/engine.ts#REQUESTER_HEADER",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/engine.ts",
+      "to": "rt:symbol:packages/runtime/src/engine.ts#RunRefused",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/engine.ts",
+      "to": "rt:symbol:packages/runtime/src/engine.ts#answerGate",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/engine.ts",
+      "to": "rt:symbol:packages/runtime/src/engine.ts#resumeRun",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/engine.ts",
+      "to": "rt:symbol:packages/runtime/src/engine.ts#startRun",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/engine.ts",
+      "to": "rt:module:packages/runtime/src/carrier/carrier.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/engine.ts",
+      "to": "rt:module:packages/runtime/src/carrier/graph.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/engine.ts",
+      "to": "rt:module:packages/runtime/src/dispatch.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/engine.ts",
+      "to": "rt:module:packages/runtime/src/events/bus.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/engine.ts",
+      "to": "rt:module:packages/runtime/src/events/envelope.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/engine.ts",
+      "to": "rt:module:packages/runtime/src/foreman-tools.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/engine.ts",
+      "to": "rt:module:packages/runtime/src/harness/port.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/engine.ts",
+      "to": "rt:module:packages/runtime/src/hooks.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/engine.ts",
+      "to": "rt:module:packages/runtime/src/ledger.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/engine.ts",
+      "to": "rt:module:packages/runtime/src/run-state.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/engine.ts",
+      "to": "rt:module:packages/runtime/src/session-spec.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/engine.ts",
+      "to": "rt:module:packages/runtime/src/store.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/engine.ts",
+      "to": "rt:package:tree",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/engine.ts",
+      "to": "spec:deviation:D-1",
+      "kind": "realizes"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/engine.ts",
+      "to": "spec:deviation:D-18",
+      "kind": "realizes"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/engine.ts",
+      "to": "spec:deviation:D-19",
+      "kind": "realizes"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/engine.ts",
+      "to": "spec:deviation:D-20",
+      "kind": "realizes"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/engine.ts",
+      "to": "spec:deviation:D-21",
+      "kind": "realizes"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/engine.ts",
+      "to": "spec:deviation:D-5",
+      "kind": "realizes"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/engine.ts",
+      "to": "spec:deviation:D-6",
+      "kind": "realizes"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/engine.ts",
+      "to": "spec:deviation:D-7",
+      "kind": "realizes"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/engine.ts",
+      "to": "spec:deviation:L-10",
+      "kind": "realizes"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/events/bus.ts",
+      "to": "rt:symbol:packages/runtime/src/events/bus.ts#EventBus",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/events/bus.ts",
+      "to": "rt:symbol:packages/runtime/src/events/bus.ts#JsonlSink",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/events/bus.ts",
+      "to": "rt:symbol:packages/runtime/src/events/bus.ts#MemorySink",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/events/bus.ts",
+      "to": "rt:module:packages/runtime/src/events/envelope.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/events/bus.ts",
+      "to": "rt:module:packages/runtime/src/events/redact.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/events/bus.ts",
+      "to": "spec:deviation:D-2",
+      "kind": "realizes"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/events/envelope.ts",
+      "to": "rt:symbol:packages/runtime/src/events/envelope.ts#EVENT_KINDS",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/events/envelope.ts",
+      "to": "rt:symbol:packages/runtime/src/events/envelope.ts#EventInput",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/events/envelope.ts",
+      "to": "rt:symbol:packages/runtime/src/events/envelope.ts#EventKind",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/events/envelope.ts",
+      "to": "rt:symbol:packages/runtime/src/events/envelope.ts#EventSink",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/events/envelope.ts",
+      "to": "rt:symbol:packages/runtime/src/events/envelope.ts#RunEvent",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/events/redact.ts",
+      "to": "rt:symbol:packages/runtime/src/events/redact.ts#CIRCULAR",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/events/redact.ts",
+      "to": "rt:symbol:packages/runtime/src/events/redact.ts#REDACTED",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/events/redact.ts",
+      "to": "rt:symbol:packages/runtime/src/events/redact.ts#redact",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/events/redact.ts",
+      "to": "spec:deviation:D-2",
+      "kind": "realizes"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/foreman-tools.ts",
+      "to": "spec:statement:S-065",
+      "kind": "carries"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/foreman-tools.ts",
+      "to": "spec:statement:S-074",
+      "kind": "carries"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/foreman-tools.ts",
+      "to": "rt:symbol:packages/runtime/src/foreman-tools.ts#FOREMAN_TOOLS",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/foreman-tools.ts",
+      "to": "rt:symbol:packages/runtime/src/foreman-tools.ts#ForemanAction",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/foreman-tools.ts",
+      "to": "rt:symbol:packages/runtime/src/foreman-tools.ts#Interpretation",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/foreman-tools.ts",
+      "to": "rt:symbol:packages/runtime/src/foreman-tools.ts#interpret",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/foreman-tools.ts",
+      "to": "rt:symbol:packages/runtime/src/foreman-tools.ts#toolsFor",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/foreman-tools.ts",
+      "to": "rt:module:packages/runtime/src/carrier/carrier.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/foreman-tools.ts",
+      "to": "rt:module:packages/runtime/src/carrier/graph.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/foreman-tools.ts",
+      "to": "rt:module:packages/runtime/src/events/envelope.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/foreman-tools.ts",
+      "to": "rt:module:packages/runtime/src/harness/port.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/foreman-tools.ts",
+      "to": "rt:module:packages/runtime/src/run-state.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/foreman-tools.ts",
+      "to": "spec:deviation:D-5",
+      "kind": "realizes"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/foreman-tools.ts",
+      "to": "spec:deviation:L-10",
+      "kind": "realizes"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/harness/port.ts",
+      "to": "rt:symbol:packages/runtime/src/harness/port.ts#Harness",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/harness/port.ts",
+      "to": "rt:symbol:packages/runtime/src/harness/port.ts#Session",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/harness/port.ts",
+      "to": "rt:symbol:packages/runtime/src/harness/port.ts#SessionState",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/harness/port.ts",
+      "to": "rt:symbol:packages/runtime/src/harness/port.ts#ToolCall",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/harness/port.ts",
+      "to": "rt:symbol:packages/runtime/src/harness/port.ts#ToolDef",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/harness/port.ts",
+      "to": "rt:symbol:packages/runtime/src/harness/port.ts#ToolHost",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/harness/port.ts",
+      "to": "rt:symbol:packages/runtime/src/harness/port.ts#ToolResult",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/harness/port.ts",
+      "to": "rt:symbol:packages/runtime/src/harness/port.ts#TurnOutcome",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/harness/port.ts",
+      "to": "rt:module:packages/runtime/src/session-spec.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/harness/scripted.ts",
+      "to": "rt:symbol:packages/runtime/src/harness/scripted.ts#Script",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/harness/scripted.ts",
+      "to": "rt:symbol:packages/runtime/src/harness/scripted.ts#ScriptStep",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/harness/scripted.ts",
+      "to": "rt:symbol:packages/runtime/src/harness/scripted.ts#ScriptedHarness",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/harness/scripted.ts",
+      "to": "rt:symbol:packages/runtime/src/harness/scripted.ts#ScriptedSession",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/harness/scripted.ts",
+      "to": "rt:symbol:packages/runtime/src/harness/scripted.ts#loadScript",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/harness/scripted.ts",
+      "to": "rt:module:packages/runtime/src/harness/port.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/harness/scripted.ts",
+      "to": "rt:module:packages/runtime/src/session-spec.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/harness/scripted.ts",
+      "to": "spec:deviation:L-9",
+      "kind": "realizes"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/hooks.ts",
+      "to": "rt:symbol:packages/runtime/src/hooks.ts#Hook",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/hooks.ts",
+      "to": "rt:symbol:packages/runtime/src/hooks.ts#HookContext",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/hooks.ts",
+      "to": "rt:symbol:packages/runtime/src/hooks.ts#HookVerdict",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/hooks.ts",
+      "to": "rt:symbol:packages/runtime/src/hooks.ts#RecordedVerdict",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/hooks.ts",
+      "to": "rt:symbol:packages/runtime/src/hooks.ts#egressHook",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/hooks.ts",
+      "to": "rt:symbol:packages/runtime/src/hooks.ts#fenceHook",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/hooks.ts",
+      "to": "rt:symbol:packages/runtime/src/hooks.ts#leakHook",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/hooks.ts",
+      "to": "rt:symbol:packages/runtime/src/hooks.ts#ledgerHook",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/hooks.ts",
+      "to": "rt:symbol:packages/runtime/src/hooks.ts#normHost",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/hooks.ts",
+      "to": "rt:symbol:packages/runtime/src/hooks.ts#runHooks",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/hooks.ts",
+      "to": "rt:symbol:packages/runtime/src/hooks.ts#tapHook",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/hooks.ts",
+      "to": "rt:symbol:packages/runtime/src/hooks.ts#verdictsFor",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/hooks.ts",
+      "to": "rt:symbol:packages/runtime/src/hooks.ts#wrapHost",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/hooks.ts",
+      "to": "rt:module:packages/runtime/src/events/bus.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/hooks.ts",
+      "to": "rt:module:packages/runtime/src/events/redact.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/hooks.ts",
+      "to": "rt:module:packages/runtime/src/harness/port.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/hooks.ts",
+      "to": "rt:module:packages/runtime/src/ledger.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/hooks.ts",
+      "to": "rt:module:packages/runtime/src/session-spec.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/hooks.ts",
+      "to": "rt:package:tree",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/hooks.ts",
+      "to": "spec:deviation:D-1",
+      "kind": "realizes"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/hooks.ts",
+      "to": "spec:deviation:D-2",
+      "kind": "realizes"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/index.ts",
+      "to": "rt:module:packages/runtime/src/carrier/carrier.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/index.ts",
+      "to": "rt:module:packages/runtime/src/carrier/graph.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/index.ts",
+      "to": "rt:module:packages/runtime/src/dispatch.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/index.ts",
+      "to": "rt:module:packages/runtime/src/engine.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/index.ts",
+      "to": "rt:module:packages/runtime/src/events/bus.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/index.ts",
+      "to": "rt:module:packages/runtime/src/events/envelope.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/index.ts",
+      "to": "rt:module:packages/runtime/src/events/redact.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/index.ts",
+      "to": "rt:module:packages/runtime/src/foreman-tools.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/index.ts",
+      "to": "rt:module:packages/runtime/src/harness/port.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/index.ts",
+      "to": "rt:module:packages/runtime/src/harness/scripted.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/index.ts",
+      "to": "rt:module:packages/runtime/src/hooks.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/index.ts",
+      "to": "rt:module:packages/runtime/src/ledger.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/index.ts",
+      "to": "rt:module:packages/runtime/src/run-state.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/index.ts",
+      "to": "rt:module:packages/runtime/src/session-spec.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/index.ts",
+      "to": "rt:module:packages/runtime/src/skills.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/index.ts",
+      "to": "rt:module:packages/runtime/src/store.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/ledger.ts",
+      "to": "rt:symbol:packages/runtime/src/ledger.ts#DEFAULT_LIMITS",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/ledger.ts",
+      "to": "rt:symbol:packages/runtime/src/ledger.ts#FileLedgerStore",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/ledger.ts",
+      "to": "rt:symbol:packages/runtime/src/ledger.ts#Ledger",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/ledger.ts",
+      "to": "rt:symbol:packages/runtime/src/ledger.ts#LedgerState",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/ledger.ts",
+      "to": "rt:symbol:packages/runtime/src/ledger.ts#LedgerStore",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/ledger.ts",
+      "to": "rt:symbol:packages/runtime/src/ledger.ts#Limits",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/ledger.ts",
+      "to": "rt:symbol:packages/runtime/src/ledger.ts#MemoryLedgerStore",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/ledger.ts",
+      "to": "rt:symbol:packages/runtime/src/ledger.ts#limitsFor",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/ledger.ts",
+      "to": "rt:module:packages/runtime/src/carrier/carrier.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/ledger.ts",
+      "to": "rt:package:tree",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/ledger.ts",
+      "to": "spec:deviation:D-1",
+      "kind": "realizes"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/run-state.ts",
+      "to": "rt:symbol:packages/runtime/src/run-state.ts#GateRecord",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/run-state.ts",
+      "to": "rt:symbol:packages/runtime/src/run-state.ts#RunState",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/run-state.ts",
+      "to": "rt:symbol:packages/runtime/src/run-state.ts#ScopeRunState",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/run-state.ts",
+      "to": "rt:module:packages/runtime/src/carrier/carrier.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/run-state.ts",
+      "to": "rt:module:packages/runtime/src/harness/port.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/session-spec.ts",
+      "to": "spec:statement:S-013",
+      "kind": "carries"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/session-spec.ts",
+      "to": "rt:symbol:packages/runtime/src/session-spec.ts#SessionSpec",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/session-spec.ts",
+      "to": "rt:symbol:packages/runtime/src/session-spec.ts#sessionSpecFor",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/session-spec.ts",
+      "to": "rt:module:packages/runtime/src/skills.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/session-spec.ts",
+      "to": "rt:package:tree",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/skills.ts",
+      "to": "spec:statement:S-033",
+      "kind": "carries"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/skills.ts",
+      "to": "spec:statement:S-034",
+      "kind": "carries"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/skills.ts",
+      "to": "spec:statement:S-035",
+      "kind": "carries"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/skills.ts",
+      "to": "rt:symbol:packages/runtime/src/skills.ts#SkillRef",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/skills.ts",
+      "to": "rt:symbol:packages/runtime/src/skills.ts#skillsFor",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/skills.ts",
+      "to": "rt:package:tree",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/store.ts",
+      "to": "rt:symbol:packages/runtime/src/store.ts#FileRunStore",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/store.ts",
+      "to": "rt:symbol:packages/runtime/src/store.ts#MemoryRunStore",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/store.ts",
+      "to": "rt:symbol:packages/runtime/src/store.ts#RunStore",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/store.ts",
+      "to": "rt:module:packages/runtime/src/run-state.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/tree/src/blueprint.ts",
+      "to": "rt:symbol:packages/tree/src/blueprint.ts#Scope",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/tree/src/blueprint.ts",
+      "to": "rt:symbol:packages/tree/src/blueprint.ts#Stage",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/tree/src/blueprint.ts",
+      "to": "rt:symbol:packages/tree/src/blueprint.ts#endReachable",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/tree/src/blueprint.ts",
+      "to": "rt:symbol:packages/tree/src/blueprint.ts#hasNested",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/tree/src/blueprint.ts",
+      "to": "rt:symbol:packages/tree/src/blueprint.ts#targets",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/tree/src/blueprint.ts",
+      "to": "rt:symbol:packages/tree/src/blueprint.ts#walkBlueprint",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/tree/src/blueprint.ts",
+      "to": "rt:module:packages/tree/src/values.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/tree/src/check.ts",
+      "to": "rt:symbol:packages/tree/src/check.ts#checkTree",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/tree/src/check.ts",
+      "to": "rt:module:packages/tree/src/crossfile.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/tree/src/check.ts",
+      "to": "rt:module:packages/tree/src/load.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/tree/src/check.ts",
+      "to": "rt:module:packages/tree/src/schema.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/tree/src/check.ts",
+      "to": "rt:module:packages/tree/src/types.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/tree/src/check.ts",
+      "to": "rt:module:packages/tree/src/vocabulary.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/tree/src/crossfile.ts",
+      "to": "rt:symbol:packages/tree/src/crossfile.ts#RULE_IDS",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/tree/src/crossfile.ts",
+      "to": "rt:symbol:packages/tree/src/crossfile.ts#checkCrossFile",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/tree/src/crossfile.ts",
+      "to": "rt:module:packages/tree/src/blueprint.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/tree/src/crossfile.ts",
+      "to": "rt:module:packages/tree/src/resolve.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/tree/src/crossfile.ts",
+      "to": "rt:module:packages/tree/src/types.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/tree/src/crossfile.ts",
+      "to": "rt:module:packages/tree/src/values.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/tree/src/crossfile.ts",
+      "to": "rt:module:packages/tree/src/vocabulary.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/tree/src/crossfile.ts",
+      "to": "spec:deviation:D-11",
+      "kind": "realizes"
+    },
+    {
+      "from": "rt:module:packages/tree/src/crossfile.ts",
+      "to": "spec:deviation:D-12",
+      "kind": "realizes"
+    },
+    {
+      "from": "rt:module:packages/tree/src/crossfile.ts",
+      "to": "spec:deviation:D-14",
+      "kind": "realizes"
+    },
+    {
+      "from": "rt:module:packages/tree/src/index.ts",
+      "to": "rt:module:packages/tree/src/blueprint.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/tree/src/index.ts",
+      "to": "rt:module:packages/tree/src/check.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/tree/src/index.ts",
+      "to": "rt:module:packages/tree/src/crossfile.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/tree/src/index.ts",
+      "to": "rt:module:packages/tree/src/load.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/tree/src/index.ts",
+      "to": "rt:module:packages/tree/src/resolve.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/tree/src/index.ts",
+      "to": "rt:module:packages/tree/src/schema.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/tree/src/index.ts",
+      "to": "rt:module:packages/tree/src/types.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/tree/src/index.ts",
+      "to": "rt:module:packages/tree/src/vocabulary.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/tree/src/load.ts",
+      "to": "rt:symbol:packages/tree/src/load.ts#loadTree",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/tree/src/load.ts",
+      "to": "rt:symbol:packages/tree/src/load.ts#parseFrontmatter",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/tree/src/load.ts",
+      "to": "rt:module:packages/tree/src/types.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/tree/src/repo.ts",
+      "to": "rt:symbol:packages/tree/src/repo.ts#findUp",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/tree/src/resolve.ts",
+      "to": "spec:statement:S-017",
+      "kind": "carries"
+    },
+    {
+      "from": "rt:module:packages/tree/src/resolve.ts",
+      "to": "spec:statement:S-018",
+      "kind": "carries"
+    },
+    {
+      "from": "rt:module:packages/tree/src/resolve.ts",
+      "to": "spec:statement:S-019",
+      "kind": "carries"
+    },
+    {
+      "from": "rt:module:packages/tree/src/resolve.ts",
+      "to": "spec:statement:S-020",
+      "kind": "carries"
+    },
+    {
+      "from": "rt:module:packages/tree/src/resolve.ts",
+      "to": "spec:statement:S-021",
+      "kind": "carries"
+    },
+    {
+      "from": "rt:module:packages/tree/src/resolve.ts",
+      "to": "spec:statement:S-022",
+      "kind": "carries"
+    },
+    {
+      "from": "rt:module:packages/tree/src/resolve.ts",
+      "to": "spec:statement:S-023",
+      "kind": "carries"
+    },
+    {
+      "from": "rt:module:packages/tree/src/resolve.ts",
+      "to": "spec:statement:S-024",
+      "kind": "carries"
+    },
+    {
+      "from": "rt:module:packages/tree/src/resolve.ts",
+      "to": "spec:statement:S-026",
+      "kind": "carries"
+    },
+    {
+      "from": "rt:module:packages/tree/src/resolve.ts",
+      "to": "spec:statement:S-027",
+      "kind": "carries"
+    },
+    {
+      "from": "rt:module:packages/tree/src/resolve.ts",
+      "to": "spec:statement:S-028",
+      "kind": "carries"
+    },
+    {
+      "from": "rt:module:packages/tree/src/resolve.ts",
+      "to": "spec:statement:S-043",
+      "kind": "carries"
+    },
+    {
+      "from": "rt:module:packages/tree/src/resolve.ts",
+      "to": "spec:statement:S-045",
+      "kind": "carries"
+    },
+    {
+      "from": "rt:module:packages/tree/src/resolve.ts",
+      "to": "spec:statement:S-049",
+      "kind": "carries"
+    },
+    {
+      "from": "rt:module:packages/tree/src/resolve.ts",
+      "to": "spec:statement:S-060",
+      "kind": "carries"
+    },
+    {
+      "from": "rt:module:packages/tree/src/resolve.ts",
+      "to": "spec:statement:S-086",
+      "kind": "carries"
+    },
+    {
+      "from": "rt:module:packages/tree/src/resolve.ts",
+      "to": "spec:statement:S-118",
+      "kind": "carries"
+    },
+    {
+      "from": "rt:module:packages/tree/src/resolve.ts",
+      "to": "rt:symbol:packages/tree/src/resolve.ts#DEFAULT_HARNESS",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/tree/src/resolve.ts",
+      "to": "rt:symbol:packages/tree/src/resolve.ts#Resolved",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/tree/src/resolve.ts",
+      "to": "rt:symbol:packages/tree/src/resolve.ts#resolveScorer",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/tree/src/resolve.ts",
+      "to": "rt:symbol:packages/tree/src/resolve.ts#resolveWorker",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/tree/src/resolve.ts",
+      "to": "rt:module:packages/tree/src/types.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/tree/src/resolve.ts",
+      "to": "rt:module:packages/tree/src/values.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/tree/src/resolve.ts",
+      "to": "spec:deviation:D-10",
+      "kind": "realizes"
+    },
+    {
+      "from": "rt:module:packages/tree/src/resolve.ts",
+      "to": "spec:deviation:D-13",
+      "kind": "realizes"
+    },
+    {
+      "from": "rt:module:packages/tree/src/resolve.ts",
+      "to": "spec:deviation:D-9",
+      "kind": "realizes"
+    },
+    {
+      "from": "rt:module:packages/tree/src/schema.ts",
+      "to": "rt:symbol:packages/tree/src/schema.ts#pruneErrors",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/tree/src/schema.ts",
+      "to": "rt:symbol:packages/tree/src/schema.ts#validateSchemas",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/tree/src/schema.ts",
+      "to": "rt:module:packages/tree/src/repo.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/tree/src/schema.ts",
+      "to": "rt:module:packages/tree/src/types.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/tree/src/types.ts",
+      "to": "rt:symbol:packages/tree/src/types.ts#Doc",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/tree/src/types.ts",
+      "to": "rt:symbol:packages/tree/src/types.ts#Finding",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/tree/src/types.ts",
+      "to": "rt:symbol:packages/tree/src/types.ts#Level",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/tree/src/types.ts",
+      "to": "rt:symbol:packages/tree/src/types.ts#Skill",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/tree/src/types.ts",
+      "to": "rt:symbol:packages/tree/src/types.ts#Tree",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/tree/src/values.ts",
+      "to": "rt:symbol:packages/tree/src/values.ts#Obj",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/tree/src/values.ts",
+      "to": "rt:symbol:packages/tree/src/values.ts#arr",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/tree/src/values.ts",
+      "to": "rt:symbol:packages/tree/src/values.ts#has",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/tree/src/values.ts",
+      "to": "rt:symbol:packages/tree/src/values.ts#isObj",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/tree/src/values.ts",
+      "to": "rt:symbol:packages/tree/src/values.ts#obj",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/tree/src/values.ts",
+      "to": "rt:symbol:packages/tree/src/values.ts#str",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/tree/src/vocabulary.ts",
+      "to": "rt:symbol:packages/tree/src/vocabulary.ts#Vocabulary",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/tree/src/vocabulary.ts",
+      "to": "rt:symbol:packages/tree/src/vocabulary.ts#loadVocabulary",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/tree/src/vocabulary.ts",
+      "to": "rt:module:packages/tree/src/repo.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/tree/src/vocabulary.ts",
+      "to": "rt:module:packages/tree/src/values.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:tools/anchors/check.ts",
+      "to": "rt:symbol:tools/anchors/check.ts#ARCH_DIR",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/anchors/check.ts",
+      "to": "rt:symbol:tools/anchors/check.ts#BuiltGraphs",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/anchors/check.ts",
+      "to": "rt:symbol:tools/anchors/check.ts#DEVIATIONS",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/anchors/check.ts",
+      "to": "rt:symbol:tools/anchors/check.ts#GRAPH_FILES",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/anchors/check.ts",
+      "to": "rt:symbol:tools/anchors/check.ts#LINKS",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/anchors/check.ts",
+      "to": "rt:symbol:tools/anchors/check.ts#REMEDY",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/anchors/check.ts",
+      "to": "rt:symbol:tools/anchors/check.ts#SPEC_DIR",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/anchors/check.ts",
+      "to": "rt:symbol:tools/anchors/check.ts#STATEMENTS",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/anchors/check.ts",
+      "to": "rt:symbol:tools/anchors/check.ts#buildGraphs",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/anchors/check.ts",
+      "to": "rt:symbol:tools/anchors/check.ts#checkAnchors",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/anchors/check.ts",
+      "to": "rt:symbol:tools/anchors/check.ts#specSourcePath",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/anchors/check.ts",
+      "to": "rt:module:tools/anchors/graph.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:tools/anchors/check.ts",
+      "to": "rt:module:tools/anchors/runtime-graph.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:tools/anchors/check.ts",
+      "to": "rt:module:tools/anchors/spec-graph.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:tools/anchors/check.ts",
+      "to": "rt:module:tools/conformance/deviations.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:tools/anchors/check.ts",
+      "to": "rt:module:tools/conformance/statements.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:tools/anchors/check.ts",
+      "to": "rt:package:tree",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:tools/anchors/commands.ts",
+      "to": "rt:symbol:tools/anchors/commands.ts#AnchorsIo",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/anchors/commands.ts",
+      "to": "rt:symbol:tools/anchors/commands.ts#runAnchors",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/anchors/commands.ts",
+      "to": "rt:module:tools/anchors/check.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:tools/anchors/commands.ts",
+      "to": "rt:module:tools/anchors/graph.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:tools/anchors/commands.ts",
+      "to": "rt:module:tools/anchors/html.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:tools/anchors/commands.ts",
+      "to": "rt:module:tools/anchors/runtime-graph.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:tools/anchors/commands.ts",
+      "to": "rt:module:tools/conformance/statements.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:tools/anchors/commands.ts",
+      "to": "rt:module:tools/gf.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:tools/anchors/commands.ts",
+      "to": "rt:package:tree",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:tools/anchors/graph.ts",
+      "to": "rt:symbol:tools/anchors/graph.ts#EdgeKind",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/anchors/graph.ts",
+      "to": "rt:symbol:tools/anchors/graph.ts#Graph",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/anchors/graph.ts",
+      "to": "rt:symbol:tools/anchors/graph.ts#GraphEdge",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/anchors/graph.ts",
+      "to": "rt:symbol:tools/anchors/graph.ts#GraphNode",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/anchors/graph.ts",
+      "to": "rt:symbol:tools/anchors/graph.ts#NodeKind",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/anchors/graph.ts",
+      "to": "rt:symbol:tools/anchors/graph.ts#serialize",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/anchors/graph.ts",
+      "to": "rt:symbol:tools/anchors/graph.ts#sortGraph",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/anchors/html-client.ts",
+      "to": "rt:symbol:tools/anchors/html-client.ts#CLIENT_CORE",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/anchors/html-client.ts",
+      "to": "rt:symbol:tools/anchors/html-client.ts#CLIENT_PAGE",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/anchors/html-client.ts",
+      "to": "rt:symbol:tools/anchors/html-client.ts#PAGE_CSS",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/anchors/html-client.ts",
+      "to": "rt:symbol:tools/anchors/html-client.ts#PAGE_SCRIPT",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/anchors/html.ts",
+      "to": "rt:symbol:tools/anchors/html.ts#AnchorsView",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/anchors/html.ts",
+      "to": "rt:symbol:tools/anchors/html.ts#PageTag",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/anchors/html.ts",
+      "to": "rt:symbol:tools/anchors/html.ts#RenderOptions",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/anchors/html.ts",
+      "to": "rt:symbol:tools/anchors/html.ts#RowType",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/anchors/html.ts",
+      "to": "rt:symbol:tools/anchors/html.ts#STATUSES",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/anchors/html.ts",
+      "to": "rt:symbol:tools/anchors/html.ts#ViewRow",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/anchors/html.ts",
+      "to": "rt:symbol:tools/anchors/html.ts#anchorsView",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/anchors/html.ts",
+      "to": "rt:symbol:tools/anchors/html.ts#hashKey",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/anchors/html.ts",
+      "to": "rt:symbol:tools/anchors/html.ts#renderAnchorsHtml",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/anchors/html.ts",
+      "to": "rt:module:tools/anchors/graph.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:tools/anchors/html.ts",
+      "to": "rt:module:tools/anchors/html-client.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:tools/anchors/html.ts",
+      "to": "rt:module:tools/anchors/runtime-graph.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:tools/anchors/runtime-graph.ts",
+      "to": "rt:symbol:tools/anchors/runtime-graph.ts#DEFAULT_ROOTS",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/anchors/runtime-graph.ts",
+      "to": "rt:symbol:tools/anchors/runtime-graph.ts#ModuleTag",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/anchors/runtime-graph.ts",
+      "to": "rt:symbol:tools/anchors/runtime-graph.ts#RuntimeGraph",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/anchors/runtime-graph.ts",
+      "to": "rt:symbol:tools/anchors/runtime-graph.ts#RuntimeGraphOptions",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/anchors/runtime-graph.ts",
+      "to": "rt:symbol:tools/anchors/runtime-graph.ts#UnresolvedCarrier",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/anchors/runtime-graph.ts",
+      "to": "rt:symbol:tools/anchors/runtime-graph.ts#UnresolvedTest",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/anchors/runtime-graph.ts",
+      "to": "rt:symbol:tools/anchors/runtime-graph.ts#buildRuntimeGraph",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/anchors/runtime-graph.ts",
+      "to": "rt:symbol:tools/anchors/runtime-graph.ts#readAnchorTags",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/anchors/runtime-graph.ts",
+      "to": "rt:module:tools/anchors/graph.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:tools/anchors/runtime-graph.ts",
+      "to": "rt:module:tools/conformance/statements.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:tools/anchors/spec-graph.ts",
+      "to": "rt:symbol:tools/anchors/spec-graph.ts#LINKS_FILE",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/anchors/spec-graph.ts",
+      "to": "rt:symbol:tools/anchors/spec-graph.ts#SpecGraphOptions",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/anchors/spec-graph.ts",
+      "to": "rt:symbol:tools/anchors/spec-graph.ts#buildSpecGraph",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/anchors/spec-graph.ts",
+      "to": "rt:symbol:tools/anchors/spec-graph.ts#slug",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/anchors/spec-graph.ts",
+      "to": "rt:module:tools/anchors/graph.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:tools/anchors/spec-graph.ts",
+      "to": "rt:module:tools/conformance/deviations.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:tools/anchors/spec-graph.ts",
+      "to": "rt:module:tools/conformance/statements.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:tools/commands.ts",
+      "to": "rt:module:tools/anchors/commands.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:tools/commands.ts",
+      "to": "rt:module:tools/conformance/commands.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:tools/commands.ts",
+      "to": "rt:module:tools/names/commands.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:tools/commands.ts",
+      "to": "rt:module:tools/run/commands.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:tools/commands.ts",
+      "to": "rt:module:tools/spec/commands.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:tools/commands.ts",
+      "to": "rt:module:tools/tree/commands.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:tools/conformance/approvals.ts",
+      "to": "rt:symbol:tools/conformance/approvals.ts#LoginLookup",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/conformance/approvals.ts",
+      "to": "rt:symbol:tools/conformance/approvals.ts#OwnerRule",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/conformance/approvals.ts",
+      "to": "rt:symbol:tools/conformance/approvals.ts#checkApprovals",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/conformance/approvals.ts",
+      "to": "rt:symbol:tools/conformance/approvals.ts#codeOwnersFor",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/conformance/approvals.ts",
+      "to": "rt:symbol:tools/conformance/approvals.ts#parseCodeowners",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/conformance/approvals.ts",
+      "to": "rt:symbol:tools/conformance/approvals.ts#runDeviationsApprovals",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/conformance/approvals.ts",
+      "to": "rt:module:tools/conformance/deviations.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:tools/conformance/approvals.ts",
+      "to": "rt:package:tree",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:tools/conformance/commands.ts",
+      "to": "rt:module:tools/conformance/approvals.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:tools/conformance/commands.ts",
+      "to": "rt:module:tools/conformance/deviations.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:tools/conformance/commands.ts",
+      "to": "rt:module:tools/conformance/statements.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:tools/conformance/commands.ts",
+      "to": "rt:module:tools/gf.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:tools/conformance/deviations.ts",
+      "to": "spec:statement:S-088",
+      "kind": "carries"
+    },
+    {
+      "from": "rt:module:tools/conformance/deviations.ts",
+      "to": "rt:symbol:tools/conformance/deviations.ts#CLASSES",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/conformance/deviations.ts",
+      "to": "rt:symbol:tools/conformance/deviations.ts#DEVIATIONS_FILE",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/conformance/deviations.ts",
+      "to": "rt:symbol:tools/conformance/deviations.ts#Deviation",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/conformance/deviations.ts",
+      "to": "rt:symbol:tools/conformance/deviations.ts#deviationStatuses",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/conformance/deviations.ts",
+      "to": "rt:symbol:tools/conformance/deviations.ts#lintDeviations",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/conformance/deviations.ts",
+      "to": "rt:symbol:tools/conformance/deviations.ts#loadDeviations",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/conformance/deviations.ts",
+      "to": "rt:symbol:tools/conformance/deviations.ts#runDeviations",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/conformance/deviations.ts",
+      "to": "rt:module:tools/conformance/statements.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:tools/conformance/deviations.ts",
+      "to": "rt:package:tree",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:tools/conformance/seed.ts",
+      "to": "rt:symbol:tools/conformance/seed.ts#readRows",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/conformance/seed.ts",
+      "to": "rt:symbol:tools/conformance/seed.ts#seed",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/conformance/seed.ts",
+      "to": "rt:module:tools/conformance/statements.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:tools/conformance/statements.ts",
+      "to": "rt:symbol:tools/conformance/statements.ts#KINDS",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/conformance/statements.ts",
+      "to": "rt:symbol:tools/conformance/statements.ts#LINE_SOURCE",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/conformance/statements.ts",
+      "to": "rt:symbol:tools/conformance/statements.ts#LintOptions",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/conformance/statements.ts",
+      "to": "rt:symbol:tools/conformance/statements.ts#NORMATIVE",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/conformance/statements.ts",
+      "to": "rt:symbol:tools/conformance/statements.ts#SCHEMA_SOURCE",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/conformance/statements.ts",
+      "to": "rt:symbol:tools/conformance/statements.ts#SECTIONS",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/conformance/statements.ts",
+      "to": "rt:symbol:tools/conformance/statements.ts#STATEMENTS_FILE",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/conformance/statements.ts",
+      "to": "rt:symbol:tools/conformance/statements.ts#STATUSES",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/conformance/statements.ts",
+      "to": "rt:symbol:tools/conformance/statements.ts#Statement",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/conformance/statements.ts",
+      "to": "rt:symbol:tools/conformance/statements.ts#StatementsIo",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/conformance/statements.ts",
+      "to": "rt:symbol:tools/conformance/statements.ts#VENDOR_DIR",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/conformance/statements.ts",
+      "to": "rt:symbol:tools/conformance/statements.ts#collectTestIds",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/conformance/statements.ts",
+      "to": "rt:symbol:tools/conformance/statements.ts#isSourceForm",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/conformance/statements.ts",
+      "to": "rt:symbol:tools/conformance/statements.ts#lintStatements",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/conformance/statements.ts",
+      "to": "rt:symbol:tools/conformance/statements.ts#loadStatements",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/conformance/statements.ts",
+      "to": "rt:symbol:tools/conformance/statements.ts#runStatements",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/conformance/statements.ts",
+      "to": "rt:symbol:tools/conformance/statements.ts#schemaTestIds",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/conformance/statements.ts",
+      "to": "rt:symbol:tools/conformance/statements.ts#sourceText",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/conformance/statements.ts",
+      "to": "rt:symbol:tools/conformance/statements.ts#totals",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/conformance/statements.ts",
+      "to": "rt:symbol:tools/conformance/statements.ts#vitestTestIds",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/conformance/statements.ts",
+      "to": "rt:module:tools/conformance/deviations.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:tools/conformance/statements.ts",
+      "to": "rt:package:tree",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:tools/gf.ts",
+      "to": "rt:symbol:tools/gf.ts#CommandRun",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/gf.ts",
+      "to": "rt:symbol:tools/gf.ts#main",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/gf.ts",
+      "to": "rt:symbol:tools/gf.ts#register",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/names/commands.ts",
+      "to": "rt:module:tools/gf.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:tools/names/commands.ts",
+      "to": "rt:module:tools/names/forbidden.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:tools/names/commands.ts",
+      "to": "rt:module:tools/names/tree-names.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:tools/names/forbidden.ts",
+      "to": "rt:symbol:tools/names/forbidden.ts#DEFAULT_COMMIT_RANGE",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/names/forbidden.ts",
+      "to": "rt:symbol:tools/names/forbidden.ts#findForbidden",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/names/forbidden.ts",
+      "to": "rt:symbol:tools/names/forbidden.ts#findForbiddenInCommits",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/names/forbidden.ts",
+      "to": "rt:symbol:tools/names/forbidden.ts#loadForbiddenNames",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/names/forbidden.ts",
+      "to": "rt:symbol:tools/names/forbidden.ts#runForbiddenNames",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/names/forbidden.ts",
+      "to": "rt:symbol:tools/names/forbidden.ts#wholeWord",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/names/forbidden.ts",
+      "to": "rt:package:tree",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:tools/names/tree-names.ts",
+      "to": "rt:symbol:tools/names/tree-names.ts#findTreeNames",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/names/tree-names.ts",
+      "to": "rt:symbol:tools/names/tree-names.ts#runTreeNames",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/names/tree-names.ts",
+      "to": "rt:symbol:tools/names/tree-names.ts#tokenize",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/names/tree-names.ts",
+      "to": "rt:symbol:tools/names/tree-names.ts#treeNames",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/names/tree-names.ts",
+      "to": "rt:module:tools/names/forbidden.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:tools/names/tree-names.ts",
+      "to": "rt:package:tree",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:tools/run/commands.ts",
+      "to": "rt:symbol:tools/run/commands.ts#EXIT_WAITING",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/run/commands.ts",
+      "to": "rt:symbol:tools/run/commands.ts#formatEvent",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/run/commands.ts",
+      "to": "rt:symbol:tools/run/commands.ts#newRunId",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/run/commands.ts",
+      "to": "rt:symbol:tools/run/commands.ts#summarize",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/run/commands.ts",
+      "to": "rt:symbol:tools/run/commands.ts#treeCommitOf",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/run/commands.ts",
+      "to": "rt:module:tools/gf.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:tools/run/commands.ts",
+      "to": "rt:package:runtime",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:tools/run/commands.ts",
+      "to": "rt:package:tree",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:tools/run/commands.ts",
+      "to": "spec:deviation:D-7",
+      "kind": "realizes"
+    },
+    {
+      "from": "rt:module:tools/run/commands.ts",
+      "to": "spec:deviation:L-9",
+      "kind": "realizes"
+    },
+    {
+      "from": "rt:module:tools/spec/commands.ts",
+      "to": "rt:module:tools/gf.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:tools/spec/commands.ts",
+      "to": "rt:module:tools/spec/integrity.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:tools/spec/commands.ts",
+      "to": "rt:module:tools/spec/pin.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:tools/spec/commands.ts",
+      "to": "rt:module:tools/spec/watch.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:tools/spec/integrity.ts",
+      "to": "rt:symbol:tools/spec/integrity.ts#PIN_SPEC",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/spec/integrity.ts",
+      "to": "rt:symbol:tools/spec/integrity.ts#checkIntegrity",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/spec/integrity.ts",
+      "to": "rt:module:tools/spec/pin.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:tools/spec/integrity.ts",
+      "to": "rt:package:tree",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:tools/spec/pin.ts",
+      "to": "rt:symbol:tools/spec/pin.ts#PIN_FILE",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/spec/pin.ts",
+      "to": "rt:symbol:tools/spec/pin.ts#Pin",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/spec/pin.ts",
+      "to": "rt:symbol:tools/spec/pin.ts#UPSTREAM_URL",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/spec/pin.ts",
+      "to": "rt:symbol:tools/spec/pin.ts#VENDORED",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/spec/pin.ts",
+      "to": "rt:symbol:tools/spec/pin.ts#git",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/spec/pin.ts",
+      "to": "rt:symbol:tools/spec/pin.ts#listFiles",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/spec/pin.ts",
+      "to": "rt:symbol:tools/spec/pin.ts#parseSchemaVersion",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/spec/pin.ts",
+      "to": "rt:symbol:tools/spec/pin.ts#readPin",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/spec/pin.ts",
+      "to": "rt:symbol:tools/spec/pin.ts#readUpstreamFiles",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/spec/pin.ts",
+      "to": "rt:symbol:tools/spec/pin.ts#resolveCommit",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/spec/pin.ts",
+      "to": "rt:symbol:tools/spec/pin.ts#sha256",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/spec/pin.ts",
+      "to": "rt:symbol:tools/spec/pin.ts#vendorPath",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/spec/pin.ts",
+      "to": "rt:symbol:tools/spec/pin.ts#writePin",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/spec/report.ts",
+      "to": "rt:symbol:tools/spec/report.ts#renderReport",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/spec/report.ts",
+      "to": "rt:module:tools/spec/watch.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:tools/spec/watch.ts",
+      "to": "rt:symbol:tools/spec/watch.ts#DiffOptions",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/spec/watch.ts",
+      "to": "rt:symbol:tools/spec/watch.ts#Rank",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/spec/watch.ts",
+      "to": "rt:symbol:tools/spec/watch.ts#SPEC_WATCH_HELP",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/spec/watch.ts",
+      "to": "rt:symbol:tools/spec/watch.ts#SpecChange",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/spec/watch.ts",
+      "to": "rt:symbol:tools/spec/watch.ts#StatementState",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/spec/watch.ts",
+      "to": "rt:symbol:tools/spec/watch.ts#WatchIo",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/spec/watch.ts",
+      "to": "rt:symbol:tools/spec/watch.ts#diffSpec",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/spec/watch.ts",
+      "to": "rt:symbol:tools/spec/watch.ts#lineDiff",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/spec/watch.ts",
+      "to": "rt:symbol:tools/spec/watch.ts#linesOf",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/spec/watch.ts",
+      "to": "rt:symbol:tools/spec/watch.ts#passFixtures",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/spec/watch.ts",
+      "to": "rt:symbol:tools/spec/watch.ts#rankSchemaChange",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/spec/watch.ts",
+      "to": "rt:symbol:tools/spec/watch.ts#runSpecWatch",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/spec/watch.ts",
+      "to": "rt:symbol:tools/spec/watch.ts#vendoredMismatch",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/spec/watch.ts",
+      "to": "rt:symbol:tools/spec/watch.ts#withPassFixtures",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/spec/watch.ts",
+      "to": "rt:module:tools/conformance/deviations.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:tools/spec/watch.ts",
+      "to": "rt:module:tools/conformance/statements.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:tools/spec/watch.ts",
+      "to": "rt:module:tools/spec/pin.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:tools/spec/watch.ts",
+      "to": "rt:module:tools/spec/report.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:tools/spec/watch.ts",
+      "to": "rt:package:tree",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:tools/tree/commands.ts",
+      "to": "rt:symbol:tools/tree/commands.ts#formatFinding",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/tree/commands.ts",
+      "to": "rt:module:tools/gf.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:tools/tree/commands.ts",
+      "to": "rt:package:tree",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:package:runtime",
+      "to": "rt:module:packages/runtime/src/carrier/carrier.ts",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:runtime",
+      "to": "rt:module:packages/runtime/src/carrier/graph.ts",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:runtime",
+      "to": "rt:module:packages/runtime/src/dispatch.ts",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:runtime",
+      "to": "rt:module:packages/runtime/src/engine.ts",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:runtime",
+      "to": "rt:module:packages/runtime/src/events/bus.ts",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:runtime",
+      "to": "rt:module:packages/runtime/src/events/envelope.ts",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:runtime",
+      "to": "rt:module:packages/runtime/src/events/redact.ts",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:runtime",
+      "to": "rt:module:packages/runtime/src/foreman-tools.ts",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:runtime",
+      "to": "rt:module:packages/runtime/src/harness/port.ts",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:runtime",
+      "to": "rt:module:packages/runtime/src/harness/scripted.ts",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:runtime",
+      "to": "rt:module:packages/runtime/src/hooks.ts",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:runtime",
+      "to": "rt:module:packages/runtime/src/index.ts",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:runtime",
+      "to": "rt:module:packages/runtime/src/ledger.ts",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:runtime",
+      "to": "rt:module:packages/runtime/src/run-state.ts",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:runtime",
+      "to": "rt:module:packages/runtime/src/session-spec.ts",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:runtime",
+      "to": "rt:module:packages/runtime/src/skills.ts",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:runtime",
+      "to": "rt:module:packages/runtime/src/store.ts",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:tools",
+      "to": "rt:module:tools/anchors/check.ts",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:tools",
+      "to": "rt:module:tools/anchors/commands.ts",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:tools",
+      "to": "rt:module:tools/anchors/graph.ts",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:tools",
+      "to": "rt:module:tools/anchors/html-client.ts",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:tools",
+      "to": "rt:module:tools/anchors/html.ts",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:tools",
+      "to": "rt:module:tools/anchors/runtime-graph.ts",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:tools",
+      "to": "rt:module:tools/anchors/spec-graph.ts",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:tools",
+      "to": "rt:module:tools/commands.ts",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:tools",
+      "to": "rt:module:tools/conformance/approvals.ts",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:tools",
+      "to": "rt:module:tools/conformance/commands.ts",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:tools",
+      "to": "rt:module:tools/conformance/deviations.ts",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:tools",
+      "to": "rt:module:tools/conformance/seed.ts",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:tools",
+      "to": "rt:module:tools/conformance/statements.ts",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:tools",
+      "to": "rt:module:tools/gf.ts",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:tools",
+      "to": "rt:module:tools/names/commands.ts",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:tools",
+      "to": "rt:module:tools/names/forbidden.ts",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:tools",
+      "to": "rt:module:tools/names/tree-names.ts",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:tools",
+      "to": "rt:module:tools/run/commands.ts",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:tools",
+      "to": "rt:module:tools/spec/commands.ts",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:tools",
+      "to": "rt:module:tools/spec/integrity.ts",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:tools",
+      "to": "rt:module:tools/spec/pin.ts",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:tools",
+      "to": "rt:module:tools/spec/report.ts",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:tools",
+      "to": "rt:module:tools/spec/watch.ts",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:tools",
+      "to": "rt:module:tools/tree/commands.ts",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:tree",
+      "to": "spec:statement:S-001",
+      "kind": "carries"
+    },
+    {
+      "from": "rt:package:tree",
+      "to": "spec:statement:S-002",
+      "kind": "carries"
+    },
+    {
+      "from": "rt:package:tree",
+      "to": "spec:statement:S-003",
+      "kind": "carries"
+    },
+    {
+      "from": "rt:package:tree",
+      "to": "spec:statement:S-004",
+      "kind": "carries"
+    },
+    {
+      "from": "rt:package:tree",
+      "to": "spec:statement:S-005",
+      "kind": "carries"
+    },
+    {
+      "from": "rt:package:tree",
+      "to": "spec:statement:S-006",
+      "kind": "carries"
+    },
+    {
+      "from": "rt:package:tree",
+      "to": "spec:statement:S-007",
+      "kind": "carries"
+    },
+    {
+      "from": "rt:package:tree",
+      "to": "spec:statement:S-008",
+      "kind": "carries"
+    },
+    {
+      "from": "rt:package:tree",
+      "to": "spec:statement:S-009",
+      "kind": "carries"
+    },
+    {
+      "from": "rt:package:tree",
+      "to": "spec:statement:S-010",
+      "kind": "carries"
+    },
+    {
+      "from": "rt:package:tree",
+      "to": "spec:statement:S-011",
+      "kind": "carries"
+    },
+    {
+      "from": "rt:package:tree",
+      "to": "spec:statement:S-012",
+      "kind": "carries"
+    },
+    {
+      "from": "rt:package:tree",
+      "to": "spec:statement:S-015",
+      "kind": "carries"
+    },
+    {
+      "from": "rt:package:tree",
+      "to": "spec:statement:S-016",
+      "kind": "carries"
+    },
+    {
+      "from": "rt:package:tree",
+      "to": "spec:statement:S-025",
+      "kind": "carries"
+    },
+    {
+      "from": "rt:package:tree",
+      "to": "spec:statement:S-032",
+      "kind": "carries"
+    },
+    {
+      "from": "rt:package:tree",
+      "to": "spec:statement:S-036",
+      "kind": "carries"
+    },
+    {
+      "from": "rt:package:tree",
+      "to": "spec:statement:S-038",
+      "kind": "carries"
+    },
+    {
+      "from": "rt:package:tree",
+      "to": "spec:statement:S-040",
+      "kind": "carries"
+    },
+    {
+      "from": "rt:package:tree",
+      "to": "spec:statement:S-050",
+      "kind": "carries"
+    },
+    {
+      "from": "rt:package:tree",
+      "to": "spec:statement:S-051",
+      "kind": "carries"
+    },
+    {
+      "from": "rt:package:tree",
+      "to": "spec:statement:S-055",
+      "kind": "carries"
+    },
+    {
+      "from": "rt:package:tree",
+      "to": "spec:statement:S-057",
+      "kind": "carries"
+    },
+    {
+      "from": "rt:package:tree",
+      "to": "spec:statement:S-058",
+      "kind": "carries"
+    },
+    {
+      "from": "rt:package:tree",
+      "to": "spec:statement:S-059",
+      "kind": "carries"
+    },
+    {
+      "from": "rt:package:tree",
+      "to": "spec:statement:S-061",
+      "kind": "carries"
+    },
+    {
+      "from": "rt:package:tree",
+      "to": "spec:statement:S-062",
+      "kind": "carries"
+    },
+    {
+      "from": "rt:package:tree",
+      "to": "spec:statement:S-063",
+      "kind": "carries"
+    },
+    {
+      "from": "rt:package:tree",
+      "to": "spec:statement:S-064",
+      "kind": "carries"
+    },
+    {
+      "from": "rt:package:tree",
+      "to": "spec:statement:S-070",
+      "kind": "carries"
+    },
+    {
+      "from": "rt:package:tree",
+      "to": "spec:statement:S-071",
+      "kind": "carries"
+    },
+    {
+      "from": "rt:package:tree",
+      "to": "spec:statement:S-072",
+      "kind": "carries"
+    },
+    {
+      "from": "rt:package:tree",
+      "to": "spec:statement:S-075",
+      "kind": "carries"
+    },
+    {
+      "from": "rt:package:tree",
+      "to": "spec:statement:S-076",
+      "kind": "carries"
+    },
+    {
+      "from": "rt:package:tree",
+      "to": "spec:statement:S-083",
+      "kind": "carries"
+    },
+    {
+      "from": "rt:package:tree",
+      "to": "spec:statement:S-084",
+      "kind": "carries"
+    },
+    {
+      "from": "rt:package:tree",
+      "to": "spec:statement:S-085",
+      "kind": "carries"
+    },
+    {
+      "from": "rt:package:tree",
+      "to": "spec:statement:S-089",
+      "kind": "carries"
+    },
+    {
+      "from": "rt:package:tree",
+      "to": "spec:statement:S-090",
+      "kind": "carries"
+    },
+    {
+      "from": "rt:package:tree",
+      "to": "spec:statement:S-094",
+      "kind": "carries"
+    },
+    {
+      "from": "rt:package:tree",
+      "to": "spec:statement:S-100",
+      "kind": "carries"
+    },
+    {
+      "from": "rt:package:tree",
+      "to": "spec:statement:S-106",
+      "kind": "carries"
+    },
+    {
+      "from": "rt:package:tree",
+      "to": "spec:statement:S-107",
+      "kind": "carries"
+    },
+    {
+      "from": "rt:package:tree",
+      "to": "spec:statement:S-108",
+      "kind": "carries"
+    },
+    {
+      "from": "rt:package:tree",
+      "to": "spec:statement:S-113",
+      "kind": "carries"
+    },
+    {
+      "from": "rt:package:tree",
+      "to": "spec:statement:S-114",
+      "kind": "carries"
+    },
+    {
+      "from": "rt:package:tree",
+      "to": "spec:statement:S-115",
+      "kind": "carries"
+    },
+    {
+      "from": "rt:package:tree",
+      "to": "spec:statement:S-119",
+      "kind": "carries"
+    },
+    {
+      "from": "rt:package:tree",
+      "to": "spec:statement:S-120",
+      "kind": "carries"
+    },
+    {
+      "from": "rt:package:tree",
+      "to": "spec:statement:S-121",
+      "kind": "carries"
+    },
+    {
+      "from": "rt:package:tree",
+      "to": "spec:statement:S-124",
+      "kind": "carries"
+    },
+    {
+      "from": "rt:package:tree",
+      "to": "rt:module:packages/tree/src/blueprint.ts",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:tree",
+      "to": "rt:module:packages/tree/src/check.ts",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:tree",
+      "to": "rt:module:packages/tree/src/crossfile.ts",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:tree",
+      "to": "rt:module:packages/tree/src/index.ts",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:tree",
+      "to": "rt:module:packages/tree/src/load.ts",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:tree",
+      "to": "rt:module:packages/tree/src/repo.ts",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:tree",
+      "to": "rt:module:packages/tree/src/resolve.ts",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:tree",
+      "to": "rt:module:packages/tree/src/schema.ts",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:tree",
+      "to": "rt:module:packages/tree/src/types.ts",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:tree",
+      "to": "rt:module:packages/tree/src/values.ts",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:tree",
+      "to": "rt:module:packages/tree/src/vocabulary.ts",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:symbol:packages/runtime/src/events/bus.ts#JsonlSink",
+      "to": "rt:symbol:packages/runtime/src/events/envelope.ts#EventSink",
+      "kind": "implements"
+    },
+    {
+      "from": "rt:symbol:packages/runtime/src/events/bus.ts#MemorySink",
+      "to": "rt:symbol:packages/runtime/src/events/envelope.ts#EventSink",
+      "kind": "implements"
+    },
+    {
+      "from": "rt:symbol:packages/runtime/src/harness/scripted.ts#ScriptedHarness",
+      "to": "rt:symbol:packages/runtime/src/harness/port.ts#Harness",
+      "kind": "implements"
+    },
+    {
+      "from": "rt:symbol:packages/runtime/src/harness/scripted.ts#ScriptedSession",
+      "to": "rt:symbol:packages/runtime/src/harness/port.ts#Session",
+      "kind": "implements"
+    },
+    {
+      "from": "rt:symbol:packages/runtime/src/ledger.ts#FileLedgerStore",
+      "to": "rt:symbol:packages/runtime/src/ledger.ts#LedgerStore",
+      "kind": "implements"
+    },
+    {
+      "from": "rt:symbol:packages/runtime/src/ledger.ts#MemoryLedgerStore",
+      "to": "rt:symbol:packages/runtime/src/ledger.ts#LedgerStore",
+      "kind": "implements"
+    },
+    {
+      "from": "rt:symbol:packages/runtime/src/store.ts#FileRunStore",
+      "to": "rt:symbol:packages/runtime/src/store.ts#RunStore",
+      "kind": "implements"
+    },
+    {
+      "from": "rt:symbol:packages/runtime/src/store.ts#MemoryRunStore",
+      "to": "rt:symbol:packages/runtime/src/store.ts#RunStore",
+      "kind": "implements"
+    },
+    {
+      "from": "rt:test:packages/runtime/test/carrier.test.ts",
+      "to": "spec:statement:S-053",
+      "kind": "proves"
+    },
+    {
+      "from": "rt:test:packages/runtime/test/carrier.test.ts",
+      "to": "spec:statement:S-054",
+      "kind": "proves"
+    },
+    {
+      "from": "rt:test:packages/runtime/test/carrier.test.ts",
+      "to": "spec:statement:S-056",
+      "kind": "proves"
+    },
+    {
+      "from": "rt:test:packages/runtime/test/carrier.test.ts",
+      "to": "spec:statement:S-073",
+      "kind": "proves"
+    },
+    {
+      "from": "rt:test:packages/runtime/test/carrier.test.ts",
+      "to": "spec:statement:S-074",
+      "kind": "proves"
+    },
+    {
+      "from": "rt:test:packages/runtime/test/carrier.test.ts",
+      "to": "spec:statement:S-077",
+      "kind": "proves"
+    },
+    {
+      "from": "rt:test:packages/runtime/test/carrier.test.ts",
+      "to": "spec:statement:S-078",
+      "kind": "proves"
+    },
+    {
+      "from": "rt:test:packages/runtime/test/carrier.test.ts",
+      "to": "spec:statement:S-079",
+      "kind": "proves"
+    },
+    {
+      "from": "rt:test:packages/runtime/test/dispatch.test.ts",
+      "to": "spec:statement:S-014",
+      "kind": "proves"
+    },
+    {
+      "from": "rt:test:packages/runtime/test/dispatch.test.ts",
+      "to": "spec:statement:S-052",
+      "kind": "proves"
+    },
+    {
+      "from": "rt:test:packages/runtime/test/dispatch.test.ts",
+      "to": "spec:statement:S-087",
+      "kind": "proves"
+    },
+    {
+      "from": "rt:test:packages/runtime/test/dispatch.test.ts",
+      "to": "spec:statement:S-091",
+      "kind": "proves"
+    },
+    {
+      "from": "rt:test:packages/runtime/test/engine.test.ts",
+      "to": "spec:statement:S-013",
+      "kind": "proves"
+    },
+    {
+      "from": "rt:test:packages/runtime/test/engine.test.ts",
+      "to": "spec:statement:S-014",
+      "kind": "proves"
+    },
+    {
+      "from": "rt:test:packages/runtime/test/engine.test.ts",
+      "to": "spec:statement:S-034",
+      "kind": "proves"
+    },
+    {
+      "from": "rt:test:packages/runtime/test/engine.test.ts",
+      "to": "spec:statement:S-052",
+      "kind": "proves"
+    },
+    {
+      "from": "rt:test:packages/runtime/test/engine.test.ts",
+      "to": "spec:statement:S-053",
+      "kind": "proves"
+    },
+    {
+      "from": "rt:test:packages/runtime/test/engine.test.ts",
+      "to": "spec:statement:S-056",
+      "kind": "proves"
+    },
+    {
+      "from": "rt:test:packages/runtime/test/engine.test.ts",
+      "to": "spec:statement:S-065",
+      "kind": "proves"
+    },
+    {
+      "from": "rt:test:packages/runtime/test/engine.test.ts",
+      "to": "spec:statement:S-066",
+      "kind": "proves"
+    },
+    {
+      "from": "rt:test:packages/runtime/test/engine.test.ts",
+      "to": "spec:statement:S-067",
+      "kind": "proves"
+    },
+    {
+      "from": "rt:test:packages/runtime/test/engine.test.ts",
+      "to": "spec:statement:S-068",
+      "kind": "proves"
+    },
+    {
+      "from": "rt:test:packages/runtime/test/engine.test.ts",
+      "to": "spec:statement:S-072",
+      "kind": "proves"
+    },
+    {
+      "from": "rt:test:packages/runtime/test/engine.test.ts",
+      "to": "spec:statement:S-076",
+      "kind": "proves"
+    },
+    {
+      "from": "rt:test:packages/runtime/test/engine.test.ts",
+      "to": "spec:statement:S-077",
+      "kind": "proves"
+    },
+    {
+      "from": "rt:test:packages/runtime/test/engine.test.ts",
+      "to": "spec:statement:S-079",
+      "kind": "proves"
+    },
+    {
+      "from": "rt:test:packages/runtime/test/engine.test.ts",
+      "to": "spec:statement:S-080",
+      "kind": "proves"
+    },
+    {
+      "from": "rt:test:packages/runtime/test/foreman-tools.test.ts",
+      "to": "spec:statement:S-065",
+      "kind": "proves"
+    },
+    {
+      "from": "rt:test:packages/runtime/test/foreman-tools.test.ts",
+      "to": "spec:statement:S-072",
+      "kind": "proves"
+    },
+    {
+      "from": "rt:test:packages/runtime/test/foreman-tools.test.ts",
+      "to": "spec:statement:S-073",
+      "kind": "proves"
+    },
+    {
+      "from": "rt:test:packages/runtime/test/foreman-tools.test.ts",
+      "to": "spec:statement:S-074",
+      "kind": "proves"
+    },
+    {
+      "from": "rt:test:packages/runtime/test/foreman-tools.test.ts",
+      "to": "spec:statement:S-077",
+      "kind": "proves"
+    },
+    {
+      "from": "rt:test:packages/runtime/test/foreman-tools.test.ts",
+      "to": "spec:statement:S-078",
+      "kind": "proves"
+    },
+    {
+      "from": "rt:test:packages/runtime/test/session-spec.test.ts",
+      "to": "spec:statement:S-013",
+      "kind": "proves"
+    },
+    {
+      "from": "rt:test:packages/runtime/test/session-spec.test.ts",
+      "to": "spec:statement:S-033",
+      "kind": "proves"
+    },
+    {
+      "from": "rt:test:packages/runtime/test/session-spec.test.ts",
+      "to": "spec:statement:S-034",
+      "kind": "proves"
+    },
+    {
+      "from": "rt:test:packages/runtime/test/session-spec.test.ts",
+      "to": "spec:statement:S-035",
+      "kind": "proves"
+    },
+    {
+      "from": "rt:test:packages/tree/test/conformance.test.ts",
+      "to": "spec:statement:S-058",
+      "kind": "proves"
+    },
+    {
+      "from": "rt:test:packages/tree/test/conformance.test.ts",
+      "to": "spec:statement:S-063",
+      "kind": "proves"
+    },
+    {
+      "from": "rt:test:packages/tree/test/conformance.test.ts",
+      "to": "spec:statement:S-075",
+      "kind": "proves"
+    },
+    {
+      "from": "rt:test:packages/tree/test/conformance.test.ts",
+      "to": "spec:statement:S-076",
+      "kind": "proves"
+    },
+    {
+      "from": "rt:test:packages/tree/test/crossfile.test.ts",
+      "to": "spec:statement:S-040",
+      "kind": "proves"
+    },
+    {
+      "from": "rt:test:packages/tree/test/crossfile.test.ts",
+      "to": "spec:statement:S-062",
+      "kind": "proves"
+    },
+    {
+      "from": "rt:test:packages/tree/test/crossfile.test.ts",
+      "to": "spec:statement:S-094",
+      "kind": "proves"
+    },
+    {
+      "from": "rt:test:packages/tree/test/crossfile.test.ts",
+      "to": "spec:statement:S-100",
+      "kind": "proves"
+    },
+    {
+      "from": "rt:test:packages/tree/test/load.test.ts",
+      "to": "spec:statement:S-004",
+      "kind": "proves"
+    },
+    {
+      "from": "rt:test:packages/tree/test/load.test.ts",
+      "to": "spec:statement:S-005",
+      "kind": "proves"
+    },
+    {
+      "from": "rt:test:packages/tree/test/load.test.ts",
+      "to": "spec:statement:S-006",
+      "kind": "proves"
+    },
+    {
+      "from": "rt:test:packages/tree/test/load.test.ts",
+      "to": "spec:statement:S-007",
+      "kind": "proves"
+    },
+    {
+      "from": "rt:test:packages/tree/test/load.test.ts",
+      "to": "spec:statement:S-010",
+      "kind": "proves"
+    },
+    {
+      "from": "rt:test:packages/tree/test/load.test.ts",
+      "to": "spec:statement:S-011",
+      "kind": "proves"
+    },
+    {
+      "from": "rt:test:packages/tree/test/load.test.ts",
+      "to": "spec:statement:S-012",
+      "kind": "proves"
+    },
+    {
+      "from": "rt:test:packages/tree/test/load.test.ts",
+      "to": "spec:statement:S-016",
+      "kind": "proves"
+    },
+    {
+      "from": "rt:test:packages/tree/test/load.test.ts",
+      "to": "spec:statement:S-032",
+      "kind": "proves"
+    },
+    {
+      "from": "rt:test:packages/tree/test/resolve.test.ts",
+      "to": "spec:statement:S-017",
+      "kind": "proves"
+    },
+    {
+      "from": "rt:test:packages/tree/test/resolve.test.ts",
+      "to": "spec:statement:S-018",
+      "kind": "proves"
+    },
+    {
+      "from": "rt:test:packages/tree/test/resolve.test.ts",
+      "to": "spec:statement:S-019",
+      "kind": "proves"
+    },
+    {
+      "from": "rt:test:packages/tree/test/resolve.test.ts",
+      "to": "spec:statement:S-020",
+      "kind": "proves"
+    },
+    {
+      "from": "rt:test:packages/tree/test/resolve.test.ts",
+      "to": "spec:statement:S-021",
+      "kind": "proves"
+    },
+    {
+      "from": "rt:test:packages/tree/test/resolve.test.ts",
+      "to": "spec:statement:S-022",
+      "kind": "proves"
+    },
+    {
+      "from": "rt:test:packages/tree/test/resolve.test.ts",
+      "to": "spec:statement:S-023",
+      "kind": "proves"
+    },
+    {
+      "from": "rt:test:packages/tree/test/resolve.test.ts",
+      "to": "spec:statement:S-024",
+      "kind": "proves"
+    },
+    {
+      "from": "rt:test:packages/tree/test/resolve.test.ts",
+      "to": "spec:statement:S-025",
+      "kind": "proves"
+    },
+    {
+      "from": "rt:test:packages/tree/test/resolve.test.ts",
+      "to": "spec:statement:S-026",
+      "kind": "proves"
+    },
+    {
+      "from": "rt:test:packages/tree/test/resolve.test.ts",
+      "to": "spec:statement:S-027",
+      "kind": "proves"
+    },
+    {
+      "from": "rt:test:packages/tree/test/resolve.test.ts",
+      "to": "spec:statement:S-028",
+      "kind": "proves"
+    },
+    {
+      "from": "rt:test:packages/tree/test/resolve.test.ts",
+      "to": "spec:statement:S-043",
+      "kind": "proves"
+    },
+    {
+      "from": "rt:test:packages/tree/test/resolve.test.ts",
+      "to": "spec:statement:S-045",
+      "kind": "proves"
+    },
+    {
+      "from": "rt:test:packages/tree/test/resolve.test.ts",
+      "to": "spec:statement:S-049",
+      "kind": "proves"
+    },
+    {
+      "from": "rt:test:packages/tree/test/resolve.test.ts",
+      "to": "spec:statement:S-060",
+      "kind": "proves"
+    },
+    {
+      "from": "rt:test:packages/tree/test/resolve.test.ts",
+      "to": "spec:statement:S-086",
+      "kind": "proves"
+    },
+    {
+      "from": "rt:test:packages/tree/test/resolve.test.ts",
+      "to": "spec:statement:S-118",
+      "kind": "proves"
+    },
+    {
+      "from": "rt:test:packages/tree/test/resolve.test.ts",
+      "to": "spec:statement:S-121",
+      "kind": "proves"
+    },
+    {
+      "from": "rt:test:packages/tree/test/schema.test.ts",
+      "to": "spec:statement:S-001",
+      "kind": "proves"
+    },
+    {
+      "from": "rt:test:packages/tree/test/schema.test.ts",
+      "to": "spec:statement:S-002",
+      "kind": "proves"
+    },
+    {
+      "from": "rt:test:packages/tree/test/schema.test.ts",
+      "to": "spec:statement:S-003",
+      "kind": "proves"
+    },
+    {
+      "from": "rt:test:packages/tree/test/schema.test.ts",
+      "to": "spec:statement:S-006",
+      "kind": "proves"
+    },
+    {
+      "from": "rt:test:packages/tree/test/schema.test.ts",
+      "to": "spec:statement:S-025",
+      "kind": "proves"
+    },
+    {
+      "from": "rt:test:packages/tree/test/schema.test.ts",
+      "to": "spec:statement:S-036",
+      "kind": "proves"
+    },
+    {
+      "from": "rt:test:packages/tree/test/schema.test.ts",
+      "to": "spec:statement:S-064",
+      "kind": "proves"
+    },
+    {
+      "from": "rt:test:packages/tree/test/schema.test.ts",
+      "to": "spec:statement:S-083",
+      "kind": "proves"
+    },
+    {
+      "from": "rt:test:packages/tree/test/schema.test.ts",
+      "to": "spec:statement:S-107",
+      "kind": "proves"
+    },
+    {
+      "from": "rt:test:packages/tree/test/schema.test.ts",
+      "to": "spec:statement:S-115",
+      "kind": "proves"
+    },
+    {
+      "from": "rt:test:packages/tree/test/schema.test.ts",
+      "to": "spec:statement:S-118",
+      "kind": "proves"
+    },
+    {
+      "from": "rt:test:tools/conformance/deviations.test.ts",
+      "to": "spec:statement:S-088",
+      "kind": "proves"
+    },
+    {
+      "from": "rt:test:tools/run/commands.test.ts",
+      "to": "spec:statement:S-079",
+      "kind": "proves"
+    }
+  ]
+}

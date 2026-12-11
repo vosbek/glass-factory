@@ -1,3 +1,4 @@
+// @anchor support: the Tree, Doc, Skill and Finding types shared by the tree package and the tools
 export type Level = 'error' | 'warning';
 
 export interface Finding {

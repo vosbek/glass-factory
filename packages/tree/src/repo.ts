@@ -1,4 +1,5 @@
 // Locating files of the glass-factory checkout this module runs from.
+// @anchor support: finds files of this checkout, such as the vendored schemas and the published vocabulary
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';

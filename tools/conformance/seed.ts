@@ -10,6 +10,7 @@
 //   / `limit`, the brief's status rules and the controller's rulings);
 // - inserts the statements added after walking SPEC.md §1-§5.8 (ADDED);
 // - reads every quote from the vendored spec with sourceText(). No quote is typed here.
+// @anchor support: the one-off seed that created statements.yaml, kept for the record
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';

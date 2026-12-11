@@ -1,0 +1,79 @@
+# Relationships between resources that SPEC.md states in prose, one entry each, written by hand.
+# The spec graph (tools/anchors/spec-graph.ts) adds a `links` edge for each, and checks that its source names
+# both ends as whole words (case-insensitive, a plural s allowed); if not, the build fails with anchors.link.
+#   from / to  a schema basename (worker), the last segment of a hyphenated one (suite for benchmark-suite),
+#              a $defs key (blueprint, configuration), or the last camelCase word of one (stage for blueprintStage);
+#              it must match exactly one node
+#   label      the relationship, read from -> to
+#   source     the line of the vendored SPEC.md that states it, or a range inside one section: from the section's
+#              heading to any line of that section, or else at most 6 lines
+# Seeded from SPEC.md §5.1–§5.8. Left out: webhook -> automation. §5.6 (Webhooks) never names automations and
+# §5.4 (Automations) never names webhooks, so no range inside one section names both.
+- from: worker
+  to: factory
+  label: requiredRepos match repositories of
+  source: SPEC.md:99
+- from: automation
+  to: factory
+  label: requiredRepos match repositories of
+  source: SPEC.md:99
+- from: factory
+  to: worker
+  label: declares at least one
+  source: SPEC.md:104
+- from: worker
+  to: worker
+  label: may be spawned by (spawnableBy)
+  source: SPEC.md:106
+- from: worker
+  to: runner
+  label: runs on
+  source: SPEC.md:103-111
+- from: factory
+  to: blueprint
+  label: defines
+  source: SPEC.md:110
+- from: blueprint
+  to: stage
+  label: holds
+  source: SPEC.md:114-116
+- from: blueprint
+  to: worker
+  label: names the foreman
+  source: SPEC.md:115
+- from: stage
+  to: worker
+  label: runs on
+  source: SPEC.md:122
+- from: automation
+  to: worker
+  label: targets
+  source: SPEC.md:131-133
+- from: automation
+  to: stage
+  label: targets
+  source: SPEC.md:131-133
+- from: scorer
+  to: worker
+  label: targets
+  source: SPEC.md:150-152
+- from: scorer
+  to: stage
+  label: targets
+  source: SPEC.md:150-152
+- from: suite
+  to: worker
+  label: targets
+  source: SPEC.md:158
+- from: suite
+  to: stage
+  label: targets
+  source: SPEC.md:158
+- from: suite
+  to: task
+  label: lists
+  source: SPEC.md:159
+- from: configuration
+  to: worker
+  label: overrides model or harness for
+  source: SPEC.md:160

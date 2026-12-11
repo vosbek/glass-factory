@@ -1,3 +1,4 @@
+// @anchor deviation D-2: the redaction the leak hook and the event bus apply to tool results and events
 const EMAIL_SRC = '[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}';
 export const REDACTED = '[redacted]';
 export const CIRCULAR = '[circular]';

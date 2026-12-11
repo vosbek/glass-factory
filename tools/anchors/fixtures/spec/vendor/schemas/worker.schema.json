@@ -1,0 +1,12 @@
+{
+  "title": "workers/<name>/worker.md frontmatter",
+  "type": "object",
+  "required": ["name"],
+  "additionalProperties": false,
+  "patternProperties": { "^x-": {} },
+  "properties": {
+    "name": { "type": "string", "description": "The worker name." },
+    "harness": { "$ref": "common.schema.json#/$defs/harness", "description": "The harness the worker uses." },
+    "tags": { "type": "array", "items": { "type": "string", "description": "One tag." } }
+  }
+}

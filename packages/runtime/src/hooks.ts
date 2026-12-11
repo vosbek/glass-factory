@@ -1,4 +1,5 @@
 // The hook pipeline that wraps every tool call a session makes (DEVIATIONS.md D-2 for fences, SPEC.md §4 for networkPolicy).
+// @anchor deviation D-2 D-1: every tool call passes the fence, leak and egress hooks (D-2) and the ledger's per-session turn count (D-1)
 import type { Tree } from '@glass-factory/tree';
 import type { EventBus } from './events/bus.ts';
 import { redact } from './events/redact.ts';

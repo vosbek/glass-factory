@@ -1,5 +1,6 @@
 // The carrier: checks every move the foreman requests against the pinned tree and refuses what the spec does not
 // allow, naming the rule and the spec section. It never chooses a move and holds no run state; callers pass it in.
+// @anchor deviation D-15 D-17: the carrier refuses a gate answer outside the gate's outputs and an edge taken without a verdict on every earlier edge
 import type { Tree } from '@glass-factory/tree';
 import { scopeLabel, type Edge, type ReadonlyGraph, type StageNode } from './graph.ts';
 

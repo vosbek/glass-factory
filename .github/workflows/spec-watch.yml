@@ -110,10 +110,22 @@ jobs:
             set -e
             if [ "$c" -eq 0 ]; then rows="${rows}| ${name} | ✅ |"$'\n'; else rows="${rows}| ${name} | ❌ (exit ${c}) |"$'\n'; fi
           }
+          # Regenerate the anchor graphs from the re-vendored spec, so the pull request carries them. A build that fails
+          # (a statement source the new spec moved) writes nothing; its row says so and the graphs keep their old counts.
+          graph_counts() {
+            f="architecture/$1.graph.json"
+            if [ -f "$f" ]; then echo "$(jq '.nodes | length' "$f") nodes, $(jq '.edges | length' "$f") edges"; else echo "none"; fi
+          }
+          spec_before=$(graph_counts spec)
+          runtime_before=$(graph_counts runtime)
+          run_check anchors-build npm run gf -- anchors build
+          graphs=$(printf '| Graph | Before | After |\n| --- | --- | --- |\n| spec | %s | %s |\n| runtime | %s | %s |\n' \
+            "$spec_before" "$(graph_counts spec)" "$runtime_before" "$(graph_counts runtime)")
           run_check typecheck npm run typecheck
           run_check test npm test
           run_check spec-integrity npm run gf -- spec-integrity
           run_check statements npm run gf -- statements
+          run_check anchors npm run gf -- anchors check --strict
           run_check check-tree npm run gf -- check-tree conformance/fixtures/pass/* examples/trees/*
           # shellcheck disable=SC2086 # ROOTS (and STRICT) are split into words on purpose
           run_check trees-check-tree npm run gf -- check-tree $ROOTS
@@ -126,6 +138,7 @@ jobs:
           fi
           {
             printf 'Checks run by the workflow on this branch:\n\n| Check | Result |\n| --- | --- |\n%s\n' "$rows"
+            printf 'Anchor graphs before and after npm run gf -- anchors build:\n\n%s\n\n' "$graphs"
             printf 'Required CI does not start on a pull request opened by the workflow; close and reopen it, or push an empty commit, to run CI before merging.\n\n'
           } >> "$body"
           full="$RUNNER_TEMP/report-full.md"
@@ -142,7 +155,7 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git checkout -b "$branch"
-          git add vendor/open-factory-spec conformance/spec-changes
+          git add vendor/open-factory-spec conformance/spec-changes architecture
           git commit -m "chore(spec): re-pin Open Factory Spec to ${short}"
           git push origin "$branch"
           gh pr create --base "$BASE" --head "$branch" --title "$title" --body-file "$body"

@@ -36,6 +36,10 @@ git config core.hooksPath tools/hooks
 sits in SPEC.md (or which schema pointer), the verbatim quote, a status (`carried`, limit, gap-fill, extension,
 deviation and so on), and the tests that prove it. It is the map between the spec and our code.
 
+## Architecture anchors
+
+`npm run gf -- anchors check --strict` rebuilds two graphs, the vendored spec's structure (`architecture/spec.graph.json`) and our code's (`architecture/runtime.graph.json`), and fails when either differs from the committed file (`anchors.drift`), a statement's carrier resolves to no module or to more than one (`anchors.carrier-missing`, `anchors.carrier-ambiguous`), a module under `packages/*/src` or `tools/` (tests and fixtures aside) is neither a statement's carrier nor tagged with `// @anchor` (`anchors.untagged`), a tag is malformed or names an unknown deviation (`anchors.tag`), a statement source points at nothing (`anchors.source`), or a statement names a test file that does not exist or a test id with an empty path (`anchors.test`); a carried statement with no test is a warning (`anchors.carried-untested`). `gf anchors build` regenerates both graphs, `gf anchors show <id>` prints one node and its edges, and `gf anchors gaps --milestone <n>` gives the statements a plan carries, which its header copies. See `architecture/README.md` for the id formats, the tag syntax and what the graphs do not see.
+
 ## DEVIATIONS.md and approval
 
 `DEVIATIONS.md` lists every way we differ from the spec. Each entry says what differs, why, and which statements
@@ -83,7 +87,7 @@ even when upstream has not moved: `PINNED.yaml` hashes can be edited along with 
 difference is breaking ("vendored copy differs from the pinned commit"); with upstream at the pin there is no
 report to open, so the workflow fails instead.
 
-The workflow runs typecheck, tests, `spec-integrity`, `statements` and `check-tree` before pushing and puts the results at the top of the pull request body. Required CI does not start on a pull request opened by the workflow; close and reopen it, or push an empty commit, to run CI before merging.
+The workflow regenerates the anchor graphs (`gf anchors build`, with their node and edge counts before and after in the body), then runs typecheck, tests, `spec-integrity`, `statements`, `anchors check --strict` and `check-tree` before pushing and puts the results at the top of the pull request body. Required CI does not start on a pull request opened by the workflow; close and reopen it, or push an empty commit, to run CI before merging.
 
 The workflow never merges. A person reads "What we must do", updates `statements.yaml`, and merges only when
 `spec-integrity`, `statements` and the tests pass. See `conformance/spec-changes/README.md` for the report format
@@ -99,6 +103,7 @@ npm test
 npm run gf -- spec-integrity
 npm run gf -- check-tree conformance/fixtures/pass/*
 npm run gf -- statements
+npm run gf -- anchors check --strict
 npm run gf -- deviations
 npm run gf -- deviations-approvals                                       # warns without GH_TOKEN (an error in CI)
 GF_FORBIDDEN_NAMES="name-one,name-two" npm run gf -- forbidden-names   # or keep a .forbidden-names file

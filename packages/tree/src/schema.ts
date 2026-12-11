@@ -1,6 +1,7 @@
 // Validate every file of a Tree against the vendored OFS v0.1 JSON Schemas (SPEC.md §3).
 // A file that already has a 'parse' finding is skipped: its meta is {} and would only add noise.
 // A 'tree.symlink' warning does not skip validation.
+// @anchor support: validates every tree file against the vendored schemas (its statements name the tree package as carrier)
 import fs from 'node:fs';
 import path from 'node:path';
 import Ajv2020Module from 'ajv/dist/2020.js';

@@ -1,3 +1,4 @@
+// @anchor support: the gf command line every tool registers its commands with
 import { pathToFileURL } from 'node:url';
 
 export type CommandRun = (args: string[]) => Promise<number>;

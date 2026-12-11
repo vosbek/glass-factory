@@ -258,7 +258,7 @@
 
 2. Runtime core, local: dispatcher, foreman driving through its tools, carrier move validation, inline and child runs, gates, a versioned event envelope also written as JSONL telemetry, with a scripted harness labelled "not spec semantics".
 3. Surface, local: Room, Runs, Factory; demo seed; invite sign-in.
-4. AWS stack in CDK: AgentCore Runtime for every agent, the carrier, the event pipeline, the ledger, `architecture.json` tagging; the migration and onboarding prompt.
+4. AWS stack in CDK: AgentCore Runtime for every agent, the carrier, the event pipeline, the ledger, the AWS resources added to `architecture/runtime.graph.json` (beside `architecture/spec.graph.json`); the migration and onboarding prompt.
 5. `pocket-city` end to end, supervised.
 6. `issue-desk`, the sample app repo, the GitHub App, previews, three workflows.
 7. Scorers, benchmarks, the supervised improvement loop, the Improvement tab; telemetry export to S3 and Athena, derived views, the `observatory` tree and the `baseline/` starter tree.

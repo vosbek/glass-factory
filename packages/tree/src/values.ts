@@ -1,5 +1,6 @@
 // Tolerant readers for tree data. Tree files are read before (and regardless of) validation, so a field of the
 // wrong type is treated as absent rather than trusted or thrown on.
+// @anchor support: tolerant readers for tree values that may not have passed validation
 
 export type Obj = Record<string, unknown>;
 

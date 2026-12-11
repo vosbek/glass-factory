@@ -2,5 +2,6 @@
   "extends": "../tsconfig.base.json",
   "compilerOptions": { "noEmit": false, "emitDeclarationOnly": true, "outDir": "../.tsbuild/tools", "rootDir": "..", "allowImportingTsExtensions": true, "rewriteRelativeImportExtensions": true },
   "include": ["**/*.ts", "../vitest.config.ts"],
+  "exclude": ["**/fixtures/**"],
   "references": [{ "path": "../packages/tree" }]
 }

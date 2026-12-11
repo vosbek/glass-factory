@@ -1,3 +1,4 @@
+// @anchor support: registers the spec-integrity, spec-pin and spec-watch commands
 import { parseArgs } from 'node:util';
 import { fileURLToPath } from 'node:url';
 import { register } from '../gf.ts';

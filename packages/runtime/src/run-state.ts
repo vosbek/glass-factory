@@ -1,4 +1,5 @@
 // The saved state of one run: what the foreman tools read and the run engine writes. Types only.
+// @anchor support: the saved state of a run, written by the engine and read by the foreman tools
 import type { ScopeState } from './carrier/carrier.ts';
 import type { SessionState } from './harness/port.ts';
 

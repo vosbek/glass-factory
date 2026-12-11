@@ -4,6 +4,7 @@
 //   names.forbidden   a tracked path (reported by position, never printed), a line of a tracked text file, a
 //                     tracked binary file, or a commit's message or author/committer identity (reported as
 //                     commit-<n>, never by sha or subject) contains a forbidden name as a whole word
+// @anchor support: keeps the private forbidden names out of tracked files, commits and CI logs
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
