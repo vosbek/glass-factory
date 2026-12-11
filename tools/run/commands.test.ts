@@ -195,6 +195,11 @@ describe('tree pinning, gf resume, exit codes', () => {
     expect(events(state, id!)).toHaveLength(n);
     expect((await gf('resume', '--run', 'r-nope', '--state-dir', state)).code).toBe(2);
     expect((await gf('resume')).code).toBe(2);
+    // A run id that is not one plain path segment is an operator error too, even where meta.json resolves.
+    const slash = await gf('resume', '--run', `${id}/`, '--state-dir', state);
+    expect(slash.code).toBe(2);
+    expect(slash.err).toContain('bad run id');
+    expect((await gf(...answerArgs(`${id}/`, state))).code).toBe(2);
   });
 
   it('gf resume picks up a run left running by a crash and drives it on', async () => {

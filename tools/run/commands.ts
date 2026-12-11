@@ -228,6 +228,11 @@ function failed(e: unknown): number {
 
 /** Reads a run's meta.json and loads its tree: the engine's dependencies for `gf answer` and `gf resume`, or an exit code. */
 function reopen(run: string, stateDir: string, script: string | undefined): { deps: EngineDeps; scriptFile: string } | number {
+  // Run ids name directories (FileRunStore): one plain path segment.
+  if (run === '' || run === '.' || run === '..' || /[\\/]/.test(run)) {
+    process.stderr.write(`bad run id "${run}": a run id is one path segment, as gf run printed it\n`);
+    return 2;
+  }
   let meta: RunMeta;
   try {
     meta = JSON.parse(readFileSync(metaPath(stateDir, run), 'utf8')) as RunMeta;
