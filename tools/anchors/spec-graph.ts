@@ -187,15 +187,16 @@ function resolveLinkName(b: Builder, name: string, entry: string): string {
   throw new Error(`anchors.link: ${entry} names no resource or def ${name}`);
 }
 
-/** The longest range a link source may span. */
+/** The longest range a link source may span, unless it starts at its section's heading. */
 const MAX_LINK_LINES = 6;
 const escapeRegExp = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 /** True when `text` holds `name` as a whole word (a plural `s` allowed); a hyphen or underscore joins words. */
 const mentions = (text: string, name: string): boolean => new RegExp(`(?<![\\p{L}\\p{N}_-])${escapeRegExp(name)}s?(?![\\p{L}\\p{N}_-])`, 'iu').test(text);
 
 /**
- * Each link's source is a line, or a range of at most MAX_LINK_LINES lines inside one section, of SPEC.md or a doc.
- * It must mention both ends; `headingLines` gives each file's heading lines, to keep a range inside one section.
+ * Each link's source is a line of SPEC.md or a doc, or a range inside one section: from the section's heading to
+ * any line before the next heading, or else at most MAX_LINK_LINES lines. It must mention both ends.
+ * `headingLines` gives each file's heading lines, to keep a range inside one section.
  */
 function addLinks(b: Builder, linksFile: string, lineOf: (file: string) => string[] | undefined, headingLines: (file: string) => number[]): void {
   const doc: unknown = fs.existsSync(linksFile) ? YAML.parse(readText(linksFile), { uniqueKeys: true }) : [];
@@ -213,8 +214,9 @@ function addLinks(b: Builder, linksFile: string, lineOf: (file: string) => strin
     const from = Number(m[2]);
     const to = m[3] === undefined ? from : Number(m[3]);
     if (from < 1 || to < from || to > lines.length) throw new Error(`anchors.link: ${entry} source has no line ${to}`);
-    if (to - from + 1 > MAX_LINK_LINES) throw new Error(`anchors.link: ${entry} source is longer than ${MAX_LINK_LINES} lines`);
-    if (headingLines(m[1]!).some((h) => h > from && h <= to)) throw new Error(`anchors.link: ${entry} source spans more than one section`);
+    const headings = headingLines(m[1]!);
+    if (!headings.includes(from) && to - from + 1 > MAX_LINK_LINES) throw new Error(`anchors.link: ${entry} source is longer than ${MAX_LINK_LINES} lines`);
+    if (headings.some((h) => h > from && h <= to)) throw new Error(`anchors.link: ${entry} source spans more than one section`);
     const text = lines.slice(from - 1, to).join('\n');
     for (const name of [link.from, link.to]) {
       if (!mentions(text, name)) throw new Error(`anchors.link: ${entry} source line does not mention ${name}`);

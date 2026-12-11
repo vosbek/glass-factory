@@ -5,7 +5,8 @@
 #              a $defs key (blueprint, configuration), or the last camelCase word of one (stage for blueprintStage);
 #              it must match exactly one node
 #   label      the relationship, read from -> to
-#   source     the line of the vendored SPEC.md that states it, or a range of at most 6 lines inside one section
+#   source     the line of the vendored SPEC.md that states it, or a range inside one section: from the section's
+#              heading to any line of that section, or else at most 6 lines
 # Seeded from SPEC.md §5.1–§5.8. Left out: webhook -> automation. §5.6 (Webhooks) never names automations and
 # §5.4 (Automations) never names webhooks, so no range inside one section names both.
 - from: worker
@@ -27,7 +28,7 @@
 - from: worker
   to: runner
   label: runs on
-  source: SPEC.md:109-111
+  source: SPEC.md:103-111
 - from: factory
   to: blueprint
   label: defines

@@ -137,9 +137,17 @@ describe('buildSpecGraph', () => {
   });
 
   it('a link source may be a range inside one section of at most 6 lines', () => {
-    expect(buildSpecGraph(opts(FIXTURE, links('worker', 'harness', 'SPEC.md:11-13'))).edges.some((e) => e.kind === 'links')).toBe(true);
-    expect(() => buildSpecGraph(opts(FIXTURE, links('worker', 'harness', 'SPEC.md:11-17')))).toThrow(/^anchors\.link: .*source is longer than 6 lines$/);
+    expect(buildSpecGraph(opts(FIXTURE, links('worker', 'harness', 'SPEC.md:12-13'))).edges.some((e) => e.kind === 'links')).toBe(true);
+    // SPEC.md:29-35 lies inside 6.1 Glossary but does not start at its heading (line 28)
+    expect(() => buildSpecGraph(opts(FIXTURE, links('worker', 'harness', 'SPEC.md:29-35')))).toThrow(/^anchors\.link: .*source is longer than 6 lines$/);
     expect(() => buildSpecGraph(opts(FIXTURE, links('worker', 'harness', 'SPEC.md:13-15')))).toThrow(/^anchors\.link: .*source spans more than one section$/);
+  });
+
+  it('a range that starts at its section heading may run to any line of that section, but not into the next', () => {
+    // SPEC.md:28-35 is 8 lines: the 6.1 Glossary heading through the end of its section
+    expect(buildSpecGraph(opts(FIXTURE, links('worker', 'harness', 'SPEC.md:28-35'))).edges.some((e) => e.kind === 'links')).toBe(true);
+    // SPEC.md:11-16 starts at the 5.2 heading and crosses into its #### Notes section at line 15
+    expect(() => buildSpecGraph(opts(FIXTURE, links('worker', 'harness', 'SPEC.md:11-16')))).toThrow(/^anchors\.link: .*source spans more than one section$/);
   });
 
   it('a link source must be a line of SPEC.md or a doc', () => {

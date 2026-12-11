@@ -29,3 +29,7 @@ Closing words.
 - widget: a small thing.
 - acmecorp: an invented maker of widgets.
 - A multi-harness rig suits any worker.
+- A harness is what a widget wears.
+- gadget: a larger thing.
+- sprocket: a part of a gadget.
+- doohickey: a part of a sprocket.
