@@ -977,6 +977,22 @@
       }
     },
     {
+      "id": "rt:symbol:packages/harness-claude/src/env.ts#WORKER_PROFILE",
+      "kind": "symbol",
+      "label": "WORKER_PROFILE",
+      "source": {
+        "file": "packages/harness-claude/src/env.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/harness-claude/src/env.ts#awsFiles",
+      "kind": "symbol",
+      "label": "awsFiles",
+      "source": {
+        "file": "packages/harness-claude/src/env.ts"
+      }
+    },
+    {
       "id": "rt:symbol:packages/harness-claude/src/env.ts#configDir",
       "kind": "symbol",
       "label": "configDir",
@@ -1009,6 +1025,14 @@
       }
     },
     {
+      "id": "rt:symbol:packages/harness-claude/src/env.ts#workerProfileFiles",
+      "kind": "symbol",
+      "label": "workerProfileFiles",
+      "source": {
+        "file": "packages/harness-claude/src/env.ts"
+      }
+    },
+    {
       "id": "rt:symbol:packages/harness-claude/src/hooks.ts#OwnToolBridge",
       "kind": "symbol",
       "label": "OwnToolBridge",
@@ -1028,6 +1052,14 @@
       "id": "rt:symbol:packages/harness-claude/src/hooks.ts#SessionHooks",
       "kind": "symbol",
       "label": "SessionHooks",
+      "source": {
+        "file": "packages/harness-claude/src/hooks.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/harness-claude/src/hooks.ts#configDirFence",
+      "kind": "symbol",
+      "label": "configDirFence",
       "source": {
         "file": "packages/harness-claude/src/hooks.ts"
       }
@@ -3842,6 +3874,16 @@
     },
     {
       "from": "rt:module:packages/harness-claude/src/env.ts",
+      "to": "rt:symbol:packages/harness-claude/src/env.ts#WORKER_PROFILE",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/harness-claude/src/env.ts",
+      "to": "rt:symbol:packages/harness-claude/src/env.ts#awsFiles",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/harness-claude/src/env.ts",
       "to": "rt:symbol:packages/harness-claude/src/env.ts#configDir",
       "kind": "contains"
     },
@@ -3862,6 +3904,11 @@
     },
     {
       "from": "rt:module:packages/harness-claude/src/env.ts",
+      "to": "rt:symbol:packages/harness-claude/src/env.ts#workerProfileFiles",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/harness-claude/src/env.ts",
       "to": "rt:package:runtime",
       "kind": "imports"
     },
@@ -3878,6 +3925,11 @@
     {
       "from": "rt:module:packages/harness-claude/src/hooks.ts",
       "to": "rt:symbol:packages/harness-claude/src/hooks.ts#SessionHooks",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/harness-claude/src/hooks.ts",
+      "to": "rt:symbol:packages/harness-claude/src/hooks.ts#configDirFence",
       "kind": "contains"
     },
     {

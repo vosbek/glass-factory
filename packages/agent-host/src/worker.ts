@@ -126,6 +126,8 @@ export class WorkerHost {
     slot.live = req.state ? await this.o.driver.resume(req.spec, req.state, host) : await this.o.driver.start(req.spec, req.session, host);
     // The same array the leak hook and the event redaction read: the session's own injected values join the host's.
     secrets.push(...(slot.live.secretValues?.() ?? []));
+    // The same array the wrapped host reads at each call.
+    hooks.push(...(slot.live.policyHooks?.() ?? []));
     this.sessions.set(req.session, slot);
     return slot;
   }

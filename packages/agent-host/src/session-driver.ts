@@ -1,7 +1,7 @@
 // The worker-side port behind the step protocol: a session driver runs one kind of agent session (the Claude Agent SDK,
 // a scripted replay) and pauses it on every runtime tool call until the driver's result comes back.
 // @anchor support: the worker-side session driver port behind the step protocol
-import type { SessionSpec, SessionState, StepRequest, StepResponse, ToolHost } from '@glass-factory/runtime';
+import type { Hook, SessionSpec, SessionState, StepRequest, StepResponse, ToolHost } from '@glass-factory/runtime';
 
 export type StepInput = StepRequest['input'];
 
@@ -19,6 +19,8 @@ export interface LiveSession {
    * credentials). The host redacts them like its own secrets.
    */
   secretValues?(): string[];
+  /** Policy hooks the session brings (a fence on its own config): the host runs them after the tree's hooks. */
+  policyHooks?(): Hook[];
   /** Frees what the session holds (an agent process). The host calls it when it drops the session. */
   close?(): Promise<void>;
 }

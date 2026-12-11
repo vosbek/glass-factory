@@ -4,18 +4,19 @@
 // application inference profiles (env.ts); transcripts outlive the host through the archive (archive.ts).
 // @anchor support: the Claude Agent SDK session driver behind the step protocol
 import { randomUUID } from 'node:crypto';
-import { mkdir } from 'node:fs/promises';
+import { mkdir, readdir, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { Options, Query, query as sdkQuery, SDKMessage, SDKResultMessage, SDKUserMessage } from '@anthropic-ai/claude-agent-sdk';
 import { PAUSED_SESSION_MS } from '@glass-factory/agent-host';
 import type { LiveSession, SessionDriver, StepInput } from '@glass-factory/agent-host';
+import type { Hook } from '@glass-factory/runtime';
 import { STEP_TIMEOUT_MS } from '@glass-factory/runtime';
 import type { SessionSpec, SessionState, StepResponse, ToolCall, ToolDef, ToolHost, ToolResult, TurnOutcome } from '@glass-factory/runtime';
 import { findTranscript, restoreTranscript } from './archive.ts';
 import type { SessionArchive } from './archive.ts';
-import { configDir, effortFor, projectDirName, sessionEnv, TIER_MODELS } from './env.ts';
+import { awsFiles, configDir, effortFor, projectDirName, sessionEnv, TIER_MODELS, workerProfileFiles } from './env.ts';
 import type { ModelResolver, ModelRoute, RoleCreds, Tier } from './env.ts';
-import { OwnToolBridge, sessionHooks } from './hooks.ts';
+import { configDirFence, OwnToolBridge, sessionHooks } from './hooks.ts';
 import type { SessionHooks } from './hooks.ts';
 import { placeSkills } from './skills.ts';
 import { RT, runtimeName, runtimeServer, treeMcpServers } from './tools.ts';
@@ -73,6 +74,16 @@ function dataOf(state: SessionState): ClaudeSessionData {
   return { sdkSessionId: d.sdkSessionId, archiveKey: d.archiveKey, transcript: d.transcript, usd: d.usd };
 }
 
+/**
+ * Empties the session's config dir but for its transcripts (`projects/`): what an agent may have written there (a
+ * settings file, agents, hooks) never reaches the next run of the session. The driver then writes only the skills and
+ * the worker profile.
+ */
+async function resetConfigDir(config: string): Promise<void> {
+  await mkdir(config, { recursive: true });
+  for (const name of await readdir(config)) if (name !== 'projects') await rm(join(config, name), { recursive: true, force: true });
+}
+
 export class ClaudeSessionDriver implements SessionDriver {
   readonly type = HARNESS_TYPE;
   private readonly bridge = new OwnToolBridge();
@@ -103,7 +114,15 @@ export class ClaudeSessionDriver implements SessionDriver {
     const cwd = join(this.o.workdir, projectDirName(id));
     const config = configDir(this.o.workdir, id);
     await mkdir(cwd, { recursive: true });
+    await resetConfigDir(config);
     await placeSkills(spec.skills, this.o.treeDir ?? this.o.workdir, join(config, 'skills'));
+    if (creds !== undefined) {
+      const files = awsFiles(config);
+      const body = workerProfileFiles(creds, this.o.region);
+      await mkdir(join(config, 'aws'), { recursive: true });
+      await writeFile(files.credentials, body.credentials, { mode: 0o600 });
+      await writeFile(files.config, body.config, { mode: 0o600 });
+    }
     if (saved.archiveKey !== null && saved.transcript !== null) await restoreTranscript(this.o.archive, saved.archiveKey, config, saved.transcript);
     const options: Options = {
       cwd,
@@ -122,7 +141,7 @@ export class ClaudeSessionDriver implements SessionDriver {
     return new ClaudeLiveSession(id, spec.worker, {
       query: this.o.query, options, servers, archive: this.o.archive, configDir: config, saved,
       timeoutMs: this.o.runtimeToolTimeoutMs ?? PAUSED_SESSION_MS, stepTimeoutMs: this.o.stepTimeoutMs ?? STEP_TIMEOUT_MS - 60_000,
-      bridge: this.bridge, sandboxHost,
+      bridge: this.bridge, sandboxHost, fence: configDirFence(config, cwd),
       // What the session's tools can read in their environment: the host redacts these too.
       injected: [...spec.secrets.map((n) => env[n]!), ...(creds ? [creds.accessKeyId, creds.secretAccessKey, creds.sessionToken] : [])],
     });
@@ -208,6 +227,7 @@ interface SessionDeps {
   timeoutMs: number;
   stepTimeoutMs: number;
   injected: string[];
+  fence: Hook;
   bridge: OwnToolBridge;
   sandboxHost: ToolHost;
 }
@@ -277,6 +297,10 @@ class ClaudeLiveSession implements LiveSession {
 
   secretValues(): string[] {
     return [...this.d.injected];
+  }
+
+  policyHooks(): Hook[] {
+    return [this.d.fence];
   }
 
   async close(): Promise<void> {

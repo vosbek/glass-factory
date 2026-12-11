@@ -67,6 +67,32 @@ const NEVER = [
   'AWS_BEARER_TOKEN_BEDROCK', 'CLAUDE_CODE_USE_VERTEX', 'CLAUDE_CODE_USE_FOUNDRY', 'CLAUDE_CODE_USE_MANTLE', 'CLAUDE_CODE_PROVIDER_MANAGED_BY_HOST',
 ];
 const ROLE_KEYS = ['AWS_ACCESS_KEY_ID', 'AWS_SECRET_ACCESS_KEY', 'AWS_SESSION_TOKEN'];
+/** Variables that pick AWS credentials files or profiles: the harness owns them. */
+const PROFILE_KEYS = ['AWS_PROFILE', 'AWS_DEFAULT_PROFILE', 'AWS_SHARED_CREDENTIALS_FILE', 'AWS_CONFIG_FILE', 'GF_WORKER_AWS_PROFILE'];
+
+/** The named profile that holds the worker role's credentials, for the worker's own tools (`--profile gf-worker`). */
+export const WORKER_PROFILE = 'gf-worker';
+
+/** The session's AWS credentials and config files, in its config dir. */
+export const awsFiles = (config: string): { credentials: string; config: string } => ({
+  credentials: join(config, 'aws', 'credentials'),
+  config: join(config, 'aws', 'config'),
+});
+
+/**
+ * The files of the worker profile: a credentials file with the `gf-worker` profile only (no default profile, so
+ * Claude Code's own Bedrock calls fall through to the runtime's container role), and a config file with its region.
+ * A value that could break the INI format is refused (`harness.role-credentials`).
+ */
+export function workerProfileFiles(creds: RoleCreds, region: string): { credentials: string; config: string } {
+  for (const v of [creds.accessKeyId, creds.secretAccessKey, creds.sessionToken, region]) {
+    if (!/^[\x21-\x7e]+$/.test(v) || /[[\]]/.test(v)) throw new Error('harness.role-credentials: a role credential or the region has a character a credentials file cannot hold');
+  }
+  return {
+    credentials: `[${WORKER_PROFILE}]\naws_access_key_id = ${creds.accessKeyId}\naws_secret_access_key = ${creds.secretAccessKey}\naws_session_token = ${creds.sessionToken}\n`,
+    config: `[profile ${WORKER_PROFILE}]\nregion = ${region}\n`,
+  };
+}
 const EFFORTS: readonly EffortLevel[] = ['low', 'medium', 'high', 'xhigh', 'max'];
 
 /** `harness.reasoningLevel` as the SDK's `effort` (S-029): the identity on the SDK's levels; null sets none. */
@@ -129,14 +155,17 @@ export function sessionEnv(
     CLAUDE_CODE_PROJECT_DIR_NAME: projectDirName(host.session),
   };
   if (roleCreds !== undefined) {
-    own.AWS_ACCESS_KEY_ID = roleCreds.accessKeyId;
-    own.AWS_SECRET_ACCESS_KEY = roleCreds.secretAccessKey;
-    own.AWS_SESSION_TOKEN = roleCreds.sessionToken;
+    // Never the default variables: those would sign Claude Code's own model calls as the worker role. The role is a
+    // named profile in the session's files (written by the driver), selected by no variable.
+    const files = awsFiles(configDir(host.workdir, host.session));
+    own.AWS_SHARED_CREDENTIALS_FILE = files.credentials;
+    own.AWS_CONFIG_FILE = files.config;
+    own.GF_WORKER_AWS_PROFILE = WORKER_PROFILE;
   }
 
   const declared: Record<string, string> = {};
   for (const name of spec.secrets) {
-    if (Object.hasOwn(own, name) || ROLE_KEYS.includes(name) || NEVER.includes(name) || Object.hasOwn(REQUEST_DEFAULTS, name)) {
+    if (Object.hasOwn(own, name) || ROLE_KEYS.includes(name) || PROFILE_KEYS.includes(name) || NEVER.includes(name) || Object.hasOwn(REQUEST_DEFAULTS, name)) {
       throw new Error(`secret.reserved-name: secret "${name}" has the name of a variable the harness sets itself`);
     }
     const value = Object.hasOwn(secrets, name) ? secrets[name] : undefined;
@@ -149,5 +178,7 @@ export function sessionEnv(
     for (const [k, v] of Object.entries(layer)) if (v !== undefined) env[k] = v;
   }
   for (const k of NEVER) delete env[k];
+  // With the worker profile in place, no ambient or configured profile may stay selected: Bedrock signs with the runtime role.
+  if (roleCreds !== undefined) for (const k of ['AWS_PROFILE', 'AWS_DEFAULT_PROFILE']) delete env[k];
   return env;
 }

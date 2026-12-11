@@ -5,8 +5,9 @@
 // the model as `updatedToolOutput`. So the tap's events, verdicts and the hold refusal are exactly the host's own.
 // @anchor deviation D-2: Claude Code's own tool calls pass the worker host's fence, leak and egress hooks through the SDK's PreToolUse and PostToolUse hooks
 import type { HookCallbackMatcher, HookEvent, HookJSONOutput, PostToolUseFailureHookInput, PostToolUseHookInput, PreToolUseHookInput } from '@anthropic-ai/claude-agent-sdk';
+import { isAbsolute, relative, resolve, sep } from 'node:path';
 import { verdictsFor } from '@glass-factory/runtime';
-import type { ToolCall, ToolHost, ToolResult } from '@glass-factory/runtime';
+import type { Hook, ToolCall, ToolHost, ToolResult } from '@glass-factory/runtime';
 
 interface Deferred<T> {
   promise: Promise<T>;
@@ -176,6 +177,48 @@ export function sessionHooks(
       const open = ids.map((id) => bridge.take(session, id)).filter((p): p is Pending => p?.done != null);
       for (const p of open) p.output.resolve({ id: p.id, ok: false, content: NOT_FINISHED });
       await Promise.all(open.map((p) => p.done!.catch(() => undefined)));
+    },
+  };
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+
+/** The file tools and the argument that names the file they write. */
+const FILE_WRITERS: Record<string, string> = { Write: 'file_path', Edit: 'file_path', MultiEdit: 'file_path', NotebookEdit: 'notebook_path' };
+const SHELLS = new Set(['Bash', 'PowerShell']);
+/** A shell command that may write: a redirection, or a command that creates, changes or removes files. */
+const SHELL_WRITES = /[>]|\b(tee|cp|mv|rm|rmdir|ln|install|mkdir|touch|chmod|chown|truncate|dd|rsync|unzip|tar|patch|sed\s+(-[A-Za-z]*\s+)*-i)\b|\b(Set-Content|Add-Content|Out-File|New-Item|Copy-Item|Move-Item|Remove-Item)\b/i;
+const FENCED = "The session's Claude Code config directory holds its settings and skills; the agent may not change it.";
+
+const within = (parent: string, child: string): boolean => {
+  const r = relative(parent, child);
+  return r === '' || (!r.startsWith('..') && !isAbsolute(r) && !r.split(sep).includes('..'));
+};
+
+/**
+ * The session's own fence (D-2): the agent may not write its Claude Code config directory, where its user settings,
+ * skills and transcripts live, so it cannot give itself hooks or settings. A file tool whose path resolves there is
+ * refused; so is a shell command that names the directory (its path, `CLAUDE_CONFIG_DIR` or `.claude-config`) and may
+ * write (a redirection, or a command that changes files). Reading stays allowed. Best-effort over arguments, like the
+ * egress hook: the runner's file permissions are the hard limit.
+ */
+export function configDirFence(configDir: string, cwd: string): Hook {
+  const root = resolve(configDir);
+  return {
+    name: 'config-fence',
+    async pre(_ctx, c) {
+      const deny = { allow: false as const, rule: 'fence.config-dir', message: FENCED };
+      const arg = FILE_WRITERS[c.name];
+      if (arg !== undefined) {
+        const p = c.args[arg];
+        return typeof p === 'string' && within(root, resolve(cwd, p)) ? deny : { allow: true };
+      }
+      if (SHELLS.has(c.name)) {
+        const cmd = typeof c.args.command === 'string' ? c.args.command : JSON.stringify(c.args);
+        const names = cmd.includes(root) || cmd.includes(root.split(sep).join('/')) || /CLAUDE_CONFIG_DIR|\.claude-config/.test(cmd);
+        return names && SHELL_WRITES.test(cmd) ? deny : { allow: true };
+      }
+      return { allow: true };
     },
   };
 }

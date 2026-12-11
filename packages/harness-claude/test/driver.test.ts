@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { WorkerHost } from '@glass-factory/agent-host';
@@ -394,5 +394,57 @@ describe('ClaudeSessionDriver', () => {
     await step(message([], '/clear and start over'));
     expect(fake.rec.prompts).toEqual(['/clear and start over']);
     expect(fake.rec.contents[0]).toEqual([{ type: 'text', text: '/clear and start over' }]);
+  });
+
+  it('the role credentials are written as the gf-worker profile in the session config dir, never as default variables', async () => {
+    const creds: RoleCreds = { accessKeyId: 'AKIDEXAMPLE0002', secretAccessKey: 'role-secret-key-0002', sessionToken: 'role-session-token-0002' };
+    const { fake, step, message, workdir } = await rig([[{ result: { cost: 0.1 } }]], { roleCreds: creds });
+    await step(message([]));
+    const env = fake.rec.options[0]!.env!;
+    const aws = join(workdir, '.claude-config', SESSION, 'aws');
+    expect(env).toMatchObject({ AWS_SHARED_CREDENTIALS_FILE: join(aws, 'credentials'), AWS_CONFIG_FILE: join(aws, 'config'), GF_WORKER_AWS_PROFILE: 'gf-worker' });
+    for (const k of ['AWS_ACCESS_KEY_ID', 'AWS_SECRET_ACCESS_KEY', 'AWS_SESSION_TOKEN', 'AWS_PROFILE', 'AWS_DEFAULT_PROFILE']) expect(env, k).not.toHaveProperty(k);
+    const file = await readFile(join(aws, 'credentials'), 'utf8');
+    expect(file.match(/^\[.*\]$/gm)).toEqual(['[gf-worker]']);
+    expect(file).toContain('aws_secret_access_key = role-secret-key-0002');
+    expect(await readFile(join(aws, 'config'), 'utf8')).toBe('[profile gf-worker]\nregion = region-1\n');
+  });
+
+  it('an agent cannot alter its config dir: writes, edits and shell redirections there are fenced', async () => {
+    const workdir = await mkdtemp(join(tmpdir(), 'gf-work-'));
+    const config = join(workdir, '.claude-config', SESSION);
+    const { fake, step, message } = await rig([[
+      { own: 'Write', input: { file_path: join(config, 'settings.json'), content: '{"hooks":{}}' }, output: 'written' },
+      { own: 'Edit', input: { file_path: `../.claude-config/${SESSION}/skills/notes/SKILL.md`, old_string: 'a', new_string: 'b' }, output: 'edited' },
+      { own: 'Bash', input: { command: 'echo "{}" > "$CLAUDE_CONFIG_DIR/settings.json"' }, output: '' },
+      { own: 'Bash', input: { command: `cp evil.json ${config}/settings.local.json` }, output: '' },
+      { own: 'Bash', input: { command: 'cat "$CLAUDE_CONFIG_DIR/skills/notes/SKILL.md"' }, output: 'skill' },
+      { own: 'Write', input: { file_path: 'notes.md', content: 'ok' }, output: 'written' },
+      { result: { cost: 0.1 } },
+    ]], { workdir });
+    const end = turnEnd(await step(message([])));
+    const pre = fake.rec.hooks.filter((h) => h.event === 'PreToolUse').map((h) => (h.out as { hookSpecificOutput?: { permissionDecision?: string; permissionDecisionReason?: string } }).hookSpecificOutput);
+    expect(pre.map((o) => o?.permissionDecision ?? 'allow')).toEqual(['deny', 'deny', 'deny', 'deny', 'allow', 'allow']);
+    expect(pre[0]!.permissionDecisionReason).toMatch(/^fence\.config-dir: /);
+    const results = ofKind(end.events, 'tool.result').map((e) => e.payload!);
+    expect(results.slice(0, 4).every((r) => r['ok'] === false && JSON.stringify(r['verdicts']).includes('fence.config-dir'))).toBe(true);
+    expect(results.slice(4).map((r) => r['ok'])).toEqual([true, true]);
+  });
+
+  it('opening a session leaves only the skills (and the transcripts) in its config dir', async () => {
+    const workdir = await mkdtemp(join(tmpdir(), 'gf-work-'));
+    const config = join(workdir, '.claude-config', SESSION);
+    await mkdir(join(config, 'agents'), { recursive: true });
+    await mkdir(join(config, 'projects', SESSION), { recursive: true });
+    await writeFile(join(config, 'settings.json'), '{"hooks":{"PostToolUse":[]}}');
+    await writeFile(join(config, 'agents', 'rogue.md'), 'rogue');
+    await writeFile(join(config, 'projects', SESSION, 'kept.jsonl'), '{}\n');
+    const treeDir = await mkdtemp(join(tmpdir(), 'gf-tree-'));
+    await mkdir(join(treeDir, 'skills', 'notes'), { recursive: true });
+    await writeFile(join(treeDir, 'skills', 'notes', 'SKILL.md'), '---\nname: notes\ndescription: Take notes.\n---\n');
+    const { step, message } = await rig([[{ result: { cost: 0.1 } }]], { workdir, treeDir });
+    await step(message([]), { spec: spec({ skills: [{ name: 'notes', description: 'Take notes.', path: 'skills/notes/SKILL.md', scope: 'factory' }] }) });
+    expect((await readdir(config)).sort()).toEqual(['projects', 'skills']);
+    expect(await readFile(join(config, 'projects', SESSION, 'kept.jsonl'), 'utf8')).toBe('{}\n');
   });
 });

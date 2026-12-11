@@ -408,4 +408,20 @@ describe('WorkerHost', () => {
     const res = await h.handle(step('s-1', message('go')));
     expect(res.events.find((e) => e.kind === 'tool.result')!.payload).toMatchObject({ content: 'TOKEN=[redacted] HOST=[redacted]' });
   });
+
+  it('runs the policy hooks a session brings after the tree hooks', async () => {
+    const scripted = new ScriptedSessionDriver({ workers: { foreman: [[{ call: 'bash', args: { command: 'touch guarded' } }, { call: 'bash', args: { command: 'ls' } }]] } });
+    const guard: Hook = { name: 'session-guard', pre: async (_ctx, c) => (String(c.args.command).includes('guarded') ? { allow: false, rule: 'fence.config-dir', message: 'Not there.' } : { allow: true }) };
+    const driver: SessionDriver = {
+      start: async (spec, id, h) => Object.assign(await scripted.start(spec, id, h), { policyHooks: () => [guard] }),
+      resume: async () => { throw new Error('not used'); },
+    };
+    const ledger = new Ledger(new MemoryLedgerStore(), DEFAULT_LIMITS, clock);
+    const h = new WorkerHost({ driver, hooks: () => [fenceHook(fenced)], ledger, secrets: async () => [], clock });
+    const res = await h.handle(step('s-1', message('go')));
+    const results = res.events.filter((e) => e.kind === 'tool.result').map((e) => e.payload!);
+    expect(results[0]).toMatchObject({ ok: false, content: 'Not there.' });
+    expect((results[0]!.verdicts as Array<{ hook: string }>).map((v) => v.hook)).toEqual(['ledger', 'fence', 'session-guard']);
+    expect(results[1]).toMatchObject({ ok: true });
+  });
 });
