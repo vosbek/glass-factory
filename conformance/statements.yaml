@@ -866,6 +866,9 @@
   carrier: tree
   tests:
     - crossfile:blueprint.edge-target
+    - "packages/runtime/test/engine.test.ts::inline stages, child runs and nested scopes > blueprint-nested: the doer drives scope build, the checker runs verify as a child, and control returns to the foreman"
+    - "packages/runtime/test/engine.test.ts::approved deviations and single-session runs > deviation 6: a stage-targeted entry into a nested scope is driven by that scope's worker and completes at its end"
+    - "packages/runtime/test/foreman-tools.test.ts::interpret: blueprint moves > enter_scope: a nested scope only while its stage is current and dispatched in the parent, and not twice"
 - id: S-073
   section: "5.3"
   sources:
@@ -919,6 +922,7 @@
   tests:
     - packages/tree/test/conformance.test.ts::conformance pass > disconnected-stage has no error finding
     - packages/tree/test/conformance.test.ts::conformance pass > automation-stage has no error finding
+    - "packages/runtime/test/engine.test.ts::inline stages, child runs and nested scopes > disconnected-stage: the stage-targeted automation enters hotfix and the root scope completes"
 - id: S-077
   section: "5.3"
   sources:
