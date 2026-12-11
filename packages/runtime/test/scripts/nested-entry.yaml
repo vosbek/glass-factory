@@ -1,0 +1,13 @@
+# conformance/fixtures/pass/blueprint-nested entered at make: the doer drives scope build; the run ends with it.
+workers:
+  doer:
+    - - call: dispatch_stage
+        args: { stage: make, reason: The automation entered here. }
+      - call: transition
+        args: { stage: make, verdicts: [], choice: 0, reason: Made. }
+      - call: dispatch_stage
+        args: { stage: verify, reason: Have it checked. }
+      - call: transition
+        args: { stage: verify, verdicts: [], choice: 0, reason: Checked. }
+  checker:
+    - - final: verified

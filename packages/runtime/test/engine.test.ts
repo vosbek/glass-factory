@@ -6,10 +6,10 @@ import { loadTree } from '@glass-factory/tree';
 import { describe, expect, it } from 'vitest';
 import {
   answerGate, compileGraph, DEFAULT_LIMITS, EventBus, FileRunStore, Ledger, loadScript, matchEntry, MemoryLedgerStore,
-  MemoryRunStore, MemorySink, REQUESTER_HEADER, resumeRun, ScriptedHarness, startRun, toolsFor,
+  MemoryRunStore, MemorySink, NUDGE, REQUESTER_HEADER, resumeRun, ScriptedHarness, startRun, toolsFor,
 } from '../src/index.ts';
 import type {
-  EngineDeps, Harness, LedgerStore, Limits, Match, RunEvent, RunState, RunStore, ScriptedSession, SessionSpec,
+  EngineDeps, Harness, LedgerStore, Limits, Match, RunEvent, RunState, RunStore, ScriptedSession, SessionSpec, ToolCall,
 } from '../src/index.ts';
 
 const here = fileURLToPath(new URL('.', import.meta.url));
@@ -31,7 +31,19 @@ interface Rig {
 }
 
 let rigN = 0;
-function rig(treeDir: string, scriptName: string, opts: { store?: RunStore; ledgerStore?: LedgerStore; limits?: Partial<Limits> } = {}): Rig {
+interface RigOpts {
+  store?: RunStore;
+  ledgerStore?: LedgerStore;
+  limits?: Partial<Limits>;
+  clock?: () => Date;
+  /** Calls that reach the injected tool host for non-foreman tools. */
+  toolLog?: ToolCall[];
+  /** harness.start throws for this worker. */
+  failStart?: string;
+}
+
+function rig(treeDir: string, scriptName: string, opts: RigOpts = {}): Rig {
+  const now = opts.clock ?? clock;
   const tree = loadTree(treeDir);
   const sink = new MemorySink();
   const sessions: ScriptedSession[] = [];
@@ -45,6 +57,7 @@ function rig(treeDir: string, scriptName: string, opts: { store?: RunStore; ledg
       type: h.type,
       source: h.source,
       async start(spec, id) {
+        if (spec.worker === opts.failStart) throw new Error(`cannot start ${spec.worker}`);
         specs.push(spec);
         const x = await h.start(spec, id);
         sessions.push(x as ScriptedSession);
@@ -61,9 +74,12 @@ function rig(treeDir: string, scriptName: string, opts: { store?: RunStore; ledg
   const deps: EngineDeps = {
     tree, treeCommit: 'tc', runtimeCommit: 'rc', specCommit: 'sc', harness,
     store: opts.store ?? new MemoryRunStore(),
-    ledger: new Ledger(opts.ledgerStore ?? new MemoryLedgerStore(), { ...DEFAULT_LIMITS, ...opts.limits }, clock),
-    sinks: [sink], clock, newId: () => `${prefix}-${++n}`,
+    ledger: new Ledger(opts.ledgerStore ?? new MemoryLedgerStore(), { ...DEFAULT_LIMITS, ...opts.limits }, now),
+    limits: { ...DEFAULT_LIMITS, ...opts.limits },
+    sinks: [sink], clock: now, newId: () => `${prefix}-${++n}`,
   };
+  const log = opts.toolLog;
+  if (log) deps.tools = { call: async (_s, c) => { log.push(c); return { id: c.id, ok: true, content: 'ran' }; } };
   const of = (w: string) => sessions.filter((x) => x.worker === w);
   return {
     deps, sink, sessions, specs,
@@ -140,17 +156,26 @@ describe('gates: pause, restart, answer', () => {
   it('pauses at approval, survives a new engine instance, refuses maybe, accepts approve with approver, completes via ship', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'gf-engine-'));
     const ledgerStore = new MemoryLedgerStore();
-    const a = rig(pass('gate'), 'gate', { store: new FileRunStore(join(dir, 'runs')), ledgerStore });
+    const toolLog: ToolCall[] = [];
+    const a = rig(pass('gate'), 'gate', { store: new FileRunStore(join(dir, 'runs')), ledgerStore, toolLog });
     const paused = await startRun(a.deps, matchFor());
     expect(paused.status).toBe('waiting');
-    expect(paused.gates).toEqual([{ stage: 'draft', gate: 'approval', status: 'open', at: '2026-12-11T10:00:00.000Z' }]);
+    expect(paused.gates).toEqual([{ stage: 'draft', gate: 'approval', status: 'open', openedAt: '2026-12-11T10:00:00.000Z' }]);
+    // No tool runs while the gate waits: not even one that is not a foreman tool.
+    expect(toolLog).toEqual([]);
+    const merge = ofKind(a.sink.events, 'tool.result').find((e) => e.payload.name === 'merge_pr')!;
+    expect(merge.payload).toMatchObject({ ok: false });
+    expect(String(merge.payload.content)).toMatch(/waiting/);
+    expect(ofKind(a.sink.events, 'move.rejected').map((e) => [e.payload.tool, e.payload.rule])).toEqual([
+      ['transition', 'run.not-running'], ['merge_pr', 'run.not-running'],
+    ]);
     expect(existsSync(join(dir, 'runs', paused.id, 'state.json'))).toBe(true);
     const opened = ofKind(a.sink.events, 'gate.opened');
     expect(opened).toHaveLength(1);
     expect(opened[0]).toMatchObject({ component: 'carrier', stage: 'draft', worker: 'foreman', session: paused.sessions.foreman!.id });
     expect(opened[0]!.payload).toMatchObject({ prompt: 'Show the draft.', outputs: 'approve or reject' });
     // A move in the same turn after the gate opened is refused: the run is paused.
-    const late = ofKind(a.sink.events, 'tool.result').at(-1)!;
+    const late = ofKind(a.sink.events, 'tool.result').filter((e) => e.payload.name === 'transition').at(-1)!;
     expect(late.payload).toMatchObject({ name: 'transition', ok: false });
     expect(String(late.payload.content)).toMatch(/waiting/);
     expect(ofKind(a.sink.events, 'transition.validated')).toHaveLength(0);
@@ -172,7 +197,10 @@ describe('gates: pause, restart, answer', () => {
     const done = await answerGate(b.deps, paused.id, 'draft', 'approval', { text: 'approve', approver, reason: 'Looks good.' });
     expect(done.status).toBe('completed');
     expect(done.gates).toEqual([
-      { stage: 'draft', gate: 'approval', status: 'answered', answer: 'approve', approver, reason: 'Looks good.', at: '2026-12-11T10:00:00.000Z' },
+      {
+        stage: 'draft', gate: 'approval', status: 'answered', answer: 'approve', approver, reason: 'Looks good.',
+        openedAt: '2026-12-11T10:00:00.000Z', at: '2026-12-11T10:00:00.000Z',
+      },
     ]);
     const es = b.sink.events;
     const answered = ofKind(es, 'gate.answered').at(-1)!;
@@ -193,6 +221,55 @@ describe('gates: pause, restart, answer', () => {
     expect(new FileRunStore(join(dir, 'runs')).load(paused.id)!.status).toBe('completed');
   });
 
+  it('a gate open longer than gateWaitDays stops the run with gate.wait-expired (answerGate and resumeRun)', async () => {
+    const store = new MemoryRunStore();
+    const ledgerStore = new MemoryLedgerStore();
+    const a = rig(pass('gate'), 'gate', { store, ledgerStore });
+    const st = await startRun(a.deps, matchFor());
+    const day = 24 * 60 * 60 * 1000;
+    const at = (days: number) => () => new Date(clock().getTime() + days * day);
+
+    // Default limit: 7 days. At 8 days the answer comes too late.
+    const late = rig(pass('gate'), 'gate', { store, ledgerStore, clock: at(8) });
+    const stopped = await answerGate(late.deps, st.id, 'draft', 'approval', { text: 'approve', approver, reason: 'Back from leave.' });
+    expect(stopped.status).toBe('stopped');
+    expect(stopped.stopReason).toBe('gate.wait-expired');
+    expect(kinds(late.sink.events)).toEqual(['run.stopped']);
+    expect(late.sink.events[0]).toMatchObject({ spec: ['DEVIATIONS.md D-1'], stage: 'draft' });
+
+    // A tree or deployment may lower it; resumeRun checks too.
+    const b = rig(pass('gate'), 'gate');
+    const st2 = await startRun(b.deps, matchFor());
+    const later = rig(pass('gate'), 'gate', { store: b.deps.store, clock: at(2), limits: { gateWaitDays: 1 } });
+    const r2 = await resumeRun(later.deps, st2.id);
+    expect(r2.status).toBe('stopped');
+    expect(r2.stopReason).toBe('gate.wait-expired');
+
+    // Within the limit the answer is taken.
+    const c = rig(pass('gate'), 'gate');
+    const st3 = await startRun(c.deps, matchFor());
+    const inTime = rig(pass('gate'), 'gate', { store: c.deps.store, clock: at(6) });
+    const ok = await answerGate(inTime.deps, st3.id, 'draft', 'approval', { text: 'approve', approver, reason: 'Fine.' });
+    expect(ok.status).toBe('completed');
+    expect(ok.gates[0]).toMatchObject({ openedAt: '2026-12-11T10:00:00.000Z', at: at(6)().toISOString() });
+  });
+
+  it('refuses an answer without an approver id or name (D-7)', async () => {
+    const r = rig(pass('gate'), 'gate');
+    const st = await startRun(r.deps, matchFor());
+    const n = r.sink.events.length;
+    for (const who of [{ id: '', name: 'Grace' }, { id: 'p1', name: ' ' }]) {
+      const s = await answerGate(r.deps, st.id, 'draft', 'approval', { text: 'approve', approver: who, reason: 'x' });
+      expect(s.status).toBe('waiting');
+      expect(s.gates[0]!.status).toBe('open');
+    }
+    const refusals = r.sink.events.slice(n);
+    expect(refusals.map((e) => [e.kind, e.payload.accepted, e.payload.rule])).toEqual([
+      ['gate.answered', false, 'gate.approver-missing'], ['gate.answered', false, 'gate.approver-missing'],
+    ]);
+    expect(refusals[0]).toMatchObject({ spec: ['DEVIATIONS.md D-7'] });
+  });
+
   it('throws for a gate that is not open', async () => {
     const r = rig(pass('gate'), 'gate');
     const st = await startRun(r.deps, matchFor());
@@ -207,7 +284,7 @@ describe('gates: pause, restart, answer', () => {
     const again = await answerGate(r.deps, st.id, 'sketch', 'signoff', { text: 'revise', approver, reason: 'Too rough.' });
     expect(again.status).toBe('waiting');
     // The loop dropped the old answer and the skipped record; the new sketch's gate is open.
-    expect(again.gates).toEqual([{ stage: 'sketch', gate: 'signoff', status: 'open', at: '2026-12-11T10:00:00.000Z' }]);
+    expect(again.gates).toEqual([{ stage: 'sketch', gate: 'signoff', status: 'open', openedAt: '2026-12-11T10:00:00.000Z' }]);
     const rejected = ofKind(r.sink.events, 'transition.rejected');
     expect(rejected).toHaveLength(1);
     expect(rejected[0]!.payload.rule).toBe('transition.gate-unanswered');
@@ -216,7 +293,7 @@ describe('gates: pause, restart, answer', () => {
     const done = await answerGate(r.deps, st.id, 'sketch', 'signoff', { text: 'approve', approver, reason: 'Good.' });
     expect(done.status).toBe('completed');
     expect(done.gates).toEqual([
-      { stage: 'sketch', gate: 'signoff', status: 'answered', answer: 'approve', approver, reason: 'Good.', at: '2026-12-11T10:00:00.000Z' },
+      { stage: 'sketch', gate: 'signoff', status: 'answered', answer: 'approve', approver, reason: 'Good.', openedAt: '2026-12-11T10:00:00.000Z', at: '2026-12-11T10:00:00.000Z' },
       { stage: 'sketch', gate: 'legal', status: 'skipped', reason: 'No licence is touched.', at: '2026-12-11T10:00:00.000Z' },
     ]);
     expect(ofKind(r.sink.events, 'gate.opened')).toHaveLength(2);
@@ -298,8 +375,11 @@ describe('inline stages, child runs and nested scopes', () => {
     expect(ofKind(es, 'scope.entered')).toHaveLength(0);
     expect(ofKind(es, 'dispatch.validated').map((e) => e.stage)).toEqual(['hotfix']);
     expect(ofKind(es, 'transition.validated').map((e) => e.payload.to)).toEqual(['end']);
-    expect(r.sent('foreman')[0]!.startsWith('Enter the hotfix stage directly.')).toBe(true);
-    expect(r.sent('foreman')[0]).toContain('"hotfix"');
+    const first = r.sent('foreman')[0]!;
+    expect(first.startsWith(`${match!.prompt}\n\n${REQUESTER_HEADER}\n`)).toBe(true);
+    // D-6 ordering: the body, the requester block, then the engine's note.
+    expect(first.indexOf('Runtime note:')).toBeGreaterThan(first.indexOf(REQUESTER_HEADER));
+    expect(first.slice(first.indexOf('Runtime note:'))).toContain('"hotfix"');
   });
 
   it('a stage-targeted match naming no stage stops the run with the carrier rule', async () => {
@@ -348,12 +428,70 @@ describe('stopping outside the graph', () => {
     expect(ofKind(es, 'tool.result')[0]!.payload.content).toBe('recorded: the requester sees this question in the Room; local runs get no reply');
   });
 
-  it('a turn with no tool calls and no progress stops the run as idle', async () => {
+  it('a turn with no tool call gets one nudge; a second such turn stops the run as idle', async () => {
     const r = rig(pass('no-blueprint-spawnable'), 'idle');
     const st = await startRun(r.deps, matchFor());
     expect(st.status).toBe('stopped');
     expect(st.stopReason).toBe('idle');
+    expect(NUDGE).toBe('Make your next move with a tool, or finish.');
+    expect(r.sent('foreman')[1]).toBe(NUDGE);
+    expect(ofKind(r.sink.events, 'turn')).toHaveLength(2);
     expect(ofKind(r.sink.events, 'run.stopped')[0]!.payload).toMatchObject({ rule: 'idle' });
+  });
+
+  it('a nudged foreman that then moves goes on', async () => {
+    const r = rig(pass('no-blueprint-spawnable'), 'nudge');
+    const st = await startRun(r.deps, matchFor());
+    expect(st.status).toBe('completed');
+    expect(r.sent('foreman')[1]).toBe(NUDGE);
+  });
+
+  it('three turns in a row with every foreman move refused stop the run as idle', async () => {
+    const r = rig(pass('gate'), 'no-progress');
+    const st = await startRun(r.deps, matchFor());
+    expect(st.status).toBe('stopped');
+    expect(st.stopReason).toBe('idle');
+    expect(ofKind(r.sink.events, 'turn')).toHaveLength(3);
+    expect(ofKind(r.sink.events, 'move.rejected')).toHaveLength(3);
+  });
+
+  it('reaching maxTurns stops the run with ledger.max-turns', async () => {
+    const r = rig(pass('no-blueprint-spawnable'), 'max-turns', { limits: { maxTurns: 2 } });
+    const st = await startRun(r.deps, matchFor());
+    expect(st.status).toBe('stopped');
+    expect(st.stopReason).toBe('ledger.max-turns');
+    expect(ofKind(r.sink.events, 'requester.asked')).toHaveLength(2);
+    const stop = ofKind(r.sink.events, 'run.stopped');
+    expect(stop).toHaveLength(1);
+    expect(stop[0]).toMatchObject({ spec: ['DEVIATIONS.md D-1'] });
+    expect(ofKind(r.sink.events, 'turn')).toHaveLength(1);
+  });
+
+  it('a child whose turn the run cap refuses reports failure to its parent', async () => {
+    const r = rig(pass('no-blueprint-spawnable'), 'no-blueprint-spawnable', { limits: { runUsd: 1 } });
+    const st = await startRun(r.deps, matchFor());
+    expect(st.status).toBe('stopped');
+    expect(st.stopReason).toBe('ledger.run-cap');
+    const spawn = ofKind(r.sink.events, 'tool.result').find((e) => e.payload.name === 'spawn_worker')!;
+    expect(spawn.payload.ok).toBe(false);
+    expect(ofKind(r.sink.events, 'child.completed')).toHaveLength(0);
+  });
+
+  it('a harness that cannot start a session stops the run with harness.error', async () => {
+    const r = rig(pass('blueprint-nested'), 'blueprint-nested', { failStart: 'checker' });
+    const st = await startRun(r.deps, matchFor());
+    expect(st.status).toBe('stopped');
+    expect(st.stopReason).toBe('harness.error');
+    expect(String(ofKind(r.sink.events, 'run.stopped')[0]!.payload.message)).toContain('cannot start checker');
+    expect(r.deps.store.load(st.id)!.status).toBe('stopped');
+  });
+
+  it('a non-foreman tool runs through the injected tool host while the run is running', async () => {
+    const toolLog: ToolCall[] = [];
+    const r = rig(pass('no-blueprint-spawnable'), 'tool-use', { toolLog });
+    const st = await startRun(r.deps, matchFor());
+    expect(st.status).toBe('completed');
+    expect(toolLog.map((c) => [c.name, c.args])).toEqual([['run_check', { target: 'web' }]]);
   });
 
   it('a harness that fails stops the run and settles the reservation at zero', async () => {
@@ -394,6 +532,9 @@ describe('resume after a restart while running', () => {
     expect(ofKind(b.sink.events, 'session.resumed').map((e) => [e.worker, e.session])).toEqual([['foreman', saved.sessions.foreman!.id]]);
     expect(st.outputs.build).toBe('built');
     expect(b.sink.events[0]!.seq).toBe(saved.seq + 1);
+    // The interrupted turn's $1 reservation is settled at $0 on resume, so it does not count against the caps.
+    expect(b.sink.events[0]).toMatchObject({ kind: 'cost.settled', payload: { reservedUsd: 1, actualUsd: 0, stale: true } });
+    expect(b.deps.ledger.spent(st.id).run).toBeLessThan(0.5);
   });
 
   it('a gate inside a nested scope: the answer resumes the nested scope\'s worker, then its result returns to the foreman', async () => {
@@ -426,5 +567,48 @@ describe('EventBus seq start', () => {
     expect(bus.lastSeq).toBe(7);
     expect(bus.emit({ kind: 'turn', source: 'runtime', component: 'x' }).seq).toBe(8);
     expect(bus.lastSeq).toBe(8);
+  });
+});
+
+describe('approved deviations and single-session runs', () => {
+  it('a worker-targeted automation for a worker that drives no scope is one session, done on its final', async () => {
+    const r = rig(pass('gate'), 'single-session');
+    const st = await startRun(r.deps, matchFor('doer'));
+    expect(st.status).toBe('completed');
+    expect(st.driver).toEqual({ worker: 'doer', scope: null });
+    expect(st.outputs).toEqual({ doer: 'done by doer' });
+    expect(r.tools('doer')).toEqual([[]]);
+    expect(r.specs[0]!.systemPrompt).toBe('You do the work.\n');
+    expect(Object.keys(st.sessions)).toEqual(['doer']);
+    expect(ofKind(r.sink.events, 'run.completed')).toHaveLength(1);
+  });
+
+  it('deviation 6: a stage-targeted entry into a nested scope is driven by that scope\'s worker and completes at its end', async () => {
+    const r = rig(pass('blueprint-nested'), 'nested-entry');
+    const st = await startRun(r.deps, { ...matchFor(), target: { kind: 'stage', stage: 'make' } });
+    expect(st.status).toBe('completed');
+    expect(st.driver).toEqual({ worker: 'doer', scope: 'build' });
+    expect(Object.hasOwn(st.scopes, '')).toBe(false);
+    expect(st.scopes.build).toMatchObject({ done: true, current: null });
+    expect(Object.keys(st.sessions).sort()).toEqual(['checker', 'doer']);
+    expect(st.outputs).toEqual({ verify: 'verified' });
+  });
+
+  it('deviation 7: a session that does not drive the run cannot finish it', async () => {
+    const r = rig(pass('no-blueprint-spawnable'), 'finish-refused');
+    const st = await startRun(r.deps, matchFor());
+    expect(st.status).toBe('completed');
+    const rej = ofKind(r.sink.events, 'move.rejected');
+    expect(rej.map((e) => [e.worker, e.payload.tool, e.payload.rule])).toEqual([['doer', 'finish', 'move.not-available']]);
+    expect(ofKind(r.sink.events, 'run.completed')[0]!.payload).toMatchObject({ summary: 'The doer did the work.' });
+  });
+
+  it('deviation 8: an automation\'s per-run overrides apply to the driver\'s session only', async () => {
+    const r = rig(local('engine-overrides'), 'overrides');
+    const [match] = matchEntry(r.deps.tree, { provider: 'chat', event: 'message', fields: {} });
+    const st = await startRun(r.deps, match!);
+    expect(st.status).toBe('completed');
+    const started = ofKind(r.sink.events, 'session.started');
+    expect(started.map((e) => [e.worker, e.model])).toEqual([['foreman', 'claude-sonnet-5-5'], ['doer', 'claude-haiku-5-5']]);
   });
 });

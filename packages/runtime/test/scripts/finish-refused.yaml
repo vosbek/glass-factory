@@ -1,0 +1,11 @@
+# conformance/fixtures/pass/no-blueprint-spawnable: a spawned worker cannot finish the run.
+workers:
+  foreman:
+    - - call: spawn_worker
+        args: { worker: doer, brief: Do the work., reason: The doer does the work. }
+    - - call: finish
+        args: { summary: The doer did the work., reason: Nothing is left. }
+  doer:
+    - - call: finish
+        args: { summary: "I am done, so is the run.", reason: Overreaching. }
+      - final: work done

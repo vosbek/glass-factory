@@ -168,6 +168,11 @@ export class Ledger {
     return { ok: true };
   }
 
+  /** The amounts of the run's reservations not yet settled, oldest first. */
+  openReservations(run: string): number[] {
+    return (this.store.load().open[run] ?? []).map((r) => r.usd);
+  }
+
   spent(run: string): { run: number; day: number; total: number } {
     const s = this.store.load();
     return { run: s.runs[run] ?? 0, day: s.days[this.day()] ?? 0, total: s.total };

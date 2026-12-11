@@ -10,6 +10,8 @@ workers:
         args: { stage: draft, gate: approval, reason: The draft needs a person to look at it. }
       - call: transition
         args: { stage: draft, verdicts: [{ edge: 0, holds: true, reason: hoping }], choice: 0, reason: Trying to move on while paused. }
+      - call: merge_pr
+        args: { branch: main }
     - - call: transition
         args:
           stage: draft

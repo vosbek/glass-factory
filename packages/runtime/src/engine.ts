@@ -4,16 +4,16 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Tree } from '@glass-factory/tree';
-import { Carrier } from './carrier/carrier.ts';
+import { Carrier, type Decision } from './carrier/carrier.ts';
 import { compileGraph, ROOT_SCOPE, scopeLabel, type ReadonlyGraph, type StageNode } from './carrier/graph.ts';
 import type { Entry, Match } from './dispatch.ts';
 import { EventBus } from './events/bus.ts';
 import type { EventInput, EventKind, EventSink } from './events/envelope.ts';
 import { FOREMAN_TOOLS, interpret, toolsFor, type ForemanAction } from './foreman-tools.ts';
 import type { Harness, Session, ToolCall, ToolDef, ToolHost, ToolResult, TurnOutcome } from './harness/port.ts';
-import { egressHook, fenceHook, leakHook, ledgerHook, tapHook, wrapHost, type HookContext } from './hooks.ts';
-import type { Ledger } from './ledger.ts';
-import type { RunState } from './run-state.ts';
+import { egressHook, fenceHook, leakHook, ledgerHook, tapHook, verdictsFor, wrapHost, type HookContext } from './hooks.ts';
+import { limitsFor, type Ledger, type Limits } from './ledger.ts';
+import type { GateRecord, RunState } from './run-state.ts';
 import { sessionSpecFor, type SessionSpec } from './session-spec.ts';
 import type { RunStore } from './store.ts';
 
@@ -34,6 +34,8 @@ export interface EngineDeps {
   newId: () => string;
   /** Runs every tool that is not a foreman tool. Default: nothing is run (local runs have no tool sandbox). */
   tools?: ToolHost;
+  /** Run limits (D-1); the engine reads `gateWaitDays`. Default: `limitsFor(tree).limits`. */
+  limits?: Limits;
 }
 
 /** Heads the requester's content in the first message; nothing after it changes the factory (D-6). */
@@ -44,7 +46,12 @@ const NO_SANDBOX = 'not executed: local runs have no tool sandbox (scripted)';
 /** Added to the system prompt of every session offered foreman tools (DEVIATIONS.md D-5). */
 export const MOVES_NOTE =
   'Runtime note: you move this run only with the runtime tools you are given. Every call states why in its `reason` field; the reason is shown in the run trace, and the runtime checks each move against the factory before carrying it out.';
+/** Sent once after a turn with no tool call; a second such turn stops the run as idle. */
+export const NUDGE = 'Make your next move with a tool, or finish.';
 const RESERVE_USD = 1;
+/** Turns in a row in which every foreman move was refused before the run stops as idle. */
+const REFUSED_TURNS = 3;
+const DAY_MS = 24 * 60 * 60 * 1000;
 const D1 = 'DEVIATIONS.md D-1';
 const S53 = 'SPEC.md §5.3';
 const CONTINUE = 'Continue the run.';
@@ -76,6 +83,9 @@ class Run {
   private readonly live = new Map<string, Session>();
   private readonly byId = new Map<string, string>();
   private readonly busy = new Set<string>();
+  /** Foreman moves each worker tried and how many were carried out, for the no-progress rule. */
+  private readonly moves = new Map<string, { tried: number; accepted: number }>();
+  readonly limits: Limits;
   /** An error of the engine itself (a store or sink failing) inside a tool call: it ends this engine call. */
   private fatal: { err: unknown } | null = null;
 
@@ -92,8 +102,18 @@ class Run {
       deps.sinks,
       { clock: deps.clock, secrets, seq: state.seq },
     );
+    this.limits = deps.limits ?? limitsFor(deps.tree).limits;
     const engineHost: ToolHost = { call: (s, c) => this.call(s, c) };
-    this.host = wrapHost(engineHost, [tapHook(), ledgerHook(deps.ledger), fenceHook(deps.tree), egressHook(), leakHook(secrets)], (s) => this.ctx(s));
+    const wrapped = wrapHost(engineHost, [tapHook(), ledgerHook(deps.ledger), fenceHook(deps.tree), egressHook(), leakHook(secrets)], (s) => this.ctx(s));
+    // A session that used up maxTurns has reached a cap: the run ends there (D-1), not just that call.
+    this.host = {
+      call: async (s, c) => {
+        const r = await wrapped.call(s, c);
+        const capped = verdictsFor(c).find((v) => !v.allow && v.rule === 'ledger.max-turns');
+        if (capped) this.stop('ledger.max-turns', capped.message ?? 'A session used up its turns.');
+        return r;
+      },
+    };
     this.harness = deps.harness(this.host);
     for (const [worker, saved] of Object.entries(state.sessions)) this.byId.set(saved.id, worker);
   }
@@ -131,12 +151,12 @@ class Run {
   // -------------------------------------------------------------------------------------------------------------
   // Ending
 
-  stop(rule: string, message: string, spec = D1): void {
+  stop(rule: string, message: string, spec = D1, extra: Partial<EventInput> = {}): void {
     if (this.state.status === 'stopped' || this.state.status === 'completed') return;
     this.state.status = 'stopped';
     this.state.stopReason = rule;
     this.state.endedAt = this.now();
-    this.emit({ kind: 'run.stopped', source: 'runtime', component: 'engine', spec: [spec], payload: { rule, message }, outcome: 'stopped' });
+    this.emit({ kind: 'run.stopped', source: 'runtime', component: 'engine', spec: [spec], ...extra, payload: { rule, message }, outcome: 'stopped' });
     this.save();
   }
 
@@ -147,11 +167,48 @@ class Run {
     this.save();
   }
 
+  /** A gate open longer than `gateWaitDays` stops the run with `gate.wait-expired` (D-1). True when it did. */
+  expireGates(): boolean {
+    const now = this.deps.clock().getTime();
+    const g = this.state.gates.find((x: GateRecord) => {
+      const since = x.openedAt ?? x.at;
+      return x.status === 'open' && since !== undefined && now - Date.parse(since) > this.limits.gateWaitDays * DAY_MS;
+    });
+    if (!g) return false;
+    this.stop(
+      'gate.wait-expired',
+      `Gate "${g.gate}" of stage "${g.stage}" has been open since ${g.openedAt ?? g.at}, longer than the gate wait limit of ${this.limits.gateWaitDays} day(s).`,
+      D1,
+      this.where(g.stage),
+    );
+    return true;
+  }
+
+  /** Reservations left open by an engine call that died mid-turn: settled at $0 so they do not count against the caps. */
+  settleStale(): void {
+    for (const usd of this.deps.ledger.openReservations(this.state.id)) {
+      this.deps.ledger.settle(this.state.id, usd, 0);
+      this.note('cost.settled', null, { reservedUsd: usd, actualUsd: 0, stale: true }, { spec: [D1] });
+    }
+  }
+
+  /** A blueprint run whose target worker drives no scope: one session, no blueprint tools, done on its answer. */
+  get single(): boolean {
+    return this.graph !== null && this.state.driver.scope === null;
+  }
+
+  movesOf(worker: string): { tried: number; accepted: number } {
+    let m = this.moves.get(worker);
+    if (!m) this.moves.set(worker, (m = { tried: 0, accepted: 0 }));
+    return m;
+  }
+
   // -------------------------------------------------------------------------------------------------------------
   // Sessions
 
   /** Foreman tools for a session: with a blueprint, scope workers only; without one, finish for the driver only. */
   toolsOf(worker: string): ToolDef[] {
+    if (this.single) return [];
     if (this.graph) return [...this.graph.scopes.values()].some((s) => s.worker === worker) ? toolsFor(this.graph) : [];
     return toolsFor(null).filter((t) => t.name !== 'finish' || worker === this.state.driver.worker);
   }
@@ -173,20 +230,28 @@ class Run {
     return { run: this.state.id, session, worker, spec: this.specFor(worker), bus: this.bus };
   }
 
-  /** The worker's one session in this run: resumed when it has one (`session.resumed`), else started. */
-  async acquire(worker: string): Promise<Session> {
+  /**
+   * The worker's one session in this run: resumed when it has one (`session.resumed`), else started. A harness that
+   * cannot start or resume it stops the run with `harness.error` (null).
+   */
+  async acquire(worker: string): Promise<Session | null> {
     const live = this.live.get(worker);
     if (live) return live;
     const spec = this.specFor(worker);
     const saved = own(this.state.sessions, worker);
     let s: Session;
+    try {
+      s = saved ? await this.harness.resume(spec, saved) : await this.harness.start(spec, this.deps.newId());
+    } catch (err) {
+      if (this.fatal) throw this.fatal.err;
+      this.stop('harness.error', `The harness could not ${saved ? 'resume' : 'start'} the session of "${worker}": ${describe(err)}`);
+      return null;
+    }
     if (saved) {
-      s = await this.harness.resume(spec, saved);
       this.byId.set(s.id, worker);
       this.state.sessions[worker] = s.save();
       this.note('session.resumed', worker, { harnessType: saved.harnessType });
     } else {
-      s = await this.harness.start(spec, this.deps.newId());
       this.byId.set(s.id, worker);
       this.state.sessions[worker] = s.save();
       this.note('session.started', worker, {
@@ -238,23 +303,41 @@ class Run {
   }
 
   /**
-   * Sends to `worker`'s session until the run is no longer running or `until()` holds. A turn with no tool call that
-   * does not end the drive stops the run as idle: nothing else can move it.
+   * Sends to `worker`'s session until the run is no longer running or `until(turn)` holds. No progress stops the run
+   * as idle: a turn with no tool call gets one nudge and a second such turn stops it; so do `REFUSED_TURNS` turns in a
+   * row in which every foreman move was refused. An accepted move resets both.
    */
-  async drive(worker: string, first: string, until: () => boolean): Promise<TurnOutcome | null> {
+  async drive(worker: string, first: string, until: (out: TurnOutcome) => boolean): Promise<TurnOutcome | null> {
     this.busy.add(worker);
     try {
       const s = await this.acquire(worker);
+      if (!s) return null;
       let msg = first;
       let last: TurnOutcome | null = null;
+      let nudged = false;
+      let refused = 0;
       while (this.state.status === 'running') {
+        const before = { ...this.movesOf(worker) };
         const out = await this.send(worker, s, msg);
         if (!out) break;
         last = out;
-        if (this.state.status !== 'running' || until()) break;
-        if (out.toolCalls === 0) {
-          this.stop('idle', `"${worker}" ended a turn without a tool call, and nothing else can move the run.`);
+        if (this.state.status !== 'running' || until(out)) break;
+        const m = this.movesOf(worker);
+        if (m.accepted > before.accepted) {
+          nudged = false;
+          refused = 0;
+        } else if (m.tried > before.tried && ++refused >= REFUSED_TURNS) {
+          this.stop('idle', `Every move "${worker}" tried in ${REFUSED_TURNS} turns in a row was refused; the run is not progressing.`);
           break;
+        }
+        if (out.toolCalls === 0) {
+          if (nudged) {
+            this.stop('idle', `"${worker}" ended two turns without a tool call, and nothing else can move the run.`);
+            break;
+          }
+          nudged = true;
+          msg = this.message(worker, NUDGE);
+          continue;
         }
         msg = this.message(worker, CONTINUE);
       }
@@ -274,10 +357,12 @@ class Run {
       return { ok: false, content: `"${worker}" is already running in this run; it cannot be started again before it finishes.` };
     const message = this.message(worker, lead);
     const nestedDone = () => frame.stage !== null && own(this.state.scopes, frame.stage)?.done === true;
-    const out = frame.nested && nestedDone() ? null : await this.drive(worker, message, frame.nested ? nestedDone : () => true);
+    const out = frame.nested && nestedDone() ? null : await this.drive(worker, message, () => !frame.nested || nestedDone());
+    if (this.state.status === 'waiting')
+      return { ok: true, content: `"${worker}" has not finished: a gate is open and waiting for a person. End your turn.` };
     if (this.state.status !== 'running') {
-      const why = this.state.status === 'waiting' ? 'a gate is open and waiting for a person' : `the run is ${this.state.status}`;
-      return { ok: true, content: `"${worker}" has not finished: ${why}. End your turn.` };
+      const why = this.state.stopReason ? ` (${this.state.stopReason})` : '';
+      return { ok: false, content: `"${worker}" did not finish: the run is ${this.state.status}${why}.` };
     }
     const final = out === null ? null : (out.final ?? out.text);
     const extra = frame.stage === null ? {} : this.where(frame.stage);
@@ -294,21 +379,25 @@ class Run {
 
   async call(session: string, c: ToolCall): Promise<ToolResult> {
     if (this.fatal) return { id: c.id, ok: false, content: 'The run hit an internal error; no tool runs.' };
-    const ended = this.state.status === 'stopped' || this.state.status === 'completed';
-    if (!FOREMAN_NAMES.has(c.name)) {
-      if (ended) return { id: c.id, ok: false, content: `The run is ${this.state.status}; no tool runs.` };
-      return this.deps.tools ? this.deps.tools.call(session, c) : { id: c.id, ok: true, content: NO_SANDBOX };
-    }
     const worker = this.byId.get(session);
+    const isMove = FOREMAN_NAMES.has(c.name);
+    if (isMove && worker !== undefined) this.movesOf(worker).tried += 1;
+    // Nothing runs unless the run is running: an open gate holds every tool, not only the moves.
+    if (this.state.status !== 'running') {
+      const message = this.state.status === 'waiting'
+        ? 'The run is waiting: a gate is open, so no tool runs and no move can be made until a person answers it.'
+        : `The run is ${this.state.status}; no tool runs.`;
+      try {
+        this.note('move.rejected', worker ?? null, { tool: c.name, call: c.id, rule: 'run.not-running', message }, { spec: [S53] });
+      } catch (err) {
+        this.fatal ??= { err };
+        throw err;
+      }
+      return { id: c.id, ok: false, content: message };
+    }
+    if (!isMove) return this.deps.tools ? this.deps.tools.call(session, c) : { id: c.id, ok: true, content: NO_SANDBOX };
     if (worker === undefined) return { id: c.id, ok: false, content: `Session "${session}" is not part of this run.` };
     try {
-      if (this.state.status !== 'running') {
-        const message = this.state.status === 'waiting'
-          ? 'The run is waiting: a gate is open, so no move can be made until a person answers it.'
-          : `The run is ${this.state.status}; no move can be made.`;
-        this.note('move.rejected', worker, { tool: c.name, call: c.id, rule: 'run.not-running', message }, { spec: [S53] });
-        return { id: c.id, ok: false, content: message };
-      }
       const it = interpret(c, this.carrier, this.state, worker);
       if (it.action?.kind === 'finish' && worker !== this.state.driver.worker) {
         const message = `"${worker}" cannot finish the run: only the session driving it ("${this.state.driver.worker}") can.`;
@@ -321,6 +410,7 @@ class Run {
         return { id: c.id, ok: false, content: it.decision.ok ? 'refused' : it.decision.message };
       }
       const done = await this.carryOut(it.action, worker, c);
+      if (done.ok) this.movesOf(worker).accepted += 1;
       this.save();
       return { id: c.id, ...done };
     } catch (err) {
@@ -341,7 +431,7 @@ class Run {
         this.arrive(a.stage);
         return { ok: true, content: `Entered ${scopeLabel(a.scope)} at stage "${a.stage}"; dispatch it with dispatch_stage.` };
       case 'gate-open':
-        st.gates.push({ stage: a.stage, gate: a.gate, status: 'open', at: this.now() });
+        st.gates.push({ stage: a.stage, gate: a.gate, status: 'open', openedAt: this.now() });
         st.status = 'waiting';
         return { ok: true, content: `Gate "${a.gate}" of stage "${a.stage}" is open: the run pauses until a person answers. End your turn.` };
       case 'gate-skip':
@@ -448,6 +538,16 @@ class Run {
 
   /** Drives the run from where it stands: the innermost owed child first, outward, then the driver. */
   async continueFrom(lead: string): Promise<void> {
+    if (this.single) {
+      const w = this.state.driver.worker;
+      const answered = (o: TurnOutcome) => o.final !== null || o.text !== '';
+      const out = await this.drive(w, this.message(w, lead), answered);
+      if (this.state.status === 'running' && out && answered(out)) {
+        this.state.outputs[w] = out.final ?? out.text;
+        this.complete(null);
+      }
+      return;
+    }
     while (this.state.status === 'running') {
       const f = this.innermost();
       if (f === null) {
@@ -475,7 +575,10 @@ export async function startRun(deps: EngineDeps, match: Match, mode: string | nu
   const state: RunState = {
     id: deps.newId(), tree: tree.name, treeCommit: deps.treeCommit, automation: match.automation, mode,
     status: 'running', scopes: {}, gates: [], sessions: {}, outputs: {},
-    driver: t.kind === 'worker' ? { worker: t.worker, scope: graph ? ROOT_SCOPE : null } : { worker: foreman, scope: null },
+    // A target worker that drives no scope of the blueprint gets a single-session run (driver.scope null).
+    driver: t.kind === 'worker'
+      ? { worker: t.worker, scope: graph && graph.scopes.get(ROOT_SCOPE)?.worker === t.worker ? ROOT_SCOPE : null }
+      : { worker: foreman, scope: null },
     inbox: {}, seq: 0, startedAt: deps.clock().toISOString(),
   };
   const run = new Run(deps, state);
@@ -497,7 +600,7 @@ export async function startRun(deps: EngineDeps, match: Match, mode: string | nu
       const key = graph!.stages.get(t.stage)!.scope;
       state.driver = { worker: graph!.scopes.get(key)!.worker, scope: key };
       state.scopes[key] = { scope: key, current: t.stage, done: false, dispatched: false };
-      note = `\n\nThis run entered at stage "${t.stage}" of ${scopeLabel(key)}: it is the current stage; dispatch it with dispatch_stage.`;
+      note = `\n\nRuntime note: this run entered at stage "${t.stage}" of ${scopeLabel(key)}: it is the current stage; dispatch it with dispatch_stage.`;
     } else refused = d;
   }
   run.emit({
@@ -509,7 +612,8 @@ export async function startRun(deps: EngineDeps, match: Match, mode: string | nu
     run.stop(refused.rule, refused.message, refused.spec);
     return state;
   }
-  const first = `${match.prompt}${note}\n\n${REQUESTER_HEADER}\n${JSON.stringify(match.payload, null, 2)}`;
+  // D-6 order: the automation body, the requester block, then any note of the engine's own.
+  const first = `${match.prompt}\n\n${REQUESTER_HEADER}\n${JSON.stringify(match.payload, null, 2)}${note}`;
   await run.continueFrom(first);
   run.save();
   return state;
@@ -530,8 +634,11 @@ export async function answerGate(
   const rec = state.gates.find((g) => g.stage === stage && g.gate === gate && g.status === 'open');
   if (state.status !== 'waiting' || !rec) throw new Error(`Gate "${gate}" of stage "${stage}" is not open in run "${runId}".`);
   const run = new Run(deps, state);
+  if (run.expireGates()) return state;
   const where = run.where(stage);
-  const d = run.carrier.validateGateAnswer(stage, gate, answer.text);
+  const d: Decision = answer.approver.id.trim() === '' || answer.approver.name.trim() === ''
+    ? { ok: false, rule: 'gate.approver-missing', spec: 'DEVIATIONS.md D-7', message: 'A gate answer must say who answered: the approver needs a non-empty id and name.' }
+    : run.carrier.validateGateAnswer(stage, gate, answer.text);
   const said = { gate, answer: answer.text, approver: answer.approver, reason: answer.reason };
   if (!d.ok) {
     run.emit({
@@ -557,8 +664,14 @@ export async function answerGate(
 /** Pick a run up from the store: a running run (the process stopped mid-run) goes on; any other is returned as is. */
 export async function resumeRun(deps: EngineDeps, runId: string): Promise<RunState> {
   const state = loadRun(deps, runId);
-  if (state.status !== 'running') return state;
   const run = new Run(deps, state);
+  const seq = state.seq;
+  run.settleStale();
+  if (state.status === 'waiting') run.expireGates();
+  if (state.status !== 'running') {
+    if (state.seq !== seq) run.save();
+    return state;
+  }
   await run.continueFrom(`${CONTINUE} It resumed after a restart.`);
   run.save();
   return state;

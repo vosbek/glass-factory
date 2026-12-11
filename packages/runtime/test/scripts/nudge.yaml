@@ -1,0 +1,6 @@
+# A foreman that talks once, is nudged, then finishes.
+workers:
+  foreman:
+    - - say: I am thinking about it.
+    - - call: finish
+        args: { summary: Done after a nudge., reason: Nudged. }

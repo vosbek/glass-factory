@@ -21,6 +21,9 @@ export interface GateRecord {
   /** Who answered (D-7). */
   approver?: { id: string; name: string };
   reason?: string;
+  /** When the gate opened (for `open` and `answered`); the gate wait limit (D-1) counts from here. */
+  openedAt?: string;
+  /** When it was answered, or judged not to open. */
   at?: string;
 }
 
