@@ -1,13 +1,18 @@
 // The worker host: the runner side of the step protocol. It holds live sessions in memory, steps them on each request,
 // and runs their own tools behind the hooks; the events of those hooks go back to the driver in the step's response.
 // @anchor deviation D-2 D-1: a session's own tool calls on its worker host pass the leak, fence and egress hooks (D-2) and the ledger's per-session turn count (D-1)
-import { leakHook, ledgerHook, redact, tapHook, wrapHost } from '@glass-factory/runtime';
+import { leakHook, ledgerHook, redact, STEP_TIMEOUT_MS, tapHook, wrapHost } from '@glass-factory/runtime';
 import type { EventInput, Hook, HookContext, LedgerPort, SessionSpec, StepRequest, StepResponse, ToolCall, ToolHost, ToolResult } from '@glass-factory/runtime';
 import type { LiveSession, SessionDriver } from './session-driver.ts';
 
 const NO_SANDBOX = 'not executed: this worker host has no tool sandbox';
-/** AgentCore Runtime ends a session after 15 idle minutes; a session held longer than that here is dropped too. */
+/** AgentCore Runtime ends a session after 15 idle minutes; a session waiting that long for its next turn is dropped too. */
 const IDLE_MS = 15 * 60 * 1000;
+/**
+ * How long a session paused on a runtime tool call is kept: the driver may be running a child run in that call, which
+ * takes many steps of other sessions. Four step timeouts; after that its driver is taken to be gone.
+ */
+export const PAUSED_SESSION_MS = 4 * STEP_TIMEOUT_MS;
 
 export interface WorkerHostOptions {
   driver: SessionDriver;
@@ -20,8 +25,10 @@ export interface WorkerHostOptions {
   clock: () => Date;
   /** Runs a session's own tools. Default: nothing runs. */
   sandbox?: ToolHost;
-  /** A session idle this long is dropped from memory; its next turn resumes it from `req.state`. Default: 15 minutes. */
+  /** A session waiting this long for its next turn is dropped from memory; that turn resumes it from `req.state`. Default: 15 minutes. */
   idleMs?: number;
+  /** A session paused this long on a runtime tool call is dropped. Default: `PAUSED_SESSION_MS`. */
+  pausedMs?: number;
 }
 
 interface Slot {
@@ -36,11 +43,14 @@ interface Slot {
   paused: boolean;
   /** Set when the run stopped running in this turn: every further tool call is refused with it. */
   hold: string | null;
+  /** When the last step ended: the start of the wait for a message, or for a tool result when paused. */
   lastUsed: number;
 }
 
 export class WorkerHost {
   private readonly sessions = new Map<string, Slot>();
+  /** Sessions with a step in progress: one request at a time per session. */
+  private readonly busy = new Set<string>();
   private readonly sandbox: ToolHost;
 
   constructor(private readonly o: WorkerHostOptions) {
@@ -52,16 +62,26 @@ export class WorkerHost {
     return this.sessions.size;
   }
 
+  /**
+   * One step. A step for a session that is handling another request is refused with `step.busy`, and so is a message to
+   * a session paused on a runtime tool call: that pause belongs to the driver that will send its result (a second driver
+   * for the run loses at the run's version check anyway). The paused turn is never dropped or replayed here.
+   */
   async handle(req: StepRequest): Promise<StepResponse> {
+    if (this.busy.has(req.session)) throw new Error(`step.busy: session "${req.session}" is handling another step`);
+    this.busy.add(req.session);
+    try {
+      return await this.locked(req);
+    } finally {
+      this.busy.delete(req.session);
+    }
+  }
+
+  private async locked(req: StepRequest): Promise<StepResponse> {
     this.sweep();
     let slot = this.sessions.get(req.session);
     if (req.input.kind === 'message') {
-      // A session paused on a tool call whose result never came (the driver lost the response): that turn is dropped
-      // and the session goes on from the state the driver saved.
-      if (slot?.paused) {
-        this.sessions.delete(req.session);
-        slot = undefined;
-      }
+      if (slot?.paused) throw new Error(`step.busy: session "${req.session}" is paused on a runtime tool call and waits for its result`);
       slot ??= await this.open(req);
       slot.hold = null;
     } else {
@@ -74,7 +94,8 @@ export class WorkerHost {
     try {
       res = await slot.live!.step(req.input);
     } catch (err) {
-      this.sessions.delete(req.session);
+      // Only the request holding the session's lock gets here: it drops the slot it stepped, never a newer one.
+      if (this.sessions.get(req.session) === slot) this.sessions.delete(req.session);
       throw err;
     }
     slot.paused = res.kind === 'tool-call';
@@ -112,9 +133,13 @@ export class WorkerHost {
     return { id: c.id, ok: false, content: message };
   }
 
+  /** Drops sessions waiting too long: `idleMs` for a new message, `pausedMs` for a tool result. Never one mid-step. */
   private sweep(): void {
     const now = this.o.clock().getTime();
     const idle = this.o.idleMs ?? IDLE_MS;
-    for (const [id, s] of this.sessions) if (now - s.lastUsed > idle) this.sessions.delete(id);
+    const paused = this.o.pausedMs ?? PAUSED_SESSION_MS;
+    for (const [id, s] of this.sessions) {
+      if (!this.busy.has(id) && now - s.lastUsed > (s.paused ? paused : idle)) this.sessions.delete(id);
+    }
   }
 }

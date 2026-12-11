@@ -19,7 +19,7 @@ export { sessionSpecFor } from './session-spec.ts';
 export type { SessionSpec } from './session-spec.ts';
 export type { Harness, Session, SessionState, ToolCall, ToolDef, ToolHost, ToolResult, TurnOutcome } from './harness/port.ts';
 export { ScriptedHarness, ScriptedSession, loadScript } from './harness/scripted.ts';
-export { LocalInvoker, RemoteHarness, WORKER_EVENT_KINDS } from './harness/remote.ts';
+export { LocalInvoker, RemoteHarness, STEP_TIMEOUT_MS, WORKER_EVENT_KINDS } from './harness/remote.ts';
 export type { AgentInvoker, HarnessContext, RemoteHarnessOptions, StepHandler, StepRequest, StepResponse } from './harness/remote.ts';
 export type { Script, ScriptStep } from './harness/scripted.ts';
 export { wrapHost, ledgerHook, fenceHook, egressHook, leakHook, runHooks, tapHook, verdictsFor } from './hooks.ts';

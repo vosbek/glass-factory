@@ -1,14 +1,11 @@
 // The plan 2 scripted harness behind the step protocol: the same script format, replayed one step at a time, so runs
 // go end to end through the remote harness without a model. Everything it produces is labelled scripted by its harness.
 // @anchor deviation L-9: the scripted script replayed behind the step protocol, in place of a model, labelled not spec semantics
-import { FOREMAN_TOOLS } from '@glass-factory/runtime';
 import type { Script, ScriptStep, SessionSpec, SessionState, StepResponse, ToolCall, ToolHost } from '@glass-factory/runtime';
 import type { LiveSession, SessionDriver, StepInput } from './session-driver.ts';
 
 /** The usage of every scripted turn, as `ScriptedSession` reports it. */
 const USAGE = { usd: 0.01, inputTokens: 100, outputTokens: 50 } as const;
-/** Every foreman tool pauses the step, offered or not: the engine answers a move it did not offer, as it does locally. */
-const RUNTIME = FOREMAN_TOOLS.map((t) => t.name);
 const isObj = (v: unknown): v is Record<string, unknown> => v !== null && typeof v === 'object' && !Array.isArray(v);
 
 export class ScriptedSessionDriver implements SessionDriver {
@@ -34,6 +31,7 @@ interface Turn {
   index: number;
   /** The next step of the turn to run. */
   at: number;
+  /** The runtime tools sent with the message: only these pause the step; any other call is the session's own tool. */
   runtime: Set<string>;
   said: string[];
   toolCalls: number;
@@ -60,7 +58,7 @@ class ScriptedLiveSession implements LiveSession {
       const index = this.next;
       if (this.turns[index] === undefined) throw new Error(`script exhausted for worker ${this.worker}`);
       this.next = index + 1;
-      t = this.turn = { index, at: 0, runtime: new Set([...RUNTIME, ...input.tools.map((d) => d.name)]), said: [], toolCalls: 0, final: null, waiting: null };
+      t = this.turn = { index, at: 0, runtime: new Set(input.tools.map((d) => d.name)), said: [], toolCalls: 0, final: null, waiting: null };
     } else {
       if (t === null || t.waiting === null) throw new Error(`session "${this.id}" has no tool call waiting for a result`);
       if (input.result.id !== t.waiting) throw new Error(`session "${this.id}" waits for the result of ${t.waiting}, not ${input.result.id}`);

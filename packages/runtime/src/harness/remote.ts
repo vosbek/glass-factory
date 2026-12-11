@@ -31,6 +31,12 @@ export const WORKER_EVENT_KINDS: readonly EventKind[] = [
   'tool.call', 'tool.result', 'egress.allowed', 'egress.denied', 'move.rejected', 'skill.loaded', 'mcp.call',
 ];
 
+/**
+ * How long one step may take before the driver gives up on it (`step.timeout`): the default of `stepTimeoutMs`. A step
+ * is the worker's own work between two runtime tool calls; the driver's work on a call (a child run) is not in it.
+ */
+export const STEP_TIMEOUT_MS = 14 * 60 * 1000;
+
 /** What the engine gives a harness besides its tool host (EngineDeps.harness). */
 export interface HarnessContext {
   run: string;
@@ -51,7 +57,7 @@ export interface RemoteHarnessOptions {
   type: string;
   run: string;
   held?: () => string | null;
-  /** A step with no response after this long fails the turn (`step.timeout`). Default: none (the invoker's own timeout). */
+  /** A step with no response after this long fails the turn (`step.timeout`). Default: `STEP_TIMEOUT_MS`. */
   stepTimeoutMs?: number;
 }
 
@@ -88,9 +94,21 @@ class RemoteSession implements Session {
     this.worker = spec.worker;
   }
 
+  /**
+   * A response the driver cannot act on fails the turn before anything runs: an unknown kind, a usage that is not a
+   * finite amount of at least 0, an event kind only the runtime writes, or a tool call for a tool that is not one of the
+   * runtime tools sent with the message (`step.forbidden-tool`: a session's own tools never run on the driver).
+   */
   async send(message: string, tools: ToolDef[]): Promise<TurnOutcome> {
+    const runtime = new Set(tools.map((t) => t.name));
     let res = await this.step({ kind: 'message', text: message, tools }, true);
     for (;;) {
+      if (res.kind === 'tool-call' && !runtime.has(res.call?.name))
+        throw new Error(`step.forbidden-tool: session "${this.id}" asked the driver to run "${String(res.call?.name)}", which is not one of its runtime tools`);
+      if (res.kind === 'turn-end' && !(Number.isFinite(res.outcome?.usage?.usd) && res.outcome.usage.usd >= 0))
+        throw new Error(`step.bad-response: session "${this.id}" ended a turn with usage ${JSON.stringify(res.outcome?.usage)}`);
+      if (res.kind !== 'tool-call' && res.kind !== 'turn-end')
+        throw new Error(`step.bad-response: session "${this.id}" returned a step of kind "${String((res as { kind?: unknown }).kind)}"`);
       this.emitAll(res.events);
       if (res.kind === 'turn-end') {
         this.state = res.state;
@@ -110,15 +128,18 @@ class RemoteSession implements Session {
     for (const e of events) {
       if (!WORKER_EVENT_KINDS.includes(e.kind)) throw new Error(`step.event-refused: a worker session may not write a "${String(e.kind)}" event`);
     }
-    for (const e of events) this.o.emit({ ...e, session: this.id, worker: this.worker });
+    // The envelope is the driver's: the worker gives kind, payload and outcome; it cannot claim a person, a cost or a mode.
+    for (const e of events) {
+      const { cost: _cost, mode: _mode, ...rest } = e;
+      this.o.emit({ ...rest, source: 'runtime', session: this.id, worker: this.worker });
+    }
   }
 
   private step(input: StepRequest['input'], first: boolean): Promise<StepResponse> {
     const body: StepRequest = { op: 'session.step', run: this.o.run, worker: this.worker, session: this.id, spec: this.spec, input };
     if (first && this.state !== null) body.state = this.state;
     const call = this.o.invoker.invoke({ runtime: this.o.runtimeFor(this.spec), session: this.id }, body);
-    const ms = this.o.stepTimeoutMs;
-    if (ms === undefined) return call;
+    const ms = this.o.stepTimeoutMs ?? STEP_TIMEOUT_MS;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const late = new Promise<never>((_, reject) => {
       timer = setTimeout(() => reject(new Error(`step.timeout: no response from session "${this.id}" within ${ms} ms`)), ms);

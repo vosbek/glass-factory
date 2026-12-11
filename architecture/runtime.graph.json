@@ -761,6 +761,14 @@
       }
     },
     {
+      "id": "rt:symbol:packages/agent-host/src/worker.ts#PAUSED_SESSION_MS",
+      "kind": "symbol",
+      "label": "PAUSED_SESSION_MS",
+      "source": {
+        "file": "packages/agent-host/src/worker.ts"
+      }
+    },
+    {
       "id": "rt:symbol:packages/agent-host/src/worker.ts#WorkerHost",
       "kind": "symbol",
       "label": "WorkerHost",
@@ -1236,6 +1244,14 @@
       "id": "rt:symbol:packages/runtime/src/harness/remote.ts#RemoteHarnessOptions",
       "kind": "symbol",
       "label": "RemoteHarnessOptions",
+      "source": {
+        "file": "packages/runtime/src/harness/remote.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/runtime/src/harness/remote.ts#STEP_TIMEOUT_MS",
+      "kind": "symbol",
+      "label": "STEP_TIMEOUT_MS",
       "source": {
         "file": "packages/runtime/src/harness/remote.ts"
       }
@@ -3325,6 +3341,11 @@
     },
     {
       "from": "rt:module:packages/agent-host/src/worker.ts",
+      "to": "rt:symbol:packages/agent-host/src/worker.ts#PAUSED_SESSION_MS",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/agent-host/src/worker.ts",
       "to": "rt:symbol:packages/agent-host/src/worker.ts#WorkerHost",
       "kind": "contains"
     },
@@ -3951,6 +3972,11 @@
     {
       "from": "rt:module:packages/runtime/src/harness/remote.ts",
       "to": "rt:symbol:packages/runtime/src/harness/remote.ts#RemoteHarnessOptions",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/harness/remote.ts",
+      "to": "rt:symbol:packages/runtime/src/harness/remote.ts#STEP_TIMEOUT_MS",
       "kind": "contains"
     },
     {

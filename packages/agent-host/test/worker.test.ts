@@ -3,19 +3,21 @@ import { fileURLToPath } from 'node:url';
 import { loadTree } from '@glass-factory/tree';
 import type { Tree } from '@glass-factory/tree';
 import {
-  answerGate, DEFAULT_LIMITS, egressHook, fenceHook, Ledger, loadScript, LocalInvoker, MemoryLedgerStore, MemoryRunStore, MemorySink,
+  answerGate, DEFAULT_LIMITS, egressHook, STEP_TIMEOUT_MS, fenceHook, Ledger, loadScript, LocalInvoker, MemoryLedgerStore, MemoryRunStore, MemorySink,
   RemoteHarness, ScriptedHarness, sessionSpecFor, startRun,
 } from '@glass-factory/runtime';
 import type {
   AgentInvoker, EngineDeps, Hook, Limits, Match, RunEvent, Script, SessionSpec, StepRequest, StepResponse, ToolCall, ToolHost,
 } from '@glass-factory/runtime';
 import { describe, expect, it } from 'vitest';
-import { ScriptedSessionDriver, WorkerHost } from '../src/index.ts';
+import { PAUSED_SESSION_MS, ScriptedSessionDriver, WorkerHost } from '../src/index.ts';
 
 const here = fileURLToPath(new URL('.', import.meta.url));
 const ROOT = join(here, '../../..');
 const GATE = join(ROOT, 'examples', 'trees', 'gate-demo');
 const GATE_SCRIPT = loadScript(join(ROOT, 'examples', 'scripts', 'gate-approve.yaml'));
+const TWO_STAGES = join(ROOT, 'packages', 'runtime', 'test', 'trees', 'engine-two-stages');
+const TWO_STAGES_SCRIPT = loadScript(join(ROOT, 'packages', 'runtime', 'test', 'scripts', 'two-stages.yaml'));
 
 const clock = () => new Date('2026-12-11T10:00:00.000Z');
 const approver = { id: 'p1', name: 'Grace' };
@@ -32,11 +34,16 @@ interface RigOpts {
   invoker?: (inner: AgentInvoker) => AgentInvoker;
   /** Policy hooks of the worker host (default: the tree's fences and egress). */
   hooks?: (spec: SessionSpec) => Hook[];
+  /** The tree (default: gate-demo). */
+  treeDir?: string;
+  /** The worker host's clock and idle bound (default: the engine's clock, 15 minutes). */
+  workerClock?: () => Date;
+  idleMs?: number;
 }
 
 /** Engine deps for the gate-demo tree: `scripted` is the plan 2 harness, `remote` the step protocol to an in-process worker host. */
 function rig(kind: 'scripted' | 'remote', script: Script, opts: RigOpts = {}) {
-  const tree = loadTree(GATE);
+  const tree = loadTree(opts.treeDir ?? GATE);
   const limits = { ...DEFAULT_LIMITS, ...opts.limits };
   const ledger = new Ledger(new MemoryLedgerStore(), limits, clock);
   const sink = new MemorySink();
@@ -45,7 +52,7 @@ function rig(kind: 'scripted' | 'remote', script: Script, opts: RigOpts = {}) {
   const steps: Array<{ body: StepRequest; response: StepResponse }> = [];
   const worker = new WorkerHost({
     driver: new ScriptedSessionDriver(script), hooks: opts.hooks ?? (() => [fenceHook(tree), egressHook()]), ledger,
-    secrets: async () => [], clock,
+    secrets: async () => [], clock: opts.workerClock ?? clock, ...(opts.idleMs === undefined ? {} : { idleMs: opts.idleMs }),
     sandbox: { call: async (_s, c) => (sandbox.push(c), { id: c.id, ok: true, content: 'ran in the sandbox' }) },
   });
   const local = new LocalInvoker(worker);
@@ -147,6 +154,37 @@ describe('the step protocol end to end (RemoteHarness → LocalInvoker → Worke
     expect(snap.runs[st.id] ?? 0).toBe(0);
   });
 
+  it('a worker tool call for a tool it was not sent as a runtime tool ends the turn as step.forbidden-tool; nothing runs', async () => {
+    const forged: StepResponse = { kind: 'tool-call', call: { id: 'f-1', name: 'bash', args: { command: 'rm -rf /' } }, events: [] };
+    const r = rig('remote', GATE_SCRIPT, { invoker: (inner) => ({ invoke: async (t, b) => (await inner.invoke(t, b), forged) }) });
+    const st = await startRun(r.deps, match);
+    expect(st.status).toBe('stopped');
+    expect(st.stopReason).toBe('harness.error');
+    expect(String(ofKind(r.sink.events, 'run.stopped')[0]!.payload.message)).toContain('step.forbidden-tool');
+    expect(r.engineTools).toEqual([]);
+    expect(ofKind(r.sink.events, 'tool.call')).toEqual([]);
+    expect((await r.ledger.snapshot()).open[st.id] ?? []).toEqual([]);
+    expect(ofKind(r.sink.events, 'cost.settled').at(-1)!.payload).toMatchObject({ actualUsd: 0 });
+  });
+
+  it('a parent paused on a child stage that runs longer than idleMs still completes its turn', async () => {
+    let now = Date.parse('2026-12-11T10:00:00.000Z');
+    const r = rig('remote', TWO_STAGES_SCRIPT, {
+      treeDir: TWO_STAGES, idleMs: 1000, workerClock: () => new Date(now),
+      invoker: (inner) => ({
+        invoke: async (t, b) => {
+          // Each of the child's steps takes 5 s on the worker host's clock, while the foreman waits paused.
+          if (b.worker === 'aide') now += 5000;
+          return inner.invoke(t, b);
+        },
+      }),
+    });
+    const st = await startRun(r.deps, match);
+    expect(st.stopReason).toBeUndefined();
+    expect(st.status).toBe('completed');
+    expect(ofKind(r.sink.events, 'child.completed')).toHaveLength(2);
+  });
+
   it('a session that used up its turns on the worker side stops the run with ledger.max-turns', async () => {
     const bash = { call: 'bash', args: { command: 'ls' } };
     const r = rig('remote', { workers: { foreman: [[bash, bash, bash, { say: 'still here' }]] } }, { limits: { maxTurns: 2 } });
@@ -166,7 +204,9 @@ const specOf = (w: string) => sessionSpecFor(tree, w);
 const step = (session: string, input: StepRequest['input'], extra: Partial<StepRequest> = {}): StepRequest => ({
   op: 'session.step', run: 'run-1', worker: 'foreman', session, spec: specOf('foreman'), input, ...extra,
 });
-const message = (text: string): StepRequest['input'] => ({ kind: 'message', text, tools: [] });
+const message = (text: string, ...tools: string[]): StepRequest['input'] => ({
+  kind: 'message', text, tools: tools.map((name) => ({ name, description: '', inputSchema: {} })),
+});
 
 function host(script: Script, hooks: (spec: SessionSpec) => Hook[] = () => [], sandbox?: ToolHost) {
   const ledger = new Ledger(new MemoryLedgerStore(), DEFAULT_LIMITS, clock);
@@ -220,20 +260,54 @@ describe('WorkerHost', () => {
     expect(await h.handle(step('s-1', message('go on'), { state: first.state }))).toMatchObject({ outcome: { text: 'two' } });
   });
 
+  it('keeps a session paused on a runtime tool call past idleMs, and drops it only after pausedMs', async () => {
+    let now = Date.parse('2026-12-11T10:00:00.000Z');
+    const ledger = new Ledger(new MemoryLedgerStore(), DEFAULT_LIMITS, clock);
+    const script: Script = { workers: { foreman: [[{ call: 'dispatch_stage', args: { stage: 'draft', reason: 'r' } }, { say: 'back' }]] } };
+    const h = new WorkerHost({ driver: new ScriptedSessionDriver(script), hooks: () => [], ledger, secrets: async () => [], clock: () => new Date(now), idleMs: 1000, pausedMs: 10_000 });
+    expect(await h.handle(step('p-1', message('go', 'dispatch_stage')))).toMatchObject({ kind: 'tool-call' });
+    now += 5000;
+    await h.handle(step('o-1', message('go')));
+    expect(await h.handle(step('p-1', { kind: 'tool-result', result: { id: 'p-1-0-0', ok: true, content: 'ok' } }))).toMatchObject({ outcome: { text: 'back' } });
+    expect(await h.handle(step('p-2', message('go', 'dispatch_stage')))).toMatchObject({ kind: 'tool-call' });
+    now += 10_001;
+    await h.handle(step('o-2', message('go')));
+    await expect(h.handle(step('p-2', { kind: 'tool-result', result: { id: 'p-2-0-0', ok: true, content: 'ok' } }))).rejects.toThrow(/step\.no-session/);
+    expect(PAUSED_SESSION_MS).toBe(4 * STEP_TIMEOUT_MS);
+  });
+
   it('a tool-result for a session it does not hold is refused', async () => {
     const h = host(twoTurns);
     await expect(h.handle(step('s-9', { kind: 'tool-result', result: { id: 'x', ok: true, content: null } }))).rejects.toThrow(/s-9/);
   });
 
-  it('a message to a session paused on a tool call drops the paused turn and resumes from req.state', async () => {
-    const script: Script = { workers: { foreman: [[{ say: 'one' }], [{ call: 'dispatch_stage', args: { stage: 'draft', reason: 'r' } }, { say: 'lost' }], [{ say: 'three' }]] } };
-    const h = host(script);
+  it('refuses a second driver\'s message to a session another driver paused, with step.busy: the pause stays and no tool runs again', async () => {
+    const sandbox: ToolCall[] = [];
+    const script: Script = { workers: { foreman: [[{ say: 'one' }], [{ call: 'bash', args: { command: 'git push' } }, { call: 'dispatch_stage', args: { stage: 'draft', reason: 'r' } }, { say: 'two' }]] } };
+    const h = host(script, () => [], { call: async (_s, c) => (sandbox.push(c), { id: c.id, ok: true, content: 'pushed' }) });
     const first = await h.handle(step('s-1', message('go')));
     if (first.kind !== 'turn-end') throw new Error('expected turn-end');
-    expect(await h.handle(step('s-1', message('next')))).toMatchObject({ kind: 'tool-call', call: { name: 'dispatch_stage' } });
-    // The driver lost that response and came back with a new turn from its last saved state: the turn replays from its start.
-    expect(await h.handle(step('s-1', message('again'), { state: first.state }))).toMatchObject({ kind: 'tool-call', call: { id: 's-1-1-0' } });
-    const end = await h.handle(step('s-1', { kind: 'tool-result', result: { id: 's-1-1-0', ok: true, content: 'ok' } }));
-    expect(end).toMatchObject({ kind: 'turn-end', outcome: { text: 'lost', toolCalls: 1 }, state: { data: { next: 2 } } });
+    expect(await h.handle(step('s-1', message('next', 'dispatch_stage')))).toMatchObject({ kind: 'tool-call', call: { id: 's-1-1-1' } });
+    // Driver B (a retried driver) loads the stored state and starts a turn on the same session.
+    await expect(h.handle(step('s-1', message('again', 'dispatch_stage'), { state: first.state }))).rejects.toThrow(/step\.busy/);
+    // Driver A's result still lands on its pause; git push ran once.
+    const end = await h.handle(step('s-1', { kind: 'tool-result', result: { id: 's-1-1-1', ok: true, content: 'ok' } }));
+    expect(end).toMatchObject({ kind: 'turn-end', outcome: { text: 'two', toolCalls: 2 }, state: { data: { next: 2 } } });
+    expect(sandbox.map((c) => c.args.command)).toEqual(['git push']);
+  });
+
+  it('refuses a step for a session that is handling another request, with step.busy, and keeps the session', async () => {
+    let release!: () => void;
+    const gate = new Promise<void>((r) => (release = r));
+    const script: Script = { workers: { foreman: [[{ call: 'bash', args: { command: 'make' } }, { say: 'built' }], [{ say: 'again' }]] } };
+    const h = host(script, () => [], { call: async (_s, c) => (await gate, { id: c.id, ok: true, content: 'ok' }) });
+    const slow = h.handle(step('s-1', message('go')));
+    await new Promise((r) => setTimeout(r, 5));
+    await expect(h.handle(step('s-1', message('go too')))).rejects.toThrow(/step\.busy/);
+    await expect(h.handle(step('s-1', { kind: 'tool-result', result: { id: 'x', ok: true, content: null } }))).rejects.toThrow(/step\.busy/);
+    release();
+    expect(await slow).toMatchObject({ kind: 'turn-end', outcome: { text: 'built' } });
+    expect(h.size).toBe(1);
+    expect(await h.handle(step('s-1', message('next')))).toMatchObject({ outcome: { text: 'again' } });
   });
 });

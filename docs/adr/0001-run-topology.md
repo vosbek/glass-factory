@@ -1,12 +1,10 @@
 # ADR 0001: Run topology — a driver, runners, and a step protocol between them
 
 Status: accepted (plan 4, Task 2). Date: 2026-12-11.
-
 ## Context
 
-A run needs one place that owns its state (the `RunState` and its event outbox, the ledger, the carrier's checks) and
-many places where agent sessions run with their tools, each on the runtime built for its worker's runner. AgentCore
-Runtime hosts both. Step Functions holds the run's lifecycle.
+A run needs one place that owns its state (`RunState`, outbox, ledger, carrier checks) and many places where sessions
+run with their tools, each on its worker's runner runtime. AgentCore Runtime hosts both; Step Functions the lifecycle.
 
 ## Decision
 
@@ -25,14 +23,15 @@ turn ends. The driver carries the call out and steps again with the result. Two 
   step response. The driver puts them through its own bus, so they get the run's next `seq` and enter the outbox with
   the run state. A runner never numbers events, and it may return only the kinds in `WORKER_EVENT_KINDS`.
 
-**Step Functions holds the lifecycle, not every move.** It runs Drive, AwaitGate, and PublishEnd. It holds
-waits, task tokens, the gate timeout (`gateWaitDays`), retries and history. Moves are checked in the driver's
-engine, against the pinned tree. Two reasons:
+**Step Functions holds the lifecycle, not every move:** Drive, AwaitGate, PublishEnd, with waits, task tokens, the
+gate timeout, retries and history. Moves are checked in the driver's engine, against the pinned tree. Two reasons:
 - AgentCore cannot be a `.waitForTaskToken` task: a Lambda invokes the driver with the token, and the driver ends with
   `SendTaskSuccess`.
 - A state transition per tool call is slow, and with Standard workflows each transition is billed.
 
 ## Which component carries which design §5.2 row
+
+Rows not listed (tree store, entry, dispatch, scorers, benchmarks, surface, telemetry) are outside this decision.
 
 | §5.2 row | Carried by |
 |---|---|
@@ -41,18 +40,21 @@ engine, against the pinned tree. Two reasons:
 | Child runs | Sessions on their worker's runner runtime, one per worker per run (D-21), stepped by the same driver |
 | Harness | The session driver on the runner (Claude Agent SDK, Task 3) |
 | Hooks | Own tools: `WorkerHost` (leak, tap, ledger turn, fences, egress). Runtime tools: the engine's `runHooks`. Reserve and settle: the driver's `send` |
-| Ledger | One `LedgerPort`, one table. The runner counts turns; the driver reserves and settles |
+| Ledger | One `LedgerPort`, one table. Turns: the runner counts own tools, the driver runtime tools. The driver reserves and settles |
 | Events | The driver's bus and outbox. Runner events arrive in step responses |
 | Skills, Tools, Secrets | The runner: skills copied in, `mcpServers`, secret values injected and redacted before events leave |
 
 ## Consequences
 
-- **The run stopped mid-turn.** A gate opened, or the run finished or was stopped. The next `tool-result` carries `hold`,
-  and the runner refuses every further tool of that turn with `move.rejected` (`run.not-running`), as the engine does.
-- **A runner refused a call at its turn cap.** The driver sees `ledger.max-turns` in the `tool.result` verdicts and stops
-  the run (D-1).
-- **A lost step response, an invoker error, or `stepTimeoutMs`.** The turn fails: the reservation settles at $0 and the
-  run stops with `harness.error`. A runner session left paused drops that turn on its next message and goes on from the
-  state the driver saved.
-- **The runner keeps live sessions in memory.** It drops them after 15 idle minutes, the AgentCore idle timeout. A
-  session it does not hold is resumed from `req.state`.
+- **The run stopped mid-turn** (a gate opened, a finish, a stop): the next `tool-result` carries `hold`, and the runner
+  refuses the turn's further tools with `move.rejected` (`run.not-running`), as the engine does.
+- **A runner refused a call at its turn cap** (`ledger.max-turns` in the `tool.result` verdicts): the driver stops the run.
+- **A failed step** (an invoker error; no response within `stepTimeoutMs`, 14 minutes by default; `step.busy`; a tool
+  call for a tool that is not a runtime tool of the turn, `step.forbidden-tool`). The turn fails, nothing more runs on
+  the driver, the reservation settles at $0 and the run stops with `harness.error`.
+- **One step per session at a time.** A second step, or a message to a session paused on a runtime call, gets
+  `step.busy`: a paused turn is never dropped or replayed. The run's version check settles which driver wins.
+- **The runner keeps live sessions in memory.** One waiting for its next turn goes after 15 idle minutes, one paused on
+  a runtime call after `PAUSED_SESSION_MS`. A session it does not hold is resumed from `req.state`.
+- **Keep-alive.** While it holds a paused session (the driver may be in a long child run), the runner keeps its AgentCore
+  session alive: `/ping` reports `HealthyBusy`, or `idleRuntimeSessionTimeout` exceeds the longest child run (Tasks 3, 9).
