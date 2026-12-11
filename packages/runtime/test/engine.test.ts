@@ -217,6 +217,8 @@ describe('gates: pause, restart, answer', () => {
     expect(es.map((e) => e.seq)).toEqual(es.map((_, i) => lastSeq + 1 + i));
     expect(b.sent('foreman')[0]).toContain('approve');
     expect(b.sent('foreman')[0]).toContain('Grace');
+    // S-080: the answer reaches the scope's worker under the gate's name, so an edge's `when` can refer to it.
+    expect(b.sent('foreman')[0]).toContain('Gate "approval" of stage "draft" was answered by Grace');
     expect((await new FileRunStore(join(dir, 'runs')).list()).map((s) => s.id)).toEqual([paused.id]);
     expect(new FileRunStore(join(dir, 'runs')).load(paused.id)!.status).toBe('completed');
   });

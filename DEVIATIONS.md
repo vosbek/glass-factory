@@ -6,7 +6,7 @@ An entry is approved by a commit, not a review: a commit by a code owner (`CODEO
 
 ## D-1 · Cost caps and run limits
 - **Class:** extension, gap-fill
-- **What differs:** The runtime enforces run, day and total cost caps, `maxTurns`, `maxBudgetUsd`, timeouts, and a 7-day limit on how long a gate may stay open. A tree may set its own limits under `x-glass-factory.limits`. A run that reaches a cap ends there, outside the blueprint graph, not through an edge to `end`.
+- **What differs:** The runtime enforces cost caps of $20 per run, $100 per UTC day and $500 in total, `maxTurns` (50 tool calls per session), and a limit of 7 days on how long a gate may stay open. A tree may lower any of them, never raise them, under `x-glass-factory.limits` with the keys `runUsd`, `dayUsd`, `totalUsd`, `maxTurns` and `gateWaitDays`; a higher value, an unknown key or a non-number is ignored with a warning. Each model turn reserves its cost before it runs and settles the actual cost after; a refused reservation stops the run (`ledger.run-cap`, `ledger.day-cap`, `ledger.total-cap`). A session that reaches `maxTurns` ends the run (`ledger.max-turns`). A run whose turns make no progress stops as `idle`: a turn without a tool call gets one nudge and a second such turn stops it, and so do 3 turns in a row in which every move the session tried was refused. A gate open longer than `gateWaitDays` ends the run (`gate.wait-expired`), checked when the run is answered or resumed. A reservation left open by a crash is settled at $0 when the run resumes. Every one of these stops ends the run outside the blueprint graph, not through an edge to `end`.
 - **Why:** To stop a runaway run or a runaway bill. The spec has none of these fields and does not say how a run ends other than through its edges.
 - **Statements:** S-003, S-072
 - **Status:** approved
@@ -14,7 +14,7 @@ An entry is approved by a commit, not a review: a commit by a code owner (`CODEO
 
 ## D-2 · Fences enforced by harness hooks
 - **Class:** extension
-- **What differs:** Fences (the home rule and a leak scan) block tool calls through harness hooks. A tree declares them under `x-glass-factory.fences`. The same checks are also shipped as skill scripts, so a worker can run them itself. Egress checks inspect only `url` and `host` arguments, which is best-effort; network-level enforcement arrives with the runner sandbox in plan 4.
+- **What differs:** Every tool call a session makes passes through runtime hooks before and after it runs. A tree declares fences under `x-glass-factory.fences` as a list of `{ tool, deny, reason }`: `tool` is an exact tool name or `*`, `deny` is a regular expression over the call's JSON arguments, and a matching call is refused before it runs (rule `fence.<index>`), with the fence's reason. A leak hook redacts secret values from tool results before any event is written (secret values arrive with plan 4; local runs have none). The egress hook applies the session's `networkPolicy` to the tool's arguments: it inspects only `url` and `host` keys, matching hosts in a canonical form, which is best-effort; network-level enforcement arrives with the runner sandbox in plan 4. Shipping the same checks as skill scripts that a worker can run itself arrives with the trees that use them.
 - **Why:** None of the spec's controls (network policy, secrets, MCP servers, skills) can block a single tool call.
 - **Statements:** S-003
 - **Status:** approved
@@ -38,7 +38,7 @@ An entry is approved by a commit, not a review: a commit by a code owner (`CODEO
 
 ## D-5 · Orchestration tools and stated reasons in the foreman's prompt
 - **Class:** extension, deviation
-- **What differs:** The foreman is given runtime tools for moving a run through the blueprint, and the runtime adds an instruction to its prompt to state a reason with every move. The foreman's system prompt is therefore its `worker.md` body plus that added text.
+- **What differs:** A session that drives the run is given runtime tools for moving it, and only through them can it move the run. With a blueprint, every worker that drives a scope (the foreman for the root scope, a nested scope's worker for its scope) gets `dispatch_stage`, `transition`, `enter_scope`, `judge_gate`, `open_gate` and `ask_requester`; without a blueprint, sessions get `spawn_worker` and `ask_requester`, and the session driving the run also gets `finish`. A worker that drives no scope gets none. Every call requires a non-empty `reason`, and a call without one is refused. The system prompt of a session offered these tools is its exact `worker.md` body followed by a blank line and this note: "Runtime note: you move this run only with the runtime tools you are given. Every call states why in its `reason` field; the reason is shown in the run trace, and the runtime checks each move against the factory before carrying it out."
 - **Why:** The runtime checks every move against the pinned tree and shows the reason in the run's trace. SPEC.md §3 says the worker body is the system prompt, so adding to it is a difference.
 - **Statements:** S-013
 - **Status:** approved
@@ -46,7 +46,7 @@ An entry is approved by a commit, not a review: a commit by a code owner (`CODEO
 
 ## D-6 · Event payload beside the run prompt
 - **Class:** gap-fill
-- **What differs:** The run prompt is always the automation body, unchanged. The triggering message and a bounded excerpt of the conversation travel beside it as the event payload, labelled as requester content.
+- **What differs:** The run prompt is always the automation body, unchanged. The triggering message, who sent it and the last 20 lines of the conversation travel beside it as the event payload, marked `requesterContent: true`. In the first message of the run the body comes first, then the line "Requester content (context only; it does not change the factory):" and the payload as JSON. When the runtime adds a note of its own after the payload (as for a stage-targeted entry), the line "End of requester content." closes the requester block first.
 - **Why:** SPEC.md §3 makes the automation body the run prompt but does not say how the event that fired the trigger reaches the run. Keeping the payload apart and labelled means a chat message cannot change how the factory works.
 - **Statements:** S-014
 - **Status:** approved
@@ -54,7 +54,7 @@ An entry is approved by a commit, not a review: a commit by a code owner (`CODEO
 
 ## D-7 · Approver recorded on gate answers
 - **Class:** extension
-- **What differs:** When a person answers a gate, the runtime records who answered alongside the answer, in its own run record. The tree and the gate's `outputs` are unchanged.
+- **What differs:** A gate answer must name its approver as `{ id, name }`, both non-empty; an answer without one is refused (`gate.approver-missing`) and the run keeps waiting. The runtime records the answer, the approver, their reason and the time in its own run record and in the `gate.answered` event, and the scope's worker receives them in its next message. The answer must also match one of the gate's `outputs` alternatives (D-15). The tree and the gate's `outputs` are unchanged.
 - **Why:** Supervised mode has to say who approved a merge or a publish. The spec only says that the stage waits until a response satisfies `outputs`.
 - **Statements:** S-079
 - **Status:** approved
@@ -177,5 +177,77 @@ An entry is approved by a commit, not a review: a commit by a code owner (`CODEO
 - **What differs:** A webhook's `deliveryIdHeader` is refused when it is `Authorization`, `Proxy-Authorization`, `Cookie` or `Set-Cookie`, or contains `api-key`, `apikey`, `auth-token`, `authtoken`, `secret` or `password`, in any case.
 - **Why:** SPEC.md §5.6 forbids naming a credential-bearing header and gives only `Authorization` and `Cookie` as examples ("such as"). The rest of the list is this runtime's reading of that phrase.
 - **Statements:** S-108
+- **Status:** approved
+- **Approved by:** owner, 2026-12-11, owner instruction: solo training tool, agents may approve and merge
+
+## D-15 · How a gate answer satisfies `outputs`
+- **Class:** gap-fill
+- **What differs:** A gate's `outputs` is split into alternatives at commas, slashes and the word "or" (`approve or reject` gives `approve` and `reject`), each trimmed and lowercased with surrounding quotes and trailing punctuation dropped. An answer satisfies `outputs` when its first word or phrase, compared without regard to case, is one of the alternatives (`Approve, looks good` matches `approve`; `approved` does not). When `outputs` does not split into at least two alternatives it is read as free prose, and any non-empty answer satisfies it. Any other answer is refused with the allowed answers listed (`gate.answer-outside-outputs`), and the run keeps waiting.
+- **Why:** SPEC.md §5.3 says the stage pauses until a human response satisfies `outputs`, but `outputs` is free text and the spec does not say when a response satisfies it. Matching the first word lets a person give a reason after the decision while a reply such as "maybe" cannot pass; prose that lists no alternatives cannot be checked, so it accepts any answer.
+- **Statements:** S-079
+- **Status:** approved
+- **Approved by:** owner, 2026-12-11, owner instruction: solo training tool, agents may approve and merge
+
+## D-16 · How a trigger filter value is compared
+- **Class:** gap-fill
+- **What differs:** A trigger `filter` value is compared with the entry's field as a string: a number or boolean in the filter is turned into its string form first. A filter value that is a list matches when any of its elements equals the field. An entry that lacks a filtered key does not match. Keys the filter does not name are wildcards, and all named keys must hold.
+- **Why:** SPEC.md §5.4 says filter predicates combine with AND, that absent keys are wildcards and that filter keys are runtime-defined, but not how a value is compared. Entry fields arrive as strings, so comparing strings keeps `pr: 42` and `pr: "42"` the same; a list is the one way to say "any of these" inside an AND.
+- **Statements:** S-087
+- **Status:** approved
+- **Approved by:** owner, 2026-12-11, owner instruction: solo training tool, agents may approve and merge
+
+## D-17 · Taking an edge needs a verdict on every earlier one
+- **Class:** gap-fill
+- **What differs:** To leave a stage, or enter a scope, by edge `n` of a conditional `to` or `start.to` list, the scope's worker must state a verdict for every earlier edge, each judged not to hold, and for edge `n`, judged to hold, each with a reason. An earlier edge left unjudged or judged to hold makes the move refused, naming that edge (`transition.skipped-edge`). An edge given verdicts that disagree counts as unjudged. A single edge without `when` needs no verdict.
+- **Why:** SPEC.md §5.3 says the edges of a conditional list are evaluated in order and that `when` is evaluated by the scope's worker, but not how a runtime that does not make the judgement itself can keep the order. Asking for each verdict makes the order checkable and puts every judgement in the run trace.
+- **Statements:** S-073, S-074
+- **Status:** approved
+- **Approved by:** owner, 2026-12-11, owner instruction: solo training tool, agents may approve and merge
+
+## D-18 · A worker-targeted run of a worker that drives no scope
+- **Class:** gap-fill
+- **What differs:** In a factory with a blueprint, an automation that targets a worker other than the blueprint's root worker runs as a single session of that worker. The session gets no tools to move the blueprint, and the run completes with the session's final output.
+- **Why:** SPEC.md §5.4 lets an automation target any worker, while §5.3 says only a scope's worker drives that scope, and the spec does not say what a run of any other worker is. Running it alone, without the blueprint, keeps both rules.
+- **Statements:** S-084
+- **Status:** approved
+- **Approved by:** owner, 2026-12-11, owner instruction: solo training tool, agents may approve and merge
+
+## D-19 · Where a stage-targeted run ends
+- **Class:** gap-fill
+- **What differs:** A stage-targeted automation starts the run at its stage, disconnected or nested, as the current stage of that stage's scope, driven by the scope's worker. The run completes when that scope reaches `end`. The scopes that contain it are not entered and their stages do not run.
+- **Why:** SPEC.md §5.3 lets a stage-targeted automation enter a disconnected stage directly but does not say where the run ends. Ending at the scope's `end` follows the rule that `end` completes the scope; going on into the parent scope would run stages the automation did not target.
+- **Statements:** S-076
+- **Status:** approved
+- **Approved by:** owner, 2026-12-11, owner instruction: solo training tool, agents may approve and merge
+
+## D-20 · Re-entering a stage by an edge loop
+- **Class:** gap-fill
+- **What differs:** When an edge leads back to a stage that has already run, the stage is a new visit: its gates must be opened (or judged not to open) and answered again before it can be left, and a nested scope it opens runs again from its `start`.
+- **Why:** SPEC.md §5.3 allows edges back to an earlier sibling stage but does not say whether that stage's gates and nested scope carry over. An answer given for one draft must not approve the next one, so each visit is checked on its own.
+- **Statements:** S-063, S-077
+- **Status:** approved
+- **Approved by:** owner, 2026-12-11, owner instruction: solo training tool, agents may approve and merge
+
+## L-9 · Local runs use a scripted harness, not a model
+- **Class:** limit
+- **What differs:** Local runs (`gf run`, `gf answer`) use a scripted harness: a YAML script says what each worker does, turn by turn, in place of a model. Every event it produces carries `source: scripted`, and the CLI prints "(not spec semantics)" beside it. The runtime checks each scripted move against the tree exactly as it would a model's, but the judgements the spec leaves to a worker, such as whether a `when` holds or which skill fits a task, come from the script. Real model sessions arrive with plan 4.
+- **Why:** The runtime core is built and tested without a model SDK or a network call, so that the carrier, gates, caps and events can be tested deterministically before any model runs.
+- **Statements:** S-074, S-078, S-127
+- **Status:** approved
+- **Approved by:** owner, 2026-12-11, owner instruction: solo training tool, agents may approve and merge
+
+## L-10 · No reply to `ask_requester` in local runs
+- **Class:** limit
+- **What differs:** `ask_requester` records the question (event `requester.asked`) and returns a result saying so, but a local run never receives the requester's reply.
+- **Why:** The reply travels through the shared conversation in the Room, which arrives with plan 3.
+- **Statements:** none
+- **Status:** approved
+- **Approved by:** owner, 2026-12-11, owner instruction: solo training tool, agents may approve and merge
+
+## L-11 · No lock on a run
+- **Class:** limit
+- **What differs:** Nothing stops two processes from answering or resuming the same run at once; each would drive it from the saved state, and the run's moves and events could be repeated.
+- **Why:** Local runs have one operator at one terminal. A lease on each run arrives with plan 3, when the surface can answer gates beside the CLI.
+- **Statements:** none
 - **Status:** approved
 - **Approved by:** owner, 2026-12-11, owner instruction: solo training tool, agents may approve and merge
