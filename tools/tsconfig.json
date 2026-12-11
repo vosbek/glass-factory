@@ -1,0 +1,5 @@
+{
+  "extends": "../tsconfig.base.json",
+  "compilerOptions": { "noEmit": false, "emitDeclarationOnly": true, "outDir": "../.tsbuild/tools", "rootDir": ".", "allowImportingTsExtensions": true, "rewriteRelativeImportExtensions": true },
+  "include": ["*.ts"]
+}

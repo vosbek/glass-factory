@@ -2,3 +2,7 @@ node_modules/
 .superpowers/
 .forbidden-names
 *.log
+node_modules/
+dist/
+.tsbuild/
+*.tsbuildinfo
