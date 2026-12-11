@@ -14,6 +14,11 @@ export interface LiveSession {
    */
   step(input: StepInput): Promise<StepResponse>;
   save(): Promise<SessionState>;
+  /**
+   * The secret values the session put where its tools can read them (its environment: declared secrets, role
+   * credentials). The host redacts them like its own secrets.
+   */
+  secretValues?(): string[];
   /** Frees what the session holds (an agent process). The host calls it when it drops the session. */
   close?(): Promise<void>;
 }

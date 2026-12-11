@@ -33,6 +33,8 @@ describe('sessionEnv', () => {
       ANTHROPIC_DEFAULT_OPUS_MODEL: 'arn:test:profile/opus',
       API_TIMEOUT_MS: '300000',
       CLAUDE_CODE_MAX_RETRIES: '3',
+      CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: '1',
+      MCP_TOOL_TIMEOUT: '600000',
       CLAUDE_CONFIG_DIR: join('/work', '.claude-config', 'sess-0001'),
       CLAUDE_CODE_PROJECT_DIR_NAME: 'sess-0001',
       NPM_READ_TOKEN: 'tok-1234',
@@ -45,18 +47,31 @@ describe('sessionEnv', () => {
   });
 
   it('never contains a key named ANTHROPIC_API_KEY', () => {
-    const base = { PATH: '/bin', ANTHROPIC_API_KEY: 'k', ANTHROPIC_AUTH_TOKEN: 't', CLAUDE_CODE_SKIP_BEDROCK_AUTH: '1', ANTHROPIC_BEDROCK_BASE_URL: 'u', ANTHROPIC_SMALL_FAST_MODEL: 'haiku' };
-    const env = sessionEnv(spec({ secrets: [] }), route, {}, undefined, host({ base, extraEnv: { ANTHROPIC_API_KEY: 'x', CLAUDE_CODE_SKIP_BEDROCK_AUTH: '1' } }));
-    for (const k of ['ANTHROPIC_API_KEY', 'ANTHROPIC_AUTH_TOKEN', 'CLAUDE_CODE_SKIP_BEDROCK_AUTH', 'ANTHROPIC_BEDROCK_BASE_URL', 'ANTHROPIC_SMALL_FAST_MODEL']) {
-      expect(env).not.toHaveProperty(k);
+    // Keys, provider switches and a host-managed provider: none may reach a session, whatever its source.
+    const never = [
+      'ANTHROPIC_API_KEY', 'ANTHROPIC_AUTH_TOKEN', 'CLAUDE_CODE_SKIP_BEDROCK_AUTH', 'ANTHROPIC_BEDROCK_BASE_URL', 'ANTHROPIC_SMALL_FAST_MODEL',
+      'AWS_BEARER_TOKEN_BEDROCK', 'CLAUDE_CODE_USE_VERTEX', 'CLAUDE_CODE_USE_FOUNDRY', 'CLAUDE_CODE_USE_MANTLE', 'CLAUDE_CODE_PROVIDER_MANAGED_BY_HOST',
+    ];
+    const all = Object.fromEntries(never.map((k) => [k, '1']));
+    const env = sessionEnv(spec({ secrets: [] }), route, {}, undefined, host({ base: { PATH: '/bin', ...all }, extraEnv: all }));
+    for (const k of never) expect(env).not.toHaveProperty(k);
+    for (const k of never) {
+      expect(() => sessionEnv(spec({ secrets: [k] }), route, { [k]: 'x' }, undefined, host()), k).toThrow(/^secret\.reserved-name/);
     }
   });
 
   it('every model variable is a profile ARN: a tier the resolver did not map takes the session profile', () => {
-    const env = sessionEnv(spec({ secrets: [] }), route, {}, undefined, host({ tiers: {} }));
-    for (const k of ['ANTHROPIC_MODEL', 'ANTHROPIC_DEFAULT_HAIKU_MODEL', 'ANTHROPIC_DEFAULT_SONNET_MODEL', 'ANTHROPIC_DEFAULT_OPUS_MODEL']) {
-      expect(env[k]).toBe('arn:test:profile/sonnet');
-    }
+    const env = sessionEnv(spec({ secrets: [] }), route, {}, undefined, host({ tiers: {}, base: { CLAUDE_CODE_SUBAGENT_MODEL: 'haiku', ANTHROPIC_DEFAULT_FABLE_MODEL: 'fable' } }));
+    const models = Object.keys(env).filter((k) => /^ANTHROPIC_.*MODEL$/.test(k) || k === 'CLAUDE_CODE_SUBAGENT_MODEL');
+    expect(models.sort()).toEqual([
+      'ANTHROPIC_DEFAULT_FABLE_MODEL', 'ANTHROPIC_DEFAULT_HAIKU_MODEL', 'ANTHROPIC_DEFAULT_OPUS_MODEL', 'ANTHROPIC_DEFAULT_SONNET_MODEL', 'ANTHROPIC_MODEL',
+      'CLAUDE_CODE_SUBAGENT_MODEL',
+    ]);
+    for (const k of models) expect(env[k], k).toBe('arn:test:profile/sonnet');
+    // With every tier mapped, the fable alias and subagents still stay on the worker's own profile (L-16).
+    const mapped = sessionEnv(spec({ secrets: [] }), route, {}, undefined, host());
+    expect(mapped.ANTHROPIC_DEFAULT_FABLE_MODEL).toBe('arn:test:profile/sonnet');
+    expect(mapped.CLAUDE_CODE_SUBAGENT_MODEL).toBe('arn:test:profile/sonnet');
   });
 
   it('extraEnv tunes the timeout and retry cap but cannot replace the model or the region', () => {

@@ -937,6 +937,14 @@
       }
     },
     {
+      "id": "rt:symbol:packages/harness-claude/src/env.ts#OWN_TOOL_TIMEOUT_MS",
+      "kind": "symbol",
+      "label": "OWN_TOOL_TIMEOUT_MS",
+      "source": {
+        "file": "packages/harness-claude/src/env.ts"
+      }
+    },
+    {
       "id": "rt:symbol:packages/harness-claude/src/env.ts#REQUEST_DEFAULTS",
       "kind": "symbol",
       "label": "REQUEST_DEFAULTS",
@@ -3809,6 +3817,11 @@
     },
     {
       "from": "rt:module:packages/harness-claude/src/env.ts",
+      "to": "rt:symbol:packages/harness-claude/src/env.ts#OWN_TOOL_TIMEOUT_MS",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/harness-claude/src/env.ts",
       "to": "rt:symbol:packages/harness-claude/src/env.ts#REQUEST_DEFAULTS",
       "kind": "contains"
     },
@@ -3871,11 +3884,6 @@
       "from": "rt:module:packages/harness-claude/src/hooks.ts",
       "to": "rt:symbol:packages/harness-claude/src/hooks.ts#sessionHooks",
       "kind": "contains"
-    },
-    {
-      "from": "rt:module:packages/harness-claude/src/hooks.ts",
-      "to": "rt:module:packages/harness-claude/src/tools.ts",
-      "kind": "imports"
     },
     {
       "from": "rt:module:packages/harness-claude/src/hooks.ts",
@@ -3966,6 +3974,11 @@
       "from": "rt:module:packages/harness-claude/src/tools.ts",
       "to": "rt:symbol:packages/harness-claude/src/tools.ts#treeMcpServers",
       "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/harness-claude/src/tools.ts",
+      "to": "rt:module:packages/harness-claude/src/env.ts",
+      "kind": "imports"
     },
     {
       "from": "rt:module:packages/harness-claude/src/tools.ts",

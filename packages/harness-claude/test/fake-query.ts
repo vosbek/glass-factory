@@ -16,12 +16,19 @@ export type Action =
   /** A runtime tool, called by its plain name on the `rt` server. */
   | { rt: string; input: Record<string, unknown> }
   | { say: string }
-  /** Ends the turn. `cost` is the cumulative `total_cost_usd` so far. */
-  | { result: { cost: number; text?: string; input?: number; output?: number; structured?: unknown; error?: string } };
+  /** Never answers: the session hangs (a stuck tool). */
+  | { hang: true }
+  /**
+   * Ends the turn. `cost` is the cumulative `total_cost_usd` so far. `subtype` names an error result (with `error`);
+   * `origin` marks a turn Claude Code started itself (a background task's notification).
+   */
+  | { result: { cost: number; text?: string; input?: number; output?: number; structured?: unknown; error?: string; subtype?: string; origin?: { kind: string } } };
 
 export interface Recorded {
   options: Options[];
   prompts: string[];
+  /** Each user message's content as sent. */
+  contents: unknown[];
   hooks: Array<{ event: string; tool: string; out: HookJSONOutput }>;
   rt: Array<{ name: string; result: unknown }>;
   rtTools: Array<Array<{ name: string; _meta?: Record<string, unknown> }>>;
@@ -33,7 +40,7 @@ export const FAKE_SESSION = 'sdk-session-1';
 export const PROFILE = 'arn:test:profile/claude-sonnet-5-5';
 
 export function fakeQuery(turns: Action[][]) {
-  const rec: Recorded = { options: [], prompts: [], hooks: [], rt: [], rtTools: [], setMcpServers: [], closed: 0 };
+  const rec: Recorded = { options: [], prompts: [], contents: [], hooks: [], rt: [], rtTools: [], setMcpServers: [], closed: 0 };
   // Turns run in order across query() calls, so a resumed session continues the script.
   let next = 0;
   let toolN = 0;
@@ -88,9 +95,11 @@ export function fakeQuery(turns: Action[][]) {
         const m = await input.next();
         if (m.done) return;
         const content = m.value.message.content;
-        rec.prompts.push(typeof content === 'string' ? content : JSON.stringify(content));
+        rec.contents.push(content);
+        rec.prompts.push(typeof content === 'string' ? content : content.map((b) => (b.type === 'text' ? b.text : JSON.stringify(b))).join(''));
         for (const a of turns[next++]!) {
           if ('say' in a) yield assistant([{ type: 'text', text: a.say }]);
+          else if ('hang' in a) await new Promise(() => undefined);
           else if ('own' in a) {
             const id = `toolu_${++toolN}`;
             yield assistant([{ type: 'tool_use', id, name: a.own, input: a.input }]);
@@ -115,10 +124,10 @@ export function fakeQuery(turns: Action[][]) {
             const common = {
               type: 'result', is_error: r.error !== undefined, num_turns: 1, total_cost_usd: r.cost, usage, session_id: session, uuid: `r-${next}`,
               modelUsage: { [PROFILE]: { inputTokens: usage.input_tokens, outputTokens: usage.output_tokens, costUSD: r.cost, canonicalModel: 'claude-sonnet-5-5' } },
-              permission_denials: [], duration_ms: 1, duration_api_ms: 1, stop_reason: null,
+              permission_denials: [], duration_ms: 1, duration_api_ms: 1, stop_reason: null, ...(r.origin ? { origin: r.origin } : {}),
             };
             yield (r.error !== undefined
-              ? { ...common, subtype: 'error_max_turns', errors: [r.error] }
+              ? { ...common, subtype: r.subtype ?? 'error_max_turns', errors: [r.error] }
               : { ...common, subtype: 'success', result: r.text ?? '', ...(r.structured === undefined ? {} : { structured_output: r.structured }) }) as unknown as SDKMessage;
           }
         }

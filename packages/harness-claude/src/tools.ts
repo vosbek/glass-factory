@@ -5,6 +5,7 @@
 import { createSdkMcpServer, tool } from '@anthropic-ai/claude-agent-sdk';
 import type { McpSdkServerConfigWithInstance, McpServerConfig } from '@anthropic-ai/claude-agent-sdk';
 import type { ToolDef, ToolResult } from '@glass-factory/runtime';
+import { OWN_TOOL_TIMEOUT_MS } from './env.ts';
 import { jsonSchemaToZod } from './schema-to-zod.ts';
 
 /** The `mcpServers` key of the runtime tools: Claude Code names them `mcp__rt__<name>`. */
@@ -39,21 +40,31 @@ export function runtimeServer(defs: ToolDef[], onCall: (name: string, args: Reco
 const isObj = (v: unknown): v is Record<string, unknown> => v !== null && typeof v === 'object' && !Array.isArray(v);
 const strings = (v: unknown): v is Record<string, string> => isObj(v) && Object.values(v).every((x) => typeof x === 'string');
 
+/** True for a server name Claude Code would turn into the `rt` prefix: `rt`, or `rt_...` once `.` and spaces become `_`. */
+const capturesRt = (name: string): boolean => {
+  const n = name.replace(/[^A-Za-z0-9_-]/g, '_').toLowerCase();
+  return n === RT || n.startsWith(`${RT}_`);
+};
+
 /**
  * The tree's `mcpServers` (common.schema.json `mcpServerEntry`: `command` with `args`/`env`, or `url` with `headers`)
- * as Claude Code configs. A `url` whose path ends in `/sse` is an SSE server, any other an HTTP one. The name `rt` is
- * the runtime tools' (`harness.mcp-reserved`); an entry of another shape is refused (`harness.mcp-server`).
+ * as Claude Code configs, each with a call timeout under the step timeout. A `url` whose path ends in `/sse` is an SSE
+ * server, any other an HTTP one. A name that is or starts the runtime tools' prefix is refused (`harness.mcp-reserved`);
+ * an entry of another shape too (`harness.mcp-server`).
  */
 export function treeMcpServers(servers: Record<string, unknown>): Record<string, McpServerConfig> {
   const out: Record<string, McpServerConfig> = {};
   for (const [name, e] of Object.entries(servers)) {
-    if (name === RT) throw new Error(`harness.mcp-reserved: the MCP server name "${RT}" is reserved for the runtime tools`);
+    if (capturesRt(name)) throw new Error(`harness.mcp-reserved: MCP server "${name}" would take the "${RT}" prefix of the runtime tools`);
     const bad = () => new Error(`harness.mcp-server: MCP server "${name}" needs a command or a url`);
     if (!isObj(e)) throw bad();
     if (typeof e.command === 'string') {
       if (e.args !== undefined && !(Array.isArray(e.args) && e.args.every((a) => typeof a === 'string'))) throw bad();
       if (e.env !== undefined && !strings(e.env)) throw bad();
-      out[name] = { type: 'stdio', command: e.command, ...(e.args ? { args: e.args as string[] } : {}), ...(e.env ? { env: e.env as Record<string, string> } : {}) };
+      out[name] = {
+        type: 'stdio', command: e.command, ...(e.args ? { args: e.args as string[] } : {}), ...(e.env ? { env: e.env as Record<string, string> } : {}),
+        timeout: OWN_TOOL_TIMEOUT_MS,
+      };
     } else if (typeof e.url === 'string') {
       if (e.headers !== undefined && !strings(e.headers)) throw bad();
       let path: string;
@@ -62,8 +73,8 @@ export function treeMcpServers(servers: Record<string, unknown>): Record<string,
       } catch {
         throw bad();
       }
-      const headers = e.headers ? { headers: e.headers as Record<string, string> } : {};
-      out[name] = path.replace(/\/+$/, '').endsWith('/sse') ? { type: 'sse', url: e.url.trim(), ...headers } : { type: 'http', url: e.url.trim(), ...headers };
+      const rest = { url: e.url.trim(), ...(e.headers ? { headers: e.headers as Record<string, string> } : {}), timeout: OWN_TOOL_TIMEOUT_MS };
+      out[name] = path.replace(/\/+$/, '').endsWith('/sse') ? { type: 'sse', ...rest } : { type: 'http', ...rest };
     } else throw bad();
   }
   return out;

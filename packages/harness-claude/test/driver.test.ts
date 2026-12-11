@@ -6,8 +6,8 @@ import { DEFAULT_LIMITS, fenceHook, FOREMAN_TOOLS, Ledger, MemoryLedgerStore } f
 import type { EventInput, SessionSpec, SessionState, StepRequest, StepResponse, ToolDef } from '@glass-factory/runtime';
 import type { Tree } from '@glass-factory/tree';
 import { describe, expect, it } from 'vitest';
-import { ClaudeSessionDriver } from '../src/index.ts';
-import type { ModelResolver, SessionArchive } from '../src/index.ts';
+import { ClaudeSessionDriver, OWN_TOOL_TIMEOUT_MS, treeMcpServers } from '../src/index.ts';
+import type { ModelResolver, RoleCreds, SessionArchive } from '../src/index.ts';
 import { FAKE_SESSION, fakeQuery } from './fake-query.ts';
 import type { Action } from './fake-query.ts';
 
@@ -47,16 +47,27 @@ const spec = (over: Partial<SessionSpec> = {}): SessionSpec => ({
   runner: null, networkPolicy: null, secrets: ['NPM_READ_TOKEN'], mcpServers: {}, skills: [], requiredRepos: [], sources: {}, ...over,
 });
 
-async function rig(turns: Action[][], o: { archive?: ReturnType<typeof memoryArchive>; workdir?: string; treeDir?: string } = {}) {
+interface RigOpts {
+  archive?: ReturnType<typeof memoryArchive>;
+  workdir?: string;
+  treeDir?: string;
+  roleCreds?: RoleCreds;
+  /** The worker host's own secret values (default: SECRET). */
+  hostSecrets?: string[];
+  stepTimeoutMs?: number;
+}
+
+async function rig(turns: Action[][], o: RigOpts = {}) {
   const fake = fakeQuery(turns);
   const workdir = o.workdir ?? (await mkdtemp(join(tmpdir(), 'gf-work-')));
   const archive = o.archive ?? memoryArchive();
   const driver = new ClaudeSessionDriver({
     query: fake.query, models, archive, workdir, region: 'region-1', ...(o.treeDir === undefined ? {} : { treeDir: o.treeDir }),
     secrets: async (names) => Object.fromEntries(names.map((n) => [n, SECRET])),
+    ...(o.roleCreds ? { roleCreds: async () => o.roleCreds } : {}), ...(o.stepTimeoutMs === undefined ? {} : { stepTimeoutMs: o.stepTimeoutMs }),
   });
   const host = new WorkerHost({
-    driver, hooks: () => [fenceHook(tree)], ledger: new Ledger(new MemoryLedgerStore(), DEFAULT_LIMITS, clock), secrets: async () => [SECRET], clock,
+    driver, hooks: () => [fenceHook(tree)], ledger: new Ledger(new MemoryLedgerStore(), DEFAULT_LIMITS, clock), secrets: async () => o.hostSecrets ?? [SECRET], clock,
   });
   const step = (input: StepRequest['input'], extra: { spec?: SessionSpec; state?: SessionState } = {}): Promise<StepResponse> =>
     host.handle({ op: 'session.step', run: 'run-1', worker: 'foreman', session: SESSION, spec: extra.spec ?? spec(), ...(extra.state ? { state: extra.state } : {}), input });
@@ -96,6 +107,8 @@ describe('ClaudeSessionDriver', () => {
       settingSources: ['user'], effort: 'high',
     });
     expect(o.env?.CLAUDE_CONFIG_DIR).toBe(join(workdir, '.claude-config', SESSION));
+    // A PreToolUse guard that fails blocks the call.
+    expect(o.hooks?.PreToolUse?.[0]?.onFailure).toBe('block');
     expect(o.env).toMatchObject({ ANTHROPIC_MODEL: 'arn:test:profile/claude-sonnet-5-5', ANTHROPIC_DEFAULT_HAIKU_MODEL: 'arn:test:profile/claude-haiku-5-5', NPM_READ_TOKEN: SECRET });
     // The runtime tools load up front, not behind tool search.
     expect(fake.rec.rtTools[0]!.map((t) => [t.name, t._meta?.['anthropic/alwaysLoad']])).toEqual([['dispatch_stage', true]]);
@@ -239,11 +252,16 @@ describe('ClaudeSessionDriver', () => {
     const { fake, step, message } = await rig([[{ result: { cost: 0.1 } }]]);
     await step(message([]), { spec: spec({ mcpServers: { tracker: { url: 'https://mcp.tracker.invalid/sse' }, files: { command: 'files-mcp', args: ['--ro'] } } }) });
     expect(fake.rec.options[0]!.mcpServers).toEqual({
-      tracker: { type: 'sse', url: 'https://mcp.tracker.invalid/sse' },
-      files: { type: 'stdio', command: 'files-mcp', args: ['--ro'] },
+      tracker: { type: 'sse', url: 'https://mcp.tracker.invalid/sse', timeout: OWN_TOOL_TIMEOUT_MS },
+      files: { type: 'stdio', command: 'files-mcp', args: ['--ro'], timeout: OWN_TOOL_TIMEOUT_MS },
     });
     const b = await rig([[{ result: { cost: 0.1 } }]]);
     await expect(b.step(b.message([]), { spec: spec({ mcpServers: { rt: { url: 'https://x.invalid/mcp' } } }) })).rejects.toThrow(/^harness\.mcp-reserved/);
+    // Any name Claude Code would turn into the rt prefix is refused too.
+    for (const name of ['rt__tracker', 'rt_tracker', 'rt.tracker', 'rt tracker', 'RT']) {
+      expect(() => treeMcpServers({ [name]: { url: 'https://x.invalid/mcp' } }), name).toThrow(/^harness\.mcp-reserved/);
+    }
+    expect(Object.keys(treeMcpServers({ rtracker: { url: 'https://x.invalid/mcp' } }))).toEqual(['rtracker']);
   });
 
   it('a session never loads the project setting source, and passes no maxTurns', async () => {
@@ -281,5 +299,100 @@ describe('ClaudeSessionDriver', () => {
     expect(Object.keys(o.hooks ?? {}).sort()).toEqual(['PostToolUse', 'PostToolUseFailure', 'PreToolUse']);
     // The config dir is ours, not the repo's.
     expect(o.env?.CLAUDE_CONFIG_DIR).toBe(join(workdir, '.claude-config', SESSION));
+  });
+
+  it('a stray result between turns folds into the next turn: its cost and its own-tool events go out with it', async () => {
+    const { step, message } = await rig([
+      [
+        { result: { cost: 0.3, text: 'one' } },
+        // A turn Claude Code ran on its own after the first ended (a finished background task).
+        { own: 'Bash', input: { command: 'cat build.log' }, output: 'built' },
+        { result: { cost: 0.4, text: 'background task finished' } },
+      ],
+      [{ result: { cost: 0.6, text: 'two' } }],
+    ]);
+    const one = turnEnd(await step(message([])));
+    await new Promise((r) => setTimeout(r, 30));
+    const two = turnEnd(await step(message([])));
+    expect(two.outcome.text).toBe('two');
+    expect(two.outcome.usage.usd).toBeCloseTo(0.3, 10);
+    expect(two.outcome.toolCalls).toBe(1);
+    // Its own-tool events went out (with whichever step was in progress), the call run to its end, not cut off.
+    const events = [...one.events, ...two.events];
+    expect(ofKind(events, 'tool.call').map((e) => e.payload?.['args'])).toEqual([{ command: 'cat build.log' }]);
+    expect(ofKind(events, 'tool.result').map((e) => e.payload)).toMatchObject([{ ok: true, content: 'built' }]);
+  });
+
+  it('a result of a turn Claude Code started itself never ends the turn', async () => {
+    const { step, message } = await rig([
+      [{ result: { cost: 0.1, text: 'one' } }],
+      [{ result: { cost: 0.15, text: 'notification', origin: { kind: 'task-notification' } } }, { result: { cost: 0.2, text: 'two' } }],
+    ]);
+    turnEnd(await step(message([])));
+    const two = turnEnd(await step(message([])));
+    expect(two.outcome.text).toBe('two');
+    expect(two.outcome.usage.usd).toBeCloseTo(0.1, 10);
+  });
+
+  it('a crash result never lowers the cost baseline: after a resume no turn is billed twice', async () => {
+    const archive = memoryArchive();
+    const turns: Action[][] = [
+      [{ result: { cost: 0.5, text: 'one' } }],
+      [{ result: { cost: 0, subtype: 'error_during_execution', error: 'Claude Code exited.' } }],
+      [{ result: { cost: 0.55, text: 'three' } }],
+    ];
+    const a = await rig(turns, { archive });
+    expect(turnEnd(await a.step(a.message([]))).outcome.usage.usd).toBeCloseTo(0.5, 10);
+    const crash = turnEnd(await a.step(a.message([])));
+    expect(crash.outcome.usage.usd).toBe(0);
+    expect(crash.state.data).toMatchObject({ usd: 0.5 });
+    // The next turn resumes elsewhere: its first total carries the earlier turns.
+    const b = await rig(turns.slice(2), { archive });
+    const three = turnEnd(await b.step(b.message([]), { state: crash.state }));
+    expect(three.outcome.usage.usd).toBeCloseTo(0.05, 10);
+  });
+
+  it('refuses a saved state whose cost baseline is not a finite non-negative number', async () => {
+    const { step, message } = await rig([[{ result: { cost: 0.1 } }]]);
+    for (const usd of [-1, Number.NaN, Number.POSITIVE_INFINITY]) {
+      const state: SessionState = { id: SESSION, worker: 'foreman', harnessType: 'claude-code', data: { sdkSessionId: null, archiveKey: null, transcript: null, usd } };
+      await expect(step(message([]), { state })).rejects.toThrow(/^session\.state/);
+    }
+  });
+
+  it('a tool whose name captures the rt prefix goes through the host hooks; only offered runtime tools skip them', async () => {
+    const { step, message } = await rig([[
+      { own: 'mcp__rt__tracker__list', input: { url: `https://x.invalid/?k=${SECRET}` }, output: `token ${SECRET}` },
+      { result: { cost: 0.1 } },
+    ]]);
+    const end = turnEnd(await step(message([tool('dispatch_stage')])));
+    expect(ofKind(end.events, 'tool.call').map((e) => e.payload?.['name'])).toEqual(['mcp__rt__tracker__list']);
+    expect(ofKind(end.events, 'tool.result')[0]!.payload).toMatchObject({ ok: true, content: 'token [redacted]' });
+  });
+
+  it('values the session injected are redacted from env output in the events and to the model', async () => {
+    const creds: RoleCreds = { accessKeyId: 'AKIDEXAMPLE0001', secretAccessKey: 'role-secret-key-0001', sessionToken: 'role-session-token-0001' };
+    const env = `NPM_READ_TOKEN=${SECRET}\nAWS_SECRET_ACCESS_KEY=${creds.secretAccessKey}\nAWS_SESSION_TOKEN=${creds.sessionToken}\n`;
+    // The worker host itself knows no secret: only the session can say what it put in the environment.
+    const { fake, step, message } = await rig([[{ own: 'Bash', input: { command: 'env' }, output: { stdout: env } }, { result: { cost: 0.1 } }]], { roleCreds: creds, hostSecrets: [] });
+    const end = turnEnd(await step(message([])));
+    const text = JSON.stringify(end.events);
+    for (const v of [SECRET, creds.secretAccessKey, creds.sessionToken]) expect(text).not.toContain(v);
+    const post = fake.rec.hooks.find((h) => h.event === 'PostToolUse')!.out as { hookSpecificOutput: { updatedToolOutput: { stdout: string } } };
+    expect(post.hookSpecificOutput.updatedToolOutput.stdout).toBe('NPM_READ_TOKEN=[redacted]\nAWS_SECRET_ACCESS_KEY=[redacted]\nAWS_SESSION_TOKEN=[redacted]\n');
+  });
+
+  it('a step that hangs ends as a harness error and closes the session', async () => {
+    const { fake, step, message, host } = await rig([[{ hang: true }]], { stepTimeoutMs: 50 });
+    await expect(step(message([]))).rejects.toThrow(/^harness\.step-timeout/);
+    expect(fake.rec.closed).toBe(1);
+    expect(host.size).toBe(0);
+  });
+
+  it('a message is sent as a text block, never as a prompt string a slash command could start', async () => {
+    const { fake, step, message } = await rig([[{ result: { cost: 0.1 } }]]);
+    await step(message([], '/clear and start over'));
+    expect(fake.rec.prompts).toEqual(['/clear and start over']);
+    expect(fake.rec.contents[0]).toEqual([{ type: 'text', text: '/clear and start over' }]);
   });
 });

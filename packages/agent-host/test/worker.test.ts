@@ -393,4 +393,19 @@ describe('WorkerHost', () => {
     const end = await h.handle(step('s-1', { kind: 'tool-result', result: { id: 'rt-1', ok: true, content: 'ok' } }));
     expect(end.events.map((e) => [e.kind, e.payload!.id])).toEqual([['tool.call', 'own-1'], ['tool.result', 'own-1']]);
   });
+
+  it('redacts the values a session reports it injected, besides the host secrets', async () => {
+    const scripted = new ScriptedSessionDriver({ workers: { foreman: [[{ call: 'bash', args: { command: 'env' } }]] } });
+    const driver: SessionDriver = {
+      start: async (spec, id, h) => Object.assign(await scripted.start(spec, id, h), { secretValues: () => ['injected-token-0001'] }),
+      resume: async () => { throw new Error('not used'); },
+    };
+    const ledger = new Ledger(new MemoryLedgerStore(), DEFAULT_LIMITS, clock);
+    const h = new WorkerHost({
+      driver, hooks: () => [], ledger, secrets: async () => ['host-secret-0001'], clock,
+      sandbox: { call: async (_s, c) => ({ id: c.id, ok: true, content: 'TOKEN=injected-token-0001 HOST=host-secret-0001' }) },
+    });
+    const res = await h.handle(step('s-1', message('go')));
+    expect(res.events.find((e) => e.kind === 'tool.result')!.payload).toMatchObject({ content: 'TOKEN=[redacted] HOST=[redacted]' });
+  });
 });

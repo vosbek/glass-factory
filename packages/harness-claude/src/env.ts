@@ -40,15 +40,32 @@ export interface EnvHost {
   base?: Record<string, string | undefined>;
 }
 
-/**
- * The documented Claude Code variables: `API_TIMEOUT_MS` bounds each request attempt until its response headers, and
- * `CLAUDE_CODE_MAX_RETRIES` caps the retries of a failed request (default 10). Without them one call hung for over
- * four minutes in the sandbox spike.
- */
-export const REQUEST_DEFAULTS: Readonly<Record<string, string>> = { API_TIMEOUT_MS: '300000', CLAUDE_CODE_MAX_RETRIES: '3' };
+/** How long one own MCP tool call may run: below the driver's step timeout (14 minutes), so a hung server cannot pin a step. */
+export const OWN_TOOL_TIMEOUT_MS = 10 * 60 * 1000;
 
-/** Never in a session's environment: models are reached through Bedrock profiles with SigV4, never a key or a skipped auth. */
-const NEVER = ['ANTHROPIC_API_KEY', 'ANTHROPIC_AUTH_TOKEN', 'CLAUDE_CODE_SKIP_BEDROCK_AUTH', 'ANTHROPIC_BEDROCK_BASE_URL', 'ANTHROPIC_SMALL_FAST_MODEL'];
+/**
+ * Documented Claude Code variables:
+ * - `API_TIMEOUT_MS` bounds each request attempt until its response headers, and `CLAUDE_CODE_MAX_RETRIES` caps the
+ *   retries of a failed request (default 10): without them one call hung for over four minutes in the sandbox spike;
+ * - `CLAUDE_CODE_DISABLE_BACKGROUND_TASKS` removes background runs, whose completions start turns of their own between
+ *   the runtime's turns;
+ * - `MCP_TOOL_TIMEOUT` bounds an MCP tool call (default about 28 hours).
+ */
+export const REQUEST_DEFAULTS: Readonly<Record<string, string>> = {
+  API_TIMEOUT_MS: '300000',
+  CLAUDE_CODE_MAX_RETRIES: '3',
+  CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: '1',
+  MCP_TOOL_TIMEOUT: String(OWN_TOOL_TIMEOUT_MS),
+};
+
+/**
+ * Never in a session's environment, whatever their source: models are reached through Bedrock profiles with SigV4,
+ * never an API key, a Bedrock API key or a skipped auth, and never through another provider or a host-managed one.
+ */
+const NEVER = [
+  'ANTHROPIC_API_KEY', 'ANTHROPIC_AUTH_TOKEN', 'CLAUDE_CODE_SKIP_BEDROCK_AUTH', 'ANTHROPIC_BEDROCK_BASE_URL', 'ANTHROPIC_SMALL_FAST_MODEL',
+  'AWS_BEARER_TOKEN_BEDROCK', 'CLAUDE_CODE_USE_VERTEX', 'CLAUDE_CODE_USE_FOUNDRY', 'CLAUDE_CODE_USE_MANTLE', 'CLAUDE_CODE_PROVIDER_MANAGED_BY_HOST',
+];
 const ROLE_KEYS = ['AWS_ACCESS_KEY_ID', 'AWS_SECRET_ACCESS_KEY', 'AWS_SESSION_TOKEN'];
 const EFFORTS: readonly EffortLevel[] = ['low', 'medium', 'high', 'xhigh', 'max'];
 
@@ -104,6 +121,10 @@ export function sessionEnv(
     ANTHROPIC_DEFAULT_HAIKU_MODEL: tier('haiku'),
     ANTHROPIC_DEFAULT_SONNET_MODEL: tier('sonnet'),
     ANTHROPIC_DEFAULT_OPUS_MODEL: tier('opus'),
+    // The fable alias and subagents stay on the worker's own model: no deployment provisions Fable (L-16), and an
+    // unset alias would resolve to a system profile, not ours.
+    ANTHROPIC_DEFAULT_FABLE_MODEL: model,
+    CLAUDE_CODE_SUBAGENT_MODEL: model,
     CLAUDE_CONFIG_DIR: configDir(host.workdir, host.session),
     CLAUDE_CODE_PROJECT_DIR_NAME: projectDirName(host.session),
   };

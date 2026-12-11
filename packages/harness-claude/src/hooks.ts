@@ -7,7 +7,6 @@
 import type { HookCallbackMatcher, HookEvent, HookJSONOutput, PostToolUseFailureHookInput, PostToolUseHookInput, PreToolUseHookInput } from '@anthropic-ai/claude-agent-sdk';
 import { verdictsFor } from '@glass-factory/runtime';
 import type { ToolCall, ToolHost, ToolResult } from '@glass-factory/runtime';
-import { runtimeName } from './tools.ts';
 
 interface Deferred<T> {
   promise: Promise<T>;
@@ -56,15 +55,10 @@ export class OwnToolBridge {
     return p;
   }
 
-  /** The calls of a session that Claude Code started and has not reported on. */
-  running(session: string): Pending[] {
-    const out: Pending[] = [];
-    for (const [k, p] of this.open) {
-      if (k.startsWith(`${session}\u0000`) && p.done !== null) {
-        out.push(p);
-        this.open.delete(k);
-      }
-    }
+  /** The ids of a session's calls that Claude Code started and has not reported on. */
+  running(session: string): string[] {
+    const out: string[] = [];
+    for (const [k, p] of this.open) if (k.startsWith(`${session}\u0000`) && p.done !== null) out.push(p.id);
     return out;
   }
 
@@ -80,15 +74,28 @@ const key = (session: string, id: string): string => `${session}\u0000${id}`;
 
 export interface SessionHooks {
   hooks: Partial<Record<HookEvent, HookCallbackMatcher[]>>;
-  /** Ends every own call still open (Claude Code never reported it) so its post hooks and tap events run in this turn. */
-  settle(): Promise<void>;
+  /** The ids of the own calls open now. */
+  open(): string[];
+  /**
+   * Ends own calls Claude Code never reported (default: all open ones) so their post hooks and tap events run in this
+   * turn. A turn's end settles only the calls open when its result came, never a later turn's.
+   */
+  settle(ids?: string[]): Promise<void>;
 }
 
 /**
- * The SDK hooks of one session. `sandboxHost` is the worker host's wrapped tool host. Runtime tools (`mcp__rt__*`) are
- * the driver's: their PreToolUse only reports the call (`onRuntime`), so the driver can use its tool_use id.
+ * The SDK hooks of one session. `sandboxHost` is the worker host's wrapped tool host. `runtime` names the runtime tool
+ * behind an SDK tool name, or null: only a tool the session offered in this turn is one, never a name that merely has
+ * the prefix. Runtime tools are the driver's: their PreToolUse only reports the call (`onRuntime`), so the driver can
+ * use its tool_use id. Every other call goes through the host.
  */
-export function sessionHooks(bridge: OwnToolBridge, session: string, sandboxHost: ToolHost, onRuntime: (id: string, name: string, args: unknown) => void): SessionHooks {
+export function sessionHooks(
+  bridge: OwnToolBridge,
+  session: string,
+  sandboxHost: ToolHost,
+  runtime: (sdkName: string) => string | null,
+  onRuntime: (id: string, name: string, args: unknown) => void,
+): SessionHooks {
   // The pre phase of one call at a time: the ledger's turn count and the events stay in call order.
   let chain: Promise<unknown> = Promise.resolve();
   const serial = <T>(f: () => Promise<T>): Promise<T> => {
@@ -99,7 +106,7 @@ export function sessionHooks(bridge: OwnToolBridge, session: string, sandboxHost
 
   const pre = async (input: unknown): Promise<HookJSONOutput> => {
     const i = input as PreToolUseHookInput;
-    const rt = runtimeName(i.tool_name);
+    const rt = runtime(i.tool_name);
     if (rt !== null) {
       onRuntime(i.tool_use_id, rt, i.tool_input);
       return {};
@@ -131,7 +138,7 @@ export function sessionHooks(bridge: OwnToolBridge, session: string, sandboxHost
 
   const post = async (input: unknown): Promise<HookJSONOutput> => {
     const i = input as PostToolUseHookInput;
-    if (runtimeName(i.tool_name) !== null) return {};
+    if (runtime(i.tool_name) !== null) return {};
     const p = bridge.take(session, i.tool_use_id);
     if (p?.done == null) return {};
     p.output.resolve({ id: i.tool_use_id, ok: true, content: i.tool_response });
@@ -148,7 +155,7 @@ export function sessionHooks(bridge: OwnToolBridge, session: string, sandboxHost
 
   const failed = async (input: unknown): Promise<HookJSONOutput> => {
     const i = input as PostToolUseFailureHookInput;
-    if (runtimeName(i.tool_name) !== null) return {};
+    if (runtime(i.tool_name) !== null) return {};
     const p = bridge.take(session, i.tool_use_id);
     if (p?.done == null) return {};
     // Limit (L-17): the SDK offers no rewrite of a failed tool's error, so its text reaches the model unredacted.
@@ -164,8 +171,9 @@ export function sessionHooks(bridge: OwnToolBridge, session: string, sandboxHost
       PostToolUse: [{ hooks: [post] }],
       PostToolUseFailure: [{ hooks: [failed] }],
     },
-    async settle() {
-      const open = bridge.running(session);
+    open: () => bridge.running(session),
+    async settle(ids = bridge.running(session)) {
+      const open = ids.map((id) => bridge.take(session, id)).filter((p): p is Pending => p?.done != null);
       for (const p of open) p.output.resolve({ id: p.id, ok: false, content: NOT_FINISHED });
       await Promise.all(open.map((p) => p.done!.catch(() => undefined)));
     },

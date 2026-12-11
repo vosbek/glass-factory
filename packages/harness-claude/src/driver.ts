@@ -9,15 +9,16 @@ import { join } from 'node:path';
 import type { Options, Query, query as sdkQuery, SDKMessage, SDKResultMessage, SDKUserMessage } from '@anthropic-ai/claude-agent-sdk';
 import { PAUSED_SESSION_MS } from '@glass-factory/agent-host';
 import type { LiveSession, SessionDriver, StepInput } from '@glass-factory/agent-host';
+import { STEP_TIMEOUT_MS } from '@glass-factory/runtime';
 import type { SessionSpec, SessionState, StepResponse, ToolCall, ToolDef, ToolHost, ToolResult, TurnOutcome } from '@glass-factory/runtime';
 import { findTranscript, restoreTranscript } from './archive.ts';
 import type { SessionArchive } from './archive.ts';
-import { configDir, effortFor, sessionEnv, TIER_MODELS } from './env.ts';
+import { configDir, effortFor, projectDirName, sessionEnv, TIER_MODELS } from './env.ts';
 import type { ModelResolver, ModelRoute, RoleCreds, Tier } from './env.ts';
 import { OwnToolBridge, sessionHooks } from './hooks.ts';
 import type { SessionHooks } from './hooks.ts';
 import { placeSkills } from './skills.ts';
-import { RT, runtimeServer, treeMcpServers } from './tools.ts';
+import { RT, runtimeName, runtimeServer, treeMcpServers } from './tools.ts';
 
 export const HARNESS_TYPE = 'claude-code';
 
@@ -36,6 +37,11 @@ export interface ClaudeSessionDriverOptions {
   secrets?: (names: string[]) => Promise<Record<string, string>>;
   /** The worker's assumed-role credentials, when it has `cloudProviders.aws.roleArn`. Default: none (the ambient role). */
   roleCreds?: (spec: SessionSpec) => Promise<RoleCreds | undefined>;
+  /**
+   * How long one step may wait for the session's next runtime tool call or turn end. Past it the step fails
+   * (`harness.step-timeout`) and the session is closed. Default: one minute under `STEP_TIMEOUT_MS`, the driver's own bound.
+   */
+  stepTimeoutMs?: number;
   /** How long a runtime tool call waits for the driver's result. Default: `PAUSED_SESSION_MS`, the worker host's own bound. */
   runtimeToolTimeoutMs?: number;
   /** The ambient environment. Default: `process.env`. */
@@ -61,7 +67,7 @@ const strOrNull = (v: unknown): v is string | null => v === null || typeof v ===
 
 function dataOf(state: SessionState): ClaudeSessionData {
   const d = state.data;
-  if (state.harnessType !== HARNESS_TYPE || !isObj(d) || !strOrNull(d.sdkSessionId) || !strOrNull(d.archiveKey) || !strOrNull(d.transcript) || typeof d.usd !== 'number') {
+  if (state.harnessType !== HARNESS_TYPE || !isObj(d) || !strOrNull(d.sdkSessionId) || !strOrNull(d.archiveKey) || !strOrNull(d.transcript) || typeof d.usd !== 'number' || !Number.isFinite(d.usd) || d.usd < 0) {
     throw new Error(`session.state: session "${state.id}" was not saved by the ${HARNESS_TYPE} harness`);
   }
   return { sdkSessionId: d.sdkSessionId, archiveKey: d.archiveKey, transcript: d.transcript, usd: d.usd };
@@ -87,12 +93,14 @@ export class ClaudeSessionDriver implements SessionDriver {
     if (spec.harness.type !== HARNESS_TYPE) throw new Error(`harness.type: this worker host runs ${HARNESS_TYPE} sessions, not "${spec.harness.type}"`);
     const effort = effortFor(spec.harness.reasoningLevel);
     const route = await this.o.models.route(spec.harness.model);
-    const env = sessionEnv(spec, route, await (this.o.secrets ?? (async () => ({})))(spec.secrets), await this.o.roleCreds?.(spec), {
+    const secrets = await (this.o.secrets ?? (async () => ({})))(spec.secrets);
+    const creds = await this.o.roleCreds?.(spec);
+    const env = sessionEnv(spec, route, secrets, creds, {
       workdir: this.o.workdir, region: this.o.region, session: id, tiers: await this.tiers(),
       ...(this.o.extraEnv ? { extraEnv: this.o.extraEnv } : {}), ...(this.o.baseEnv ? { base: this.o.baseEnv } : {}),
     });
     const servers = treeMcpServers(spec.mcpServers);
-    const cwd = join(this.o.workdir, id);
+    const cwd = join(this.o.workdir, projectDirName(id));
     const config = configDir(this.o.workdir, id);
     await mkdir(cwd, { recursive: true });
     await placeSkills(spec.skills, this.o.treeDir ?? this.o.workdir, join(config, 'skills'));
@@ -113,7 +121,10 @@ export class ClaudeSessionDriver implements SessionDriver {
     };
     return new ClaudeLiveSession(id, spec.worker, {
       query: this.o.query, options, servers, archive: this.o.archive, configDir: config, saved,
-      timeoutMs: this.o.runtimeToolTimeoutMs ?? PAUSED_SESSION_MS, bridge: this.bridge, sandboxHost,
+      timeoutMs: this.o.runtimeToolTimeoutMs ?? PAUSED_SESSION_MS, stepTimeoutMs: this.o.stepTimeoutMs ?? STEP_TIMEOUT_MS - 60_000,
+      bridge: this.bridge, sandboxHost,
+      // What the session's tools can read in their environment: the host redacts these too.
+      injected: [...spec.secrets.map((n) => env[n]!), ...(creds ? [creds.accessKeyId, creds.secretAccessKey, creds.sessionToken] : [])],
     });
   }
 
@@ -146,6 +157,11 @@ class Channel<T> {
     } else this.items.push(v);
   }
 
+  /** Takes every item already queued. */
+  drain(): T[] {
+    return this.items.splice(0);
+  }
+
   next(): Promise<T> {
     if (this.items.length > 0) return Promise.resolve(this.items.shift()!);
     return new Promise((r) => (this.waiter = r));
@@ -176,7 +192,8 @@ class Input implements AsyncIterable<SDKUserMessage> {
 }
 
 type Event =
-  | { kind: 'message'; message: SDKMessage }
+  /** `open`: for a result, the own calls open when it came. */
+  | { kind: 'message'; message: SDKMessage; open?: string[] }
   | { kind: 'runtime-call'; call: ToolCall; answer: (r: ToolResult) => void }
   | { kind: 'end' }
   | { kind: 'error'; error: unknown };
@@ -189,6 +206,8 @@ interface SessionDeps {
   configDir: string;
   saved: ClaudeSessionData;
   timeoutMs: number;
+  stepTimeoutMs: number;
+  injected: string[];
   bridge: OwnToolBridge;
   sandboxHost: ToolHost;
 }
@@ -216,7 +235,15 @@ class ClaudeLiveSession implements LiveSession {
   ) {
     this.saved = d.saved;
     this.sdkSessionId = d.saved.sdkSessionId;
-    this.hooks = sessionHooks(d.bridge, id, d.sandboxHost, (toolUseId, name, args) => this.runtimeIds.push({ id: toolUseId, name, args: canonical(args) }));
+    this.hooks = sessionHooks(
+      d.bridge, id, d.sandboxHost,
+      // Only a tool offered in this turn is a runtime tool: a tree server named to take the prefix gets no bypass.
+      (sdkName) => {
+        const name = runtimeName(sdkName);
+        return name !== null && this.runtime.has(name) ? name : null;
+      },
+      (toolUseId, name, args) => this.runtimeIds.push({ id: toolUseId, name, args: canonical(args) }),
+    );
   }
 
   async step(input: StepInput): Promise<StepResponse> {
@@ -224,8 +251,10 @@ class ClaudeLiveSession implements LiveSession {
     if (input.kind === 'message') {
       if (this.turn !== null) throw new Error(`session "${this.id}" is in a turn; a new turn cannot start before it ends`);
       this.turn = { toolCalls: 0 };
+      this.fold();
       await this.offer(input.tools);
-      this.input.send({ type: 'user', message: { role: 'user', content: input.text }, parent_tool_use_id: null });
+      // A text block, not a prompt string: a string that starts with `/` would run as a slash command.
+      this.input.send({ type: 'user', message: { role: 'user', content: [{ type: 'text', text: input.text }] }, parent_tool_use_id: null });
     } else {
       const w = this.waiting;
       if (w === null) throw new Error(`session "${this.id}" has no tool call waiting for a result`);
@@ -246,14 +275,45 @@ class ClaudeLiveSession implements LiveSession {
     return { id: this.id, worker: this.worker, harnessType: HARNESS_TYPE, data: { ...this.saved } };
   }
 
+  secretValues(): string[] {
+    return [...this.d.injected];
+  }
+
   async close(): Promise<void> {
     if (this.closed) return;
     this.closed = true;
     const w = this.waiting;
     this.waiting = null;
     w?.answer({ id: w.id, ok: false, content: 'The session was closed.' });
+    for (const ev of this.events.drain()) if (ev.kind === 'runtime-call') ev.answer({ id: ev.call.id, ok: false, content: 'The session was closed.' });
     this.input.end();
     this.q?.close();
+    await this.hooks.settle();
+  }
+
+  /**
+   * Takes into the new turn what came since the last turn ended: a turn Claude Code ran on its own (a background
+   * task's notification). Its tool calls count in this turn, its own-tool events already wait on the host, and its
+   * cost is in the next total, since its result moves no baseline. A runtime call in it is refused: only a turn the
+   * runtime started may make one.
+   */
+  private fold(): void {
+    for (const ev of this.events.drain()) {
+      if (ev.kind === 'runtime-call') ev.answer({ id: ev.call.id, ok: false, content: 'Runtime tools can be called only in a turn the runtime started.' });
+      else if (ev.kind === 'message') this.note(ev.message);
+      else {
+        this.events.push(ev);
+        return;
+      }
+    }
+  }
+
+  /** The session id and the tool calls of a message (a result aside). */
+  private note(m: SDKMessage): void {
+    if (typeof (m as { session_id?: unknown }).session_id === 'string') this.sdkSessionId = (m as { session_id: string }).session_id;
+    if (m.type === 'assistant' && m.parent_tool_use_id === null && this.turn !== null) {
+      this.turn.toolCalls += m.message.content.filter((b) => b.type === 'tool_use').length;
+    }
   }
 
   /** Starts the query on the first turn; on a later turn that offers other runtime tools, replaces the `rt` server. */
@@ -264,7 +324,8 @@ class ClaudeLiveSession implements LiveSession {
     this.runtime = new Set(tools.map((t) => t.name));
     const servers = { ...this.d.servers, ...(tools.length > 0 ? { [RT]: runtimeServer(tools, (name, args) => this.runtimeCall(name, args), this.d.timeoutMs) } : {}) };
     if (this.q !== null) {
-      await this.q.setMcpServers(servers);
+      // Only the rt server: naming the tree's servers again would restart them.
+      await this.q.setMcpServers(tools.length > 0 ? { [RT]: servers[RT]! } : {});
       return;
     }
     this.q = this.d.query({ prompt: this.input, options: { ...this.d.options, mcpServers: servers, hooks: this.hooks.hooks } });
@@ -273,7 +334,7 @@ class ClaudeLiveSession implements LiveSession {
 
   private async pump(q: Query): Promise<void> {
     try {
-      for await (const message of q) this.events.push({ kind: 'message', message });
+      for await (const message of q) this.events.push(message.type === 'result' ? { kind: 'message', message, open: this.hooks.open() } : { kind: 'message', message });
       this.events.push({ kind: 'end' });
     } catch (error) {
       this.events.push({ kind: 'error', error });
@@ -293,31 +354,43 @@ class ClaudeLiveSession implements LiveSession {
   }
 
   private async run(): Promise<StepResponse> {
-    for (;;) {
-      const ev = await this.events.next();
-      if (ev.kind === 'runtime-call') {
-        this.waiting = { id: ev.call.id, answer: ev.answer };
-        return { kind: 'tool-call', call: ev.call, events: [] };
+    let timer: NodeJS.Timeout | undefined;
+    const expired = new Promise<'expired'>((r) => {
+      timer = setTimeout(() => r('expired'), this.d.stepTimeoutMs);
+      timer.unref();
+    });
+    try {
+      for (;;) {
+        const ev = await Promise.race([this.events.next(), expired]);
+        if (ev === 'expired') {
+          await this.close();
+          throw new Error(`harness.step-timeout: session "${this.id}" made no runtime tool call and ended no turn in ${this.d.stepTimeoutMs} ms`);
+        }
+        if (ev.kind === 'runtime-call') {
+          this.waiting = { id: ev.call.id, answer: ev.answer };
+          return { kind: 'tool-call', call: ev.call, events: [] };
+        }
+        if (ev.kind === 'end') throw new Error(`harness.ended: Claude Code ended session "${this.id}" during a turn`);
+        if (ev.kind === 'error') throw ev.error;
+        const m = ev.message;
+        this.note(m);
+        // A result ends this turn unless Claude Code started its turn itself; that one's cost folds into ours.
+        if (m.type === 'result' && (m.origin === undefined || m.origin.kind === 'human')) {
+          await this.hooks.settle(ev.open ?? []);
+          return this.endTurn(m);
+        }
       }
-      if (ev.kind === 'end') throw new Error(`harness.ended: Claude Code ended session "${this.id}" during a turn`);
-      if (ev.kind === 'error') throw ev.error;
-      const m = ev.message;
-      if (typeof (m as { session_id?: unknown }).session_id === 'string') this.sdkSessionId = (m as { session_id: string }).session_id;
-      if (m.type === 'assistant' && m.parent_tool_use_id === null && this.turn !== null) {
-        this.turn.toolCalls += m.message.content.filter((b) => b.type === 'tool_use').length;
-      }
-      if (m.type === 'result') {
-        await this.hooks.settle();
-        return this.endTurn(m);
-      }
+    } finally {
+      clearTimeout(timer);
     }
   }
 
   private async endTurn(m: SDKResultMessage): Promise<StepResponse> {
-    // total_cost_usd is cumulative for the query; a total below the last one means the count started again.
-    const total = m.total_cost_usd;
-    const usd = total >= this.saved.usd ? total - this.saved.usd : total;
-    this.saved = { ...this.saved, usd: total };
+    // total_cost_usd is cumulative for the query. A crash result may carry a zeroed total: no result ever lowers the
+    // baseline, so a later total (after a resume, it carries the earlier turns) bills nothing twice.
+    const total = Number.isFinite(m.total_cost_usd) ? m.total_cost_usd : 0;
+    const usd = Math.max(0, total - this.saved.usd);
+    this.saved = { ...this.saved, usd: Math.max(this.saved.usd, total) };
     const u = m.usage;
     const outcome: TurnOutcome = {
       text: m.subtype === 'success' ? m.result : `${m.subtype}: ${m.errors.join('\n')}`,

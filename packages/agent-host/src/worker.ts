@@ -112,7 +112,7 @@ export class WorkerHost {
 
   /** Starts the session, or resumes it from `req.state`, with its own tools behind the hooks. */
   private async open(req: StepRequest): Promise<Slot> {
-    const secrets = await this.o.secrets();
+    const secrets = [...(await this.o.secrets())];
     const slot: Slot = {
       live: null, run: req.run, worker: req.worker, spec: req.spec, secrets, events: [], paused: false, hold: null,
       lastUsed: this.o.clock().getTime(),
@@ -124,6 +124,8 @@ export class WorkerHost {
     const hooks = [leakHook(secrets), tapHook(), ledgerHook(this.o.ledger, Number.POSITIVE_INFINITY), ...this.o.hooks(req.spec)];
     const host = wrapHost(inner, hooks, ctx);
     slot.live = req.state ? await this.o.driver.resume(req.spec, req.state, host) : await this.o.driver.start(req.spec, req.session, host);
+    // The same array the leak hook and the event redaction read: the session's own injected values join the host's.
+    secrets.push(...(slot.live.secretValues?.() ?? []));
     this.sessions.set(req.session, slot);
     return slot;
   }
