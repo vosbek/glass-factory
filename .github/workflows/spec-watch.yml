@@ -45,6 +45,8 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           FROM: ${{ steps.watch.outputs.from }}
           BREAKING: ${{ steps.watch.outputs.breaking }}
+          BASE: ${{ github.event.repository.default_branch }}
+          REPO: ${{ github.repository }}
         run: |
           if [ -z "$(git status --porcelain)" ]; then
             echo "spec is current; nothing to do"
@@ -53,27 +55,66 @@ jobs:
           to=$(sed -n 's/^schemaVersion: "\(.*\)"$/\1/p' vendor/open-factory-spec/PINNED.yaml)
           sha=$(sed -n 's/^commit: "\(.*\)"$/\1/p' vendor/open-factory-spec/PINNED.yaml)
           short=${sha:0:7}
+          if [ -z "$FROM" ] || [ -z "$to" ] || [ -z "$short" ]; then
+            echo "could not read from='${FROM}' to='${to}' sha='${sha}'" >&2
+            exit 1
+          fi
           branch="spec-watch/${short}"
           report=$(git status --porcelain --untracked-files=all -- conformance/spec-changes | sed -n 's/^?? //p' | grep -v README.md | head -n 1)
           if [ -z "$report" ]; then
             echo "no new report file found" >&2
             exit 1
           fi
-          if [ -n "$(gh pr list --head "$branch" --state open --json number --jq '.[].number')" ]; then
-            echo "a pull request from ${branch} is already open"
+          if git ls-remote --exit-code --heads origin "$branch" > /dev/null; then
+            echo "::notice::branch ${branch} already exists on origin; skipping"
             exit 0
           fi
+          if [ -n "$(gh pr list --head "$branch" --state open --json number --jq '.[].number')" ]; then
+            echo "::notice::a pull request from ${branch} is already open; skipping"
+            exit 0
+          fi
+
+          # The pull request is opened with GITHUB_TOKEN, so CI does not start on it. Run the checks here.
+          rows=""
+          run_check() {
+            name=$1; shift
+            set +e
+            "$@"
+            c=$?
+            set -e
+            if [ "$c" -eq 0 ]; then rows="${rows}| ${name} | ✅ |"$'\n'; else rows="${rows}| ${name} | ❌ (exit ${c}) |"$'\n'; fi
+          }
+          run_check typecheck npm run typecheck
+          run_check test npm test
+          run_check spec-integrity npm run gf -- spec-integrity
+          run_check statements npm run gf -- statements
+          run_check check-tree npm run gf -- check-tree conformance/fixtures/pass/*
+
           title="Spec update available: OFS ${FROM} → ${to} (${short})"
           body="$RUNNER_TEMP/pr-body.md"
           : > "$body"
           if [ "$BREAKING" = "true" ]; then
             printf '**Breaking changes — see "What we must do".**\n\n' >> "$body"
           fi
-          cat "$report" >> "$body"
+          {
+            printf 'Checks run by the workflow on this branch:\n\n| Check | Result |\n| --- | --- |\n%s\n' "$rows"
+            printf 'Required CI does not start on a pull request opened by the workflow; close and reopen it, or push an empty commit, to run CI before merging.\n\n'
+          } >> "$body"
+          full="$RUNNER_TEMP/report-full.md"
+          cp "$report" "$full"
+          limit=60000
+          if [ "$(( $(wc -c < "$body") + $(wc -c < "$full") ))" -gt "$limit" ]; then
+            room=$(( limit - $(wc -c < "$body") - 400 ))
+            head -c "$room" "$full" >> "$body"
+            printf '\n\n_Report truncated. Full report: https://github.com/%s/blob/%s/%s_\n' "$REPO" "$branch" "$report" >> "$body"
+          else
+            cat "$full" >> "$body"
+          fi
+
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git checkout -b "$branch"
-          git add -A
+          git add vendor/open-factory-spec conformance/spec-changes
           git commit -m "chore(spec): re-pin Open Factory Spec to ${short}"
           git push origin "$branch"
-          gh pr create --base "${{ github.event.repository.default_branch }}" --head "$branch" --title "$title" --body-file "$body"
+          gh pr create --base "$BASE" --head "$branch" --title "$title" --body-file "$body"

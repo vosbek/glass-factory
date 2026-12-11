@@ -63,9 +63,13 @@ jobs:
       # remove in Task 11
       - name: deviations against trees
         continue-on-error: true
-        run: npm run gf -- deviations --trees ${{ steps.trees.outputs.roots }}
+        env:
+          ROOTS: ${{ steps.trees.outputs.roots }}
+        run: npm run gf -- deviations --trees $ROOTS
 
       # remove in Task 11
       - name: tree-names
         continue-on-error: true
-        run: npm run gf -- tree-names --trees ${{ steps.trees.outputs.roots }}
+        env:
+          ROOTS: ${{ steps.trees.outputs.roots }}
+        run: npm run gf -- tree-names --trees $ROOTS

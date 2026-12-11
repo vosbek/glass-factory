@@ -18,7 +18,7 @@ All commands run as `npm run gf -- <command>`.
 | `tree-names --trees <dir...>` | Runtime code never names a stage, worker or skill of a tree, and trees stay inside the published vocabulary. |
 | `spec-watch` | How upstream OFS has moved away from our pin (see below). |
 
-CI also runs `npm run typecheck` and `npm test`.
+CI also runs `npm run typecheck` and `npm test`. Pull requests from forks fail `forbidden-names` by design: GitHub does not give them the secret.
 
 ## statements.yaml
 
@@ -41,6 +41,8 @@ warning from `gf deviations` and an error with `--strict`.
 `conformance/spec-changes/`. The pull request re-vendors the spec at the new commit and moves the pin. If the
 report holds a breaking action (a carried statement changed or went away, a fixture fails the new schemas, a new
 `schemaVersion`), the body starts with a line saying so.
+
+The workflow runs typecheck, tests, `spec-integrity`, `statements` and `check-tree` before pushing and puts the results at the top of the pull request body. Required CI does not start on a pull request opened by the workflow; close and reopen it, or push an empty commit, to run CI before merging.
 
 The workflow never merges. A person reads "What we must do", updates `statements.yaml`, and merges only when
 `spec-integrity`, `statements` and the tests pass. See `conformance/spec-changes/README.md` for the report format
