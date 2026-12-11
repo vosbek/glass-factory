@@ -1,6 +1,6 @@
 # Migration prompt: Glass Factory into your work organisation
 
-Written against glass-factory 951c645 (plan 2).
+Written against glass-factory 08768fa (plan 2).
 
 ## For you, before you paste
 
@@ -8,13 +8,16 @@ This page moves the Glass Factory repos from the account they were built under i
 work machine, and checks that they run there. Open Claude Code in an empty working folder on the work machine and
 paste everything under "The prompt" below. Claude Code asks you for the values it needs before it changes anything.
 
+Each repo arrives in the work organisation as one fresh import commit of its current `main`, authored by you, with
+no earlier history, so no personal account name travels with it (design §9.3).
+
 Two things only you do:
 
-1. When Claude Code asks, write the file `.forbidden-names` in the root of the `glass-factory` clone: one name per
-   line, the names that must never appear in these repos (your employer's name and anything else you choose). The
-   file is git-ignored. Claude Code never opens it, prints it or quotes it.
+1. When Claude Code asks, write the file `.forbidden-names` in the root of the new `glass-factory` folder: one name
+   per line, the names that must never appear in these repos (your employer's name and anything else you choose).
+   The file is git-ignored. Claude Code never opens it, prints it or quotes it.
 2. Answer the questions at the start of the prompt: your work organisation, your work GitHub login, the account the
-   repos come from, the visibility of the new repos, and how much history to carry.
+   repos come from, and the visibility of the new repos.
 
 The AWS half of the move arrives with plan 4. It is listed at the end so you can see what is coming; Claude Code
 does not attempt it.
@@ -23,9 +26,11 @@ does not attempt it.
 
 ## The prompt
 
-You are moving three Git repositories into the owner's work organisation on GitHub and checking that they build,
-pass their checks and run locally. Work step by step, show the owner each command's result, and stop and ask when a
-step fails. Never weaken, skip or disable a check to get past a failure; find the cause and tell the owner.
+You are moving Git repositories into the owner's work organisation on GitHub and checking that they build, pass
+their checks and run locally. Work step by step, show the owner each command's result, and stop and ask when a step
+fails. Never weaken, skip or disable a check to get past a failure; find the cause and tell the owner.
+
+Every command below assumes a POSIX shell: on Windows, run them in Git Bash.
 
 ### Rules for this whole session
 
@@ -44,9 +49,7 @@ Ask the owner for these, and use their answers wherever the placeholders appear:
 - `<work-org>`: the GitHub organisation the repos move to.
 - `<owner-login>`: the owner's GitHub login in that organisation (the code owner and the only person who merges).
 - `<source-account>`: the GitHub account the repos live under now.
-- Visibility of the new repos: public, internal or private. If not public, read the note in step 5.
-- History: push the full history of `main` (the default; the old commits keep their original author names), or one
-  import commit per repo (no earlier history). Do not choose for them.
+- Visibility of the new repos: public, internal or private. If not public, read the note in step 4.
 
 ### 1. What you are moving
 
@@ -65,41 +68,84 @@ Check each and stop, saying what is missing, if one fails:
 
 - `gh auth status` shows a login with access to `<work-org>`, and the owner can create repositories there.
 - `node --version` is 22 or newer; `npm` and `git` are on the path.
+- `git var GIT_AUTHOR_IDENT` shows the owner's work identity, and the owner confirms its email is a verified email
+  of the `<owner-login>` GitHub account. Step 7 depends on it. If it is not, ask the owner how to set it.
 - The AWS CLI with the sandbox profile is installed. It is used only from plan 4 on; do not run it now.
 
 ### 3. Layout
 
-Clone the repos side by side in this working folder. Local runs and the tests expect the trees next to the runtime,
-as `../glass-factory-trees` seen from `glass-factory`:
+The source clones go in `source/`; the new repos are made beside them. Local runs and the tests expect the trees
+next to the runtime, as `../glass-factory-trees` seen from `glass-factory`:
 
 ```
 <working folder>/
-  glass-factory/
+  source/glass-factory/            the clones you import from; never pushed anywhere
+  source/glass-factory-trees/
+  glass-factory/                   the new repos, pushed to <work-org>
   glass-factory-trees/
-  glass-factory-sample-app/      (plan 6 on)
+  glass-factory-sample-app/        (plan 6 on)
 ```
 
-In CI it is the other way round: the runtime's CI checks the trees repo out at `./trees` inside its own checkout
+In CI the layout differs: the runtime's CI checks the trees repo out at `./trees` inside its own checkout
 (`.github/workflows/ci.yml`), and the trees repo's CI checks itself out at `./trees` and the runtime at `./runtime`
 (`.github/workflows/check.yml`). Each picks the other repo's branch of the same name when it exists, else `main`.
 
 ```
-gh repo clone <source-account>/glass-factory
-gh repo clone <source-account>/glass-factory-trees
-cd glass-factory && git checkout main && npm ci
+mkdir source
+gh repo clone <source-account>/glass-factory source/glass-factory
+gh repo clone <source-account>/glass-factory-trees source/glass-factory-trees
 ```
 
-### 4. The names list, and a scan before anything leaves this machine
+### 4. Point the files at the work organisation
 
-Ask the owner to write `.forbidden-names` in the root of `glass-factory` now, and wait until they say it is there.
-Check that Git ignores it, without reading it:
+In each source clone, on `main`, these files name `<source-account>` and must name `<work-org>` (or `<owner-login>`
+for a code owner) instead. Find every place with `git grep -n "<source-account>"`; expect at least:
+
+- `glass-factory`: `.github/workflows/ci.yml` (the trees repo in `git ls-remote` and in the second checkout),
+  `.github/workflows/spec-watch.yml` (the trees checkout), `CODEOWNERS` (`* @<owner-login>`), and mentions in
+  `docs/design/` and `docs/plans/`.
+- `glass-factory-trees`: `.github/workflows/check.yml` (the runtime in `git ls-remote` and in the checkout),
+  `CODEOWNERS` (`* @<owner-login>`), `README.md`.
+
+Replace them all, so that no personal account name is carried in the files, and commit in each source clone (this
+commit stays local; it only feeds the import): `chore: move to the work organisation`. Then `git grep -n
+"<source-account>"` must find nothing.
+
+If the new repos are not public, the cross-repo steps in CI (`git ls-remote` over `https://github.com/...` and the
+second `actions/checkout`) cannot read the other repo with the default token. Do not guess a fix: tell the owner the
+choice (a read-only token or GitHub App installation token stored as a secret and passed to both steps) and make
+only the change they choose, in the same local commit.
+
+### 5. Make each new repo as one import commit
+
+For each repo, export the tracked files of the source `main` (with the step 4 commit) into a new folder and make
+one commit there. Files Git ignores (`node_modules/`, `.forbidden-names`, `.superpowers/`, `.glass/`) are not
+tracked, so they do not come along.
+
+```
+mkdir glass-factory
+git -C source/glass-factory archive main | tar -x -C glass-factory
+cd glass-factory
+git init -b main
+```
+
+Now ask the owner to write `.forbidden-names` in this folder, and wait until they say it is there. Check that Git
+ignores it, without reading it, then install and commit:
 
 ```
 git check-ignore -q .forbidden-names && echo ignored
+npm ci
+git add -A
+git status --short | grep -F .forbidden-names && echo "STOP: the names file is staged"
+git commit -m "Import Glass Factory into the work organisation"
+cd ..
 ```
 
-The runtime clone's file serves both repos. From `glass-factory`, scan the tracked files and every commit of `main`
-in each repo. Each command must report 0 findings; it never prints a name, only where it found one.
+Do the same for `glass-factory-trees` (without the names file and `npm ci`: the runtime clone's file serves both
+repos).
+
+Scan both new repos before anything leaves this machine. From `glass-factory`; each command must report 0
+findings, and never prints a name, only where it found one:
 
 ```
 npm run gf -- forbidden-names
@@ -108,27 +154,8 @@ npm run gf -- forbidden-names --root ../glass-factory-trees
 npm run gf -- forbidden-names --root ../glass-factory-trees --commits main
 ```
 
-A finding stops the move. Tell the owner where it is (the command gives the file and line, or `commit-<n>`), and let
-them decide how to remove it.
-
-### 5. Point the repos at the work organisation
-
-These files name `<source-account>` and must name `<work-org>` (or `<owner-login>` for a code owner) instead. Find
-every place with `git grep -n "<source-account>"` in each repo; expect at least:
-
-- `glass-factory`: `.github/workflows/ci.yml` (the trees repo in `git ls-remote` and in the second checkout),
-  `.github/workflows/spec-watch.yml` (the trees checkout), `CODEOWNERS` (`* @<owner-login>`), and mentions in
-  `docs/design/` and `docs/plans/`.
-- `glass-factory-trees`: `.github/workflows/check.yml` (the runtime in `git ls-remote` and in the checkout),
-  `CODEOWNERS`, `README.md`.
-
-Replace them all, so that no personal account name is carried in the files, and commit in each repo:
-`chore: move to the work organisation`.
-
-If the new repos are not public, the cross-repo steps in CI (`git ls-remote` over `https://github.com/...` and the
-second `actions/checkout`) cannot read the other repo with the default token. Do not guess a fix: tell the owner the
-choice (a read-only token or GitHub App installation token stored as a secret and passed to both steps) and make
-only the change they choose.
+A finding stops the move. Tell the owner where it is (the file and line, or `commit-<n>`) and let them decide how to
+remove it; then remake the import commit.
 
 ### 6. Create the repos, set the secret and the settings, then push
 
@@ -161,23 +188,47 @@ gh api -X PUT repos/<work-org>/glass-factory/actions/permissions/workflow \
 
 If the organisation's own Actions settings refuse this, tell the owner: an organisation admin has to allow it first.
 
-Push `main` of each repo, trees first (each CI reads the other repo's `main`). With full history:
+Push the trees first, then the runtime:
 
 ```
-git remote rename origin source
+cd glass-factory-trees
+git remote add origin https://github.com/<work-org>/glass-factory-trees.git
+git push -u origin main
+cd ../glass-factory
 git remote add origin https://github.com/<work-org>/glass-factory.git
 git push -u origin main
 ```
 
-and the same in `glass-factory-trees`. With one import commit, make it on an orphan branch named `main` holding the
-current files, committed as the owner, and push that.
+The trees repo's first CI run checked out `<work-org>/glass-factory` before it existed, so it failed. Run it again
+now that the runtime is there:
 
-### 7. Branch protection on `main`
+```
+gh run rerun "$(gh run list --repo <work-org>/glass-factory-trees --branch main --limit 1 --json databaseId --jq '.[0].databaseId')" \
+  --repo <work-org>/glass-factory-trees
+```
 
-After the first push, protect `main` in each repo: changes arrive by pull request, the CI job must pass on an
-up-to-date branch, and only the owner may merge. The required check is `conformance` in `glass-factory` and `check`
-in `glass-factory-trees`. Write this to a file outside the repos (for example in the system temp folder), with the
-right check name, and apply it:
+### 7. Why the deviation approvals still hold
+
+Every entry in `DEVIATIONS.md` is approved by a commit, and CI's `deviations-approvals` step checks, through the
+GitHub API, that the commit that last changed each entry's Status and Approved by lines was authored by a code owner
+in `CODEOWNERS`. In the new repo that commit is the import commit for every entry, authored by the owner's work
+identity, and `CODEOWNERS` names `<owner-login>`; so the approval is carried by the import commit's author being a
+code owner, and the Approved by lines stay exactly as they are. Do not edit them. This holds only when the import
+commit's author email belongs to `<owner-login>` (step 2). Check it once CI has run, or locally:
+
+```
+GH_TOKEN=$(gh auth token) npm run gf -- deviations-approvals
+```
+
+It must end with every approved entry verified. If it reports an author who is not a code owner, or one not linked
+to a GitHub account, stop and tell the owner; do not change `DEVIATIONS.md` to get past it.
+
+### 8. Branch protection on `main`
+
+Protect `main` in each repo: changes arrive by pull request, the CI job must pass on an up-to-date branch, and only
+the owner may merge. The required check is `conformance` in `glass-factory` and `check` in `glass-factory-trees`.
+Write this to a file outside the repos (for example in the system temp folder), with the right check name, and apply
+it:
 
 ```json
 {
@@ -197,32 +248,16 @@ gh api -X PUT repos/<work-org>/glass-factory/branches/main/protection --input <f
 Required code-owner review stays off until there is a second maintainer (`docs/conformance.md`); the commit check
 on deviation approvals stays on.
 
-### 8. Deviation approvals after the move
-
-Every entry in `DEVIATIONS.md` is approved by a commit, and CI's `deviations-approvals` step checks through the
-GitHub API that the commit that last changed each entry's Status and Approved by lines was authored by a code owner.
-Check it once CI has run, or locally:
-
-```
-GH_TOKEN=$(gh auth token) npm run gf -- deviations-approvals
-```
-
-If it reports authors who are not code owners (the old commits were authored by `<source-account>`, and
-`<owner-login>` is a different account), ask the owner before changing anything. With their go-ahead, make one
-commit as the owner that changes every entry's `- **Approved by:**` line to
-`owner, <YYYY-MM-DD>, owner instruction: solo training tool, agents may approve and merge; re-approved on the move to the work organisation`,
-open a pull request, and check that the step passes. Do not touch any other line of an entry.
-
 ### 9. Install the pre-push hook
 
-In each clone, after the first push (the hook compares with `origin/main`):
+In each new repo (the hook compares with `origin/main`, which now exists):
 
 ```
 git config core.hooksPath tools/hooks
 ```
 
 It runs the forbidden-names scans on the files and commits about to be pushed and stops the push on a finding. The
-trees repo's hook uses the `glass-factory` clone beside it.
+trees repo's hook uses the `glass-factory` folder beside it.
 
 ### 10. Check the runtime
 
@@ -231,13 +266,14 @@ From `glass-factory`:
 ```
 npm ci && npm test && npm run gf -- check-tree ../glass-factory-trees/minimal
 npm run typecheck
+npm run gf -- spec-integrity
 npm run gf -- statements
 npm run gf -- deviations --strict --trees ../glass-factory-trees/minimal
 npm run gf -- tree-names --trees ../glass-factory-trees/minimal
 ```
 
 All must pass with 0 errors. Then confirm that the CI runs on `main` in both repos are green
-(`gh run list --repo <work-org>/glass-factory --branch main`).
+(`gh run list --repo <work-org>/glass-factory --branch main`, and the same for the trees).
 
 ### 11. Run a tree locally
 
@@ -271,8 +307,9 @@ npm run gf -- runs
 ### 12. Report
 
 Tell the owner: the repos created and their URLs; the secrets set (names only); branch protection and the Actions
-setting; the CI status on `main` of each repo; the results of steps 10 and 11 with their exit codes; and anything you
-skipped or could not do, with the reason.
+setting; the CI status on `main` of each repo, and the `deviations-approvals` result; the results of steps 10 and 11
+with their exit codes; and anything you skipped or could not do, with the reason. The `source/` clones can be deleted
+once the owner is satisfied.
 
 ### AWS sandbox: arrives with plan 4
 
@@ -285,8 +322,8 @@ this prompt adds (design §9.3):
    AgentCore Gateway auth from the harness's MCP client; the background model set to a profile ARN; session start
    time per child run; a real-harness run under the per-run cap; `reasoningLevel` mapped to an effort setting;
    skill scripts honouring the egress proxy.
-3. Amazon Bedrock application inference profiles created, and their ARNs written to SSM Parameter Store under the
-   logical model names in `conformance/vocabulary.yaml` (`models`).
+3. Bedrock application inference profiles created, and their ARNs written to SSM Parameter Store under the logical
+   model names in `conformance/vocabulary.yaml` (`models`).
 4. CDK bootstrap and deploy of the stack.
 5. The factory's GitHub App created and its private key stored.
 6. A smoke run on the deployed stack.
