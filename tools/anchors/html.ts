@@ -259,6 +259,7 @@ export function renderAnchorsHtml(spec: Graph, runtime: Graph, opts: RenderOptio
       <kbd class="hint" aria-hidden="true">/</kbd>
     </label>
   </div>
+  <p class="vh" id="sel-live" aria-live="polite"></p>
   <div class="top-row second">
     <div class="filter" id="filter">
       <button type="button" class="filter-btn" id="filter-btn" aria-expanded="false" aria-controls="stats"><span id="filter-label">All statements</span><span class="stat-n" id="filter-n">${statements.length}</span>${ICON.down}</button>
@@ -271,7 +272,7 @@ export function renderAnchorsHtml(spec: Graph, runtime: Graph, opts: RenderOptio
       <span class="sel-kind" id="sel-kind"></span>
       <code class="sel-id" id="sel-id"></code>
       <span class="sel-label" id="sel-label"></span>
-      <span class="sel-rel" id="sel-rel" aria-live="polite"></span>
+      <span class="sel-rel" id="sel-rel"></span>
       <button type="button" class="icon" id="sel-prev" aria-label="Previous linked row">${ICON.up}</button>
       <button type="button" class="icon" id="sel-next" aria-label="Next linked row">${ICON.down}</button>
       <button type="button" class="btn" id="sel-clear">Clear <kbd class="hint">Esc</kbd></button>
@@ -279,8 +280,8 @@ export function renderAnchorsHtml(spec: Graph, runtime: Graph, opts: RenderOptio
   </div>
 </header>
 <div class="tabs" role="tablist" aria-label="Columns">
-  <button type="button" role="tab" class="tab" id="tab-left" data-side="left" aria-controls="left" aria-selected="true">Spec <span class="tab-n" id="tab-left-n"></span></button>
-  <button type="button" role="tab" class="tab" id="tab-right" data-side="right" aria-controls="right" aria-selected="false">Architecture <span class="tab-n" id="tab-right-n"></span></button>
+  <button type="button" role="tab" class="tab" id="tab-left" data-side="left" aria-controls="left" aria-selected="true" tabindex="0">Spec <span class="tab-n" id="tab-left-n"></span></button>
+  <button type="button" role="tab" class="tab" id="tab-right" data-side="right" aria-controls="right" aria-selected="false" tabindex="-1">Architecture <span class="tab-n" id="tab-right-n"></span></button>
 </div>
 <main id="main" data-tab="left">
   <section class="col" id="left" aria-labelledby="left-title">

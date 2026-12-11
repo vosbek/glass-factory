@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { runAnchors } from './commands.ts';
-import { CLIENT_CORE, CLIENT_PAGE, PAGE_SCRIPT } from './html-client.ts';
+import { CLIENT_CORE, CLIENT_PAGE, PAGE_CSS, PAGE_SCRIPT } from './html-client.ts';
 import type { Graph } from './graph.ts';
 import { anchorsView, hashKey, renderAnchorsHtml } from './html.ts';
 
@@ -182,11 +182,17 @@ class FakeElement extends FakeNode {
     this.scrolled++;
   }
 }
+// Any HTML parser sink throws, so a script that reached for one fails its test rather than silently doing nothing.
+const noHtml = (name: string) => () => {
+  throw new Error(`page script used ${name}`);
+};
+for (const name of ['innerHTML', 'outerHTML']) Object.defineProperty(FakeElement.prototype, name, { get: noHtml(name), set: noHtml(name) });
+for (const name of ['insertAdjacentHTML', 'setHTMLUnsafe', 'createContextualFragment']) Object.defineProperty(FakeElement.prototype, name, { value: noHtml(name) });
 class FakeAnchor extends FakeElement {}
 class FakeInput extends FakeElement {}
 
 /** Run the page's script against a fake document holding the page's ids; return the handles a test needs. */
-function runPage(html: string, hash: string) {
+function runPage(html: string, hash: string, opts: { tabbed?: boolean } = {}) {
   const json = /<script type="application\/json" id="anchors-data">([\s\S]*?)<\/script>/.exec(html)![1]!;
   const script = /<script>([\s\S]*?)<\/script>/.exec(html)![1]!;
   const made: string[] = [];
@@ -198,8 +204,11 @@ function runPage(html: string, hash: string) {
     return e;
   };
   const ids = ['left-list', 'right-list', 'left-empty', 'right-empty', 'left-meta', 'right-meta', 'main', 'tab-left', 'tab-right', 'tab-left-n',
-    'tab-right-n', 'selbar', 'sel-kind', 'sel-id', 'sel-label', 'sel-rel', 'sel-prev', 'sel-next', 'sel-clear', 'filter', 'filter-btn', 'filter-label', 'filter-n'];
+    'tab-right-n', 'selbar', 'sel-kind', 'sel-id', 'sel-label', 'sel-rel', 'sel-prev', 'sel-next', 'sel-clear', 'filter', 'filter-btn', 'filter-label', 'filter-n', 'sel-live'];
   for (const id of ids) el(id);
+  byId.get('filter')!.appendChild(byId.get('filter-btn')!);
+  byId.get('main')!.dataset.tab = /<main id="main" data-tab="(\w+)">/.exec(html)![1]!;
+  for (const side of ['left', 'right']) byId.get(`tab-${side}`)!.setAttribute('aria-selected', String(side === 'left'));
   el('q', 'input');
   el('anchors-data', 'script').textContent = json;
   for (const side of ['left', 'right']) {
@@ -225,6 +234,7 @@ function runPage(html: string, hash: string) {
   const docListeners = new Map<string, ((ev: unknown) => void)[]>();
   const winListeners = new Map<string, ((ev: unknown) => void)[]>();
   const location = { hash, pathname: '/anchors.html', search: '' };
+  const frames: (() => void)[] = [];
   const document = {
     getElementById: (id: string) => byId.get(id) ?? null,
     createElement: (tag: string) => (made.push(tag), tag === 'a' ? new FakeAnchor('A') : new FakeElement(tag.toUpperCase())),
@@ -234,13 +244,15 @@ function runPage(html: string, hash: string) {
     addEventListener: (type: string, fn: (ev: unknown) => void) => docListeners.set(type, [...(docListeners.get(type) ?? []), fn]),
   };
   const window = {
-    matchMedia: () => ({ matches: false }),
+    // the 768px query is the tabbed layout: settable per test
+    matchMedia: (q: string) => ({ matches: q.includes('max-width: 768px') ? !!opts.tabbed : false, addEventListener: () => {} }),
     addEventListener: (type: string, fn: (ev: unknown) => void) => winListeners.set(type, [...(winListeners.get(type) ?? []), fn]),
   };
   const history = { pushState: (_s: unknown, _t: string, url: string) => void (location.hash = url.includes('#') ? url.slice(url.indexOf('#')) : '') };
   const context = vm.createContext({
     document, window, location, history, Node: FakeNode, HTMLInputElement: FakeInput, HTMLAnchorElement: FakeAnchor,
-    requestAnimationFrame: (fn: () => void) => (fn(), 1),
+    // as in a browser, a frame callback runs later (on flush), not inside the call
+    requestAnimationFrame: (fn: () => void) => frames.push(fn),
   });
   vm.runInContext(script, context);
   const rows = (side: string) => byId.get(`${side}-list`)!.childNodes as FakeElement[];
@@ -248,6 +260,16 @@ function runPage(html: string, hash: string) {
   const fire = (map: Map<string, ((ev: unknown) => void)[]>, type: string, ev: unknown = {}) => (map.get(type) ?? []).forEach((f) => f(ev));
   return {
     byId, made, rows, row, location,
+    /** Run the queued animation frames, as the browser's next frame would. */
+    flush: () => { for (const f of frames.splice(0)) f(); },
+    tab: () => byId.get('main')!.dataset.tab,
+    /** Type into the search box: an input event, then the next frame. */
+    search: (text: string) => {
+      byId.get('q')!.value = text;
+      fire(byId.get('q')!.listeners, 'input', {});
+      for (const f of frames.splice(0)) f();
+    },
+    keyOn: (e: FakeElement, key: string) => fire(e.listeners, 'keydown', { key, target: e, preventDefault: () => {} }),
     selectedKeys: () => [...rows('left'), ...rows('right')].filter((e) => e.classes.has('is-sel')).map((e) => e.dataset.key),
     linkedKeys: () => [...rows('left'), ...rows('right')].filter((e) => e.classes.has('is-rel')).map((e) => e.dataset.key).sort(),
     navigate: (h: string) => { location.hash = h; fire(winListeners, 'hashchange'); },
@@ -256,6 +278,7 @@ function runPage(html: string, hash: string) {
     click: (e: FakeElement) => {
       const ev = { target: e, button: 0, preventDefault: () => {} };
       for (let n: FakeNode | null = e; n; n = n.parentNode) if (n instanceof FakeElement) fire(n.listeners, 'click', ev);
+      fire(docListeners, 'click', ev);
     },
   };
 }
@@ -319,7 +342,7 @@ describe('renderAnchorsHtml', () => {
     const html = renderAnchorsHtml(spec, runtime);
     const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1]!);
     expect(scripts).toEqual([PAGE_SCRIPT]);
-    for (const src of [PAGE_SCRIPT, CLIENT_CORE, CLIENT_PAGE]) expect(src).not.toMatch(/innerHTML|outerHTML|insertAdjacentHTML|document\.write|\beval\s*\(|new Function/);
+    for (const src of [PAGE_SCRIPT, CLIENT_CORE, CLIENT_PAGE]) expect(src).not.toMatch(/innerHTML|outerHTML|insertAdjacentHTML|document\.write|\beval\b|\bFunction\s*\(|DOMParser|createContextualFragment|setHTMLUnsafe|srcdoc/);
     expect(() => new vm.Script(PAGE_SCRIPT)).not.toThrow();
   });
 });
@@ -539,15 +562,18 @@ describe('page script (run whole in node:vm against a small fake DOM)', () => {
 
   it('the search box and the status filters hide rows by class', () => {
     const p = runPage(html, '');
-    const q = p.byId.get('q')!;
-    q.value = 'sprocket';
-    q.listeners.get('input')!.forEach((f) => f({}));
     const hidden = (key: string) => p.row(key).classes.has('is-hidden');
+    p.search('sprocket');
     expect(hidden('S-002')).toBe(false);
     expect(hidden('S-001')).toBe(true);
     expect(p.byId.get('left-meta')!.textContent).toBe('1 of 3 statements');
-    q.value = '';
-    q.listeners.get('input')!.forEach((f) => f({}));
+    p.search('gear');
+    expect(hidden('S-002')).toBe(true);
+    expect(hidden('S-001')).toBe(false);
+    p.search('');
+    expect(hidden('S-001')).toBe(false);
+    expect(hidden('S-002')).toBe(false);
+    expect(p.byId.get('left-meta')!.textContent).toBe('3 statements · 3 sections · 1 logged difference');
     const planned = [...p.byId.get('filter')!.childNodes].find((b) => (b as FakeElement).dataset?.status === 'planned') as FakeElement;
     p.click(planned);
     expect(hidden('S-003')).toBe(false);
@@ -563,6 +589,130 @@ describe('page script (run whole in node:vm against a small fake DOM)', () => {
     p.click(p.byId.get('sel-prev')!);
     const last = p.row('m-acme-src-sprocket-ts');
     expect(last.focused).toBe(1);
+  });
+});
+
+describe('page script at 768px and below (tabbed)', () => {
+  const html = renderAnchorsHtml(spec, runtime);
+  const tabN = (p: ReturnType<typeof runPage>, side: string) => p.byId.get(`tab-${side}-n`)!.textContent;
+  const selectedTab = (p: ReturnType<typeof runPage>) => ['left', 'right'].filter((s) => p.byId.get(`tab-${s}`)!.attrs.get('aria-selected') === 'true');
+
+  it('makes the columns tab panels with a roving tabindex, and switches with the arrow keys', () => {
+    const p = runPage(html, '', { tabbed: true });
+    expect(p.byId.get('left')!.attrs.get('role')).toBe('tabpanel');
+    expect(p.byId.get('left')!.attrs.get('aria-labelledby')).toBe('tab-left');
+    expect(p.tab()).toBe('left');
+    p.keyOn(p.byId.get('tab-left')!, 'ArrowRight');
+    expect(p.tab()).toBe('right');
+    expect(selectedTab(p)).toEqual(['right']);
+    expect(p.byId.get('tab-right')!.attrs.get('tabindex')).toBe('0');
+    expect(p.byId.get('tab-left')!.attrs.get('tabindex')).toBe('-1');
+    expect(p.byId.get('tab-right')!.focused).toBe(1);
+    p.keyOn(p.byId.get('tab-right')!, 'Home');
+    expect(p.tab()).toBe('left');
+    const wide = runPage(html, '');
+    expect(wide.byId.get('left')!.attrs.get('role')).toBeUndefined();
+    expect(wide.byId.get('left')!.attrs.get('aria-labelledby')).toBe('left-title');
+  });
+
+  it('a hash on load opens the tab that holds the row, and the other tab names its linked rows', () => {
+    const p = runPage(html, '#m-acme-src-sprocket-ts', { tabbed: true });
+    expect(p.tab()).toBe('right');
+    expect(selectedTab(p)).toEqual(['right']);
+    expect(p.row('m-acme-src-sprocket-ts').scrolled).toBe(1);
+    expect(tabN(p, 'left')).toBe('2 linked');
+    expect(tabN(p, 'right')).toBe('');
+    expect(p.byId.get('sel-live')!.textContent).toBe('packages/acme/src/sprocket.ts selected, 2 linked rows');
+  });
+
+  it('a selection reveals its first linked row on the first switch to the other tab only', () => {
+    const p = runPage(html, '', { tabbed: true });
+    p.navigate('#S-002');
+    expect(p.tab()).toBe('left');
+    expect(tabN(p, 'right')).toBe('2 linked');
+    const axle = p.row('m-acme-src-axle-ts');
+    expect(axle.scrolled).toBe(0);
+    p.click(p.byId.get('tab-right')!);
+    expect(p.tab()).toBe('right');
+    expect(axle.scrolled).toBe(1);
+    expect(tabN(p, 'left')).toBe('1 linked');
+    expect(tabN(p, 'right')).toBe('');
+    p.click(p.byId.get('tab-left')!);
+    p.click(p.byId.get('tab-right')!);
+    expect(axle.scrolled).toBe(1);
+    // a link to a row on the other tab opens that tab
+    p.navigate('#S-001');
+    expect(p.tab()).toBe('left');
+  });
+
+  it('stepping to a linked row on the other tab opens that tab', () => {
+    const p = runPage(html, '#S-002', { tabbed: true });
+    p.click(p.byId.get('sel-next')!);
+    expect(p.tab()).toBe('left');
+    expect(p.row('D-1').focused).toBe(1);
+    p.click(p.byId.get('sel-next')!);
+    expect(p.tab()).toBe('right');
+    expect(p.row('m-acme-src-axle-ts').focused).toBe(1);
+    p.click(p.byId.get('sel-prev')!);
+    expect(p.tab()).toBe('left');
+    expect(p.row('D-1').focused).toBe(2);
+  });
+
+  it('the filter menu opens, closes on a choice, an outside click or Esc, and names the status', () => {
+    const p = runPage(html, '', { tabbed: true });
+    const box = p.byId.get('filter')!;
+    const btn = p.byId.get('filter-btn')!;
+    const open = () => box.classes.has('open');
+    p.click(btn);
+    expect(open()).toBe(true);
+    expect(btn.attrs.get('aria-expanded')).toBe('true');
+    const planned = box.childNodes.find((b) => (b as FakeElement).dataset?.status === 'planned') as FakeElement;
+    p.click(planned);
+    expect(open()).toBe(false);
+    expect(p.byId.get('filter-label')!.textContent).toBe('planned');
+    expect(p.byId.get('filter-n')!.textContent).toBe('1');
+    expect(p.row('S-001').classes.has('is-hidden')).toBe(true);
+    p.click(btn);
+    expect(open()).toBe(true);
+    p.click(p.row('S-003'));
+    expect(open()).toBe(false);
+    p.click(btn);
+    p.key('Escape', btn);
+    expect(open()).toBe(false);
+    expect(btn.attrs.get('aria-expanded')).toBe('false');
+  });
+});
+
+describe('page stylesheet at 768px and below', () => {
+  /** The declarations of each rule inside the first `@media (max-width: 768px)` block. */
+  const block = (() => {
+    const start = PAGE_CSS.indexOf('@media (max-width: 768px)');
+    let depth = 0;
+    let i = PAGE_CSS.indexOf('{', start);
+    const from = i + 1;
+    for (; i < PAGE_CSS.length; i++) {
+      if (PAGE_CSS[i] === '{') depth++;
+      if (PAGE_CSS[i] === '}' && --depth === 0) break;
+    }
+    const rules = new Map<string, string>();
+    for (const m of PAGE_CSS.slice(from, i).matchAll(/([^{}]+)\{([^}]*)\}/g)) rules.set(m[1]!.trim(), m[2]!);
+    return rules;
+  })();
+
+  it('gives every control a 44px target', () => {
+    for (const sel of ['.filter-btn', '.stat', '.icon, .btn', '.tab', 'a.row', '.tests summary']) {
+      expect(block.get(sel), sel).toMatch(/min-height:\s*44px/);
+    }
+    expect(block.get('.search input')).toMatch(/height:\s*44px/);
+    expect(block.get('.icon, .btn')).toMatch(/min-width:\s*44px/);
+  });
+
+  it('shows the tabs, one panel at a time, and keeps the live count readable to screen readers', () => {
+    expect(block.get('.tabs')).toMatch(/display:\s*flex/);
+    expect(block.get('main[data-tab="left"] > #right, main[data-tab="right"] > #left')).toMatch(/display:\s*none/);
+    expect(block.get('main > .col')).toMatch(/overflow-y:\s*auto/);
+    expect(block.get('.hint')).toMatch(/display:\s*none/);
+    expect(block.get('.sel-rel')).not.toMatch(/display:\s*none/);
   });
 });
 

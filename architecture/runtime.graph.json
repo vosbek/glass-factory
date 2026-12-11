@@ -1956,7 +1956,7 @@
       "label": "PAGE_CSS",
       "source": {
         "file": "tools/anchors/html-client.ts",
-        "line": 535
+        "line": 559
       }
     },
     {
@@ -1965,7 +1965,7 @@
       "label": "PAGE_SCRIPT",
       "source": {
         "file": "tools/anchors/html-client.ts",
-        "line": 532
+        "line": 556
       }
     },
     {

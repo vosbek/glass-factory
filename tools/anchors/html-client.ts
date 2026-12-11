@@ -331,10 +331,21 @@ export const CLIENT_PAGE = String.raw`
   const tabN = { left: document.getElementById('tab-left-n'), right: document.getElementById('tab-right-n') };
   let activeTab = 'left';
   const reveal = { left: false, right: false };
+  const panels = { left: document.getElementById('left'), right: document.getElementById('right') };
+  /** At 768px and below the columns are tab panels; above it they are plain labelled regions. */
+  function applyTabRoles() {
+    for (const s of ['left', 'right']) {
+      if (tabbed.matches) { panels[s].setAttribute('role', 'tabpanel'); panels[s].setAttribute('aria-labelledby', 'tab-' + s); }
+      else { panels[s].removeAttribute('role'); panels[s].setAttribute('aria-labelledby', s + '-title'); }
+    }
+  }
   function switchTab(side) {
     activeTab = side;
     main.dataset.tab = side;
-    for (const s of ['left', 'right']) tabs[s].setAttribute('aria-selected', String(s === side));
+    for (const s of ['left', 'right']) {
+      tabs[s].setAttribute('aria-selected', String(s === side));
+      tabs[s].setAttribute('tabindex', s === side ? '0' : '-1');
+    }
     updateTabs();
     if (reveal[side]) {
       reveal[side] = false;
@@ -346,7 +357,18 @@ export const CLIENT_PAGE = String.raw`
     const c = linkSides(linked.map((o) => o.row.id), sideOf);
     for (const s of ['left', 'right']) tabN[s].textContent = s !== activeTab && c[s] ? c[s] + ' linked' : '';
   }
-  for (const s of ['left', 'right']) tabs[s].addEventListener('click', () => switchTab(s));
+  for (const s of ['left', 'right']) {
+    tabs[s].addEventListener('click', () => switchTab(s));
+    tabs[s].addEventListener('keydown', (ev) => {
+      if (!/^(ArrowLeft|ArrowRight|Home|End)$/.test(ev.key)) return;
+      ev.preventDefault();
+      const to = ev.key === 'Home' ? 'left' : ev.key === 'End' ? 'right' : s === 'left' ? 'right' : 'left';
+      switchTab(to);
+      tabs[to].focus();
+    });
+  }
+  applyTabRoles();
+  if (tabbed.addEventListener) tabbed.addEventListener('change', applyTabRoles);
 
   // ---- selection ----
   let selected = null;
@@ -358,6 +380,7 @@ export const CLIENT_PAGE = String.raw`
   const selId = document.getElementById('sel-id');
   const selLabel = document.getElementById('sel-label');
   const selRel = document.getElementById('sel-rel');
+  const selLive = document.getElementById('sel-live');
   const prevBtn = document.getElementById('sel-prev');
   const nextBtn = document.getElementById('sel-next');
   const shown = (o) => !o.el.classList.contains('is-hidden');
@@ -371,7 +394,7 @@ export const CLIENT_PAGE = String.raw`
     linked = [];
     cursor = -1;
     selected = target;
-    if (!rec) { selbar.hidden = true; updateTabs(); return; }
+    if (!rec) { selbar.hidden = true; if (how !== 'load') selLive.textContent = 'Selection cleared'; updateTabs(); return; }
     // a row the filter hides cannot be shown selected: a link to it clears the filter
     if (!shown(rec)) resetFilter();
     addMore(rec);
@@ -391,6 +414,7 @@ export const CLIENT_PAGE = String.raw`
     selId.title = label(id);
     selLabel.textContent = /^(statement|deviation)$/.test(rec.row.type) ? plain(label(id)) : '';
     selRel.textContent = plural(linked.length, 'linked row', 'linked rows');
+    selLive.textContent = selId.textContent + ' selected, ' + selRel.textContent;
     prevBtn.disabled = nextBtn.disabled = linked.length === 0;
     selbar.hidden = false;
     const other = rec.side === 'left' ? 'right' : 'left';
@@ -706,6 +730,7 @@ a.row:focus-visible { outline: 2px solid var(--brand); outline-offset: -2px; bor
 .chip { font-family: var(--mono); font-size: 12px; line-height: 16px; padding: 1px 5px; border-radius: 5px; color: var(--warn); background: var(--warn-tint); }
 .tests { margin-top: 8px; }
 .tests summary { cursor: pointer; width: max-content; color: var(--ink); font-weight: 500; border-radius: 4px; }
+.tests summary:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
 .tests summary:hover { color: var(--brand); }
 .tests ul { margin-top: 6px; padding-left: 100px; }
 .tests .name { display: block; }
@@ -734,7 +759,9 @@ a.row:focus-visible { outline: 2px solid var(--brand); outline-offset: -2px; bor
   .stat .stat-label { flex: 1; text-align: left; }
   .stat[aria-pressed="true"] { border: 0; }
   .selbar { width: 100%; }
-  .sel-kind, .sel-rel { display: none; }
+  .sel-kind { display: none; }
+  .sel-rel { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .tests summary { display: list-item; min-height: 44px; min-width: 44px; padding-block: 12px; line-height: 20px; }
   .sel-id { flex: none; }
   .sel-label { display: block; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); }
   .icon, .btn { min-height: 44px; min-width: 44px; }
