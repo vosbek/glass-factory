@@ -69,6 +69,11 @@ jobs:
           ROOTS: ${{ steps.trees.outputs.roots }}
         run: |
           if [ -z "$(git status --porcelain -- vendor conformance)" ]; then
+            if [ "$BREAKING" = "true" ]; then
+              # Upstream is at the pin, but the vendored copy differs from the pinned commit: no report to open.
+              echo "::error::the vendored copy differs from the pinned commit; see the watch step's output" >&2
+              exit 1
+            fi
             echo "spec is current; nothing to do"
             exit 0
           fi

@@ -14,7 +14,10 @@ jobs:
   conformance:
     runs-on: ubuntu-latest
     steps:
+      # Full history: the commit scan needs the pushed range, and deviations-approvals blames real commits.
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - uses: actions/setup-node@v4
         with:
@@ -22,6 +25,28 @@ jobs:
           cache: npm
 
       - run: npm ci
+
+      # First, before any step can print tree content into this public log. Exits 2 when the secret is missing,
+      # which fails the job. The value is never printed.
+      - name: forbidden-names
+        env:
+          GF_FORBIDDEN_NAMES: ${{ secrets.GF_FORBIDDEN_NAMES }}
+        run: npm run gf -- forbidden-names
+
+      # Commit messages and author/committer names and emails of this push or pull request.
+      - name: forbidden-names in commits
+        env:
+          GF_FORBIDDEN_NAMES: ${{ secrets.GF_FORBIDDEN_NAMES }}
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          if [ -n "$BASE" ] && [ "$BASE" != 0000000000000000000000000000000000000000 ] && git cat-file -e "$BASE^{commit}" 2>/dev/null; then
+            range="$BASE..$HEAD_SHA"
+          else
+            range="origin/main..$HEAD_SHA" # a new branch, or a base this clone does not have
+          fi
+          npm run gf -- forbidden-names --commits "$range"
+
       - run: npm run typecheck
       - run: npm test
       - run: npm run gf -- spec-integrity
@@ -34,11 +59,11 @@ jobs:
           if [ "$GITHUB_EVENT_NAME" = pull_request ] || [ "$GITHUB_REF" = refs/heads/main ]; then STRICT=--strict; fi
           npm run gf -- deviations $STRICT
 
-      # Exits 2 when the secret is missing, which fails the job. The value is never printed.
-      - name: forbidden-names
+      # An approved entry must be approved by a commit authored by a code owner (looked up through the GitHub API).
+      - name: deviations-approvals
         env:
-          GF_FORBIDDEN_NAMES: ${{ secrets.GF_FORBIDDEN_NAMES }}
-        run: npm run gf -- forbidden-names
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: npm run gf -- deviations-approvals
 
       # Trees live in a second repo. Use the branch with this run's name when it exists, else main.
       - name: Pick trees branch
