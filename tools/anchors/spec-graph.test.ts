@@ -180,7 +180,9 @@ describe('buildSpecGraph', () => {
       fs.writeFileSync(file, fs.readFileSync(file, 'utf8').replace('"items": { "type": "string", "description": "One tag." }', '"items": [{ "type": "string" }]'));
     });
     expect(() => buildSpecGraph(opts(dir))).toThrow(/^anchors\.schema: tuple items not supported at schemas\/worker\.schema\.json#\/properties\/tags\/items$/);
-    expect(node('spec:field:worker#/additionalProperties')).toBeUndefined(); // the fixture's additionalProperties: false
+    // the boolean half reads the shared fixture graph `g` (not the tuple variant, which throws): its worker schema has
+    // additionalProperties: false, which must add no field
+    expect(node('spec:field:worker#/additionalProperties')).toBeUndefined();
   });
 
   it('a slug keeps underscores, as GitHub does', () => {

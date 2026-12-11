@@ -6,6 +6,8 @@
 //   imports   relative import / export … from specifiers, and @glass-factory/<pkg> imports (to the package)
 //   symbols   exported function, class, interface, type alias and const declarations; an exported interface that
 //             an exported class implements is a port, and the class an adapter
+//   sources   every node names its file only, never a line, so an edit that moves a declaration does not
+//             change the committed graph (gf anchors show and the page name the file)
 //   tags      `// @anchor support: <reason>` or `// @anchor deviation D-1 D-2: <reason>` in a module's leading
 //             comment block; a deviation tag adds realizes edges to spec:deviation:<id>
 //   carriers  each statement's carrier id, as a carries edge to spec:statement:<id>; ids that resolve to no
@@ -105,7 +107,7 @@ interface ModuleInfo {
   /** Local name → the specifier and the name it is imported as. */
   imported: Map<string, { spec: string; name: string }>;
   /** Exported declarations, by name (the first declaration of an overloaded or merged name). */
-  declared: Map<string, { kind: DeclKind; line: number }>;
+  declared: Map<string, { kind: DeclKind }>;
   /** `export { a as b } from` (b → a), `export * from` (name null), and `export { a as b }` of a local name. */
   reexports: { spec: string | null; names: Map<string, string> | null }[];
   /** Exported classes and the names in their `implements` clauses. */
@@ -119,9 +121,8 @@ function readModule(repo: string, rel: string, pkg: string): ModuleInfo {
   const text = readText(path.join(repo, rel));
   const sf = ts.createSourceFile(rel, text, ts.ScriptTarget.Latest, false, ts.ScriptKind.TS);
   const info: ModuleInfo = { path: rel, pkg, specifiers: [], imported: new Map(), declared: new Map(), reexports: [], classes: [], tags: readAnchorTags(text).tags };
-  const lineOf = (n: ts.Node) => sf.getLineAndCharacterOfPosition(n.getStart(sf)).line + 1;
-  const declare = (name: string, kind: DeclKind, n: ts.Node) => {
-    if (!info.declared.has(name)) info.declared.set(name, { kind, line: lineOf(n) });
+  const declare = (name: string, kind: DeclKind) => {
+    if (!info.declared.has(name)) info.declared.set(name, { kind });
   };
 
   for (const st of sf.statements) {
@@ -141,11 +142,11 @@ function readModule(repo: string, rel: string, pkg: string): ModuleInfo {
         info.reexports.push({ spec, names: new Map(clause.elements.map((el) => [el.name.text, (el.propertyName ?? el.name).text])) });
       }
     } else if (!isExported(st)) continue;
-    else if (ts.isFunctionDeclaration(st) && st.name) declare(st.name.text, 'function', st);
-    else if (ts.isInterfaceDeclaration(st)) declare(st.name.text, 'interface', st);
-    else if (ts.isTypeAliasDeclaration(st)) declare(st.name.text, 'type', st);
+    else if (ts.isFunctionDeclaration(st) && st.name) declare(st.name.text, 'function');
+    else if (ts.isInterfaceDeclaration(st)) declare(st.name.text, 'interface');
+    else if (ts.isTypeAliasDeclaration(st)) declare(st.name.text, 'type');
     else if (ts.isClassDeclaration(st) && st.name) {
-      declare(st.name.text, 'class', st);
+      declare(st.name.text, 'class');
       const names = (st.heritageClauses ?? [])
         .filter((h) => h.token === ts.SyntaxKind.ImplementsKeyword)
         .flatMap((h) => h.types.map((t) => t.expression))
@@ -153,7 +154,7 @@ function readModule(repo: string, rel: string, pkg: string): ModuleInfo {
         .map((id) => id.text);
       info.classes.push({ name: st.name.text, implements: names });
     } else if (ts.isVariableStatement(st) && st.declarationList.flags & ts.NodeFlags.Const) {
-      for (const d of st.declarationList.declarations) if (ts.isIdentifier(d.name)) declare(d.name.text, 'const', d);
+      for (const d of st.declarationList.declarations) if (ts.isIdentifier(d.name)) declare(d.name.text, 'const');
     }
   }
   return info;
@@ -290,10 +291,10 @@ export function buildRuntimeGraph(opts: RuntimeGraphOptions): RuntimeGraph {
     }
   }
   for (const info of modules.values()) {
-    for (const [name, d] of info.declared) {
+    for (const name of info.declared.keys()) {
       const key = `${info.path}#${name}`;
       const kind: NodeKind = ports.has(key) ? 'port' : adapters.has(key) ? 'adapter' : 'symbol';
-      addNode({ id: `rt:symbol:${key}`, kind, label: name, source: { file: info.path, line: d.line } });
+      addNode({ id: `rt:symbol:${key}`, kind, label: name, source: { file: info.path } });
       edge(`rt:module:${info.path}`, `rt:symbol:${key}`, 'contains');
     }
   }

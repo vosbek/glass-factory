@@ -677,8 +677,7 @@
       "kind": "symbol",
       "label": "Carrier",
       "source": {
-        "file": "packages/runtime/src/carrier/carrier.ts",
-        "line": 115
+        "file": "packages/runtime/src/carrier/carrier.ts"
       }
     },
     {
@@ -686,8 +685,7 @@
       "kind": "symbol",
       "label": "Decision",
       "source": {
-        "file": "packages/runtime/src/carrier/carrier.ts",
-        "line": 11
+        "file": "packages/runtime/src/carrier/carrier.ts"
       }
     },
     {
@@ -695,8 +693,7 @@
       "kind": "symbol",
       "label": "ScopeState",
       "source": {
-        "file": "packages/runtime/src/carrier/carrier.ts",
-        "line": 14
+        "file": "packages/runtime/src/carrier/carrier.ts"
       }
     },
     {
@@ -704,8 +701,7 @@
       "kind": "symbol",
       "label": "Verdict",
       "source": {
-        "file": "packages/runtime/src/carrier/carrier.ts",
-        "line": 8
+        "file": "packages/runtime/src/carrier/carrier.ts"
       }
     },
     {
@@ -713,8 +709,7 @@
       "kind": "symbol",
       "label": "gateAlternatives",
       "source": {
-        "file": "packages/runtime/src/carrier/carrier.ts",
-        "line": 102
+        "file": "packages/runtime/src/carrier/carrier.ts"
       }
     },
     {
@@ -722,8 +717,7 @@
       "kind": "symbol",
       "label": "Edge",
       "source": {
-        "file": "packages/runtime/src/carrier/graph.ts",
-        "line": 9
+        "file": "packages/runtime/src/carrier/graph.ts"
       }
     },
     {
@@ -731,8 +725,7 @@
       "kind": "symbol",
       "label": "Gate",
       "source": {
-        "file": "packages/runtime/src/carrier/graph.ts",
-        "line": 15
+        "file": "packages/runtime/src/carrier/graph.ts"
       }
     },
     {
@@ -740,8 +733,7 @@
       "kind": "symbol",
       "label": "Graph",
       "source": {
-        "file": "packages/runtime/src/carrier/graph.ts",
-        "line": 46
+        "file": "packages/runtime/src/carrier/graph.ts"
       }
     },
     {
@@ -749,8 +741,7 @@
       "kind": "symbol",
       "label": "ROOT_SCOPE",
       "source": {
-        "file": "packages/runtime/src/carrier/graph.ts",
-        "line": 61
+        "file": "packages/runtime/src/carrier/graph.ts"
       }
     },
     {
@@ -758,8 +749,7 @@
       "kind": "symbol",
       "label": "ReadonlyGraph",
       "source": {
-        "file": "packages/runtime/src/carrier/graph.ts",
-        "line": 52
+        "file": "packages/runtime/src/carrier/graph.ts"
       }
     },
     {
@@ -767,8 +757,7 @@
       "kind": "symbol",
       "label": "ScopeNode",
       "source": {
-        "file": "packages/runtime/src/carrier/graph.ts",
-        "line": 36
+        "file": "packages/runtime/src/carrier/graph.ts"
       }
     },
     {
@@ -776,8 +765,7 @@
       "kind": "symbol",
       "label": "StageNode",
       "source": {
-        "file": "packages/runtime/src/carrier/graph.ts",
-        "line": 22
+        "file": "packages/runtime/src/carrier/graph.ts"
       }
     },
     {
@@ -785,8 +773,7 @@
       "kind": "symbol",
       "label": "compileGraph",
       "source": {
-        "file": "packages/runtime/src/carrier/graph.ts",
-        "line": 126
+        "file": "packages/runtime/src/carrier/graph.ts"
       }
     },
     {
@@ -794,8 +781,7 @@
       "kind": "symbol",
       "label": "scopeLabel",
       "source": {
-        "file": "packages/runtime/src/carrier/graph.ts",
-        "line": 64
+        "file": "packages/runtime/src/carrier/graph.ts"
       }
     },
     {
@@ -803,8 +789,7 @@
       "kind": "symbol",
       "label": "Entry",
       "source": {
-        "file": "packages/runtime/src/dispatch.ts",
-        "line": 4
+        "file": "packages/runtime/src/dispatch.ts"
       }
     },
     {
@@ -812,8 +797,7 @@
       "kind": "symbol",
       "label": "Match",
       "source": {
-        "file": "packages/runtime/src/dispatch.ts",
-        "line": 16
+        "file": "packages/runtime/src/dispatch.ts"
       }
     },
     {
@@ -821,8 +805,7 @@
       "kind": "symbol",
       "label": "Target",
       "source": {
-        "file": "packages/runtime/src/dispatch.ts",
-        "line": 14
+        "file": "packages/runtime/src/dispatch.ts"
       }
     },
     {
@@ -830,8 +813,7 @@
       "kind": "symbol",
       "label": "explainMatch",
       "source": {
-        "file": "packages/runtime/src/dispatch.ts",
-        "line": 61
+        "file": "packages/runtime/src/dispatch.ts"
       }
     },
     {
@@ -839,8 +821,7 @@
       "kind": "symbol",
       "label": "matchEntry",
       "source": {
-        "file": "packages/runtime/src/dispatch.ts",
-        "line": 74
+        "file": "packages/runtime/src/dispatch.ts"
       }
     },
     {
@@ -848,8 +829,7 @@
       "kind": "symbol",
       "label": "ASK_RESULT",
       "source": {
-        "file": "packages/runtime/src/engine.ts",
-        "line": 47
+        "file": "packages/runtime/src/engine.ts"
       }
     },
     {
@@ -857,8 +837,7 @@
       "kind": "symbol",
       "label": "EngineDeps",
       "source": {
-        "file": "packages/runtime/src/engine.ts",
-        "line": 21
+        "file": "packages/runtime/src/engine.ts"
       }
     },
     {
@@ -866,8 +845,7 @@
       "kind": "symbol",
       "label": "MOVES_NOTE",
       "source": {
-        "file": "packages/runtime/src/engine.ts",
-        "line": 50
+        "file": "packages/runtime/src/engine.ts"
       }
     },
     {
@@ -875,8 +853,7 @@
       "kind": "symbol",
       "label": "NUDGE",
       "source": {
-        "file": "packages/runtime/src/engine.ts",
-        "line": 53
+        "file": "packages/runtime/src/engine.ts"
       }
     },
     {
@@ -884,8 +861,7 @@
       "kind": "symbol",
       "label": "REQUESTER_END",
       "source": {
-        "file": "packages/runtime/src/engine.ts",
-        "line": 45
+        "file": "packages/runtime/src/engine.ts"
       }
     },
     {
@@ -893,8 +869,7 @@
       "kind": "symbol",
       "label": "REQUESTER_HEADER",
       "source": {
-        "file": "packages/runtime/src/engine.ts",
-        "line": 43
+        "file": "packages/runtime/src/engine.ts"
       }
     },
     {
@@ -902,8 +877,7 @@
       "kind": "symbol",
       "label": "RunRefused",
       "source": {
-        "file": "packages/runtime/src/engine.ts",
-        "line": 604
+        "file": "packages/runtime/src/engine.ts"
       }
     },
     {
@@ -911,8 +885,7 @@
       "kind": "symbol",
       "label": "answerGate",
       "source": {
-        "file": "packages/runtime/src/engine.ts",
-        "line": 683
+        "file": "packages/runtime/src/engine.ts"
       }
     },
     {
@@ -920,8 +893,7 @@
       "kind": "symbol",
       "label": "resumeRun",
       "source": {
-        "file": "packages/runtime/src/engine.ts",
-        "line": 723
+        "file": "packages/runtime/src/engine.ts"
       }
     },
     {
@@ -929,8 +901,7 @@
       "kind": "symbol",
       "label": "startRun",
       "source": {
-        "file": "packages/runtime/src/engine.ts",
-        "line": 627
+        "file": "packages/runtime/src/engine.ts"
       }
     },
     {
@@ -938,8 +909,7 @@
       "kind": "symbol",
       "label": "EventBus",
       "source": {
-        "file": "packages/runtime/src/events/bus.ts",
-        "line": 25
+        "file": "packages/runtime/src/events/bus.ts"
       }
     },
     {
@@ -947,8 +917,7 @@
       "kind": "adapter",
       "label": "JsonlSink",
       "source": {
-        "file": "packages/runtime/src/events/bus.ts",
-        "line": 14
+        "file": "packages/runtime/src/events/bus.ts"
       }
     },
     {
@@ -956,8 +925,7 @@
       "kind": "adapter",
       "label": "MemorySink",
       "source": {
-        "file": "packages/runtime/src/events/bus.ts",
-        "line": 7
+        "file": "packages/runtime/src/events/bus.ts"
       }
     },
     {
@@ -965,8 +933,7 @@
       "kind": "symbol",
       "label": "EVENT_KINDS",
       "source": {
-        "file": "packages/runtime/src/events/envelope.ts",
-        "line": 2
+        "file": "packages/runtime/src/events/envelope.ts"
       }
     },
     {
@@ -974,8 +941,7 @@
       "kind": "symbol",
       "label": "EventInput",
       "source": {
-        "file": "packages/runtime/src/events/envelope.ts",
-        "line": 54
+        "file": "packages/runtime/src/events/envelope.ts"
       }
     },
     {
@@ -983,8 +949,7 @@
       "kind": "symbol",
       "label": "EventKind",
       "source": {
-        "file": "packages/runtime/src/events/envelope.ts",
-        "line": 14
+        "file": "packages/runtime/src/events/envelope.ts"
       }
     },
     {
@@ -992,8 +957,7 @@
       "kind": "port",
       "label": "EventSink",
       "source": {
-        "file": "packages/runtime/src/events/envelope.ts",
-        "line": 45
+        "file": "packages/runtime/src/events/envelope.ts"
       }
     },
     {
@@ -1001,8 +965,7 @@
       "kind": "symbol",
       "label": "RunEvent",
       "source": {
-        "file": "packages/runtime/src/events/envelope.ts",
-        "line": 16
+        "file": "packages/runtime/src/events/envelope.ts"
       }
     },
     {
@@ -1010,8 +973,7 @@
       "kind": "symbol",
       "label": "CIRCULAR",
       "source": {
-        "file": "packages/runtime/src/events/redact.ts",
-        "line": 4
+        "file": "packages/runtime/src/events/redact.ts"
       }
     },
     {
@@ -1019,8 +981,7 @@
       "kind": "symbol",
       "label": "REDACTED",
       "source": {
-        "file": "packages/runtime/src/events/redact.ts",
-        "line": 3
+        "file": "packages/runtime/src/events/redact.ts"
       }
     },
     {
@@ -1028,8 +989,7 @@
       "kind": "symbol",
       "label": "redact",
       "source": {
-        "file": "packages/runtime/src/events/redact.ts",
-        "line": 28
+        "file": "packages/runtime/src/events/redact.ts"
       }
     },
     {
@@ -1037,8 +997,7 @@
       "kind": "symbol",
       "label": "FOREMAN_TOOLS",
       "source": {
-        "file": "packages/runtime/src/foreman-tools.ts",
-        "line": 109
+        "file": "packages/runtime/src/foreman-tools.ts"
       }
     },
     {
@@ -1046,8 +1005,7 @@
       "kind": "symbol",
       "label": "ForemanAction",
       "source": {
-        "file": "packages/runtime/src/foreman-tools.ts",
-        "line": 11
+        "file": "packages/runtime/src/foreman-tools.ts"
       }
     },
     {
@@ -1055,8 +1013,7 @@
       "kind": "symbol",
       "label": "Interpretation",
       "source": {
-        "file": "packages/runtime/src/foreman-tools.ts",
-        "line": 22
+        "file": "packages/runtime/src/foreman-tools.ts"
       }
     },
     {
@@ -1064,8 +1021,7 @@
       "kind": "symbol",
       "label": "interpret",
       "source": {
-        "file": "packages/runtime/src/foreman-tools.ts",
-        "line": 175
+        "file": "packages/runtime/src/foreman-tools.ts"
       }
     },
     {
@@ -1073,8 +1029,7 @@
       "kind": "symbol",
       "label": "toolsFor",
       "source": {
-        "file": "packages/runtime/src/foreman-tools.ts",
-        "line": 127
+        "file": "packages/runtime/src/foreman-tools.ts"
       }
     },
     {
@@ -1082,8 +1037,7 @@
       "kind": "port",
       "label": "Harness",
       "source": {
-        "file": "packages/runtime/src/harness/port.ts",
-        "line": 43
+        "file": "packages/runtime/src/harness/port.ts"
       }
     },
     {
@@ -1091,8 +1045,7 @@
       "kind": "port",
       "label": "Session",
       "source": {
-        "file": "packages/runtime/src/harness/port.ts",
-        "line": 36
+        "file": "packages/runtime/src/harness/port.ts"
       }
     },
     {
@@ -1100,8 +1053,7 @@
       "kind": "symbol",
       "label": "SessionState",
       "source": {
-        "file": "packages/runtime/src/harness/port.ts",
-        "line": 34
+        "file": "packages/runtime/src/harness/port.ts"
       }
     },
     {
@@ -1109,8 +1061,7 @@
       "kind": "symbol",
       "label": "ToolCall",
       "source": {
-        "file": "packages/runtime/src/harness/port.ts",
-        "line": 5
+        "file": "packages/runtime/src/harness/port.ts"
       }
     },
     {
@@ -1118,8 +1069,7 @@
       "kind": "symbol",
       "label": "ToolDef",
       "source": {
-        "file": "packages/runtime/src/harness/port.ts",
-        "line": 21
+        "file": "packages/runtime/src/harness/port.ts"
       }
     },
     {
@@ -1127,8 +1077,7 @@
       "kind": "symbol",
       "label": "ToolHost",
       "source": {
-        "file": "packages/runtime/src/harness/port.ts",
-        "line": 17
+        "file": "packages/runtime/src/harness/port.ts"
       }
     },
     {
@@ -1136,8 +1085,7 @@
       "kind": "symbol",
       "label": "ToolResult",
       "source": {
-        "file": "packages/runtime/src/harness/port.ts",
-        "line": 11
+        "file": "packages/runtime/src/harness/port.ts"
       }
     },
     {
@@ -1145,8 +1093,7 @@
       "kind": "symbol",
       "label": "TurnOutcome",
       "source": {
-        "file": "packages/runtime/src/harness/port.ts",
-        "line": 27
+        "file": "packages/runtime/src/harness/port.ts"
       }
     },
     {
@@ -1154,8 +1101,7 @@
       "kind": "symbol",
       "label": "Script",
       "source": {
-        "file": "packages/runtime/src/harness/scripted.ts",
-        "line": 10
+        "file": "packages/runtime/src/harness/scripted.ts"
       }
     },
     {
@@ -1163,8 +1109,7 @@
       "kind": "symbol",
       "label": "ScriptStep",
       "source": {
-        "file": "packages/runtime/src/harness/scripted.ts",
-        "line": 9
+        "file": "packages/runtime/src/harness/scripted.ts"
       }
     },
     {
@@ -1172,8 +1117,7 @@
       "kind": "adapter",
       "label": "ScriptedHarness",
       "source": {
-        "file": "packages/runtime/src/harness/scripted.ts",
-        "line": 93
+        "file": "packages/runtime/src/harness/scripted.ts"
       }
     },
     {
@@ -1181,8 +1125,7 @@
       "kind": "adapter",
       "label": "ScriptedSession",
       "source": {
-        "file": "packages/runtime/src/harness/scripted.ts",
-        "line": 52
+        "file": "packages/runtime/src/harness/scripted.ts"
       }
     },
     {
@@ -1190,8 +1133,7 @@
       "kind": "symbol",
       "label": "loadScript",
       "source": {
-        "file": "packages/runtime/src/harness/scripted.ts",
-        "line": 17
+        "file": "packages/runtime/src/harness/scripted.ts"
       }
     },
     {
@@ -1199,8 +1141,7 @@
       "kind": "symbol",
       "label": "Hook",
       "source": {
-        "file": "packages/runtime/src/hooks.ts",
-        "line": 20
+        "file": "packages/runtime/src/hooks.ts"
       }
     },
     {
@@ -1208,8 +1149,7 @@
       "kind": "symbol",
       "label": "HookContext",
       "source": {
-        "file": "packages/runtime/src/hooks.ts",
-        "line": 12
+        "file": "packages/runtime/src/hooks.ts"
       }
     },
     {
@@ -1217,8 +1157,7 @@
       "kind": "symbol",
       "label": "HookVerdict",
       "source": {
-        "file": "packages/runtime/src/hooks.ts",
-        "line": 10
+        "file": "packages/runtime/src/hooks.ts"
       }
     },
     {
@@ -1226,8 +1165,7 @@
       "kind": "symbol",
       "label": "RecordedVerdict",
       "source": {
-        "file": "packages/runtime/src/hooks.ts",
-        "line": 28
+        "file": "packages/runtime/src/hooks.ts"
       }
     },
     {
@@ -1235,8 +1173,7 @@
       "kind": "symbol",
       "label": "egressHook",
       "source": {
-        "file": "packages/runtime/src/hooks.ts",
-        "line": 200
+        "file": "packages/runtime/src/hooks.ts"
       }
     },
     {
@@ -1244,8 +1181,7 @@
       "kind": "symbol",
       "label": "fenceHook",
       "source": {
-        "file": "packages/runtime/src/hooks.ts",
-        "line": 105
+        "file": "packages/runtime/src/hooks.ts"
       }
     },
     {
@@ -1253,8 +1189,7 @@
       "kind": "symbol",
       "label": "leakHook",
       "source": {
-        "file": "packages/runtime/src/hooks.ts",
-        "line": 237
+        "file": "packages/runtime/src/hooks.ts"
       }
     },
     {
@@ -1262,8 +1197,7 @@
       "kind": "symbol",
       "label": "ledgerHook",
       "source": {
-        "file": "packages/runtime/src/hooks.ts",
-        "line": 88
+        "file": "packages/runtime/src/hooks.ts"
       }
     },
     {
@@ -1271,8 +1205,7 @@
       "kind": "symbol",
       "label": "normHost",
       "source": {
-        "file": "packages/runtime/src/hooks.ts",
-        "line": 146
+        "file": "packages/runtime/src/hooks.ts"
       }
     },
     {
@@ -1280,8 +1213,7 @@
       "kind": "symbol",
       "label": "runHooks",
       "source": {
-        "file": "packages/runtime/src/hooks.ts",
-        "line": 270
+        "file": "packages/runtime/src/hooks.ts"
       }
     },
     {
@@ -1289,8 +1221,7 @@
       "kind": "symbol",
       "label": "tapHook",
       "source": {
-        "file": "packages/runtime/src/hooks.ts",
-        "line": 249
+        "file": "packages/runtime/src/hooks.ts"
       }
     },
     {
@@ -1298,8 +1229,7 @@
       "kind": "symbol",
       "label": "verdictsFor",
       "source": {
-        "file": "packages/runtime/src/hooks.ts",
-        "line": 38
+        "file": "packages/runtime/src/hooks.ts"
       }
     },
     {
@@ -1307,8 +1237,7 @@
       "kind": "symbol",
       "label": "wrapHost",
       "source": {
-        "file": "packages/runtime/src/hooks.ts",
-        "line": 45
+        "file": "packages/runtime/src/hooks.ts"
       }
     },
     {
@@ -1316,8 +1245,7 @@
       "kind": "symbol",
       "label": "DEFAULT_LIMITS",
       "source": {
-        "file": "packages/runtime/src/ledger.ts",
-        "line": 16
+        "file": "packages/runtime/src/ledger.ts"
       }
     },
     {
@@ -1325,8 +1253,7 @@
       "kind": "adapter",
       "label": "FileLedgerStore",
       "source": {
-        "file": "packages/runtime/src/ledger.ts",
-        "line": 75
+        "file": "packages/runtime/src/ledger.ts"
       }
     },
     {
@@ -1334,8 +1261,7 @@
       "kind": "symbol",
       "label": "Ledger",
       "source": {
-        "file": "packages/runtime/src/ledger.ts",
-        "line": 99
+        "file": "packages/runtime/src/ledger.ts"
       }
     },
     {
@@ -1343,8 +1269,7 @@
       "kind": "symbol",
       "label": "LedgerState",
       "source": {
-        "file": "packages/runtime/src/ledger.ts",
-        "line": 45
+        "file": "packages/runtime/src/ledger.ts"
       }
     },
     {
@@ -1352,8 +1277,7 @@
       "kind": "port",
       "label": "LedgerStore",
       "source": {
-        "file": "packages/runtime/src/ledger.ts",
-        "line": 59
+        "file": "packages/runtime/src/ledger.ts"
       }
     },
     {
@@ -1361,8 +1285,7 @@
       "kind": "symbol",
       "label": "Limits",
       "source": {
-        "file": "packages/runtime/src/ledger.ts",
-        "line": 8
+        "file": "packages/runtime/src/ledger.ts"
       }
     },
     {
@@ -1370,8 +1293,7 @@
       "kind": "adapter",
       "label": "MemoryLedgerStore",
       "source": {
-        "file": "packages/runtime/src/ledger.ts",
-        "line": 64
+        "file": "packages/runtime/src/ledger.ts"
       }
     },
     {
@@ -1379,8 +1301,7 @@
       "kind": "symbol",
       "label": "limitsFor",
       "source": {
-        "file": "packages/runtime/src/ledger.ts",
-        "line": 21
+        "file": "packages/runtime/src/ledger.ts"
       }
     },
     {
@@ -1388,8 +1309,7 @@
       "kind": "symbol",
       "label": "GateRecord",
       "source": {
-        "file": "packages/runtime/src/run-state.ts",
-        "line": 17
+        "file": "packages/runtime/src/run-state.ts"
       }
     },
     {
@@ -1397,8 +1317,7 @@
       "kind": "symbol",
       "label": "RunState",
       "source": {
-        "file": "packages/runtime/src/run-state.ts",
-        "line": 31
+        "file": "packages/runtime/src/run-state.ts"
       }
     },
     {
@@ -1406,8 +1325,7 @@
       "kind": "symbol",
       "label": "ScopeRunState",
       "source": {
-        "file": "packages/runtime/src/run-state.ts",
-        "line": 12
+        "file": "packages/runtime/src/run-state.ts"
       }
     },
     {
@@ -1415,8 +1333,7 @@
       "kind": "symbol",
       "label": "SessionSpec",
       "source": {
-        "file": "packages/runtime/src/session-spec.ts",
-        "line": 8
+        "file": "packages/runtime/src/session-spec.ts"
       }
     },
     {
@@ -1424,8 +1341,7 @@
       "kind": "symbol",
       "label": "sessionSpecFor",
       "source": {
-        "file": "packages/runtime/src/session-spec.ts",
-        "line": 28
+        "file": "packages/runtime/src/session-spec.ts"
       }
     },
     {
@@ -1433,8 +1349,7 @@
       "kind": "symbol",
       "label": "SkillRef",
       "source": {
-        "file": "packages/runtime/src/skills.ts",
-        "line": 5
+        "file": "packages/runtime/src/skills.ts"
       }
     },
     {
@@ -1442,8 +1357,7 @@
       "kind": "symbol",
       "label": "skillsFor",
       "source": {
-        "file": "packages/runtime/src/skills.ts",
-        "line": 20
+        "file": "packages/runtime/src/skills.ts"
       }
     },
     {
@@ -1451,8 +1365,7 @@
       "kind": "adapter",
       "label": "FileRunStore",
       "source": {
-        "file": "packages/runtime/src/store.ts",
-        "line": 37
+        "file": "packages/runtime/src/store.ts"
       }
     },
     {
@@ -1460,8 +1373,7 @@
       "kind": "adapter",
       "label": "MemoryRunStore",
       "source": {
-        "file": "packages/runtime/src/store.ts",
-        "line": 22
+        "file": "packages/runtime/src/store.ts"
       }
     },
     {
@@ -1469,8 +1381,7 @@
       "kind": "port",
       "label": "RunStore",
       "source": {
-        "file": "packages/runtime/src/store.ts",
-        "line": 7
+        "file": "packages/runtime/src/store.ts"
       }
     },
     {
@@ -1478,8 +1389,7 @@
       "kind": "symbol",
       "label": "Scope",
       "source": {
-        "file": "packages/tree/src/blueprint.ts",
-        "line": 6
+        "file": "packages/tree/src/blueprint.ts"
       }
     },
     {
@@ -1487,8 +1397,7 @@
       "kind": "symbol",
       "label": "Stage",
       "source": {
-        "file": "packages/tree/src/blueprint.ts",
-        "line": 17
+        "file": "packages/tree/src/blueprint.ts"
       }
     },
     {
@@ -1496,8 +1405,7 @@
       "kind": "symbol",
       "label": "endReachable",
       "source": {
-        "file": "packages/tree/src/blueprint.ts",
-        "line": 52
+        "file": "packages/tree/src/blueprint.ts"
       }
     },
     {
@@ -1505,8 +1413,7 @@
       "kind": "symbol",
       "label": "hasNested",
       "source": {
-        "file": "packages/tree/src/blueprint.ts",
-        "line": 25
+        "file": "packages/tree/src/blueprint.ts"
       }
     },
     {
@@ -1514,8 +1421,7 @@
       "kind": "symbol",
       "label": "targets",
       "source": {
-        "file": "packages/tree/src/blueprint.ts",
-        "line": 44
+        "file": "packages/tree/src/blueprint.ts"
       }
     },
     {
@@ -1523,8 +1429,7 @@
       "kind": "symbol",
       "label": "walkBlueprint",
       "source": {
-        "file": "packages/tree/src/blueprint.ts",
-        "line": 27
+        "file": "packages/tree/src/blueprint.ts"
       }
     },
     {
@@ -1532,8 +1437,7 @@
       "kind": "symbol",
       "label": "checkTree",
       "source": {
-        "file": "packages/tree/src/check.ts",
-        "line": 10
+        "file": "packages/tree/src/check.ts"
       }
     },
     {
@@ -1541,8 +1445,7 @@
       "kind": "symbol",
       "label": "RULE_IDS",
       "source": {
-        "file": "packages/tree/src/crossfile.ts",
-        "line": 357
+        "file": "packages/tree/src/crossfile.ts"
       }
     },
     {
@@ -1550,8 +1453,7 @@
       "kind": "symbol",
       "label": "checkCrossFile",
       "source": {
-        "file": "packages/tree/src/crossfile.ts",
-        "line": 363
+        "file": "packages/tree/src/crossfile.ts"
       }
     },
     {
@@ -1559,8 +1461,7 @@
       "kind": "symbol",
       "label": "loadTree",
       "source": {
-        "file": "packages/tree/src/load.ts",
-        "line": 51
+        "file": "packages/tree/src/load.ts"
       }
     },
     {
@@ -1568,8 +1469,7 @@
       "kind": "symbol",
       "label": "parseFrontmatter",
       "source": {
-        "file": "packages/tree/src/load.ts",
-        "line": 36
+        "file": "packages/tree/src/load.ts"
       }
     },
     {
@@ -1577,8 +1477,7 @@
       "kind": "symbol",
       "label": "findUp",
       "source": {
-        "file": "packages/tree/src/repo.ts",
-        "line": 7
+        "file": "packages/tree/src/repo.ts"
       }
     },
     {
@@ -1586,8 +1485,7 @@
       "kind": "symbol",
       "label": "DEFAULT_HARNESS",
       "source": {
-        "file": "packages/tree/src/resolve.ts",
-        "line": 15
+        "file": "packages/tree/src/resolve.ts"
       }
     },
     {
@@ -1595,8 +1493,7 @@
       "kind": "symbol",
       "label": "Resolved",
       "source": {
-        "file": "packages/tree/src/resolve.ts",
-        "line": 17
+        "file": "packages/tree/src/resolve.ts"
       }
     },
     {
@@ -1604,8 +1501,7 @@
       "kind": "symbol",
       "label": "resolveScorer",
       "source": {
-        "file": "packages/tree/src/resolve.ts",
-        "line": 169
+        "file": "packages/tree/src/resolve.ts"
       }
     },
     {
@@ -1613,8 +1509,7 @@
       "kind": "symbol",
       "label": "resolveWorker",
       "source": {
-        "file": "packages/tree/src/resolve.ts",
-        "line": 133
+        "file": "packages/tree/src/resolve.ts"
       }
     },
     {
@@ -1622,8 +1517,7 @@
       "kind": "symbol",
       "label": "pruneErrors",
       "source": {
-        "file": "packages/tree/src/schema.ts",
-        "line": 75
+        "file": "packages/tree/src/schema.ts"
       }
     },
     {
@@ -1631,8 +1525,7 @@
       "kind": "symbol",
       "label": "validateSchemas",
       "source": {
-        "file": "packages/tree/src/schema.ts",
-        "line": 98
+        "file": "packages/tree/src/schema.ts"
       }
     },
     {
@@ -1640,8 +1533,7 @@
       "kind": "symbol",
       "label": "Doc",
       "source": {
-        "file": "packages/tree/src/types.ts",
-        "line": 24
+        "file": "packages/tree/src/types.ts"
       }
     },
     {
@@ -1649,8 +1541,7 @@
       "kind": "symbol",
       "label": "Finding",
       "source": {
-        "file": "packages/tree/src/types.ts",
-        "line": 3
+        "file": "packages/tree/src/types.ts"
       }
     },
     {
@@ -1658,8 +1549,7 @@
       "kind": "symbol",
       "label": "Level",
       "source": {
-        "file": "packages/tree/src/types.ts",
-        "line": 1
+        "file": "packages/tree/src/types.ts"
       }
     },
     {
@@ -1667,8 +1557,7 @@
       "kind": "symbol",
       "label": "Skill",
       "source": {
-        "file": "packages/tree/src/types.ts",
-        "line": 13
+        "file": "packages/tree/src/types.ts"
       }
     },
     {
@@ -1676,8 +1565,7 @@
       "kind": "symbol",
       "label": "Tree",
       "source": {
-        "file": "packages/tree/src/types.ts",
-        "line": 30
+        "file": "packages/tree/src/types.ts"
       }
     },
     {
@@ -1685,8 +1573,7 @@
       "kind": "symbol",
       "label": "Obj",
       "source": {
-        "file": "packages/tree/src/values.ts",
-        "line": 4
+        "file": "packages/tree/src/values.ts"
       }
     },
     {
@@ -1694,8 +1581,7 @@
       "kind": "symbol",
       "label": "arr",
       "source": {
-        "file": "packages/tree/src/values.ts",
-        "line": 10
+        "file": "packages/tree/src/values.ts"
       }
     },
     {
@@ -1703,8 +1589,7 @@
       "kind": "symbol",
       "label": "has",
       "source": {
-        "file": "packages/tree/src/values.ts",
-        "line": 14
+        "file": "packages/tree/src/values.ts"
       }
     },
     {
@@ -1712,8 +1597,7 @@
       "kind": "symbol",
       "label": "isObj",
       "source": {
-        "file": "packages/tree/src/values.ts",
-        "line": 6
+        "file": "packages/tree/src/values.ts"
       }
     },
     {
@@ -1721,8 +1605,7 @@
       "kind": "symbol",
       "label": "obj",
       "source": {
-        "file": "packages/tree/src/values.ts",
-        "line": 8
+        "file": "packages/tree/src/values.ts"
       }
     },
     {
@@ -1730,8 +1613,7 @@
       "kind": "symbol",
       "label": "str",
       "source": {
-        "file": "packages/tree/src/values.ts",
-        "line": 12
+        "file": "packages/tree/src/values.ts"
       }
     },
     {
@@ -1739,8 +1621,7 @@
       "kind": "symbol",
       "label": "Vocabulary",
       "source": {
-        "file": "packages/tree/src/vocabulary.ts",
-        "line": 9
+        "file": "packages/tree/src/vocabulary.ts"
       }
     },
     {
@@ -1748,8 +1629,7 @@
       "kind": "symbol",
       "label": "loadVocabulary",
       "source": {
-        "file": "packages/tree/src/vocabulary.ts",
-        "line": 20
+        "file": "packages/tree/src/vocabulary.ts"
       }
     },
     {
@@ -1757,8 +1637,7 @@
       "kind": "symbol",
       "label": "ARCH_DIR",
       "source": {
-        "file": "tools/anchors/check.ts",
-        "line": 24
+        "file": "tools/anchors/check.ts"
       }
     },
     {
@@ -1766,8 +1645,7 @@
       "kind": "symbol",
       "label": "BuiltGraphs",
       "source": {
-        "file": "tools/anchors/check.ts",
-        "line": 60
+        "file": "tools/anchors/check.ts"
       }
     },
     {
@@ -1775,8 +1653,7 @@
       "kind": "symbol",
       "label": "DEVIATIONS",
       "source": {
-        "file": "tools/anchors/check.ts",
-        "line": 28
+        "file": "tools/anchors/check.ts"
       }
     },
     {
@@ -1784,8 +1661,7 @@
       "kind": "symbol",
       "label": "GRAPH_FILES",
       "source": {
-        "file": "tools/anchors/check.ts",
-        "line": 30
+        "file": "tools/anchors/check.ts"
       }
     },
     {
@@ -1793,8 +1669,7 @@
       "kind": "symbol",
       "label": "LINKS",
       "source": {
-        "file": "tools/anchors/check.ts",
-        "line": 29
+        "file": "tools/anchors/check.ts"
       }
     },
     {
@@ -1802,8 +1677,7 @@
       "kind": "symbol",
       "label": "REMEDY",
       "source": {
-        "file": "tools/anchors/check.ts",
-        "line": 31
+        "file": "tools/anchors/check.ts"
       }
     },
     {
@@ -1811,8 +1685,7 @@
       "kind": "symbol",
       "label": "SPEC_DIR",
       "source": {
-        "file": "tools/anchors/check.ts",
-        "line": 26
+        "file": "tools/anchors/check.ts"
       }
     },
     {
@@ -1820,8 +1693,7 @@
       "kind": "symbol",
       "label": "STATEMENTS",
       "source": {
-        "file": "tools/anchors/check.ts",
-        "line": 27
+        "file": "tools/anchors/check.ts"
       }
     },
     {
@@ -1829,8 +1701,7 @@
       "kind": "symbol",
       "label": "buildGraphs",
       "source": {
-        "file": "tools/anchors/check.ts",
-        "line": 68
+        "file": "tools/anchors/check.ts"
       }
     },
     {
@@ -1838,8 +1709,7 @@
       "kind": "symbol",
       "label": "checkAnchors",
       "source": {
-        "file": "tools/anchors/check.ts",
-        "line": 91
+        "file": "tools/anchors/check.ts"
       }
     },
     {
@@ -1847,8 +1717,7 @@
       "kind": "symbol",
       "label": "specSourcePath",
       "source": {
-        "file": "tools/anchors/check.ts",
-        "line": 46
+        "file": "tools/anchors/check.ts"
       }
     },
     {
@@ -1856,8 +1725,7 @@
       "kind": "symbol",
       "label": "AnchorsIo",
       "source": {
-        "file": "tools/anchors/commands.ts",
-        "line": 26
+        "file": "tools/anchors/commands.ts"
       }
     },
     {
@@ -1865,8 +1733,7 @@
       "kind": "symbol",
       "label": "runAnchors",
       "source": {
-        "file": "tools/anchors/commands.ts",
-        "line": 38
+        "file": "tools/anchors/commands.ts"
       }
     },
     {
@@ -1874,8 +1741,7 @@
       "kind": "symbol",
       "label": "EdgeKind",
       "source": {
-        "file": "tools/anchors/graph.ts",
-        "line": 9
+        "file": "tools/anchors/graph.ts"
       }
     },
     {
@@ -1883,8 +1749,7 @@
       "kind": "symbol",
       "label": "Graph",
       "source": {
-        "file": "tools/anchors/graph.ts",
-        "line": 27
+        "file": "tools/anchors/graph.ts"
       }
     },
     {
@@ -1892,8 +1757,7 @@
       "kind": "symbol",
       "label": "GraphEdge",
       "source": {
-        "file": "tools/anchors/graph.ts",
-        "line": 21
+        "file": "tools/anchors/graph.ts"
       }
     },
     {
@@ -1901,8 +1765,7 @@
       "kind": "symbol",
       "label": "GraphNode",
       "source": {
-        "file": "tools/anchors/graph.ts",
-        "line": 13
+        "file": "tools/anchors/graph.ts"
       }
     },
     {
@@ -1910,8 +1773,7 @@
       "kind": "symbol",
       "label": "NodeKind",
       "source": {
-        "file": "tools/anchors/graph.ts",
-        "line": 6
+        "file": "tools/anchors/graph.ts"
       }
     },
     {
@@ -1919,8 +1781,7 @@
       "kind": "symbol",
       "label": "serialize",
       "source": {
-        "file": "tools/anchors/graph.ts",
-        "line": 63
+        "file": "tools/anchors/graph.ts"
       }
     },
     {
@@ -1928,8 +1789,7 @@
       "kind": "symbol",
       "label": "sortGraph",
       "source": {
-        "file": "tools/anchors/graph.ts",
-        "line": 49
+        "file": "tools/anchors/graph.ts"
       }
     },
     {
@@ -1937,8 +1797,7 @@
       "kind": "symbol",
       "label": "CLIENT_CORE",
       "source": {
-        "file": "tools/anchors/html-client.ts",
-        "line": 9
+        "file": "tools/anchors/html-client.ts"
       }
     },
     {
@@ -1946,8 +1805,7 @@
       "kind": "symbol",
       "label": "CLIENT_PAGE",
       "source": {
-        "file": "tools/anchors/html-client.ts",
-        "line": 76
+        "file": "tools/anchors/html-client.ts"
       }
     },
     {
@@ -1955,8 +1813,7 @@
       "kind": "symbol",
       "label": "PAGE_CSS",
       "source": {
-        "file": "tools/anchors/html-client.ts",
-        "line": 559
+        "file": "tools/anchors/html-client.ts"
       }
     },
     {
@@ -1964,8 +1821,7 @@
       "kind": "symbol",
       "label": "PAGE_SCRIPT",
       "source": {
-        "file": "tools/anchors/html-client.ts",
-        "line": 556
+        "file": "tools/anchors/html-client.ts"
       }
     },
     {
@@ -1973,8 +1829,7 @@
       "kind": "symbol",
       "label": "AnchorsView",
       "source": {
-        "file": "tools/anchors/html.ts",
-        "line": 22
+        "file": "tools/anchors/html.ts"
       }
     },
     {
@@ -1982,8 +1837,7 @@
       "kind": "symbol",
       "label": "PageTag",
       "source": {
-        "file": "tools/anchors/html.ts",
-        "line": 30
+        "file": "tools/anchors/html.ts"
       }
     },
     {
@@ -1991,8 +1845,7 @@
       "kind": "symbol",
       "label": "RenderOptions",
       "source": {
-        "file": "tools/anchors/html.ts",
-        "line": 31
+        "file": "tools/anchors/html.ts"
       }
     },
     {
@@ -2000,8 +1853,7 @@
       "kind": "symbol",
       "label": "RowType",
       "source": {
-        "file": "tools/anchors/html.ts",
-        "line": 11
+        "file": "tools/anchors/html.ts"
       }
     },
     {
@@ -2009,8 +1861,7 @@
       "kind": "symbol",
       "label": "STATUSES",
       "source": {
-        "file": "tools/anchors/html.ts",
-        "line": 36
+        "file": "tools/anchors/html.ts"
       }
     },
     {
@@ -2018,8 +1869,7 @@
       "kind": "symbol",
       "label": "ViewRow",
       "source": {
-        "file": "tools/anchors/html.ts",
-        "line": 12
+        "file": "tools/anchors/html.ts"
       }
     },
     {
@@ -2027,8 +1877,7 @@
       "kind": "symbol",
       "label": "anchorsView",
       "source": {
-        "file": "tools/anchors/html.ts",
-        "line": 81
+        "file": "tools/anchors/html.ts"
       }
     },
     {
@@ -2036,8 +1885,7 @@
       "kind": "symbol",
       "label": "hashKey",
       "source": {
-        "file": "tools/anchors/html.ts",
-        "line": 57
+        "file": "tools/anchors/html.ts"
       }
     },
     {
@@ -2045,8 +1893,7 @@
       "kind": "symbol",
       "label": "renderAnchorsHtml",
       "source": {
-        "file": "tools/anchors/html.ts",
-        "line": 229
+        "file": "tools/anchors/html.ts"
       }
     },
     {
@@ -2054,8 +1901,7 @@
       "kind": "symbol",
       "label": "DEFAULT_ROOTS",
       "source": {
-        "file": "tools/anchors/runtime-graph.ts",
-        "line": 24
+        "file": "tools/anchors/runtime-graph.ts"
       }
     },
     {
@@ -2063,8 +1909,7 @@
       "kind": "symbol",
       "label": "ModuleTag",
       "source": {
-        "file": "tools/anchors/runtime-graph.ts",
-        "line": 35
+        "file": "tools/anchors/runtime-graph.ts"
       }
     },
     {
@@ -2072,8 +1917,7 @@
       "kind": "symbol",
       "label": "RuntimeGraph",
       "source": {
-        "file": "tools/anchors/runtime-graph.ts",
-        "line": 53
+        "file": "tools/anchors/runtime-graph.ts"
       }
     },
     {
@@ -2081,8 +1925,7 @@
       "kind": "symbol",
       "label": "RuntimeGraphOptions",
       "source": {
-        "file": "tools/anchors/runtime-graph.ts",
-        "line": 28
+        "file": "tools/anchors/runtime-graph.ts"
       }
     },
     {
@@ -2090,8 +1933,7 @@
       "kind": "symbol",
       "label": "UnresolvedCarrier",
       "source": {
-        "file": "tools/anchors/runtime-graph.ts",
-        "line": 42
+        "file": "tools/anchors/runtime-graph.ts"
       }
     },
     {
@@ -2099,8 +1941,7 @@
       "kind": "symbol",
       "label": "UnresolvedTest",
       "source": {
-        "file": "tools/anchors/runtime-graph.ts",
-        "line": 49
+        "file": "tools/anchors/runtime-graph.ts"
       }
     },
     {
@@ -2108,8 +1949,7 @@
       "kind": "symbol",
       "label": "buildRuntimeGraph",
       "source": {
-        "file": "tools/anchors/runtime-graph.ts",
-        "line": 198
+        "file": "tools/anchors/runtime-graph.ts"
       }
     },
     {
@@ -2117,8 +1957,7 @@
       "kind": "symbol",
       "label": "readAnchorTags",
       "source": {
-        "file": "tools/anchors/runtime-graph.ts",
-        "line": 72
+        "file": "tools/anchors/runtime-graph.ts"
       }
     },
     {
@@ -2126,8 +1965,7 @@
       "kind": "symbol",
       "label": "LINKS_FILE",
       "source": {
-        "file": "tools/anchors/spec-graph.ts",
-        "line": 21
+        "file": "tools/anchors/spec-graph.ts"
       }
     },
     {
@@ -2135,8 +1973,7 @@
       "kind": "symbol",
       "label": "SpecGraphOptions",
       "source": {
-        "file": "tools/anchors/spec-graph.ts",
-        "line": 23
+        "file": "tools/anchors/spec-graph.ts"
       }
     },
     {
@@ -2144,8 +1981,7 @@
       "kind": "symbol",
       "label": "buildSpecGraph",
       "source": {
-        "file": "tools/anchors/spec-graph.ts",
-        "line": 252
+        "file": "tools/anchors/spec-graph.ts"
       }
     },
     {
@@ -2153,8 +1989,7 @@
       "kind": "symbol",
       "label": "slug",
       "source": {
-        "file": "tools/anchors/spec-graph.ts",
-        "line": 37
+        "file": "tools/anchors/spec-graph.ts"
       }
     },
     {
@@ -2162,8 +1997,7 @@
       "kind": "symbol",
       "label": "LoginLookup",
       "source": {
-        "file": "tools/conformance/approvals.ts",
-        "line": 60
+        "file": "tools/conformance/approvals.ts"
       }
     },
     {
@@ -2171,8 +2005,7 @@
       "kind": "symbol",
       "label": "OwnerRule",
       "source": {
-        "file": "tools/conformance/approvals.ts",
-        "line": 24
+        "file": "tools/conformance/approvals.ts"
       }
     },
     {
@@ -2180,8 +2013,7 @@
       "kind": "symbol",
       "label": "checkApprovals",
       "source": {
-        "file": "tools/conformance/approvals.ts",
-        "line": 93
+        "file": "tools/conformance/approvals.ts"
       }
     },
     {
@@ -2189,8 +2021,7 @@
       "kind": "symbol",
       "label": "codeOwnersFor",
       "source": {
-        "file": "tools/conformance/approvals.ts",
-        "line": 52
+        "file": "tools/conformance/approvals.ts"
       }
     },
     {
@@ -2198,8 +2029,7 @@
       "kind": "symbol",
       "label": "parseCodeowners",
       "source": {
-        "file": "tools/conformance/approvals.ts",
-        "line": 31
+        "file": "tools/conformance/approvals.ts"
       }
     },
     {
@@ -2207,8 +2037,7 @@
       "kind": "symbol",
       "label": "runDeviationsApprovals",
       "source": {
-        "file": "tools/conformance/approvals.ts",
-        "line": 164
+        "file": "tools/conformance/approvals.ts"
       }
     },
     {
@@ -2216,8 +2045,7 @@
       "kind": "symbol",
       "label": "CLASSES",
       "source": {
-        "file": "tools/conformance/deviations.ts",
-        "line": 22
+        "file": "tools/conformance/deviations.ts"
       }
     },
     {
@@ -2225,8 +2053,7 @@
       "kind": "symbol",
       "label": "DEVIATIONS_FILE",
       "source": {
-        "file": "tools/conformance/deviations.ts",
-        "line": 18
+        "file": "tools/conformance/deviations.ts"
       }
     },
     {
@@ -2234,8 +2061,7 @@
       "kind": "symbol",
       "label": "Deviation",
       "source": {
-        "file": "tools/conformance/deviations.ts",
-        "line": 31
+        "file": "tools/conformance/deviations.ts"
       }
     },
     {
@@ -2243,8 +2069,7 @@
       "kind": "symbol",
       "label": "deviationStatuses",
       "source": {
-        "file": "tools/conformance/deviations.ts",
-        "line": 93
+        "file": "tools/conformance/deviations.ts"
       }
     },
     {
@@ -2252,8 +2077,7 @@
       "kind": "symbol",
       "label": "lintDeviations",
       "source": {
-        "file": "tools/conformance/deviations.ts",
-        "line": 248
+        "file": "tools/conformance/deviations.ts"
       }
     },
     {
@@ -2261,8 +2085,7 @@
       "kind": "symbol",
       "label": "loadDeviations",
       "source": {
-        "file": "tools/conformance/deviations.ts",
-        "line": 59
+        "file": "tools/conformance/deviations.ts"
       }
     },
     {
@@ -2270,8 +2093,7 @@
       "kind": "symbol",
       "label": "runDeviations",
       "source": {
-        "file": "tools/conformance/deviations.ts",
-        "line": 270
+        "file": "tools/conformance/deviations.ts"
       }
     },
     {
@@ -2279,8 +2101,7 @@
       "kind": "symbol",
       "label": "readRows",
       "source": {
-        "file": "tools/conformance/seed.ts",
-        "line": 281
+        "file": "tools/conformance/seed.ts"
       }
     },
     {
@@ -2288,8 +2109,7 @@
       "kind": "symbol",
       "label": "seed",
       "source": {
-        "file": "tools/conformance/seed.ts",
-        "line": 297
+        "file": "tools/conformance/seed.ts"
       }
     },
     {
@@ -2297,8 +2117,7 @@
       "kind": "symbol",
       "label": "KINDS",
       "source": {
-        "file": "tools/conformance/statements.ts",
-        "line": 19
+        "file": "tools/conformance/statements.ts"
       }
     },
     {
@@ -2306,8 +2125,7 @@
       "kind": "symbol",
       "label": "LINE_SOURCE",
       "source": {
-        "file": "tools/conformance/statements.ts",
-        "line": 52
+        "file": "tools/conformance/statements.ts"
       }
     },
     {
@@ -2315,8 +2133,7 @@
       "kind": "symbol",
       "label": "LintOptions",
       "source": {
-        "file": "tools/conformance/statements.ts",
-        "line": 101
+        "file": "tools/conformance/statements.ts"
       }
     },
     {
@@ -2324,8 +2141,7 @@
       "kind": "symbol",
       "label": "NORMATIVE",
       "source": {
-        "file": "tools/conformance/statements.ts",
-        "line": 49
+        "file": "tools/conformance/statements.ts"
       }
     },
     {
@@ -2333,8 +2149,7 @@
       "kind": "symbol",
       "label": "SCHEMA_SOURCE",
       "source": {
-        "file": "tools/conformance/statements.ts",
-        "line": 53
+        "file": "tools/conformance/statements.ts"
       }
     },
     {
@@ -2342,8 +2157,7 @@
       "kind": "symbol",
       "label": "SECTIONS",
       "source": {
-        "file": "tools/conformance/statements.ts",
-        "line": 21
+        "file": "tools/conformance/statements.ts"
       }
     },
     {
@@ -2351,8 +2165,7 @@
       "kind": "symbol",
       "label": "STATEMENTS_FILE",
       "source": {
-        "file": "tools/conformance/statements.ts",
-        "line": 40
+        "file": "tools/conformance/statements.ts"
       }
     },
     {
@@ -2360,8 +2173,7 @@
       "kind": "symbol",
       "label": "STATUSES",
       "source": {
-        "file": "tools/conformance/statements.ts",
-        "line": 20
+        "file": "tools/conformance/statements.ts"
       }
     },
     {
@@ -2369,8 +2181,7 @@
       "kind": "symbol",
       "label": "Statement",
       "source": {
-        "file": "tools/conformance/statements.ts",
-        "line": 25
+        "file": "tools/conformance/statements.ts"
       }
     },
     {
@@ -2378,8 +2189,7 @@
       "kind": "symbol",
       "label": "StatementsIo",
       "source": {
-        "file": "tools/conformance/statements.ts",
-        "line": 207
+        "file": "tools/conformance/statements.ts"
       }
     },
     {
@@ -2387,8 +2197,7 @@
       "kind": "symbol",
       "label": "VENDOR_DIR",
       "source": {
-        "file": "tools/conformance/statements.ts",
-        "line": 41
+        "file": "tools/conformance/statements.ts"
       }
     },
     {
@@ -2396,8 +2205,7 @@
       "kind": "symbol",
       "label": "collectTestIds",
       "source": {
-        "file": "tools/conformance/statements.ts",
-        "line": 202
+        "file": "tools/conformance/statements.ts"
       }
     },
     {
@@ -2405,8 +2213,7 @@
       "kind": "symbol",
       "label": "isSourceForm",
       "source": {
-        "file": "tools/conformance/statements.ts",
-        "line": 56
+        "file": "tools/conformance/statements.ts"
       }
     },
     {
@@ -2414,8 +2221,7 @@
       "kind": "symbol",
       "label": "lintStatements",
       "source": {
-        "file": "tools/conformance/statements.ts",
-        "line": 109
+        "file": "tools/conformance/statements.ts"
       }
     },
     {
@@ -2423,8 +2229,7 @@
       "kind": "symbol",
       "label": "loadStatements",
       "source": {
-        "file": "tools/conformance/statements.ts",
-        "line": 94
+        "file": "tools/conformance/statements.ts"
       }
     },
     {
@@ -2432,8 +2237,7 @@
       "kind": "symbol",
       "label": "runStatements",
       "source": {
-        "file": "tools/conformance/statements.ts",
-        "line": 213
+        "file": "tools/conformance/statements.ts"
       }
     },
     {
@@ -2441,8 +2245,7 @@
       "kind": "symbol",
       "label": "schemaTestIds",
       "source": {
-        "file": "tools/conformance/statements.ts",
-        "line": 188
+        "file": "tools/conformance/statements.ts"
       }
     },
     {
@@ -2450,8 +2253,7 @@
       "kind": "symbol",
       "label": "sourceText",
       "source": {
-        "file": "tools/conformance/statements.ts",
-        "line": 71
+        "file": "tools/conformance/statements.ts"
       }
     },
     {
@@ -2459,8 +2261,7 @@
       "kind": "symbol",
       "label": "totals",
       "source": {
-        "file": "tools/conformance/statements.ts",
-        "line": 179
+        "file": "tools/conformance/statements.ts"
       }
     },
     {
@@ -2468,8 +2269,7 @@
       "kind": "symbol",
       "label": "vitestTestIds",
       "source": {
-        "file": "tools/conformance/statements.ts",
-        "line": 193
+        "file": "tools/conformance/statements.ts"
       }
     },
     {
@@ -2477,8 +2277,7 @@
       "kind": "symbol",
       "label": "CommandRun",
       "source": {
-        "file": "tools/gf.ts",
-        "line": 4
+        "file": "tools/gf.ts"
       }
     },
     {
@@ -2486,8 +2285,7 @@
       "kind": "symbol",
       "label": "main",
       "source": {
-        "file": "tools/gf.ts",
-        "line": 15
+        "file": "tools/gf.ts"
       }
     },
     {
@@ -2495,8 +2293,7 @@
       "kind": "symbol",
       "label": "register",
       "source": {
-        "file": "tools/gf.ts",
-        "line": 9
+        "file": "tools/gf.ts"
       }
     },
     {
@@ -2504,8 +2301,7 @@
       "kind": "symbol",
       "label": "DEFAULT_COMMIT_RANGE",
       "source": {
-        "file": "tools/names/forbidden.ts",
-        "line": 94
+        "file": "tools/names/forbidden.ts"
       }
     },
     {
@@ -2513,8 +2309,7 @@
       "kind": "symbol",
       "label": "findForbidden",
       "source": {
-        "file": "tools/names/forbidden.ts",
-        "line": 62
+        "file": "tools/names/forbidden.ts"
       }
     },
     {
@@ -2522,8 +2317,7 @@
       "kind": "symbol",
       "label": "findForbiddenInCommits",
       "source": {
-        "file": "tools/names/forbidden.ts",
-        "line": 101
+        "file": "tools/names/forbidden.ts"
       }
     },
     {
@@ -2531,8 +2325,7 @@
       "kind": "symbol",
       "label": "loadForbiddenNames",
       "source": {
-        "file": "tools/names/forbidden.ts",
-        "line": 119
+        "file": "tools/names/forbidden.ts"
       }
     },
     {
@@ -2540,8 +2333,7 @@
       "kind": "symbol",
       "label": "runForbiddenNames",
       "source": {
-        "file": "tools/names/forbidden.ts",
-        "line": 131
+        "file": "tools/names/forbidden.ts"
       }
     },
     {
@@ -2549,8 +2341,7 @@
       "kind": "symbol",
       "label": "wholeWord",
       "source": {
-        "file": "tools/names/forbidden.ts",
-        "line": 22
+        "file": "tools/names/forbidden.ts"
       }
     },
     {
@@ -2558,8 +2349,7 @@
       "kind": "symbol",
       "label": "findTreeNames",
       "source": {
-        "file": "tools/names/tree-names.ts",
-        "line": 115
+        "file": "tools/names/tree-names.ts"
       }
     },
     {
@@ -2567,8 +2357,7 @@
       "kind": "symbol",
       "label": "runTreeNames",
       "source": {
-        "file": "tools/names/tree-names.ts",
-        "line": 135
+        "file": "tools/names/tree-names.ts"
       }
     },
     {
@@ -2576,8 +2365,7 @@
       "kind": "symbol",
       "label": "tokenize",
       "source": {
-        "file": "tools/names/tree-names.ts",
-        "line": 44
+        "file": "tools/names/tree-names.ts"
       }
     },
     {
@@ -2585,8 +2373,7 @@
       "kind": "symbol",
       "label": "treeNames",
       "source": {
-        "file": "tools/names/tree-names.ts",
-        "line": 30
+        "file": "tools/names/tree-names.ts"
       }
     },
     {
@@ -2594,8 +2381,7 @@
       "kind": "symbol",
       "label": "EXIT_WAITING",
       "source": {
-        "file": "tools/run/commands.ts",
-        "line": 26
+        "file": "tools/run/commands.ts"
       }
     },
     {
@@ -2603,8 +2389,7 @@
       "kind": "symbol",
       "label": "formatEvent",
       "source": {
-        "file": "tools/run/commands.ts",
-        "line": 81
+        "file": "tools/run/commands.ts"
       }
     },
     {
@@ -2612,8 +2397,7 @@
       "kind": "symbol",
       "label": "newRunId",
       "source": {
-        "file": "tools/run/commands.ts",
-        "line": 93
+        "file": "tools/run/commands.ts"
       }
     },
     {
@@ -2621,8 +2405,7 @@
       "kind": "symbol",
       "label": "summarize",
       "source": {
-        "file": "tools/run/commands.ts",
-        "line": 39
+        "file": "tools/run/commands.ts"
       }
     },
     {
@@ -2630,8 +2413,7 @@
       "kind": "symbol",
       "label": "treeCommitOf",
       "source": {
-        "file": "tools/run/commands.ts",
-        "line": 155
+        "file": "tools/run/commands.ts"
       }
     },
     {
@@ -2639,8 +2421,7 @@
       "kind": "symbol",
       "label": "PIN_SPEC",
       "source": {
-        "file": "tools/spec/integrity.ts",
-        "line": 8
+        "file": "tools/spec/integrity.ts"
       }
     },
     {
@@ -2648,8 +2429,7 @@
       "kind": "symbol",
       "label": "checkIntegrity",
       "source": {
-        "file": "tools/spec/integrity.ts",
-        "line": 14
+        "file": "tools/spec/integrity.ts"
       }
     },
     {
@@ -2657,8 +2437,7 @@
       "kind": "symbol",
       "label": "PIN_FILE",
       "source": {
-        "file": "tools/spec/pin.ts",
-        "line": 16
+        "file": "tools/spec/pin.ts"
       }
     },
     {
@@ -2666,8 +2445,7 @@
       "kind": "symbol",
       "label": "Pin",
       "source": {
-        "file": "tools/spec/pin.ts",
-        "line": 8
+        "file": "tools/spec/pin.ts"
       }
     },
     {
@@ -2675,8 +2453,7 @@
       "kind": "symbol",
       "label": "UPSTREAM_URL",
       "source": {
-        "file": "tools/spec/pin.ts",
-        "line": 17
+        "file": "tools/spec/pin.ts"
       }
     },
     {
@@ -2684,8 +2461,7 @@
       "kind": "symbol",
       "label": "VENDORED",
       "source": {
-        "file": "tools/spec/pin.ts",
-        "line": 19
+        "file": "tools/spec/pin.ts"
       }
     },
     {
@@ -2693,8 +2469,7 @@
       "kind": "symbol",
       "label": "git",
       "source": {
-        "file": "tools/spec/pin.ts",
-        "line": 36
+        "file": "tools/spec/pin.ts"
       }
     },
     {
@@ -2702,8 +2477,7 @@
       "kind": "symbol",
       "label": "listFiles",
       "source": {
-        "file": "tools/spec/pin.ts",
-        "line": 26
+        "file": "tools/spec/pin.ts"
       }
     },
     {
@@ -2711,8 +2485,7 @@
       "kind": "symbol",
       "label": "parseSchemaVersion",
       "source": {
-        "file": "tools/spec/pin.ts",
-        "line": 41
+        "file": "tools/spec/pin.ts"
       }
     },
     {
@@ -2720,8 +2493,7 @@
       "kind": "symbol",
       "label": "readPin",
       "source": {
-        "file": "tools/spec/pin.ts",
-        "line": 63
+        "file": "tools/spec/pin.ts"
       }
     },
     {
@@ -2729,8 +2501,7 @@
       "kind": "symbol",
       "label": "readUpstreamFiles",
       "source": {
-        "file": "tools/spec/pin.ts",
-        "line": 98
+        "file": "tools/spec/pin.ts"
       }
     },
     {
@@ -2738,8 +2509,7 @@
       "kind": "symbol",
       "label": "resolveCommit",
       "source": {
-        "file": "tools/spec/pin.ts",
-        "line": 110
+        "file": "tools/spec/pin.ts"
       }
     },
     {
@@ -2747,8 +2517,7 @@
       "kind": "symbol",
       "label": "sha256",
       "source": {
-        "file": "tools/spec/pin.ts",
-        "line": 21
+        "file": "tools/spec/pin.ts"
       }
     },
     {
@@ -2756,8 +2525,7 @@
       "kind": "symbol",
       "label": "vendorPath",
       "source": {
-        "file": "tools/spec/pin.ts",
-        "line": 89
+        "file": "tools/spec/pin.ts"
       }
     },
     {
@@ -2765,8 +2533,7 @@
       "kind": "symbol",
       "label": "writePin",
       "source": {
-        "file": "tools/spec/pin.ts",
-        "line": 123
+        "file": "tools/spec/pin.ts"
       }
     },
     {
@@ -2774,8 +2541,7 @@
       "kind": "symbol",
       "label": "renderReport",
       "source": {
-        "file": "tools/spec/report.ts",
-        "line": 14
+        "file": "tools/spec/report.ts"
       }
     },
     {
@@ -2783,8 +2549,7 @@
       "kind": "symbol",
       "label": "DiffOptions",
       "source": {
-        "file": "tools/spec/watch.ts",
-        "line": 53
+        "file": "tools/spec/watch.ts"
       }
     },
     {
@@ -2792,8 +2557,7 @@
       "kind": "symbol",
       "label": "Rank",
       "source": {
-        "file": "tools/spec/watch.ts",
-        "line": 21
+        "file": "tools/spec/watch.ts"
       }
     },
     {
@@ -2801,8 +2565,7 @@
       "kind": "symbol",
       "label": "SPEC_WATCH_HELP",
       "source": {
-        "file": "tools/spec/watch.ts",
-        "line": 697
+        "file": "tools/spec/watch.ts"
       }
     },
     {
@@ -2810,8 +2573,7 @@
       "kind": "symbol",
       "label": "SpecChange",
       "source": {
-        "file": "tools/spec/watch.ts",
-        "line": 23
+        "file": "tools/spec/watch.ts"
       }
     },
     {
@@ -2819,8 +2581,7 @@
       "kind": "symbol",
       "label": "StatementState",
       "source": {
-        "file": "tools/spec/watch.ts",
-        "line": 20
+        "file": "tools/spec/watch.ts"
       }
     },
     {
@@ -2828,8 +2589,7 @@
       "kind": "symbol",
       "label": "WatchIo",
       "source": {
-        "file": "tools/spec/watch.ts",
-        "line": 690
+        "file": "tools/spec/watch.ts"
       }
     },
     {
@@ -2837,8 +2597,7 @@
       "kind": "symbol",
       "label": "diffSpec",
       "source": {
-        "file": "tools/spec/watch.ts",
-        "line": 556
+        "file": "tools/spec/watch.ts"
       }
     },
     {
@@ -2846,8 +2605,7 @@
       "kind": "symbol",
       "label": "lineDiff",
       "source": {
-        "file": "tools/spec/watch.ts",
-        "line": 98
+        "file": "tools/spec/watch.ts"
       }
     },
     {
@@ -2855,8 +2613,7 @@
       "kind": "symbol",
       "label": "linesOf",
       "source": {
-        "file": "tools/spec/watch.ts",
-        "line": 87
+        "file": "tools/spec/watch.ts"
       }
     },
     {
@@ -2864,8 +2621,7 @@
       "kind": "symbol",
       "label": "passFixtures",
       "source": {
-        "file": "tools/spec/watch.ts",
-        "line": 71
+        "file": "tools/spec/watch.ts"
       }
     },
     {
@@ -2873,8 +2629,7 @@
       "kind": "symbol",
       "label": "rankSchemaChange",
       "source": {
-        "file": "tools/spec/watch.ts",
-        "line": 220
+        "file": "tools/spec/watch.ts"
       }
     },
     {
@@ -2882,8 +2637,7 @@
       "kind": "symbol",
       "label": "runSpecWatch",
       "source": {
-        "file": "tools/spec/watch.ts",
-        "line": 713
+        "file": "tools/spec/watch.ts"
       }
     },
     {
@@ -2891,8 +2645,7 @@
       "kind": "symbol",
       "label": "vendoredMismatch",
       "source": {
-        "file": "tools/spec/watch.ts",
-        "line": 284
+        "file": "tools/spec/watch.ts"
       }
     },
     {
@@ -2900,8 +2653,7 @@
       "kind": "symbol",
       "label": "withPassFixtures",
       "source": {
-        "file": "tools/spec/watch.ts",
-        "line": 76
+        "file": "tools/spec/watch.ts"
       }
     },
     {
@@ -2909,8 +2661,7 @@
       "kind": "symbol",
       "label": "formatFinding",
       "source": {
-        "file": "tools/tree/commands.ts",
-        "line": 8
+        "file": "tools/tree/commands.ts"
       }
     },
     {

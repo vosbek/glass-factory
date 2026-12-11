@@ -1,4 +1,5 @@
-// The beta package: statement S-T6 names the whole package as its carrier, so its modules need no tag.
+// The beta package: statement S-T6 names the whole package as its carrier; each module still needs a tag.
+// @anchor support: an in-memory widget store
 import type { Store } from '@glass-factory/alpha';
 
 export class MemoryStore implements Store {

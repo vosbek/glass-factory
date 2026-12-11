@@ -15,6 +15,7 @@ export interface GraphNode {
   id: string;
   kind: NodeKind;
   label: string;
+  /** Spec nodes may give a line; runtime nodes give the file only, so moving code does not change the graph. */
   source?: { file: string; line?: number; pointer?: string };
   data?: Record<string, unknown>;
 }

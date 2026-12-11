@@ -3,6 +3,7 @@
 // tree.parseErrors and the tree still loads. Only a missing factory.yaml throws.
 // Symlinks are never followed (SPEC.md §2); each one becomes a `tree.symlink` warning. A file or directory the
 // loader skips under workers/, automations/, scorers/, runners/, webhooks/ or benchmarks/ is a `tree.ignored` warning.
+// @anchor support: reads a tree from disk into a typed Tree without following symlinks (its statements name the tree package as carrier)
 import fs from 'node:fs';
 import path from 'node:path';
 import YAML from 'yaml';

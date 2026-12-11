@@ -58,7 +58,7 @@ export async function runAnchors(args: string[], io: AnchorsIo = {}): Promise<nu
         const { values } = parseArgs({ args: rest, options: { milestone: { type: 'string' } } });
         const m = values.milestone;
         if (m !== undefined && !/^[1-9]$/.test(m)) throw new UsageError(`--milestone takes a milestone from 1 to 9, not ${m}`);
-        return gaps(repo, m === undefined ? undefined : Number(m), out);
+        return gaps(repo, m === undefined ? undefined : Number(m), out, err);
       }
       case 'html': {
         const { values } = parseArgs({ args: rest, options: { out: { type: 'string' } } });
@@ -140,19 +140,22 @@ function show(repo: string, query: string, out: (s: string) => void, err: (s: st
   return 0;
 }
 
-function gaps(repo: string, milestone: number | undefined, out: (s: string) => void): number {
+function gaps(repo: string, milestone: number | undefined, out: (s: string) => void, err: (s: string) => void): number {
   const statements = loadStatements(path.join(repo, ...STATEMENTS.split('/')));
-  const spec = buildGraphs(repo).spec;
-  const nodes = new Map((spec?.nodes ?? []).map((n) => [n.id, n] as const));
-  /** The section a statement sits in, or the schema field or def it constrains. */
-  const where = (id: string, section: string): string => {
-    const edges = (spec?.edges ?? []).filter((e) => e.from === `spec:statement:${id}`);
-    const inSection = edges.find((e) => e.kind === 'in');
-    if (inSection) return nodes.get(inSection.to)?.label ?? inSection.to;
-    const field = edges.find((e) => e.kind === 'constrains');
-    return field ? field.to.replace(/^spec:/, '') : `§${section}`;
+  // The list names anchor nodes by id, so without the spec graph there is nothing true to print.
+  const { spec, findings } = buildGraphs(repo);
+  if (!spec) {
+    for (const f of findings) err(formatFinding(f));
+    err('gaps needs the spec graph; fix the findings above\n');
+    return 1;
+  }
+  const nodes = new Map(spec.nodes.map((n) => [n.id, n] as const));
+  /** Every section a statement sits in and every schema field or def it constrains: id, then label. */
+  const where = (id: string): string => {
+    const places = spec.edges.filter((e) => e.from === `spec:statement:${id}` && (e.kind === 'in' || e.kind === 'constrains'));
+    return places.length ? places.map((e) => `${e.to} (${nodes.get(e.to)?.label ?? ''})`).join(', ') : '(no section or field)';
   };
-  const line = (s: (typeof statements)[number]) => `${where(s.id, String(s.section))}  ${String(s.quote ?? '').split('\n')[0]}`;
+  const line = (s: (typeof statements)[number]) => `${where(s.id)}  ${String(s.quote ?? '').split('\n')[0]}`;
 
   const planned = statements.filter((s) => s.status === 'planned' && (milestone === undefined || s.milestone === milestone));
   const byMilestone = new Map<number, typeof planned>();
@@ -161,14 +164,14 @@ function gaps(repo: string, milestone: number | undefined, out: (s: string) => v
   for (const m of [...byMilestone.keys()].sort((a, b) => a - b)) {
     const list = byMilestone.get(m)!;
     out(`milestone ${m} (${list.length})\n`);
-    for (const s of list) out(`  ${s.id}  ${line(s)}\n`);
+    for (const s of list) out(`  spec:statement:${s.id}  ${line(s)}\n`);
   }
   if (planned.length === 0) out('  (none)\n');
 
   // The differences have no milestone, so they always print in full.
   const differences = statements.filter((s) => (DIFFERENCES as readonly string[]).includes(s.status));
   out(`\nlimits, gap-fills, extensions and deviations (${differences.length})\n`);
-  for (const s of differences) out(`  ${s.id}  ${s.status}  ${s.deviation ?? '-'}  ${line(s)}\n`);
+  for (const s of differences) out(`  spec:statement:${s.id}  ${s.status}  ${s.deviation ? `spec:deviation:${s.deviation}` : '-'}  ${line(s)}\n`);
   if (differences.length === 0) out('  (none)\n');
 
   const count = (status: string) => statements.filter((s) => s.status === status).length;

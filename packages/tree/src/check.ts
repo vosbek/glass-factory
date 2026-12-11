@@ -1,5 +1,6 @@
 // One call that answers "is this tree valid?": read findings (parse errors, symlink warnings), then schema
 // findings, then cross-file rules.
+// @anchor support: checkTree, one call for parse, schema and cross-file findings (its statements name the tree package as carrier)
 import { checkCrossFile } from './crossfile.ts';
 import { loadTree } from './load.ts';
 import { validateSchemas } from './schema.ts';

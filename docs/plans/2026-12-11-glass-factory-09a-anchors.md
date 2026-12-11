@@ -46,7 +46,7 @@ export interface GraphNode {
   id: string;            // namespaced: 'spec:…' or 'rt:…' (formats below)
   kind: NodeKind;
   label: string;
-  source?: { file: string; line?: number; pointer?: string };
+  source?: { file: string; line?: number; pointer?: string };   // spec nodes may give a line; runtime nodes give the file only (final review I3)
   data?: Record<string, unknown>;
 }
 export interface GraphEdge { from: string; to: string; kind: EdgeKind; label?: string }

@@ -66,14 +66,14 @@ describe('buildRuntimeGraph', () => {
       `rt:symbol:${P}/file-store.ts#FileStore`,
       `rt:symbol:${P}/file-store.ts#open`,
     ]);
-    expect(node(`rt:symbol:${P}/file-store.ts#open`)).toEqual({ id: `rt:symbol:${P}/file-store.ts#open`, kind: 'symbol', label: 'open', source: { file: `${P}/file-store.ts`, line: 9 } });
+    expect(node(`rt:symbol:${P}/file-store.ts#open`)).toEqual({ id: `rt:symbol:${P}/file-store.ts#open`, kind: 'symbol', label: 'open', source: { file: `${P}/file-store.ts` } });
     expect(node(`rt:symbol:${P}/port.ts#Key`)?.kind).toBe('symbol');
     expect(node(`rt:symbol:${P}/port.ts#Hidden`)).toBeUndefined(); // not exported
   });
 
   it('port and adapter', () => {
     const port = `rt:symbol:${P}/port.ts#Store`;
-    expect(node(port)).toMatchObject({ kind: 'port', label: 'Store', source: { file: `${P}/port.ts`, line: 2 } });
+    expect(node(port)).toMatchObject({ kind: 'port', label: 'Store', source: { file: `${P}/port.ts` } });
     expect(node(`rt:symbol:${P}/file-store.ts#FileStore`)?.kind).toBe('adapter');
     expect(edges({ kind: 'implements' })).toEqual([
       { from: `rt:symbol:${P}/file-store.ts#FileStore`, to: port, kind: 'implements' },
@@ -220,6 +220,15 @@ describe('buildRuntimeGraph', () => {
       { id: '5', statement: 'S-T3', reason: 'missing', matches: [] },
       { id: 'null', statement: 'S-T4', reason: 'missing', matches: [] },
     ]);
+  });
+
+  it('nodes carry their file only, so moving a declaration leaves the graph unchanged', () => {
+    expect(g.nodes.filter((n) => n.source?.line !== undefined)).toEqual([]);
+    const dir = path.join(tmp, 'moved');
+    fs.cpSync(FIXTURE, dir, { recursive: true });
+    const port = path.join(dir, P, 'port.ts');
+    fs.writeFileSync(port, fs.readFileSync(port, 'utf8').replace('export type Key', '// a comment that moves Key down\n\nexport type Key'));
+    expect(serialize(buildRuntimeGraph(fixtureOpts(dir)).graph)).toBe(serialize(g));
   });
 
   it('CRLF and BOM give identical output', () => {

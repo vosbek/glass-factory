@@ -1,4 +1,5 @@
 // Walking a blueprint (SPEC.md §5.3): every scope and every stage, at any depth, and the edges between them.
+// @anchor support: walks a blueprint's scopes, stages and edges for the cross-file rules and the runtime
 import { arr, obj } from './values.ts';
 import type { Obj } from './values.ts';
 
