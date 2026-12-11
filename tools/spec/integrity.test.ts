@@ -3,7 +3,7 @@ import { appendFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync, existsSy
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { readPin, sha256, writePin } from './pin.ts';
+import { readPin, sha256, vendorPath, writePin } from './pin.ts';
 import { checkIntegrity } from './integrity.ts';
 
 const git = (cwd: string, ...a: string[]) =>
@@ -101,5 +101,87 @@ describe('spec pin and integrity', () => {
     writePin(dir, upstream, commit);
     expect(checkIntegrity(dir)).toEqual([]);
     expect(existsSync(join(dir, 'notes.md'))).toBe(false);
+  });
+});
+
+describe('carried from the Task 2 review', () => {
+  const realVendor = join(__dirname, '..', '..', 'vendor', 'open-factory-spec');
+
+  it('checkIntegrity passes against the real vendor dir', () => {
+    expect(checkIntegrity(realVendor)).toEqual([]);
+  });
+
+  it('catches a same-length byte flip in a vendored file', () => {
+    const dir = freshVendor();
+    const file = join(dir, 'docs', 'a.md');
+    const bytes = readFileSync(file);
+    bytes[0] = bytes[0]! ^ 0x01;
+    writeFileSync(file, bytes);
+    expect(readFileSync(file).length).toBe(readFileSync(join(upstream, 'docs', 'a.md')).length);
+    const f = checkIntegrity(dir);
+    expect(f).toHaveLength(1);
+    expect(f[0]).toMatchObject({ rule: 'spec.integrity', file: 'docs/a.md' });
+    expect(f[0]!.message).toContain('changed');
+  });
+
+  it('writePin computes schemaVersion before deleting the vendor dir: a failure leaves it intact', () => {
+    const dir = freshVendor();
+    const bad = join(root, 'upstream-no-version');
+    mkdirSync(bad);
+    writeFileSync(join(bad, 'SPEC.md'), '# Spec without a version statement\n');
+    git(bad, 'init', '-q');
+    git(bad, 'add', '-A');
+    git(bad, 'commit', '-q', '-m', 'no version');
+    expect(() => writePin(dir, bad, 'HEAD')).toThrow(/schemaVersion/);
+    expect(checkIntegrity(dir)).toEqual([]);
+    expect(readPin(dir).commit).toBe(commit);
+  });
+
+  it('readPin rejects a duplicate key in PINNED.yaml and names the file', () => {
+    const dir = freshVendor();
+    appendFileSync(join(dir, 'PINNED.yaml'), 'commit: "0000000000000000000000000000000000000000"\n');
+    expect(() => readPin(dir)).toThrow(/PINNED\.yaml.*unique/s);
+  });
+
+  it('readPin names the file when a field has the wrong type', () => {
+    const dir = freshVendor();
+    const text = readFileSync(join(dir, 'PINNED.yaml'), 'utf8').replace(/^schemaVersion: .*$/m, 'schemaVersion: 0.1');
+    writeFileSync(join(dir, 'PINNED.yaml'), text);
+    expect(() => readPin(dir)).toThrow(/PINNED\.yaml.*schemaVersion/);
+  });
+
+  it('a vendored file named like an Object prototype key is still "extra"', () => {
+    const dir = freshVendor();
+    writeFileSync(join(dir, 'constructor'), 'x');
+    writeFileSync(join(dir, 'toString'), 'x');
+    const f = checkIntegrity(dir);
+    expect(f.map((x) => x.file).sort()).toEqual(['constructor', 'toString']);
+    expect(f.every((x) => x.message.includes('extra'))).toBe(true);
+  });
+
+  it('a missing PINNED.yaml is a spec.integrity finding, not a throw', () => {
+    const dir = freshVendor();
+    rmSync(join(dir, 'PINNED.yaml'));
+    const f = checkIntegrity(dir);
+    expect(f).toHaveLength(1);
+    expect(f[0]).toMatchObject({ rule: 'spec.integrity', file: 'PINNED.yaml', level: 'error' });
+    expect(f[0]!.message).toContain('missing');
+  });
+
+  it('a malformed PINNED.yaml is a spec.integrity finding naming the problem', () => {
+    const dir = freshVendor();
+    writeFileSync(join(dir, 'PINNED.yaml'), 'a: 1\na: 2\n');
+    const f = checkIntegrity(dir);
+    expect(f).toHaveLength(1);
+    expect(f[0]).toMatchObject({ rule: 'spec.integrity', file: 'PINNED.yaml' });
+    expect(f[0]!.message).toMatch(/PINNED\.yaml/);
+  });
+
+  it('vendorPath rejects git paths that would escape the vendor dir', () => {
+    const dir = join(root, 'guard');
+    for (const bad of ['../x', 'docs/../../x', '/etc/passwd', 'C:/x', 'C:x', 'docs\\..\\..\\x', '', 'a//b', './a']) {
+      expect(() => vendorPath(dir, bad), bad).toThrow(/outside|not a safe/);
+    }
+    expect(vendorPath(dir, 'docs/assets/x.png')).toBe(join(dir, 'docs', 'assets', 'x.png'));
   });
 });
