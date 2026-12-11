@@ -481,6 +481,14 @@
       }
     },
     {
+      "id": "rt:module:tools/anchors/html-client.ts",
+      "kind": "module",
+      "label": "tools/anchors/html-client.ts",
+      "source": {
+        "file": "tools/anchors/html-client.ts"
+      }
+    },
+    {
       "id": "rt:module:tools/anchors/html.ts",
       "kind": "module",
       "label": "tools/anchors/html.ts",
@@ -1925,12 +1933,48 @@
       }
     },
     {
+      "id": "rt:symbol:tools/anchors/html-client.ts#CLIENT_CORE",
+      "kind": "symbol",
+      "label": "CLIENT_CORE",
+      "source": {
+        "file": "tools/anchors/html-client.ts",
+        "line": 9
+      }
+    },
+    {
+      "id": "rt:symbol:tools/anchors/html-client.ts#CLIENT_PAGE",
+      "kind": "symbol",
+      "label": "CLIENT_PAGE",
+      "source": {
+        "file": "tools/anchors/html-client.ts",
+        "line": 76
+      }
+    },
+    {
+      "id": "rt:symbol:tools/anchors/html-client.ts#PAGE_CSS",
+      "kind": "symbol",
+      "label": "PAGE_CSS",
+      "source": {
+        "file": "tools/anchors/html-client.ts",
+        "line": 535
+      }
+    },
+    {
+      "id": "rt:symbol:tools/anchors/html-client.ts#PAGE_SCRIPT",
+      "kind": "symbol",
+      "label": "PAGE_SCRIPT",
+      "source": {
+        "file": "tools/anchors/html-client.ts",
+        "line": 532
+      }
+    },
+    {
       "id": "rt:symbol:tools/anchors/html.ts#AnchorsView",
       "kind": "symbol",
       "label": "AnchorsView",
       "source": {
         "file": "tools/anchors/html.ts",
-        "line": 21
+        "line": 22
       }
     },
     {
@@ -1939,7 +1983,7 @@
       "label": "PageTag",
       "source": {
         "file": "tools/anchors/html.ts",
-        "line": 29
+        "line": 30
       }
     },
     {
@@ -1948,7 +1992,7 @@
       "label": "RenderOptions",
       "source": {
         "file": "tools/anchors/html.ts",
-        "line": 30
+        "line": 31
       }
     },
     {
@@ -1957,7 +2001,7 @@
       "label": "RowType",
       "source": {
         "file": "tools/anchors/html.ts",
-        "line": 10
+        "line": 11
       }
     },
     {
@@ -1966,7 +2010,7 @@
       "label": "STATUSES",
       "source": {
         "file": "tools/anchors/html.ts",
-        "line": 35
+        "line": 36
       }
     },
     {
@@ -1975,7 +2019,7 @@
       "label": "ViewRow",
       "source": {
         "file": "tools/anchors/html.ts",
-        "line": 11
+        "line": 12
       }
     },
     {
@@ -1984,7 +2028,7 @@
       "label": "anchorsView",
       "source": {
         "file": "tools/anchors/html.ts",
-        "line": 73
+        "line": 81
       }
     },
     {
@@ -1993,7 +2037,7 @@
       "label": "hashKey",
       "source": {
         "file": "tools/anchors/html.ts",
-        "line": 49
+        "line": 57
       }
     },
     {
@@ -2002,7 +2046,7 @@
       "label": "renderAnchorsHtml",
       "source": {
         "file": "tools/anchors/html.ts",
-        "line": 215
+        "line": 229
       }
     },
     {
@@ -4763,6 +4807,26 @@
       "kind": "contains"
     },
     {
+      "from": "rt:module:tools/anchors/html-client.ts",
+      "to": "rt:symbol:tools/anchors/html-client.ts#CLIENT_CORE",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/anchors/html-client.ts",
+      "to": "rt:symbol:tools/anchors/html-client.ts#CLIENT_PAGE",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/anchors/html-client.ts",
+      "to": "rt:symbol:tools/anchors/html-client.ts#PAGE_CSS",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/anchors/html-client.ts",
+      "to": "rt:symbol:tools/anchors/html-client.ts#PAGE_SCRIPT",
+      "kind": "contains"
+    },
+    {
       "from": "rt:module:tools/anchors/html.ts",
       "to": "rt:symbol:tools/anchors/html.ts#AnchorsView",
       "kind": "contains"
@@ -4810,6 +4874,11 @@
     {
       "from": "rt:module:tools/anchors/html.ts",
       "to": "rt:module:tools/anchors/graph.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:tools/anchors/html.ts",
+      "to": "rt:module:tools/anchors/html-client.ts",
       "kind": "imports"
     },
     {
@@ -5635,6 +5704,11 @@
     {
       "from": "rt:package:tools",
       "to": "rt:module:tools/anchors/graph.ts",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:tools",
+      "to": "rt:module:tools/anchors/html-client.ts",
       "kind": "contains"
     },
     {
