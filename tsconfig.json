@@ -1,4 +1,4 @@
 {
   "files": [],
-  "references": [{ "path": "packages/tree" }, { "path": "tools" }]
+  "references": [{ "path": "packages/tree" }, { "path": "packages/runtime" }, { "path": "tools" }]
 }

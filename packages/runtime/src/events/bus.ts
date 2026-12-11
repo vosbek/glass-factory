@@ -1,0 +1,74 @@
+import { appendFileSync, mkdirSync } from 'node:fs';
+import { dirname } from 'node:path';
+import { EVENT_KINDS, type EventInput, type EventSink, type RunEvent } from './envelope.ts';
+import { redact } from './redact.ts';
+
+export class MemorySink implements EventSink {
+  events: RunEvent[] = [];
+  write(e: RunEvent): void {
+    this.events.push(e);
+  }
+}
+
+export class JsonlSink implements EventSink {
+  constructor(private readonly path: string) {
+    mkdirSync(dirname(path), { recursive: true });
+  }
+  write(e: RunEvent): void {
+    appendFileSync(this.path, `${JSON.stringify(e)}\n`);
+  }
+}
+
+type Base = Pick<RunEvent, 'run' | 'tree' | 'treeCommit' | 'runtimeCommit' | 'specCommit'>;
+
+export class EventBus {
+  private seq = 0;
+  private secrets: string[];
+  private readonly clock: () => Date;
+
+  constructor(
+    private readonly base: Base,
+    private readonly sinks: EventSink[],
+    opts: { secrets?: string[]; clock?: () => Date } = {},
+  ) {
+    this.secrets = opts.secrets ?? [];
+    this.clock = opts.clock ?? (() => new Date());
+  }
+
+  setSecrets(values: string[]): void {
+    this.secrets = values;
+  }
+
+  emit(e: EventInput): RunEvent {
+    if (!(EVENT_KINDS as readonly string[]).includes(e.kind)) throw new Error(`unknown event kind: ${String(e.kind)}`);
+    const { value, count } = redact(
+      {
+        mode: e.mode ?? null, workflow: e.workflow ?? null, scope: e.scope ?? null, stage: e.stage ?? null,
+        worker: e.worker ?? null, session: e.session ?? null, harness: e.harness ?? null, model: e.model ?? null,
+        spec: e.spec ?? [], treeRef: e.treeRef ?? null, component: e.component, payload: e.payload ?? {},
+        outcome: e.outcome ?? null,
+      },
+      this.secrets,
+    );
+    const r = value as Pick<RunEvent, 'mode' | 'workflow' | 'scope' | 'stage' | 'worker' | 'session' | 'harness' | 'model' | 'spec' | 'treeRef' | 'component' | 'payload' | 'outcome'>;
+    this.seq += 1;
+    const event: RunEvent = {
+      schemaVersion: 1,
+      run: this.base.run,
+      seq: this.seq,
+      time: this.clock().toISOString(),
+      tree: this.base.tree,
+      treeCommit: this.base.treeCommit,
+      runtimeCommit: this.base.runtimeCommit,
+      specCommit: this.base.specCommit,
+      ...r,
+      kind: e.kind,
+      source: e.source,
+      cost: e.cost ?? null,
+      durationMs: e.durationMs ?? null,
+      redactions: count,
+    };
+    for (const s of this.sinks) s.write(event);
+    return event;
+  }
+}

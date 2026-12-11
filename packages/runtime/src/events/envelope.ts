@@ -1,0 +1,53 @@
+export const EVENT_KINDS = [
+  'entry.received', 'automation.matched', 'run.started', 'runner.started', 'runner.setup',
+  'session.started', 'session.resumed', 'skills.indexed', 'turn', 'skill.loaded',
+  'tool.call', 'tool.result', 'mcp.call', 'egress.allowed', 'egress.denied',
+  'dispatch.validated', 'stage.inline', 'child.completed', 'transition.judged',
+  'transition.validated', 'transition.rejected', 'gate.opened', 'gate.answered',
+  'spawn.validated', 'spawn.refused', 'cost.reserved', 'cost.settled', 'run.completed',
+  'run.stopped', 'scorer.sampled', 'scorer.verdict', 'benchmark.trial',
+  'improvement.proposed', 'tree.changed', 'infra.state',
+] as const;
+
+export type EventKind = (typeof EVENT_KINDS)[number];
+
+export interface RunEvent {
+  schemaVersion: 1;
+  run: string;
+  seq: number;
+  time: string;
+  tree: string;
+  treeCommit: string;
+  runtimeCommit: string;
+  specCommit: string;
+  mode: string | null;
+  workflow: string | null;
+  scope: string | null;
+  stage: string | null;
+  worker: string | null;
+  session: string | null;
+  harness: string | null;
+  model: string | null;
+  kind: EventKind;
+  source: 'runtime' | 'harness' | 'scripted' | 'person';
+  spec: string[];
+  treeRef: { file: string; lines?: [number, number] } | null;
+  component: string;
+  payload: Record<string, unknown>;
+  cost: { usd: number; inputTokens: number; outputTokens: number } | null;
+  durationMs: number | null;
+  outcome: string | null;
+  redactions: number;
+}
+
+export interface EventSink {
+  write(e: RunEvent): void;
+}
+
+type Omitted =
+  | 'schemaVersion' | 'run' | 'seq' | 'time' | 'tree' | 'treeCommit'
+  | 'runtimeCommit' | 'specCommit' | 'redactions';
+type Required3 = 'kind' | 'source' | 'component';
+
+export type EventInput = Pick<RunEvent, Required3> &
+  Partial<Omit<RunEvent, Omitted | Required3>>;
