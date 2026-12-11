@@ -44,8 +44,9 @@ export interface RunEvent {
 
 /**
  * Where events go, one at a time in seq order. The engine writes an event only after the state that lists it in its
- * outbox is saved, and writes it again after a crash between the two: a sink must tolerate a repeat of the same
- * run#seq (SQS FIFO deduplicates on it).
+ * outbox is saved, and writes it again after a crash before the outbox is cleared. A repeat carries the same run#seq
+ * and content, but may come late (days later, when a waiting run is next answered) and after higher seqs, so SQS FIFO
+ * deduplication (5 minutes) is not enough: consumers dedupe on run#seq.
  */
 export interface EventSink {
   write(e: RunEvent): Promise<void>;

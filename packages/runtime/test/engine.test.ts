@@ -874,3 +874,162 @@ describe('plan 4 ports: versioned run state, conflicts, model-sized reservations
     expect(c.sink.events).toEqual([]);
   });
 });
+
+/** Every seq from 1 to the highest appears, and a seq written more than once is the same event each time. */
+function expectOneTrace(...written: RunEvent[][]): number {
+  const bySeq = new Map<number, string>();
+  for (const e of written.flat()) {
+    const json = JSON.stringify(e);
+    const had = bySeq.get(e.seq);
+    if (had !== undefined) expect(json, `seq ${e.seq}`).toBe(had);
+    bySeq.set(e.seq, json);
+  }
+  const seqs = [...bySeq.keys()].sort((x, y) => x - y);
+  expect(seqs).toEqual(Array.from({ length: seqs.length }, (_, i) => i + 1));
+  return seqs.length;
+}
+
+/** A sink that throws once, on the first write of an event of `kind`; everything it took is in `events`. */
+function flakySink(kind: RunEvent['kind']) {
+  const events: RunEvent[] = [];
+  let failed: RunEvent | null = null;
+  return {
+    events,
+    failed: () => failed,
+    sink: {
+      async write(e: RunEvent) {
+        if (failed === null && e.kind === kind) {
+          failed = e;
+          throw new Error('sink down');
+        }
+        events.push(e);
+      },
+    },
+  };
+}
+
+/** A run left with a saved, unwritten outbox: the store keeps the state and the process dies before the write. */
+async function crashLeftOutbox(treeDir: string, scriptName: string, at: (s: RunState) => boolean) {
+  const store = new MemoryRunStore();
+  const ledgerStore = new MemoryLedgerStore();
+  let armed = true;
+  const dying: RunStore = {
+    load: (id) => store.load(id),
+    list: () => store.list(),
+    async save(s) {
+      await store.save(s);
+      if (armed && at(s)) {
+        armed = false;
+        throw new Error('power cut');
+      }
+    },
+  };
+  const a = rig(treeDir, scriptName, { store: dying, ledgerStore });
+  await expect(startRun(a.deps, matchFor())).rejects.toThrow('power cut');
+  const saved = (await store.list())[0]!;
+  expect(saved.outbox!.length).toBeGreaterThan(0);
+  return { store, ledgerStore, a, saved };
+}
+
+describe('Task 1 fix round 1: refusals, the loser\'s ledger, failing sinks', () => {
+  it('a refused call still writes a crash-left outbox first (run.tree-changed, gate.not-open)', async () => {
+    // The crash comes on the save that leaves the run waiting at the gate: gate.opened is in the unwritten outbox.
+    const { store, ledgerStore, a, saved } = await crashLeftOutbox(pass('gate'), 'gate', (s) => s.status === 'waiting');
+    expect(saved.outbox!.map((e) => e.kind)).toContain('gate.opened');
+    expect(a.sink.events.map((e) => e.kind)).not.toContain('gate.opened');
+
+    const moved = rig(pass('gate'), 'gate', { store, ledgerStore, treeCommit: 'tc2' });
+    await expect(resumeRun(moved.deps, saved.id)).rejects.toMatchObject({ rule: 'run.tree-changed' });
+    expect(moved.sink.events).toEqual(saved.outbox);
+
+    const wrongGate = rig(pass('gate'), 'gate', { store, ledgerStore });
+    await expect(answerGate(wrongGate.deps, saved.id, 'ship', 'approval', { text: 'approve', approver, reason: 'x' })).rejects.toMatchObject({ rule: 'gate.not-open' });
+    expect(wrongGate.sink.events).toEqual(saved.outbox);
+    // The refusals wrote nothing else: the stored state is as the crash left it.
+    expect(await store.load(saved.id)).toEqual(saved);
+    expectOneTrace(a.sink.events, moved.sink.events, wrongGate.sink.events);
+  });
+
+  it('the loser of a save conflict settles its turn\'s reservation at the turn\'s actual cost (Review Focus 1)', async () => {
+    let saves = 0;
+    class Conflicting extends MemoryRunStore {
+      override async save(s: RunState): Promise<void> {
+        saves += 1;
+        if (saves === 3) throw new RunConflict(`run "${s.id}" was saved by another engine instance`);
+        return super.save(s);
+      }
+    }
+    const r = rig(pass('blueprint-nested'), 'blueprint-nested', { store: new Conflicting(), pricing: 'engine' });
+    const reservedUsd: number[] = [];
+    const ledger = r.deps.ledger;
+    const reserve = ledger.reserve.bind(ledger);
+    ledger.reserve = async (run, usd) => { reservedUsd.push(usd); return reserve(run, usd); };
+    await expect(startRun(r.deps, matchFor())).rejects.toBeInstanceOf(RunConflict);
+    // Save 3 lost inside the first foreman turn: $0.25 (haiku) was reserved, the scripted turn cost $0.01.
+    expect(reservedUsd).toEqual([0.25]);
+    const id = (await ledger.snapshot()).open;
+    expect(id).toEqual({});
+    const run = Object.keys((await ledger.snapshot()).runs)[0]!;
+    expect((await ledger.spent(run)).run).toBeCloseTo(0.01);
+    expect(await ledger.openReservations(run)).toEqual([]);
+  });
+
+  describe('a sink that fails while the engine writes the outbox', () => {
+    // Intended behaviour: the run state stays saved; the outbox keeps every event not yet written; the next load (or,
+    // where the engine can still save, the same call) writes them; no event is lost or changes its seq.
+    it('outside a tool call (session.started): the call fails, its re-save writes the events, the run goes on', async () => {
+      const store = new MemoryRunStore();
+      const ledgerStore = new MemoryLedgerStore();
+      const a = rig(pass('gate'), 'gate', { store, ledgerStore });
+      const flaky = flakySink('session.started');
+      a.deps.sinks = [flaky.sink];
+      await expect(startRun(a.deps, matchFor())).rejects.toThrow('sink down');
+      const saved = (await store.list())[0]!;
+      expect(saved.status).toBe('running');
+      expect(flaky.events.map((e) => e.seq)).toContain(flaky.failed()!.seq);
+      const b = rig(pass('gate'), 'gate', { store, ledgerStore });
+      const st = await resumeRun(b.deps, saved.id);
+      expect(st.status).toBe('waiting');
+      expectOneTrace(flaky.events, b.sink.events);
+      expect(b.sink.events.map((e) => e.kind)).toContain('gate.opened');
+    });
+
+    it('inside a tool call (scope.entered): the call fails, the saved outbox keeps the unwritten events, the next load writes them', async () => {
+      const store = new MemoryRunStore();
+      const ledgerStore = new MemoryLedgerStore();
+      const a = rig(pass('gate'), 'gate', { store, ledgerStore });
+      const flaky = flakySink('scope.entered');
+      a.deps.sinks = [flaky.sink];
+      await expect(startRun(a.deps, matchFor())).rejects.toThrow('sink down');
+      const saved = (await store.list())[0]!;
+      // The save inside enter_scope stored the state with its whole batch in the outbox. The engine is fatal from the
+      // failed write, so it cannot store a shorter outbox: the stored one still lists the events written before the
+      // failure (a tolerated repeat), the event that failed and every one after it.
+      const failed = flaky.failed()!.seq;
+      const box = saved.outbox!.map((e) => e.seq);
+      expect(box).toContain(failed);
+      expect(box).toEqual(box.map((_, i) => box[0]! + i));
+      expect(box.at(-1)).toBe(saved.seq);
+      expect(flaky.events.every((e) => e.seq < failed)).toBe(true);
+      const b = rig(pass('gate'), 'gate', { store, ledgerStore });
+      await resumeRun(b.deps, saved.id);
+      expect(b.sink.events.slice(0, saved.outbox!.length)).toEqual(saved.outbox);
+      expectOneTrace(flaky.events, b.sink.events);
+    });
+
+    it('writing a crash-left outbox on load: the call fails, nothing is lost, the next load writes it', async () => {
+      const { store, ledgerStore, a, saved } = await crashLeftOutbox(pass('blueprint-nested'), 'blueprint-nested', (s) => s.scopes['']?.current === 'ship');
+      const first = saved.outbox![0]!;
+      const b = rig(pass('blueprint-nested'), 'blueprint-nested', { store, ledgerStore });
+      const flaky = flakySink(first.kind);
+      b.deps.sinks = [flaky.sink];
+      await expect(resumeRun(b.deps, saved.id)).rejects.toThrow('sink down');
+      expect(await store.load(saved.id)).toEqual(saved);
+      const c = rig(pass('blueprint-nested'), 'blueprint-nested', { store, ledgerStore });
+      const st = await resumeRun(c.deps, saved.id);
+      expect(st.status).toBe('completed');
+      expect(c.sink.events.slice(0, saved.outbox!.length)).toEqual(saved.outbox);
+      expectOneTrace(a.sink.events, flaky.events, c.sink.events);
+    });
+  });
+});

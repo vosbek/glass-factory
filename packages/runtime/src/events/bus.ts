@@ -24,8 +24,10 @@ export class JsonlSink implements EventSink {
 type Base = Pick<RunEvent, 'run' | 'tree' | 'treeCommit' | 'runtimeCommit' | 'specCommit'>;
 
 /**
- * Gives each event its seq and envelope and redacts it. `emit` is synchronous and only queues; `flush` writes the
- * queue to every sink, one event at a time in seq order (the engine flushes before every save).
+ * Gives each event its seq and envelope and redacts it. `emit` is synchronous and only queues. Either `flush` writes
+ * the queue to the bus's own sinks, one event at a time in seq order, or `take` hands the queue to a caller (the
+ * engine moves it into the run's outbox and writes its sinks itself, after the save). Use one or the other: a `take`
+ * during a `flush` would drop an event the flush has not written.
  */
 export class EventBus {
   private seq = 0;

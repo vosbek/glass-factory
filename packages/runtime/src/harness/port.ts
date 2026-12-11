@@ -14,6 +14,7 @@ export interface ToolResult {
   content: unknown;
 }
 
+/** A session makes one call at a time: the engine's host is not reentrant (its saves and outbox are sequential). */
 export interface ToolHost {
   call(session: string, c: ToolCall): Promise<ToolResult>;
 }

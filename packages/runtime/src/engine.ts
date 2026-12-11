@@ -19,7 +19,7 @@ import { DEFAULT_PRICING } from './pricing.ts';
 import type { Pricing } from './pricing.ts';
 import type { GateRecord, RunState } from './run-state.ts';
 import { sessionSpecFor, type SessionSpec } from './session-spec.ts';
-import type { RunStore } from './store.ts';
+import { RunConflict, type RunStore } from './store.ts';
 
 export interface EngineDeps {
   tree: Tree;
@@ -41,8 +41,8 @@ export interface EngineDeps {
   /** Run limits (D-1); the engine reads `gateWaitDays`. Default: `limitsFor(tree).limits`. */
   limits?: Limits;
   /**
-   * The values of the tree's secrets, read once per engine call. They are redacted from every event and from every tool
-   * result a session receives (D-2). Default: none.
+   * The values of the tree's secrets, read once per engine call. They are redacted from every event, from every tool
+   * result a session receives and (exact values only) from every message sent into a session (D-2). Default: none.
    */
   secrets?: () => Promise<string[]>;
   /** What a model turn reserves before it runs (D-1). Default: `DEFAULT_PRICING`. */
@@ -117,8 +117,11 @@ class Run {
   private completion: Record<string, unknown> | null = null;
 
   /** A run for one engine call, with the secret values read from `deps.secrets`. */
-  static async open(deps: EngineDeps, state: RunState): Promise<Run> {
-    return new Run(deps, state, deps.secrets ? await deps.secrets() : []);
+  static async open(deps: EngineDeps, state: RunState, staleWritten = false): Promise<Run> {
+    const run = new Run(deps, state, deps.secrets ? await deps.secrets() : []);
+    // `loadRun` wrote a crash-left outbox: the stored copy still lists it, so this call ends with a save that clears it.
+    run.outboxSaved = staleWritten;
+    return run;
   }
 
   private constructor(
@@ -159,7 +162,9 @@ class Run {
    * Transactional outbox. The queued events join `state.outbox` and are saved with the state at the next version; only
    * after the save succeeds are they written to the sinks. A failed save (the store, or a `RunConflict` when another
    * engine instance saved first) is fatal and discards the queue and the outbox: the loser of a conflict writes no
-   * event, and nothing is saved after it.
+   * event, and nothing is saved after it. Events of a turn are saved at the next save: the end of the turn, or a
+   * foreman tool call; a crash in between loses the events of tools run since (mostly local runs: plan 4 runs sandbox
+   * tools on the runner). Not reentrant: a harness makes one tool call at a time (`ToolHost`).
    */
   async save(): Promise<void> {
     if (this.fatal) throw this.fatal.err;
@@ -180,29 +185,20 @@ class Run {
 
   /**
    * Writes the outbox to every sink, oldest first, removing each event once every sink took it. A crash between a save
-   * and this write leaves the events in the stored outbox, and the next engine call writes them again: sinks must
-   * tolerate a repeat of the same run#seq (the SQS FIFO sink deduplicates on it; the local sinks may show a line twice).
+   * and this write leaves the events in the stored outbox, and the next engine call writes them again: consumers must
+   * tolerate a repeat of the same run#seq, possibly late and out of order (see `EventSink`).
    */
   async writeOutbox(): Promise<void> {
-    const box = this.state.outbox ?? [];
-    while (box.length > 0) {
-      const e = box[0]!;
-      for (const s of this.deps.sinks) await s.write(e);
-      box.shift();
-    }
+    await writeOutbox(this.deps.sinks, this.state);
   }
 
   /**
-   * Runs one engine call's work: first the events a crashed call saved but did not write, then the work, then a save
-   * that clears the stored outbox. When the work throws for any reason but a failed save, the state is saved if it
-   * still can be, so the events queued so far go out with it; a failed save writes nothing.
+   * Runs one engine call's work, then a save that clears the stored outbox (a crash-left one is written by `loadRun`).
+   * When the work throws for any reason but a failed save, the state is saved if it still can be, so the events queued
+   * so far go out with it; a failed save writes nothing.
    */
   async guard<T>(work: () => Promise<T>): Promise<T> {
     try {
-      if ((this.state.outbox ?? []).length > 0) {
-        this.outboxSaved = true;
-        await this.writeOutbox();
-      }
       const result = await work();
       if (this.outboxSaved) await this.save();
       return result;
@@ -397,7 +393,11 @@ class Run {
     try {
       out = await s.send(sent, this.toolsOf(worker));
     } catch (err) {
-      if (this.fatal) throw this.fatal.err;
+      if (this.fatal) {
+        // A save in this turn lost to another engine instance: no event, but the reservation is closed (usage unknown).
+        if (this.fatal.err instanceof RunConflict) await this.deps.ledger.settle(this.state.id, reserved, 0).catch(() => undefined);
+        throw this.fatal.err;
+      }
       await this.deps.ledger.settle(this.state.id, reserved, 0);
       this.note('cost.settled', worker, { reservedUsd: reserved, actualUsd: 0 }, { spec: [D1] });
       await this.flushCompletion();
@@ -406,7 +406,13 @@ class Run {
     } finally {
       this.turns -= 1;
     }
-    if (this.fatal) throw this.fatal.err;
+    if (this.fatal) {
+      // A save in this turn lost to another engine instance (Review Focus 1): the loser emits nothing more, but the turn
+      // really cost money, so its reservation is settled at the turn's actual cost before the error goes on. Any other
+      // engine failure leaves the reservation open, as a crash would; the next answer or resume settles it at $0.
+      if (this.fatal.err instanceof RunConflict) await this.deps.ledger.settle(this.state.id, reserved, out.usage.usd).catch(() => undefined);
+      throw this.fatal.err;
+    }
     await this.deps.ledger.settle(this.state.id, reserved, out.usage.usd);
     this.emit({
       kind: 'turn', source: this.harness.source, component: 'harness', ...this.about(worker),
@@ -709,15 +715,35 @@ export class RunRefused extends Error {
 }
 
 /** Loads a run and checks it is pinned to the tree the caller loaded (design §5.1: moves are checked against the pinned tree). */
-async function loadRun(deps: EngineDeps, runId: string): Promise<RunState> {
+/**
+ * Writes the outbox to every sink, oldest first, removing each event from `state.outbox` once every sink took it. A
+ * sink that throws stops the write: that event and the later ones stay in the outbox.
+ */
+async function writeOutbox(sinks: EventSink[], state: RunState): Promise<void> {
+  const box = state.outbox ?? [];
+  while (box.length > 0) {
+    const e = box[0]!;
+    for (const s of sinks) await s.write(e);
+    box.shift();
+  }
+}
+
+/**
+ * Loads a run. A crash-left outbox (a save whose events were never written) is written first, before any refusal, so a
+ * refused call still delivers the run's committed events; it is not saved here (the stored copy keeps them, and a
+ * repeat is tolerated). `staleWritten` says the stored outbox still needs clearing.
+ */
+async function loadRun(deps: EngineDeps, runId: string): Promise<{ state: RunState; staleWritten: boolean }> {
   const state = await deps.store.load(runId);
   if (state === null) throw new RunRefused('run.unknown', `unknown run "${runId}"`);
+  const staleWritten = (state.outbox ?? []).length > 0;
+  if (staleWritten) await writeOutbox(deps.sinks, state);
   if (state.treeCommit !== deps.treeCommit)
     throw new RunRefused(
       'run.tree-changed',
       `Run "${runId}" started on tree commit ${state.treeCommit}, but the tree is now at ${deps.treeCommit}; the run's moves are checked against the tree it started on, so it cannot go on with this one (run.tree-changed).`,
     );
-  return state;
+  return { state, staleWritten };
 }
 
 /** Start a run for a match. Returns when it completes, stops, or waits at a gate. */
@@ -786,10 +812,10 @@ export async function answerGate(
   gate: string,
   answer: { text: string; approver: { id: string; name: string }; reason: string },
 ): Promise<RunState> {
-  const state = await loadRun(deps, runId);
+  const { state, staleWritten } = await loadRun(deps, runId);
   const rec = state.gates.find((g) => g.stage === stage && g.gate === gate && g.status === 'open');
   if (state.status !== 'waiting' || !rec) throw new RunRefused('gate.not-open', `Gate "${gate}" of stage "${stage}" is not open in run "${runId}".`);
-  const run = await Run.open(deps, state);
+  const run = await Run.open(deps, state, staleWritten);
   return run.guard(async () => {
     await run.settleStale();
     if (await run.expireGates()) return state;
@@ -825,8 +851,8 @@ export async function answerGate(
  * run.completed was never written gets it (once); any other is returned as is.
  */
 export async function resumeRun(deps: EngineDeps, runId: string): Promise<RunState> {
-  const state = await loadRun(deps, runId);
-  const run = await Run.open(deps, state);
+  const { state, staleWritten } = await loadRun(deps, runId);
+  const run = await Run.open(deps, state, staleWritten);
   return run.guard(async () => {
     const seq = state.seq;
     await run.settleStale();
