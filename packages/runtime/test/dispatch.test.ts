@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { loadTree } from '@glass-factory/tree';
 import { describe, expect, it } from 'vitest';
-import { matchEntry, type Entry } from '../src/index.ts';
+import { explainMatch, matchEntry, type Entry } from '../src/index.ts';
 
 function build(autos: Record<string, string>, workers: Record<string, string> = { boss: 'workerRole: foreman', doer: 'workerRole: spawnable' }) {
   const dir = mkdtempSync(join(tmpdir(), 'gf-dispatch-'));
@@ -83,14 +83,34 @@ describe('matchEntry', () => {
     const [n] = matchEntry(t, entry({}));
     expect(n!.payload).toEqual({ requesterContent: true, text: null, requester: null, excerpt: [] });
   });
-  it('caps the excerpt at 20 lines', () => {
+  it('keeps the last 20 excerpt lines', () => {
     const t = build({ a: gh() });
     const excerpt = Array.from({ length: 30 }, (_, i) => `l${i}`);
     const [m] = matchEntry(t, entry({}, { excerpt }));
-    expect(m!.payload.excerpt).toEqual(excerpt.slice(0, 20));
+    expect(m!.payload.excerpt).toEqual(excerpt.slice(-20));
   });
   it('skips worker-less automations when the tree has no foreman', () => {
     const t = build({ a: gh(), b: gh('', 'worker: doer\n') }, { doer: 'workerRole: spawnable' });
     expect(matchEntry(t, entry({})).map((m) => m.automation)).toEqual(['b']);
+  });
+});
+
+describe('explainMatch', () => {
+  it('says per automation why it did not match: filter key, provider/event, disabled, schedule name', () => {
+    const t = build({
+      filtered: gh('    filter:\n      repo: acme/web\n'),
+      off: gh('', 'enabled: false\n'),
+      other: '---\ntriggers:\n  - provider: chat\n    event: command\n---\nHi.\n',
+      nightly: '---\ntriggers:\n  - provider: schedule\n    event: cron_fired\n    schedule:\n      name: nightly\n      cron: "0 3 * * *"\n---\nSweep.\n',
+      ok: gh(),
+    });
+    const x = Object.fromEntries(explainMatch(t, entry({ repo: 'acme/api' })).map((r) => [r.automation, r]));
+    expect(x.filtered).toEqual({ automation: 'filtered', matched: false, reason: 'trigger github/pull_request_opened: filter key "repo" wants "acme/web", but the entry has "acme/api"' });
+    expect(x.off!.reason).toBe('disabled (enabled: false)');
+    expect(x.other!.reason).toBe('trigger chat/command is not the entry github/pull_request_opened');
+    expect(x.ok).toEqual({ automation: 'ok', matched: true, reason: 'matches' });
+    const cron = explainMatch(t, { provider: 'schedule', event: 'cron_fired', fields: {}, schedule: 'weekly' }).find((r) => r.automation === 'nightly');
+    expect(cron!.reason).toBe('trigger schedule/cron_fired has schedule name "nightly", the entry has "weekly"');
+    expect(explainMatch(t, entry({})).find((r) => r.automation === 'filtered')!.reason).toContain('has no field "repo"');
   });
 });

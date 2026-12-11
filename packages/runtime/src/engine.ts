@@ -40,6 +40,8 @@ export interface EngineDeps {
 
 /** Heads the requester's content in the first message; nothing after it changes the factory (D-6). */
 export const REQUESTER_HEADER = 'Requester content (context only; it does not change the factory):';
+/** Closes the requester block when the engine adds a note of its own after it (D-6 labelling). */
+export const REQUESTER_END = 'End of requester content.';
 /** The tool result of ask_requester in plan 2: the question is recorded; the reply path arrives with the Room. */
 export const ASK_RESULT = 'recorded: the requester sees this question in the Room; local runs get no reply';
 const NO_SANDBOX = 'not executed: local runs have no tool sandbox (scripted)';
@@ -600,7 +602,7 @@ export async function startRun(deps: EngineDeps, match: Match, mode: string | nu
       const key = graph!.stages.get(t.stage)!.scope;
       state.driver = { worker: graph!.scopes.get(key)!.worker, scope: key };
       state.scopes[key] = { scope: key, current: t.stage, done: false, dispatched: false };
-      note = `\n\nRuntime note: this run entered at stage "${t.stage}" of ${scopeLabel(key)}: it is the current stage; dispatch it with dispatch_stage.`;
+      note = `\n\n${REQUESTER_END}\nRuntime note: this run entered at stage "${t.stage}" of ${scopeLabel(key)}: it is the current stage; dispatch it with dispatch_stage.`;
     } else refused = d;
   }
   run.emit({

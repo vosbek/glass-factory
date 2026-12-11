@@ -6,7 +6,7 @@ import { loadTree } from '@glass-factory/tree';
 import { describe, expect, it } from 'vitest';
 import {
   answerGate, compileGraph, DEFAULT_LIMITS, EventBus, FileRunStore, Ledger, loadScript, matchEntry, MemoryLedgerStore,
-  MemoryRunStore, MemorySink, NUDGE, REQUESTER_HEADER, resumeRun, ScriptedHarness, startRun, toolsFor,
+  MemoryRunStore, MemorySink, NUDGE, REQUESTER_END, REQUESTER_HEADER, resumeRun, ScriptedHarness, startRun, toolsFor,
 } from '../src/index.ts';
 import type {
   EngineDeps, Harness, LedgerStore, Limits, Match, RunEvent, RunState, RunStore, ScriptedSession, SessionSpec, ToolCall,
@@ -379,6 +379,8 @@ describe('inline stages, child runs and nested scopes', () => {
     expect(first.startsWith(`${match!.prompt}\n\n${REQUESTER_HEADER}\n`)).toBe(true);
     // D-6 ordering: the body, the requester block, then the engine's note.
     expect(first.indexOf('Runtime note:')).toBeGreaterThan(first.indexOf(REQUESTER_HEADER));
+    // An explicit end marker sits between the requester block and the note.
+    expect(first).toContain(`}\n\n${REQUESTER_END}\nRuntime note:`);
     expect(first.slice(first.indexOf('Runtime note:'))).toContain('"hotfix"');
   });
 
