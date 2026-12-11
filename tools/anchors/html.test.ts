@@ -73,7 +73,7 @@ const runtime: Graph = {
 
 /** The parsed `<script type="application/json">` block of a page. */
 function dataBlock(html: string): { spec: Graph; runtime: Graph; tags: Record<string, unknown> } {
-  const m = /<script type="application\/json" id="anchors-data">([\s\S]*?)<\/script\s*>/i.exec(html);
+  const m = /<script type="application\/json" id="anchors-data">([\s\S]*?)<\/script\b[^>]*>/i.exec(html);
   expect(m).not.toBeNull();
   return JSON.parse(m![1]!) as { spec: Graph; runtime: Graph; tags: Record<string, unknown> };
 }
@@ -193,8 +193,8 @@ class FakeInput extends FakeElement {}
 
 /** Run the page's script against a fake document holding the page's ids; return the handles a test needs. */
 function runPage(html: string, hash: string, opts: { tabbed?: boolean } = {}) {
-  const json = /<script type="application\/json" id="anchors-data">([\s\S]*?)<\/script\s*>/i.exec(html)![1]!;
-  const script = /<script>([\s\S]*?)<\/script\s*>/i.exec(html)![1]!;
+  const json = /<script type="application\/json" id="anchors-data">([\s\S]*?)<\/script\b[^>]*>/i.exec(html)![1]!;
+  const script = /<script>([\s\S]*?)<\/script\b[^>]*>/i.exec(html)![1]!;
   const made: string[] = [];
   const byId = new Map<string, FakeElement>();
   const el = (id: string, tag = 'div') => {
@@ -340,7 +340,7 @@ describe('renderAnchorsHtml', () => {
 
   it('page script never parses HTML: no innerHTML, outerHTML, insertAdjacentHTML, document.write or eval', () => {
     const html = renderAnchorsHtml(spec, runtime);
-    const scripts = [...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script\s*>/gi)].filter((m) => !/^<script\b[^>]*type="application\/json"/i.test(m[0])).map((m) => m[1]!);
+    const scripts = [...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script\b[^>]*>/gi)].filter((m) => !/^<script\b[^>]*type="application\/json"/i.test(m[0])).map((m) => m[1]!);
     expect(scripts).toEqual([PAGE_SCRIPT]);
     for (const src of [PAGE_SCRIPT, CLIENT_CORE, CLIENT_PAGE]) expect(src).not.toMatch(/innerHTML|outerHTML|insertAdjacentHTML|document\.write|\beval\b|\bFunction\s*\(|DOMParser|createContextualFragment|setHTMLUnsafe|srcdoc/);
     expect(() => new vm.Script(PAGE_SCRIPT)).not.toThrow();
