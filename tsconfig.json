@@ -1,4 +1,4 @@
 {
   "files": [],
-  "references": [{ "path": "packages/tree" }, { "path": "packages/runtime" }, { "path": "tools" }]
+  "references": [{ "path": "packages/tree" }, { "path": "packages/runtime" }, { "path": "packages/agent-host" }, { "path": "tools" }]
 }

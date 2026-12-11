@@ -840,7 +840,7 @@ describe('plan 4 ports: versioned run state, conflicts, model-sized reservations
     r.deps.tools = { call: async (_s, c) => ({ id: c.id, ok: true, content: { out: 'token s3cr3t-value here' } }) };
     const received: ToolResult[] = [];
     const harness = r.deps.harness;
-    r.deps.harness = (host) => harness({ call: async (s, c) => { const x = await host.call(s, c); received.push(x); return x; } });
+    r.deps.harness = (host, ctx) => harness({ call: async (s, c) => { const x = await host.call(s, c); received.push(x); return x; } }, ctx);
     const st = await startRun(r.deps, matchFor());
     expect(st.status).toBe('completed');
     const result = ofKind(r.sink.events, 'tool.result').find((e) => e.payload.name === 'run_check')!;

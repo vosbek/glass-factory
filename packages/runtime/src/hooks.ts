@@ -1,7 +1,7 @@
 // The hook pipeline that wraps every tool call a session makes (DEVIATIONS.md D-2 for fences, SPEC.md §4 for networkPolicy).
 // @anchor deviation D-2 D-1: every tool call passes the fence, leak and egress hooks (D-2) and the ledger's per-session turn count (D-1)
 import type { Tree } from '@glass-factory/tree';
-import type { EventBus } from './events/bus.ts';
+import type { EventInput } from './events/envelope.ts';
 import { redact } from './events/redact.ts';
 import type { ToolCall, ToolHost, ToolResult } from './harness/port.ts';
 import { limitsFor, type LedgerPort } from './ledger.ts';
@@ -9,12 +9,17 @@ import type { SessionSpec } from './session-spec.ts';
 
 export type HookVerdict = { allow: true } | { allow: false; rule: string; message: string };
 
+/** Where hooks put their events: the run's `EventBus` on the driver, a collector on a worker host (its step's events). */
+export interface HookBus {
+  emit(e: EventInput): unknown;
+}
+
 export interface HookContext {
   run: string;
   session: string;
   worker: string;
   spec: SessionSpec;
-  bus: EventBus;
+  bus: HookBus;
 }
 
 export interface Hook {

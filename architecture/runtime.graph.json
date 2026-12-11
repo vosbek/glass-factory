@@ -233,6 +233,38 @@
       "label": "schema:webhook"
     },
     {
+      "id": "rt:module:packages/agent-host/src/index.ts",
+      "kind": "module",
+      "label": "packages/agent-host/src/index.ts",
+      "source": {
+        "file": "packages/agent-host/src/index.ts"
+      }
+    },
+    {
+      "id": "rt:module:packages/agent-host/src/scripted-driver.ts",
+      "kind": "module",
+      "label": "packages/agent-host/src/scripted-driver.ts",
+      "source": {
+        "file": "packages/agent-host/src/scripted-driver.ts"
+      }
+    },
+    {
+      "id": "rt:module:packages/agent-host/src/session-driver.ts",
+      "kind": "module",
+      "label": "packages/agent-host/src/session-driver.ts",
+      "source": {
+        "file": "packages/agent-host/src/session-driver.ts"
+      }
+    },
+    {
+      "id": "rt:module:packages/agent-host/src/worker.ts",
+      "kind": "module",
+      "label": "packages/agent-host/src/worker.ts",
+      "source": {
+        "file": "packages/agent-host/src/worker.ts"
+      }
+    },
+    {
       "id": "rt:module:packages/runtime/src/carrier/carrier.ts",
       "kind": "module",
       "label": "packages/runtime/src/carrier/carrier.ts",
@@ -302,6 +334,14 @@
       "label": "packages/runtime/src/harness/port.ts",
       "source": {
         "file": "packages/runtime/src/harness/port.ts"
+      }
+    },
+    {
+      "id": "rt:module:packages/runtime/src/harness/remote.ts",
+      "kind": "module",
+      "label": "packages/runtime/src/harness/remote.ts",
+      "source": {
+        "file": "packages/runtime/src/harness/remote.ts"
       }
     },
     {
@@ -657,6 +697,14 @@
       }
     },
     {
+      "id": "rt:package:agent-host",
+      "kind": "package",
+      "label": "agent-host",
+      "source": {
+        "file": "packages/agent-host/src"
+      }
+    },
+    {
       "id": "rt:package:runtime",
       "kind": "package",
       "label": "runtime",
@@ -678,6 +726,54 @@
       "label": "tree",
       "source": {
         "file": "packages/tree/src"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/agent-host/src/scripted-driver.ts#ScriptedSessionDriver",
+      "kind": "adapter",
+      "label": "ScriptedSessionDriver",
+      "source": {
+        "file": "packages/agent-host/src/scripted-driver.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/agent-host/src/session-driver.ts#LiveSession",
+      "kind": "symbol",
+      "label": "LiveSession",
+      "source": {
+        "file": "packages/agent-host/src/session-driver.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/agent-host/src/session-driver.ts#SessionDriver",
+      "kind": "port",
+      "label": "SessionDriver",
+      "source": {
+        "file": "packages/agent-host/src/session-driver.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/agent-host/src/session-driver.ts#StepInput",
+      "kind": "symbol",
+      "label": "StepInput",
+      "source": {
+        "file": "packages/agent-host/src/session-driver.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/agent-host/src/worker.ts#WorkerHost",
+      "kind": "symbol",
+      "label": "WorkerHost",
+      "source": {
+        "file": "packages/agent-host/src/worker.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/agent-host/src/worker.ts#WorkerHostOptions",
+      "kind": "symbol",
+      "label": "WorkerHostOptions",
+      "source": {
+        "file": "packages/agent-host/src/worker.ts"
       }
     },
     {
@@ -1105,6 +1201,78 @@
       }
     },
     {
+      "id": "rt:symbol:packages/runtime/src/harness/remote.ts#AgentInvoker",
+      "kind": "port",
+      "label": "AgentInvoker",
+      "source": {
+        "file": "packages/runtime/src/harness/remote.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/runtime/src/harness/remote.ts#HarnessContext",
+      "kind": "symbol",
+      "label": "HarnessContext",
+      "source": {
+        "file": "packages/runtime/src/harness/remote.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/runtime/src/harness/remote.ts#LocalInvoker",
+      "kind": "adapter",
+      "label": "LocalInvoker",
+      "source": {
+        "file": "packages/runtime/src/harness/remote.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/runtime/src/harness/remote.ts#RemoteHarness",
+      "kind": "adapter",
+      "label": "RemoteHarness",
+      "source": {
+        "file": "packages/runtime/src/harness/remote.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/runtime/src/harness/remote.ts#RemoteHarnessOptions",
+      "kind": "symbol",
+      "label": "RemoteHarnessOptions",
+      "source": {
+        "file": "packages/runtime/src/harness/remote.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/runtime/src/harness/remote.ts#StepHandler",
+      "kind": "symbol",
+      "label": "StepHandler",
+      "source": {
+        "file": "packages/runtime/src/harness/remote.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/runtime/src/harness/remote.ts#StepRequest",
+      "kind": "symbol",
+      "label": "StepRequest",
+      "source": {
+        "file": "packages/runtime/src/harness/remote.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/runtime/src/harness/remote.ts#StepResponse",
+      "kind": "symbol",
+      "label": "StepResponse",
+      "source": {
+        "file": "packages/runtime/src/harness/remote.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/runtime/src/harness/remote.ts#WORKER_EVENT_KINDS",
+      "kind": "symbol",
+      "label": "WORKER_EVENT_KINDS",
+      "source": {
+        "file": "packages/runtime/src/harness/remote.ts"
+      }
+    },
+    {
       "id": "rt:symbol:packages/runtime/src/harness/scripted.ts#Script",
       "kind": "symbol",
       "label": "Script",
@@ -1148,6 +1316,14 @@
       "id": "rt:symbol:packages/runtime/src/hooks.ts#Hook",
       "kind": "symbol",
       "label": "Hook",
+      "source": {
+        "file": "packages/runtime/src/hooks.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/runtime/src/hooks.ts#HookBus",
+      "kind": "symbol",
+      "label": "HookBus",
       "source": {
         "file": "packages/runtime/src/hooks.ts"
       }
@@ -3093,6 +3269,91 @@
       "kind": "proves"
     },
     {
+      "from": "rt:module:packages/agent-host/src/index.ts",
+      "to": "rt:module:packages/agent-host/src/scripted-driver.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/agent-host/src/index.ts",
+      "to": "rt:module:packages/agent-host/src/session-driver.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/agent-host/src/index.ts",
+      "to": "rt:module:packages/agent-host/src/worker.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/agent-host/src/scripted-driver.ts",
+      "to": "rt:symbol:packages/agent-host/src/scripted-driver.ts#ScriptedSessionDriver",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/agent-host/src/scripted-driver.ts",
+      "to": "rt:module:packages/agent-host/src/session-driver.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/agent-host/src/scripted-driver.ts",
+      "to": "rt:package:runtime",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/agent-host/src/scripted-driver.ts",
+      "to": "spec:deviation:L-9",
+      "kind": "realizes"
+    },
+    {
+      "from": "rt:module:packages/agent-host/src/session-driver.ts",
+      "to": "rt:symbol:packages/agent-host/src/session-driver.ts#LiveSession",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/agent-host/src/session-driver.ts",
+      "to": "rt:symbol:packages/agent-host/src/session-driver.ts#SessionDriver",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/agent-host/src/session-driver.ts",
+      "to": "rt:symbol:packages/agent-host/src/session-driver.ts#StepInput",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/agent-host/src/session-driver.ts",
+      "to": "rt:package:runtime",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/agent-host/src/worker.ts",
+      "to": "rt:symbol:packages/agent-host/src/worker.ts#WorkerHost",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/agent-host/src/worker.ts",
+      "to": "rt:symbol:packages/agent-host/src/worker.ts#WorkerHostOptions",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/agent-host/src/worker.ts",
+      "to": "rt:module:packages/agent-host/src/session-driver.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/agent-host/src/worker.ts",
+      "to": "rt:package:runtime",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/agent-host/src/worker.ts",
+      "to": "spec:deviation:D-1",
+      "kind": "realizes"
+    },
+    {
+      "from": "rt:module:packages/agent-host/src/worker.ts",
+      "to": "spec:deviation:D-2",
+      "kind": "realizes"
+    },
+    {
       "from": "rt:module:packages/runtime/src/carrier/carrier.ts",
       "to": "spec:statement:S-053",
       "kind": "carries"
@@ -3394,6 +3655,11 @@
     },
     {
       "from": "rt:module:packages/runtime/src/engine.ts",
+      "to": "rt:module:packages/runtime/src/harness/remote.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/engine.ts",
       "to": "rt:module:packages/runtime/src/hooks.ts",
       "kind": "imports"
     },
@@ -3663,6 +3929,66 @@
       "kind": "imports"
     },
     {
+      "from": "rt:module:packages/runtime/src/harness/remote.ts",
+      "to": "rt:symbol:packages/runtime/src/harness/remote.ts#AgentInvoker",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/harness/remote.ts",
+      "to": "rt:symbol:packages/runtime/src/harness/remote.ts#HarnessContext",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/harness/remote.ts",
+      "to": "rt:symbol:packages/runtime/src/harness/remote.ts#LocalInvoker",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/harness/remote.ts",
+      "to": "rt:symbol:packages/runtime/src/harness/remote.ts#RemoteHarness",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/harness/remote.ts",
+      "to": "rt:symbol:packages/runtime/src/harness/remote.ts#RemoteHarnessOptions",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/harness/remote.ts",
+      "to": "rt:symbol:packages/runtime/src/harness/remote.ts#StepHandler",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/harness/remote.ts",
+      "to": "rt:symbol:packages/runtime/src/harness/remote.ts#StepRequest",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/harness/remote.ts",
+      "to": "rt:symbol:packages/runtime/src/harness/remote.ts#StepResponse",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/harness/remote.ts",
+      "to": "rt:symbol:packages/runtime/src/harness/remote.ts#WORKER_EVENT_KINDS",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/harness/remote.ts",
+      "to": "rt:module:packages/runtime/src/events/envelope.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/harness/remote.ts",
+      "to": "rt:module:packages/runtime/src/harness/port.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/harness/remote.ts",
+      "to": "rt:module:packages/runtime/src/session-spec.ts",
+      "kind": "imports"
+    },
+    {
       "from": "rt:module:packages/runtime/src/harness/scripted.ts",
       "to": "rt:symbol:packages/runtime/src/harness/scripted.ts#Script",
       "kind": "contains"
@@ -3705,6 +4031,11 @@
     {
       "from": "rt:module:packages/runtime/src/hooks.ts",
       "to": "rt:symbol:packages/runtime/src/hooks.ts#Hook",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/hooks.ts",
+      "to": "rt:symbol:packages/runtime/src/hooks.ts#HookBus",
       "kind": "contains"
     },
     {
@@ -3769,7 +4100,7 @@
     },
     {
       "from": "rt:module:packages/runtime/src/hooks.ts",
-      "to": "rt:module:packages/runtime/src/events/bus.ts",
+      "to": "rt:module:packages/runtime/src/events/envelope.ts",
       "kind": "imports"
     },
     {
@@ -3850,6 +4181,11 @@
     {
       "from": "rt:module:packages/runtime/src/index.ts",
       "to": "rt:module:packages/runtime/src/harness/port.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/index.ts",
+      "to": "rt:module:packages/runtime/src/harness/remote.ts",
       "kind": "imports"
     },
     {
@@ -5443,6 +5779,26 @@
       "kind": "imports"
     },
     {
+      "from": "rt:package:agent-host",
+      "to": "rt:module:packages/agent-host/src/index.ts",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:agent-host",
+      "to": "rt:module:packages/agent-host/src/scripted-driver.ts",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:agent-host",
+      "to": "rt:module:packages/agent-host/src/session-driver.ts",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:agent-host",
+      "to": "rt:module:packages/agent-host/src/worker.ts",
+      "kind": "contains"
+    },
+    {
       "from": "rt:package:runtime",
       "to": "rt:module:packages/runtime/src/carrier/carrier.ts",
       "kind": "contains"
@@ -5485,6 +5841,11 @@
     {
       "from": "rt:package:runtime",
       "to": "rt:module:packages/runtime/src/harness/port.ts",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:runtime",
+      "to": "rt:module:packages/runtime/src/harness/remote.ts",
       "kind": "contains"
     },
     {
@@ -5963,6 +6324,11 @@
       "kind": "contains"
     },
     {
+      "from": "rt:symbol:packages/agent-host/src/scripted-driver.ts#ScriptedSessionDriver",
+      "to": "rt:symbol:packages/agent-host/src/session-driver.ts#SessionDriver",
+      "kind": "implements"
+    },
+    {
       "from": "rt:symbol:packages/runtime/src/events/bus.ts#JsonlSink",
       "to": "rt:symbol:packages/runtime/src/events/envelope.ts#EventSink",
       "kind": "implements"
@@ -5970,6 +6336,16 @@
     {
       "from": "rt:symbol:packages/runtime/src/events/bus.ts#MemorySink",
       "to": "rt:symbol:packages/runtime/src/events/envelope.ts#EventSink",
+      "kind": "implements"
+    },
+    {
+      "from": "rt:symbol:packages/runtime/src/harness/remote.ts#LocalInvoker",
+      "to": "rt:symbol:packages/runtime/src/harness/remote.ts#AgentInvoker",
+      "kind": "implements"
+    },
+    {
+      "from": "rt:symbol:packages/runtime/src/harness/remote.ts#RemoteHarness",
+      "to": "rt:symbol:packages/runtime/src/harness/port.ts#Harness",
       "kind": "implements"
     },
     {

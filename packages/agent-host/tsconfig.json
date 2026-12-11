@@ -1,0 +1,6 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": { "emitDeclarationOnly": true, "outDir": "../../.tsbuild/agent-host", "rootDir": ".", "allowImportingTsExtensions": true, "rewriteRelativeImportExtensions": true },
+  "include": ["src", "test"],
+  "references": [{ "path": "../tree" }, { "path": "../runtime" }]
+}

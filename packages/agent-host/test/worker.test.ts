@@ -1,0 +1,239 @@
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { loadTree } from '@glass-factory/tree';
+import type { Tree } from '@glass-factory/tree';
+import {
+  answerGate, DEFAULT_LIMITS, egressHook, fenceHook, Ledger, loadScript, LocalInvoker, MemoryLedgerStore, MemoryRunStore, MemorySink,
+  RemoteHarness, ScriptedHarness, sessionSpecFor, startRun,
+} from '@glass-factory/runtime';
+import type {
+  AgentInvoker, EngineDeps, Hook, Limits, Match, RunEvent, Script, SessionSpec, StepRequest, StepResponse, ToolCall, ToolHost,
+} from '@glass-factory/runtime';
+import { describe, expect, it } from 'vitest';
+import { ScriptedSessionDriver, WorkerHost } from '../src/index.ts';
+
+const here = fileURLToPath(new URL('.', import.meta.url));
+const ROOT = join(here, '../../..');
+const GATE = join(ROOT, 'examples', 'trees', 'gate-demo');
+const GATE_SCRIPT = loadScript(join(ROOT, 'examples', 'scripts', 'gate-approve.yaml'));
+
+const clock = () => new Date('2026-12-11T10:00:00.000Z');
+const approver = { id: 'p1', name: 'Grace' };
+const match: Match = {
+  automation: 'review', target: { kind: 'worker', worker: 'foreman' }, prompt: 'Draft it.\n',
+  payload: { requesterContent: true, text: 'review', requester: null, excerpt: [] }, treeRef: { file: 'automations/review/automation.md' },
+};
+const kinds = (es: RunEvent[]) => es.map((e) => e.kind);
+const ofKind = (es: RunEvent[], k: RunEvent['kind']) => es.filter((e) => e.kind === k);
+
+interface RigOpts {
+  limits?: Partial<Limits>;
+  /** Wraps the in-process invoker (the remote rig only). */
+  invoker?: (inner: AgentInvoker) => AgentInvoker;
+  /** Policy hooks of the worker host (default: the tree's fences and egress). */
+  hooks?: (spec: SessionSpec) => Hook[];
+}
+
+/** Engine deps for the gate-demo tree: `scripted` is the plan 2 harness, `remote` the step protocol to an in-process worker host. */
+function rig(kind: 'scripted' | 'remote', script: Script, opts: RigOpts = {}) {
+  const tree = loadTree(GATE);
+  const limits = { ...DEFAULT_LIMITS, ...opts.limits };
+  const ledger = new Ledger(new MemoryLedgerStore(), limits, clock);
+  const sink = new MemorySink();
+  const engineTools: ToolCall[] = [];
+  const sandbox: ToolCall[] = [];
+  const steps: Array<{ body: StepRequest; response: StepResponse }> = [];
+  const worker = new WorkerHost({
+    driver: new ScriptedSessionDriver(script), hooks: opts.hooks ?? (() => [fenceHook(tree), egressHook()]), ledger,
+    secrets: async () => [], clock,
+    sandbox: { call: async (_s, c) => (sandbox.push(c), { id: c.id, ok: true, content: 'ran in the sandbox' }) },
+  });
+  const local = new LocalInvoker(worker);
+  const recording: AgentInvoker = {
+    async invoke(target, body) {
+      const response = await local.invoke(target, body);
+      steps.push({ body, response });
+      return response;
+    },
+  };
+  const invoker = opts.invoker ? opts.invoker(recording) : recording;
+  let n = 0;
+  const harness: EngineDeps['harness'] = kind === 'scripted'
+    ? (host) => new ScriptedHarness(script, host)
+    : (host, ctx) => new RemoteHarness({ invoker, runtimeFor: (s) => `runner-${s.runner ?? 'default'}`, host, source: 'scripted', type: 'scripted', ...ctx });
+  const deps: EngineDeps = {
+    tree, treeCommit: 'tc', runtimeCommit: 'rc', specCommit: 'sc', harness, store: new MemoryRunStore(), ledger, limits,
+    sinks: [sink], clock, newId: () => `${kind}-${++n}`,
+    tools: { call: async (_s, c) => (engineTools.push(c), { id: c.id, ok: true, content: 'ran by the engine' }) },
+  };
+  return { deps, sink, ledger, engineTools, sandbox, steps, worker };
+}
+
+describe('the step protocol end to end (RemoteHarness → LocalInvoker → WorkerHost)', () => {
+  it('the gate-demo run gives the same events through the step protocol', async () => {
+    const runs = [];
+    for (const kind of ['scripted', 'remote'] as const) {
+      const r = rig(kind, GATE_SCRIPT);
+      const paused = await startRun(r.deps, match);
+      expect(paused.status).toBe('waiting');
+      const done = await answerGate(r.deps, paused.id, 'draft', 'approval', { text: 'approve', approver, reason: 'Looks good.' });
+      runs.push({ r, paused, done });
+    }
+    const [a, b] = runs;
+    expect(kinds(b!.r.sink.events)).toEqual(kinds(a!.r.sink.events));
+    expect(b!.done.status).toBe(a!.done.status);
+    expect(b!.done.status).toBe('completed');
+    expect(b!.r.sink.events.map((e) => e.seq)).toEqual(b!.r.sink.events.map((_, i) => i + 1));
+    // The gate held merge_pr on the worker side too: refused, and never run in the sandbox.
+    const merge = ofKind(b!.r.sink.events, 'tool.result').find((e) => e.payload.name === 'merge_pr')!;
+    expect(merge.payload).toMatchObject({ ok: false });
+    expect(String(merge.payload.content)).toMatch(/waiting/);
+    expect(ofKind(b!.r.sink.events, 'move.rejected').map((e) => [e.payload.tool, e.payload.rule])).toEqual([
+      ['transition', 'run.not-running'], ['merge_pr', 'run.not-running'],
+    ]);
+    expect(b!.r.sandbox).toEqual([]);
+    expect(b!.r.engineTools).toEqual([]);
+  });
+
+  it('a runtime tool call pauses the step and is carried out by the driver', async () => {
+    const script: Script = {
+      workers: {
+        foreman: [[
+          { call: 'enter_scope', args: { scope: '/', verdicts: [], choice: 0, reason: 'Start.' } },
+          { call: 'bash', args: { command: 'ls' } },
+          { call: 'dispatch_stage', args: { stage: 'draft', reason: 'Draft first.' } },
+          { say: 'Drafted.' },
+        ]],
+      },
+    };
+    const r = rig('remote', script);
+    await startRun(r.deps, match);
+    const es = r.sink.events;
+    expect(ofKind(es, 'dispatch.validated')).toHaveLength(1);
+    // Only the runtime tools paused the step; bash ran on the worker side and never reached the engine's host.
+    expect(r.steps.filter((s) => s.response.kind === 'tool-call').map((s) => (s.response as { call: ToolCall }).call.name)).toEqual([
+      'enter_scope', 'dispatch_stage',
+    ]);
+    expect(r.engineTools).toEqual([]);
+    expect(r.sandbox.map((c) => c.name)).toEqual(['bash']);
+    const carried = r.steps.flatMap((s) => s.response.events).filter((e) => e.payload?.name === 'bash').map((e) => e.kind);
+    expect(carried).toEqual(['tool.call', 'tool.result']);
+    const bash = es.filter((e) => e.payload.name === 'bash');
+    expect(bash.map((e) => [e.kind, e.session, e.worker])).toEqual([
+      ['tool.call', 'remote-2', 'foreman'], ['tool.result', 'remote-2', 'foreman'],
+    ]);
+    const k = kinds(es);
+    expect(k.indexOf('scope.entered')).toBeLessThan(es.indexOf(bash[0]!));
+    expect(es.indexOf(bash[1]!)).toBeLessThan(k.indexOf('dispatch.validated'));
+  });
+
+  it('an invoker error ends the turn as harness.error and settles the reservation at 0', async () => {
+    let n = 0;
+    const r = rig('remote', GATE_SCRIPT, {
+      invoker: (inner) => ({
+        invoke: async (t, b) => {
+          if (++n === 2) throw new Error('424: the runner session is gone');
+          return inner.invoke(t, b);
+        },
+      }),
+    });
+    const st = await startRun(r.deps, match);
+    expect(st.status).toBe('stopped');
+    expect(st.stopReason).toContain('harness.error');
+    const snap = await r.ledger.snapshot();
+    expect(snap.open[st.id] ?? []).toEqual([]);
+    expect(ofKind(r.sink.events, 'cost.settled').at(-1)!.payload).toMatchObject({ actualUsd: 0 });
+    expect(String(ofKind(r.sink.events, 'run.stopped')[0]!.payload.message)).toContain('424');
+    expect(snap.runs[st.id] ?? 0).toBe(0);
+  });
+
+  it('a session that used up its turns on the worker side stops the run with ledger.max-turns', async () => {
+    const bash = { call: 'bash', args: { command: 'ls' } };
+    const r = rig('remote', { workers: { foreman: [[bash, bash, bash, { say: 'still here' }]] } }, { limits: { maxTurns: 2 } });
+    const st = await startRun(r.deps, match);
+    expect(st.status).toBe('stopped');
+    expect(st.stopReason).toBe('ledger.max-turns');
+    expect(r.sandbox).toHaveLength(2);
+    const k = kinds(r.sink.events);
+    expect(k.at(-1)).toBe('run.stopped');
+    expect(k.indexOf('cost.settled')).toBeLessThan(k.indexOf('run.stopped'));
+  });
+});
+
+const tree = loadTree(GATE);
+const fenced = { ...tree, factory: { ...tree.factory, 'x-glass-factory': { fences: [{ tool: 'bash', deny: 'rm -rf', reason: 'No recursive deletes.' }] } } } as Tree;
+const specOf = (w: string) => sessionSpecFor(tree, w);
+const step = (session: string, input: StepRequest['input'], extra: Partial<StepRequest> = {}): StepRequest => ({
+  op: 'session.step', run: 'run-1', worker: 'foreman', session, spec: specOf('foreman'), input, ...extra,
+});
+const message = (text: string): StepRequest['input'] => ({ kind: 'message', text, tools: [] });
+
+function host(script: Script, hooks: (spec: SessionSpec) => Hook[] = () => [], sandbox?: ToolHost) {
+  const ledger = new Ledger(new MemoryLedgerStore(), DEFAULT_LIMITS, clock);
+  return new WorkerHost({ driver: new ScriptedSessionDriver(script), hooks, ledger, secrets: async () => ['hunter22'], clock, ...(sandbox ? { sandbox } : {}) });
+}
+
+describe('WorkerHost', () => {
+  const twoTurns: Script = { workers: { foreman: [[{ say: 'one' }], [{ say: 'two' }], [{ say: 'three' }]] } };
+
+  it('the worker host resumes a session it does not hold from req.state', async () => {
+    const a = host(twoTurns);
+    const first = await a.handle(step('s-1', message('go')));
+    expect(first.kind).toBe('turn-end');
+    if (first.kind !== 'turn-end') return;
+    expect(first.outcome.text).toBe('one');
+    const b = host(twoTurns);
+    const resumed = await b.handle(step('s-1', message('go on'), { state: first.state }));
+    expect(resumed).toMatchObject({ kind: 'turn-end', outcome: { text: 'two' } });
+    // b now holds it: the next step continues there without state.
+    expect(await b.handle(step('s-1', message('more')))).toMatchObject({ outcome: { text: 'three' } });
+    // A session neither held nor given a state starts afresh.
+    expect(await host(twoTurns).handle(step('s-1', message('go')))).toMatchObject({ outcome: { text: 'one' } });
+  });
+
+  it('own-tool hooks run on the worker side', async () => {
+    const sandbox: ToolCall[] = [];
+    const script: Script = { workers: { foreman: [[{ call: 'bash', args: { command: 'rm -rf /' } }, { call: 'bash', args: { command: 'echo hunter22' } }]] } };
+    const h = host(script, () => [fenceHook(fenced), egressHook()], { call: async (_s, c) => (sandbox.push(c), { id: c.id, ok: true, content: `out: ${String(c.args.command)}` }) });
+    const res = await h.handle(step('s-1', message('go')));
+    expect(res.kind).toBe('turn-end');
+    const results = res.events.filter((e) => e.kind === 'tool.result');
+    expect(results[0]!.payload).toMatchObject({ name: 'bash', ok: false, content: 'No recursive deletes.' });
+    expect(results[0]!.payload!.verdicts).toContainEqual({ hook: 'fence', allow: false, rule: 'fence.0', message: 'No recursive deletes.' });
+    expect(sandbox.map((c) => c.args.command)).toEqual(['echo hunter22']);
+    // The leak hook redacts the result, and the events leave the worker redacted too.
+    expect(results[1]!.payload).toMatchObject({ ok: true, content: 'out: echo [redacted]' });
+    expect(JSON.stringify(res.events)).not.toContain('hunter22');
+    expect(res.events.map((e) => e.kind)).toEqual(['tool.call', 'tool.result', 'tool.call', 'tool.result']);
+  });
+
+  it('drops a session idle longer than idleMs; its next turn resumes from req.state', async () => {
+    let now = Date.parse('2026-12-11T10:00:00.000Z');
+    const ledger = new Ledger(new MemoryLedgerStore(), DEFAULT_LIMITS, clock);
+    const h = new WorkerHost({ driver: new ScriptedSessionDriver(twoTurns), hooks: () => [], ledger, secrets: async () => [], clock: () => new Date(now), idleMs: 1000 });
+    const first = await h.handle(step('s-1', message('go')));
+    expect(h.size).toBe(1);
+    now += 1001;
+    expect(await h.handle(step('s-2', message('go')))).toMatchObject({ outcome: { text: 'one' } });
+    expect(h.size).toBe(1);
+    if (first.kind !== 'turn-end') throw new Error('expected turn-end');
+    expect(await h.handle(step('s-1', message('go on'), { state: first.state }))).toMatchObject({ outcome: { text: 'two' } });
+  });
+
+  it('a tool-result for a session it does not hold is refused', async () => {
+    const h = host(twoTurns);
+    await expect(h.handle(step('s-9', { kind: 'tool-result', result: { id: 'x', ok: true, content: null } }))).rejects.toThrow(/s-9/);
+  });
+
+  it('a message to a session paused on a tool call drops the paused turn and resumes from req.state', async () => {
+    const script: Script = { workers: { foreman: [[{ say: 'one' }], [{ call: 'dispatch_stage', args: { stage: 'draft', reason: 'r' } }, { say: 'lost' }], [{ say: 'three' }]] } };
+    const h = host(script);
+    const first = await h.handle(step('s-1', message('go')));
+    if (first.kind !== 'turn-end') throw new Error('expected turn-end');
+    expect(await h.handle(step('s-1', message('next')))).toMatchObject({ kind: 'tool-call', call: { name: 'dispatch_stage' } });
+    // The driver lost that response and came back with a new turn from its last saved state: the turn replays from its start.
+    expect(await h.handle(step('s-1', message('again'), { state: first.state }))).toMatchObject({ kind: 'tool-call', call: { id: 's-1-1-0' } });
+    const end = await h.handle(step('s-1', { kind: 'tool-result', result: { id: 's-1-1-0', ok: true, content: 'ok' } }));
+    expect(end).toMatchObject({ kind: 'turn-end', outcome: { text: 'lost', toolCalls: 1 }, state: { data: { next: 2 } } });
+  });
+});

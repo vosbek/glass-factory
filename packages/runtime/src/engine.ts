@@ -13,6 +13,7 @@ import { redact } from './events/redact.ts';
 import type { EventInput, EventKind, EventSink } from './events/envelope.ts';
 import { FOREMAN_TOOLS, interpret, toolsFor, type ForemanAction } from './foreman-tools.ts';
 import type { Harness, Session, ToolCall, ToolDef, ToolHost, ToolResult, TurnOutcome } from './harness/port.ts';
+import type { HarnessContext } from './harness/remote.ts';
 import { runHooks, verdictsFor, wrapHost, type HookContext } from './hooks.ts';
 import { limitsFor, type LedgerPort, type Limits } from './ledger.ts';
 import { DEFAULT_PRICING } from './pricing.ts';
@@ -28,9 +29,11 @@ export interface EngineDeps {
   specCommit: string;
   /**
    * Builds the harness for one engine call. A harness is bound to its ToolHost when it is made (the Task 6 port), and
-   * the engine owns that host: the run's tool calls must pass through its hooks and foreman tools.
+   * the engine owns that host: the run's tool calls must pass through its hooks and foreman tools. A harness whose
+   * sessions run elsewhere (`RemoteHarness`) also gets the run's id, a way to put the events its sessions return through
+   * the run's bus, and whether the run still runs (`ctx`).
    */
-  harness: (host: ToolHost) => Harness;
+  harness: (host: ToolHost, ctx: HarnessContext) => Harness;
   store: RunStore;
   ledger: LedgerPort;
   sinks: EventSink[];
@@ -70,6 +73,7 @@ const D21 = 'DEVIATIONS.md D-21';
 const CONTINUE = 'Continue the run.';
 const FOREMAN_NAMES = new Set(FOREMAN_TOOLS.map((t) => t.name));
 
+const isRecord = (v: unknown): v is Record<string, unknown> => v !== null && typeof v === 'object' && !Array.isArray(v);
 const own = <T>(o: Record<string, T>, k: string): T | undefined => (Object.hasOwn(o, k) ? o[k] : undefined);
 /** The scope in event fields: "/" for the root (as enter_scope names it), so a stage named "root" is not confused with it. */
 const scopeName = (key: string): string => (key === ROOT_SCOPE ? '/' : key);
@@ -115,6 +119,8 @@ class Run {
   private turns = 0;
   /** The payload of a run.completed not yet written. */
   private completion: Record<string, unknown> | null = null;
+  /** A session used up its turns on its worker host (a remote session's own tools): the run stops with ledger.max-turns. */
+  private capped: string | null = null;
 
   /** A run for one engine call, with the secret values read from `deps.secrets`. */
   static async open(deps: EngineDeps, state: RunState, staleWritten = false): Promise<Run> {
@@ -144,13 +150,14 @@ class Run {
     // A session that used up maxTurns has reached a cap: the run ends there (D-1), not just that call.
     this.host = {
       call: async (s, c) => {
+        if (this.capped !== null) await this.stop('ledger.max-turns', this.capped);
         const r = await wrapped.call(s, c);
         const capped = verdictsFor(c).find((v) => !v.allow && v.rule === 'ledger.max-turns');
         if (capped) await this.stop('ledger.max-turns', capped.message ?? 'A session used up its turns.');
         return r;
       },
     };
-    this.harness = deps.harness(this.host);
+    this.harness = deps.harness(this.host, { run: state.id, emit: (e) => this.harnessEvent(e), held: () => this.held() });
     for (const [worker, saved] of Object.entries(state.sessions)) this.byId.set(saved.id, worker);
   }
 
@@ -211,6 +218,26 @@ class Run {
   emit(e: EventInput): void {
     this.bus.emit({ mode: this.state.mode, ...e });
     this.state.seq = this.bus.lastSeq;
+  }
+
+  /**
+   * An event a remote session returned (its own tools' hook events): it gets the run's seq like any other. A tool result
+   * refused by the worker's turn cap stops the run, as a refusal by the engine's own ledger hook does (D-1).
+   */
+  harnessEvent(e: EventInput): void {
+    this.emit(e);
+    if (e.kind !== 'tool.result' || this.capped !== null) return;
+    const verdicts: unknown[] = Array.isArray(e.payload?.verdicts) ? e.payload.verdicts : [];
+    const capped = verdicts.find((v): v is Record<string, unknown> => isRecord(v) && v.allow === false && v.rule === 'ledger.max-turns');
+    if (capped) this.capped = typeof capped.message === 'string' ? capped.message : 'A session used up its turns.';
+  }
+
+  /** Null while the run runs; else what every tool call gets instead of running (an open gate holds every tool). */
+  held(): string | null {
+    if (this.state.status === 'running') return null;
+    return this.state.status === 'waiting'
+      ? 'The run is waiting: a gate is open, so no tool runs and no move can be made until a person answers it.'
+      : `The run is ${this.state.status}; no tool runs.`;
   }
 
   /** Envelope fields for an event about `worker`'s session. */
@@ -421,6 +448,7 @@ class Run {
     this.note('cost.settled', worker, { reservedUsd: reserved, actualUsd: out.usage.usd }, { spec: [D1] });
     this.state.sessions[worker] = await s.save();
     await this.flushCompletion();
+    if (this.capped !== null) await this.stop('ledger.max-turns', this.capped);
     await this.save();
     return out;
   }
@@ -513,10 +541,8 @@ class Run {
     const isMove = FOREMAN_NAMES.has(c.name);
     if (isMove && worker !== undefined) this.movesOf(worker).tried += 1;
     // Nothing runs unless the run is running: an open gate holds every tool, not only the moves.
-    if (this.state.status !== 'running') {
-      const message = this.state.status === 'waiting'
-        ? 'The run is waiting: a gate is open, so no tool runs and no move can be made until a person answers it.'
-        : `The run is ${this.state.status}; no tool runs.`;
+    const message = this.held();
+    if (message !== null) {
       try {
         this.note('move.rejected', worker ?? null, { tool: c.name, call: c.id, rule: 'run.not-running', message }, { spec: [S53] });
       } catch (err) {
