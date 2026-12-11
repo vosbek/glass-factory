@@ -405,7 +405,7 @@ Behaviour:
     - `trees: { dir, names[] }`;
     - `caps: { runUsd, dayUsd, totalUsd }`, each ≤ the D-1 defaults;
     - `budget: { monthlyUsd, email }`;
-    - `models: { <logical>: { copyFrom: <system-defined inference profile id> } }`;
+    - `models: { <logical>: { copyFrom: <system-defined inference profile id> } }`; `deploy.config.example.json` lists Haiku, Sonnet and Opus 5.5 only (L-16);
     - `modelRoute: 'direct'` (the only value accepted until Task 13 adds `'gateway'`);
     - `github: { owner, runtimeRepo, treesRepo }`.
     
@@ -485,6 +485,7 @@ Behaviour:
     - L-13: `instanceShape` above AgentCore limits.
     - L-14: private registry credentials for runner images are used at deploy time by the deploy machine's `docker login`, not by the runtime (S-095).
     - L-15: `signature` webhooks arrive with plan 6.
+    - L-16: `claude-fable-5-2` is in the vocabulary, but no deployment provisions it. Bedrock serves it only under the account-wide `aws_review` data-retention mode, which the owner declined (2026-12-11). A worker naming it is refused at run start with `model.unknown`, naming L-16.
     - D-22: one runtime per runner and network policy, plus the step protocol (gap-fill, where the spec is silent on hosting).
     - D-23: reservations sized by model (D-1 amendment if a separate entry is not warranted).
     - D-24: `reasoningLevel` values map to the harness effort levels, and other values are refused.
