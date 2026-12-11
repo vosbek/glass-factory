@@ -1,0 +1,20 @@
+schemaVersion: "0.1"
+name: case
+repositories:
+  - owner: example
+    name: case
+workerDefaults:
+  model: claude-haiku-5-5
+blueprint:
+  worker: foreman
+  start:
+    to:
+      - stage: draft
+        when: there is work
+      - stage: end
+        when: there is nothing to do
+  stages:
+    draft:
+      worker: foreman
+      prompt: Do this stage.
+      to: end

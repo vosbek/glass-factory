@@ -1,0 +1,4 @@
+name: basics
+worker: doer
+tasks:
+  - t1

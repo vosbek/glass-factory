@@ -3,22 +3,13 @@
 // A 'tree.symlink' warning does not skip validation.
 import fs from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import Ajv2020Module from 'ajv/dist/2020.js';
 import type { ErrorObject } from 'ajv';
+import { findUp } from './repo.ts';
 import type { Finding, Tree } from './types.ts';
 
-/** Walk up from this module to the repo root and return `vendor/open-factory-spec/schemas`. */
-function defaultSchemaDir(): string {
-  let dir = path.dirname(fileURLToPath(import.meta.url));
-  for (;;) {
-    const candidate = path.join(dir, 'vendor', 'open-factory-spec', 'schemas');
-    if (fs.existsSync(candidate)) return candidate;
-    const parent = path.dirname(dir);
-    if (parent === dir) throw new Error('vendor/open-factory-spec/schemas not found above ' + path.dirname(fileURLToPath(import.meta.url)));
-    dir = parent;
-  }
-}
+/** The vendored schemas of the checkout this module runs from. */
+const defaultSchemaDir = (): string => findUp('vendor/open-factory-spec/schemas');
 
 type Validator = (data: unknown) => boolean;
 interface Compiled {

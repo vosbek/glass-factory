@@ -1,0 +1,22 @@
+# The runtime's published vocabulary: the names SPEC.md leaves to the runtime.
+# harnessTypes: the agent harnesses this runtime can run (runtime.harness-unsupported reads it).
+# providers: trigger providers, the events each emits and the filter keys it understands (SPEC.md §5.4).
+# signatureSchemes: webhook signature schemes for authMode: signature (SPEC.md §5.6).
+# extensions: x- keys this runtime reads, and the sub-keys allowed under each.
+harnessTypes: [claude-code, pi]
+providers:
+  chat:
+    events: [command, mention]
+    filterKeys: [command, mode]
+  schedule:
+    events: [cron_fired]
+    filterKeys: []
+  github:
+    events: [issues_opened, issue_comment_created, pull_request_review_submitted]
+    filterKeys: [repository, label]
+  webhook:
+    events: [delivery]
+    filterKeys: []
+signatureSchemes: [github-sha256]
+extensions:
+  x-glass-factory: [limits, fences]

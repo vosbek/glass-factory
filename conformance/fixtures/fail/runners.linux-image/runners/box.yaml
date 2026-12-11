@@ -1,0 +1,4 @@
+platform:
+  os: linux
+  linux:
+    registryCredentialSecretName: REGISTRY

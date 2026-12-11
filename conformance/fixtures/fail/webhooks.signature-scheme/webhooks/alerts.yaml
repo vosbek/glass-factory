@@ -1,0 +1,2 @@
+authMode: signature
+secretName: ALERTS_SECRET

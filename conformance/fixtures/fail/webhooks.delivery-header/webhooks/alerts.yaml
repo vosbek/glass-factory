@@ -1,0 +1,2 @@
+secretName: ALERTS_SECRET
+deliveryIdHeader: Authorization
