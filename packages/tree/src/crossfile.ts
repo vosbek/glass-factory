@@ -283,7 +283,9 @@ const RULES: Rule[] = [
   // ---- 5.8 benchmarks
   ['benchmarks.target-one', '§5.8', (c) => c.suites.flatMap(([n, { suite: s }, file]) => {
     const set = ['worker', 'stage', 'scopeMode'].filter((k) => s[k] !== undefined);
-    return set.length === 1 ? [] : [at(file, undefined, `benchmark suite ${q(n)} must target exactly one of worker, stage or scopeMode: task, but sets ${set.join(' and ') || 'none of them'}`)];
+    if (set.length !== 1) return [at(file, undefined, `benchmark suite ${q(n)} must target exactly one of worker, stage or scopeMode: task, but sets ${set.join(' and ') || 'none of them'}`)];
+    // §5.8 "target exactly one of: `worker`, `stage` (requires a blueprint), or `scopeMode: task`"
+    return set[0] === 'stage' && !c.bp ? [at(file, 'stage', `benchmark suite ${q(n)} targets a stage, but factory.yaml defines no blueprint; a stage target requires one`)] : [];
   })],
   // SPEC.md §5.8 requires a unique suite name but its rule list has no id for it; this runtime adds one.
   ['benchmarks.name-unique', '§5.8', (c) => dupes(c.suites.filter(([, b]) => str(b.suite.name)), ([, b]) => b.suite.name)
@@ -345,8 +347,8 @@ const RULES: Rule[] = [
     if (s.worker !== undefined && s.stage === undefined && str(s.worker) && !c.workerNames.has(s.worker)) {
       return [at(file, 'worker', `benchmark suite ${q(n)} targets worker ${q(s.worker)}, but there is no workers/${s.worker}/ directory${note}`)];
     }
-    if (s.stage === undefined || s.worker !== undefined || !str(s.stage)) return [];
-    if (!c.bp) return [at(file, 'stage', `benchmark suite ${q(n)} targets a stage, but factory.yaml defines no blueprint${note}`)];
+    // A stage target without a blueprint is benchmarks.target-one's (a spec rule); this rule only asks whether the target exists.
+    if (s.stage === undefined || s.worker !== undefined || !str(s.stage) || !c.bp) return [];
     return c.stageNames.has(s.stage) ? [] : [at(file, 'stage', `benchmark suite ${q(n)} targets stage ${q(s.stage)}, which is not a stage of the blueprint${note}`)];
   })],
 ];

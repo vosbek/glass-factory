@@ -4,7 +4,8 @@
 //
 // Chains (SPEC.md §4):  workerDefaults -> worker -> automation -> (benchmark override, runtime addition, R6)
 //                       scorerDefaults -> scorer              (scorers do not inherit model from workerDefaults)
-// networkPolicy:        factory.yaml networkPolicy -> workerDefaults.networkPolicy -> worker
+// Both chains have a root level above them: factory.yaml's top-level secrets, mcpServers and networkPolicy
+// (see applyFactoryRoot).
 import type { Tree } from './types.ts';
 import { has, isObj, obj, str } from './values.ts';
 import type { Obj } from './values.ts';
@@ -80,15 +81,18 @@ function applyLevel(s: Resolved, raw: unknown, level: string, { lists = true } =
     s.runner = cfg.runner;
     s.sources.runner = level;
   }
-  if (lists) {
-    if (Array.isArray(cfg.secrets)) {
-      s.secrets = cfg.secrets.filter((x): x is string => typeof x === 'string'); // replaces; [] clears
-      s.sources.secrets = level;
-    }
-    if (isObj(cfg.mcpServers)) {
-      s.mcpServers = cfg.mcpServers; // replaces; {} clears
-      s.sources.mcpServers = level;
-    }
+  if (lists) applyLists(s, cfg, level);
+}
+
+/** §4 "Lists & maps (`secrets`, `mcpServers`)": declaring one replaces the inherited value; `[]` / `{}` clear it. */
+function applyLists(s: Resolved, cfg: Obj, level: string): void {
+  if (Array.isArray(cfg.secrets)) {
+    s.secrets = cfg.secrets.filter((x): x is string => typeof x === 'string');
+    s.sources.secrets = level;
+  }
+  if (isObj(cfg.mcpServers)) {
+    s.mcpServers = cfg.mcpServers;
+    s.sources.mcpServers = level;
   }
 }
 
@@ -102,6 +106,18 @@ function applyNetworkPolicy(s: Resolved, holder: unknown, level: string): void {
     s.networkPolicy = p;
     s.sources.networkPolicy = level;
   }
+}
+
+/**
+ * The root level of BOTH chains: factory.yaml's top-level `secrets`, `mcpServers` and `networkPolicy`, with source
+ * `factory`. This is this runtime's reading of a point the spec leaves unstated: SPEC.md §4 starts the chains at
+ * workerDefaults / scorerDefaults, but factory.schema.json (and §5.1) also give factory.yaml these three fields at
+ * its top level and say nothing of who inherits them. Reading them as the parent of both chains means a factory
+ * `networkPolicy: {}` (deny all) also holds for scorers instead of failing open. The §4 rules apply unchanged.
+ */
+function applyFactoryRoot(s: Resolved, factory: Obj): void {
+  applyLists(s, factory, 'factory');
+  applyNetworkPolicy(s, factory, 'factory');
 }
 
 type Repo = Resolved['requiredRepos'][number];
@@ -123,12 +139,12 @@ export function resolveWorker(tree: Tree, name: string, automation?: string | nu
   }
   const factory = obj(tree.factory);
   const s = start();
+  applyFactoryRoot(s, factory);
+  // The schema has no networkPolicy on workerDefaults or automations; a workerDefaults one is still read
+  // (tolerant reading), an automation one is not.
   applyLevel(s, factory.workerDefaults, 'workerDefaults');
-  applyLevel(s, worker, 'worker');
-  // The schema puts the factory-wide policy at the top of factory.yaml (workerDefaults has no networkPolicy
-  // there); a workerDefaults.networkPolicy is still read, as the next level down. Automations take none.
-  applyNetworkPolicy(s, factory, 'factory');
   applyNetworkPolicy(s, factory.workerDefaults, 'workerDefaults');
+  applyLevel(s, worker, 'worker');
   applyNetworkPolicy(s, worker, 'worker');
   if (auto) applyLevel(s, auto, 'automation');
   // R6: benchmark configuration overrides (SPEC.md §5.8 workerOverride) apply last, under the same model-vs-harness rules.
@@ -151,10 +167,15 @@ export function resolveWorker(tree: Tree, name: string, automation?: string | nu
 /** The settings scorer `slug` runs with. Throws on an unknown slug. */
 export function resolveScorer(tree: Tree, slug: string): Resolved {
   if (!has(tree.scorers, slug)) throw new Error(`unknown scorer ${slug}`);
-  // §4 "scorers do **not** inherit `model` from `workerDefaults`": the chain starts at scorerDefaults.
-  // networkPolicy and requiredRepos belong to the worker chain; a scorer keeps them at their defaults.
+  // §4 "scorers do **not** inherit `model` from `workerDefaults`": below the factory root the chain is
+  // scorerDefaults -> scorer. requiredRepos belong to the worker chain; a scorer keeps them at the default.
+  const factory = obj(tree.factory);
+  const scorer = tree.scorers[slug]!.meta;
   const s = start();
-  applyLevel(s, obj(tree.factory).scorerDefaults, 'scorerDefaults');
-  applyLevel(s, tree.scorers[slug]!.meta, 'scorer');
+  applyFactoryRoot(s, factory);
+  applyLevel(s, factory.scorerDefaults, 'scorerDefaults');
+  applyNetworkPolicy(s, factory.scorerDefaults, 'scorerDefaults');
+  applyLevel(s, scorer, 'scorer');
+  applyNetworkPolicy(s, scorer, 'scorer');
   return s;
 }

@@ -184,6 +184,32 @@ workerDefaults: {harness: {type: codex, model: ""}}
   });
 });
 
+describe('benchmark targets (SPEC.md §5.8)', () => {
+  const suite = (target: string) => ({
+    'benchmarks/s/suite.yaml': `name: s\n${target}\ntasks: [t]\n`,
+    'benchmarks/s/tasks/t.yaml': 'title: t\nprompt: p\nsuccessCriteria: c\n',
+  });
+  const BLUEPRINT = 'schemaVersion: "0.1"\nname: t\nrepositories: [{owner: example, name: t}]\nworkerDefaults: {model: claude-haiku-5-5}\n'
+    + 'blueprint:\n  worker: foreman\n  start: {to: draft}\n  stages:\n    draft: {worker: foreman, prompt: Do it., to: end}\n';
+
+  it('a stage target without a blueprint is benchmarks.target-one, a spec rule that runs without a vocabulary', () => {
+    const t = loadTree(tiny(suite('stage: draft')));
+    for (const f of [checkCrossFile(t), checkCrossFile(t, VOCAB)]) {
+      expect(rules(f)).toEqual(['benchmarks.target-one']);
+      expect(f[0]).toMatchObject({ file: 'benchmarks/s/suite.yaml', path: 'stage', spec: 'SPEC.md §5.8', level: 'error' });
+      expect(f[0]!.message).not.toMatch(/runtime/);
+    }
+    expect(checkTree(t.root).ok).toBe(false);
+  });
+
+  it('a stage target that is not a stage of the blueprint is runtime.benchmark-target-missing', () => {
+    const t = loadTree(tiny({ 'factory.yaml': BLUEPRINT, ...suite('stage: ghost') }));
+    expect(rules(checkCrossFile(t, VOCAB))).toEqual(['runtime.benchmark-target-missing']);
+    expect(checkCrossFile(t)).toEqual([]);
+    expect(checkCrossFile(loadTree(tiny({ 'factory.yaml': BLUEPRINT, ...suite('stage: draft') })), VOCAB)).toEqual([]);
+  });
+});
+
 describe('checkTree', () => {
   it('ok is true when no finding is an error', () => {
     const r = checkTree(TINY, VOCAB);

@@ -213,8 +213,9 @@ describe('resolveScorer', () => {
     expect(a.runner).toBe('sr');
     expect(a.secrets).toEqual(['S']);
     expect(a.sources.mcpServers).toBe('scorerDefaults');
-    // networkPolicy and requiredRepos belong to the worker chain only
-    expect(a.networkPolicy).toBeNull();
+    // the factory-level networkPolicy is the root of the scorer chain too; requiredRepos belong to workers only
+    expect(a.networkPolicy).toEqual({ allowedHosts: ['f.example'] });
+    expect(a.sources.networkPolicy).toBe('factory');
     expect(a.requiredRepos).toEqual([]);
     const b = resolveScorer(tree({ factory: f, scorer: `model: ${OPUS}\nsecrets: []\nrunner: null` }), 'judge');
     expect(b.harness.model).toBe(OPUS);
@@ -222,5 +223,56 @@ describe('resolveScorer', () => {
     expect(b.secrets).toEqual([]);
     expect(b.runner).toBe('sr');
     expect(() => resolveScorer(tree(), 'ghost')).toThrow(/unknown scorer ghost/);
+  });
+});
+
+describe('factory root level (top-level secrets, mcpServers, networkPolicy)', () => {
+  const F = (extra: string) => `schemaVersion: "0.1"\nname: tiny\nworkerDefaults:\n  model: ${HAIKU}\n${extra}`;
+  const RUBRIC = 'name: judge\nworkers: [doer]';
+
+  it('a scorer under a factory networkPolicy: {} resolves to {} (deny all), not to null', () => {
+    const r = resolveScorer(tree({ factory: F('networkPolicy: {}\n'), scorer: RUBRIC }), 'judge');
+    expect(r.networkPolicy).toEqual({});
+    expect(r.sources.networkPolicy).toBe('factory');
+  });
+
+  it('a worker under a factory networkPolicy: {} resolves to {} too', () => {
+    const r = resolveWorker(tree({ factory: F('networkPolicy: {}\n'), doer: 'description: d' }), 'doer');
+    expect(r.networkPolicy).toEqual({});
+    expect(r.sources.networkPolicy).toBe('factory');
+  });
+
+  it('factory secrets reach a worker that declares none; the worker\'s own list replaces them', () => {
+    const inherit = resolveWorker(tree({ factory: F('secrets: [a]\n'), doer: 'description: d' }), 'doer');
+    expect(inherit.secrets).toEqual(['a']);
+    expect(inherit.sources.secrets).toBe('factory');
+    const own = resolveWorker(tree({ factory: F('secrets: [a]\n'), doer: 'secrets: [b]' }), 'doer');
+    expect(own.secrets).toEqual(['b']);
+    expect(own.sources.secrets).toBe('worker');
+    const cleared = resolveWorker(tree({ factory: F('secrets: [a]\n'), doer: 'secrets: []' }), 'doer');
+    expect(cleared.secrets).toEqual([]);
+  });
+
+  it('factory secrets reach a scorer that declares none; the scorer\'s own list replaces them', () => {
+    const inherit = resolveScorer(tree({ factory: F('secrets: [a]\n'), scorer: RUBRIC }), 'judge');
+    expect(inherit.secrets).toEqual(['a']);
+    expect(inherit.sources.secrets).toBe('factory');
+    const own = resolveScorer(tree({ factory: F('secrets: [a]\n'), scorer: `${RUBRIC}\nsecrets: [b]` }), 'judge');
+    expect(own.secrets).toEqual(['b']);
+    expect(own.sources.secrets).toBe('scorer');
+  });
+
+  it('scorerDefaults and workerDefaults override the factory root', () => {
+    const factory = F('  secrets: [w]\n  mcpServers:\n    wm: {url: "https://w.example"}\nscorerDefaults:\n  secrets: [s]\nsecrets: [a]\nmcpServers:\n  fm: {url: "https://f.example"}\n');
+    const sc = resolveScorer(tree({ factory, scorer: RUBRIC }), 'judge');
+    expect(sc.secrets).toEqual(['s']);
+    expect(sc.sources.secrets).toBe('scorerDefaults');
+    expect(Object.keys(sc.mcpServers)).toEqual(['fm']);
+    expect(sc.sources.mcpServers).toBe('factory');
+    const wk = resolveWorker(tree({ factory, doer: 'description: d' }), 'doer');
+    expect(wk.secrets).toEqual(['w']);
+    expect(wk.sources.secrets).toBe('workerDefaults');
+    expect(Object.keys(wk.mcpServers)).toEqual(['wm']);
+    expect(wk.sources.mcpServers).toBe('workerDefaults');
   });
 });
