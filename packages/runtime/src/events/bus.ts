@@ -29,10 +29,16 @@ export class EventBus {
   constructor(
     private readonly base: Base,
     private readonly sinks: EventSink[],
-    opts: { secrets?: string[]; clock?: () => Date } = {},
+    opts: { secrets?: string[]; clock?: () => Date; seq?: number } = {},
   ) {
+    this.seq = opts.seq ?? 0;
     this.secrets = opts.secrets ?? [];
     this.clock = opts.clock ?? (() => new Date());
+  }
+
+  /** The seq of the last event emitted (or the `seq` the bus was started from). */
+  get lastSeq(): number {
+    return this.seq;
   }
 
   setSecrets(values: string[]): void {

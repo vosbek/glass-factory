@@ -1,0 +1,13 @@
+# A run that keeps going: with a low run cap the ledger stops it.
+workers:
+  foreman:
+    - - call: ask_requester
+        args: { question: Which colour?, reason: The request leaves it open. }
+    - - call: ask_requester
+        args: { question: Which size?, reason: The request leaves it open. }
+    - - call: ask_requester
+        args: { question: Which shape?, reason: The request leaves it open. }
+    - - call: ask_requester
+        args: { question: Which name?, reason: The request leaves it open. }
+    - - call: finish
+        args: { summary: never reached, reason: never reached }

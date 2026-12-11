@@ -1,0 +1,7 @@
+# conformance/fixtures/pass/disconnected-stage: the run starts at hotfix and the root scope reaches end.
+workers:
+  foreman:
+    - - call: dispatch_stage
+        args: { stage: hotfix, reason: The automation entered here. }
+      - call: transition
+        args: { stage: hotfix, verdicts: [], choice: 0, reason: Fixed. }

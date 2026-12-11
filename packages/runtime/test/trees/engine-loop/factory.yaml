@@ -1,0 +1,28 @@
+schemaVersion: "0.1"
+name: acmecorp
+repositories:
+  - owner: acmecorp
+    name: web
+workerDefaults:
+  model: claude-haiku-5-5
+blueprint:
+  worker: foreman
+  start:
+    to: sketch
+  stages:
+    sketch:
+      worker: foreman
+      prompt: Sketch the change.
+      gates:
+        signoff:
+          prompt: Show the sketch.
+          outputs: approve or revise
+        legal:
+          when: the sketch touches licences
+          prompt: Show the licence change.
+          outputs: cleared or blocked
+      to:
+        - stage: sketch
+          when: the signoff gate answered revise
+        - stage: end
+          when: the signoff gate answered approve

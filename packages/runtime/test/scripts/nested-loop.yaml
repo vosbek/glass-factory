@@ -1,0 +1,36 @@
+# test/trees/engine-nested-loop: a loop back into build runs its nested scope again.
+workers:
+  foreman:
+    - - call: enter_scope
+        args: { scope: /, verdicts: [], choice: 0, reason: The only start edge. }
+      - call: dispatch_stage
+        args: { stage: build, reason: Build the part. }
+    - - call: transition
+        args: { stage: build, verdicts: [{ edge: 0, holds: true, reason: The first part is rough. }], choice: 0, reason: Another pass. }
+      - call: transition
+        args:
+          stage: build
+          verdicts: [{ edge: 0, holds: false, reason: Pretending it is done. }, { edge: 1, holds: true, reason: Pretending it is done. }]
+          choice: 1
+          reason: Trying to leave without building again.
+      - call: dispatch_stage
+        args: { stage: build, reason: Build the part again. }
+    - - call: transition
+        args: { stage: build, verdicts: [{ edge: 0, holds: false, reason: Good now. }, { edge: 1, holds: true, reason: Good now. }], choice: 1, reason: Done. }
+  maker:
+    - - call: enter_scope
+        args: { scope: build, verdicts: [], choice: 0, reason: The only start edge. }
+      - call: dispatch_stage
+        args: { stage: make, reason: Make it. }
+      - call: transition
+        args: { stage: make, verdicts: [], choice: 0, reason: Made. }
+      - final: part v1
+    - - call: transition
+        args: { stage: make, verdicts: [], choice: 0, reason: Leaving the old pass. }
+      - call: enter_scope
+        args: { scope: build, verdicts: [], choice: 0, reason: Start the new pass. }
+      - call: dispatch_stage
+        args: { stage: make, reason: Make it again. }
+      - call: transition
+        args: { stage: make, verdicts: [], choice: 0, reason: Made. }
+      - final: part v2

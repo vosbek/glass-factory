@@ -1,0 +1,19 @@
+# test/trees/engine-nested-gate: a gate inside a nested scope pauses the run; the answer resumes the maker first.
+workers:
+  foreman:
+    - - call: enter_scope
+        args: { scope: /, verdicts: [], choice: 0, reason: The only start edge. }
+      - call: dispatch_stage
+        args: { stage: build, reason: Build the part. }
+    - - call: transition
+        args: { stage: build, verdicts: [], choice: 0, reason: Built. }
+  maker:
+    - - call: enter_scope
+        args: { scope: build, verdicts: [], choice: 0, reason: The only start edge. }
+      - call: dispatch_stage
+        args: { stage: make, reason: Make it. }
+      - call: open_gate
+        args: { stage: make, gate: check, reason: A person checks the part. }
+    - - call: transition
+        args: { stage: make, verdicts: [], choice: 0, reason: Checked. }
+      - final: part

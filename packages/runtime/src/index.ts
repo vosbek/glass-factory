@@ -22,3 +22,7 @@ export type { Hook, HookContext, HookVerdict, RecordedVerdict } from './hooks.ts
 export type { GateRecord, RunState, ScopeRunState } from './run-state.ts';
 export { FOREMAN_TOOLS, interpret, toolsFor } from './foreman-tools.ts';
 export type { ForemanAction, Interpretation } from './foreman-tools.ts';
+export { FileRunStore, MemoryRunStore } from './store.ts';
+export type { RunStore } from './store.ts';
+export { answerGate, ASK_RESULT, MOVES_NOTE, REQUESTER_HEADER, resumeRun, startRun } from './engine.ts';
+export type { EngineDeps } from './engine.ts';

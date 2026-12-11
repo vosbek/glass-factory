@@ -1,0 +1,32 @@
+# conformance/fixtures/pass/blueprint-nested: the doer drives scope build; the checker runs verify as a child.
+workers:
+  foreman:
+    - - call: enter_scope
+        args: { scope: /, verdicts: [], choice: 0, reason: The only start edge. }
+      - call: dispatch_stage
+        args: { stage: plan, reason: Plan first. }
+      - call: transition
+        args: { stage: plan, verdicts: [], choice: 0, reason: Planned. }
+      - call: dispatch_stage
+        args: { stage: build, reason: Build what was planned. }
+    - - call: transition
+        args: { stage: build, verdicts: [], choice: 0, reason: Built. }
+      - call: dispatch_stage
+        args: { stage: ship, reason: Ship it. }
+      - call: transition
+        args: { stage: ship, verdicts: [], choice: 0, reason: Shipped. }
+  doer:
+    - - call: enter_scope
+        args: { scope: build, verdicts: [], choice: 0, reason: The only start edge. }
+      - call: dispatch_stage
+        args: { stage: make, reason: Make it. }
+      - call: transition
+        args: { stage: make, verdicts: [], choice: 0, reason: Made. }
+      - call: dispatch_stage
+        args: { stage: verify, reason: Have it checked. }
+      - call: transition
+        args: { stage: verify, verdicts: [], choice: 0, reason: Checked. }
+      - final: built
+  checker:
+    - - say: Looks right.
+      - final: verified

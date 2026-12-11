@@ -1,0 +1,12 @@
+# conformance/fixtures/pass/no-blueprint-spawnable: doer may be spawned by the foreman; helper may not.
+workers:
+  foreman:
+    - - call: spawn_worker
+        args: { worker: doer, brief: Do the work., reason: The doer does the work. }
+      - call: spawn_worker
+        args: { worker: helper, brief: Help out., reason: Trying the helper too. }
+    - - call: finish
+        args: { summary: The doer did the work., reason: Nothing is left. }
+  doer:
+    - - say: Working.
+      - final: work done

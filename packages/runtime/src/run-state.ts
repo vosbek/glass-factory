@@ -36,13 +36,26 @@ export interface RunState {
   /**
    * The gates of the stages the run is at. Invariant kept by the engine: whenever the engine carries out a transition
    * or enter into stage X (including a loop from X back into X), it drops the gates entries for X and, if X opens a
-   * nested scope, resets state.scopes[X] and the gate entries of that scope's stages; the event stream keeps history.
+   * nested scope, deletes state.scopes[X] (and, deeper, the scopes nested in it) and the gate entries of their stages;
+   * it also drops outputs[X] and the outputs of those stages, so a stage revisited by a loop runs afresh. The event
+   * stream keeps history.
    * An opened gate gets an entry with status `open` (the `gate.opened` event comes from `interpret`, not the engine).
    */
   gates: GateRecord[];
   /** One saved session per worker in this run. */
   sessions: Record<string, SessionState>;
+  /** A child run's result per stage, from the child's final (or its text when it gives no final). */
   outputs: Record<string, unknown>;
+  /**
+   * Who drives the run at the top: the worker of the run's first session and, with a blueprint, the key of the scope it
+   * drives (`ROOT_SCOPE`, or a nested scope when a stage-targeted automation entered one of its stages). The run
+   * completes when that scope reaches `end`; without a blueprint, `scope` is null and the run completes on `finish`.
+   */
+  driver: { worker: string; scope: string | null };
+  /** Engine notes waiting for each worker's next message: child results and gate answers since its last turn. */
+  inbox: Record<string, string[]>;
+  /** The seq of the run's last event, so events keep counting across engine instances. */
+  seq: number;
   stopReason?: string;
   startedAt: string;
   endedAt?: string;

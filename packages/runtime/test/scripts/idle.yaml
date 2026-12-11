@@ -1,0 +1,4 @@
+# A foreman that only talks: the run stops as idle.
+workers:
+  foreman:
+    - - say: I am thinking about it.
