@@ -14,7 +14,7 @@ All commands run as `npm run gf -- <command>`.
 | `check-tree <dir...>` | A tree loads and passes the OFS schemas and the rules in SPEC.md. CI runs it on every pass fixture in `conformance/fixtures/pass`. A file the loader skips (a `webhooks/x.yml`, a `workers/x/` with no `worker.md`) is a `tree.ignored` warning. |
 | `statements` | Every entry in `conformance/statements.yaml` is well formed, each quote still matches its source verbatim, each carried statement names a test that exists, and each limit, gap-fill, extension or deviation names a `DEVIATIONS.md` entry. A missing or proposed entry is a warning; `--strict` makes it an error. That every normative line (MUST, MUST NOT, SHOULD, SHOULD NOT, `required`) of SPEC.md and `docs/*.md` is the source of some statement is proved by a test in `tools/conformance/statements.test.ts`, which `npm test` runs. |
 | `deviations` | `DEVIATIONS.md` is well formed and agrees with `statements.yaml`. With `--trees <dir...>`, trees use only names in `conformance/vocabulary.yaml`: x- keys, trigger providers, events and filter keys, webhook signature schemes, and logical model names in every `model` and `harness.model` (an ARN or any name not listed is an error whose message never shows the value). `--strict` fails on entries not yet approved. |
-| `deviations-approvals` | Every approved `DEVIATIONS.md` entry was approved by a commit authored by a code owner (see below). Without a GitHub token it warns that the approval author is not verified. |
+| `deviations-approvals` | Every `DEVIATIONS.md` entry that `deviations` reads as approved was approved by a commit authored by a code owner (see below). Without a GitHub token it is an error in CI and a warning locally. |
 | `forbidden-names` | No tracked path or file contains a name from a private list: text files line by line, files with a UTF-16 BOM decoded, other binary files searched as latin1 and UTF-16LE. With `--commits [<range>]` it scans commit messages and author and committer names and emails instead (default range: commits not on `origin/main`) and reports a hit as `commit-<n>`, never by sha or text. The list is read from the `GF_FORBIDDEN_NAMES` secret (or a git-ignored `.forbidden-names` file locally). With no list configured it exits 2 and the job fails. |
 | `tree-names --trees <dir...>` | Runtime code never names a worker, stage, skill, scorer or automation of a tree: as a whole string literal, or, for a compound name such as `alpha-stage`, also inside a string or as an identifier (`alphaStage`, `alpha_stage`). |
 | `spec-watch` | How upstream OFS has moved away from our pin (see below). |
@@ -43,18 +43,30 @@ it touches. Until it is approved an entry is proposed, which is a warning from `
 `--strict`. CI runs `--strict` on pull requests and on pushes to `main`, so an unapproved entry blocks merging;
 pushes to `plan-*` branches run without it.
 
-An entry is approved by a commit: a commit authored by a code owner (`CODEOWNERS`) that sets the entry's
+An entry is approved by a commit: a commit by a code owner (`CODEOWNERS`) that sets the entry's
 `- **Status:** approved` and adds its `- **Approved by:** <name>, <YYYY-MM-DD>, <where>` line. A pull request
 review cannot be the record: GitHub does not let the author of a pull request approve it, and the project has one
-maintainer, who authors the pull requests. `gf deviations-approvals` checks the record. For every approved entry
-it finds the commit that last changed the Status line and the Approved by line (`git blame`) and, in CI, looks up
-that commit's author through the GitHub API (`gh api repos/<repo>/commits/<sha>`, with `GH_TOKEN` set from
-`GITHUB_TOKEN`). An author who is not a code owner, or an approval that is not committed, is an error. Locally,
-without a token, it warns "approval author not verified (no GitHub token)". CI checks out full history so the
-blame sees the real commits. A later edit to either line needs a code owner's commit again.
+maintainer. This is a solo training project, and the owner has delegated approval to the build: its agents may
+approve entries and merge on the owner's behalf, and their commits are authored as the owner. No signature is
+required.
+
+`gf deviations-approvals` checks the record. It finds approved entries with the same parser as `gf deviations`, so
+the two always agree on which entries are approved. For each one it finds the commit that last changed the Status
+line and the Approved by line (`git blame`) and looks up that commit's author through the GitHub API
+(`gh api repos/<repo>/commits/<sha>`, with `GH_TOKEN` set from `GITHUB_TOKEN`). An author who is not a code owner,
+or an approval that is not committed, is an error. In CI a missing token is an error; locally it is a warning,
+"approval author not verified (no GitHub token)". In a pull request the code owners come from the base branch's
+`CODEOWNERS` (`git show origin/<base>:CODEOWNERS`), falling back to the working copy when the base has none. CI
+checks out full history so the blame sees the real commits. A later edit to either line needs a code owner's
+commit again.
 
 Required code-owner review on pull requests is turned on once there is a second maintainer (for example after the
 move to the work organisation); the commit check stays.
+
+## Repository hygiene
+
+Dependabot (`.github/dependabot.yml`), CodeQL (`.github/workflows/codeql.yml`) and an actionlint step in CI are
+repository hygiene, not part of OFS.
 
 ## The spec watch
 
@@ -88,7 +100,7 @@ npm run gf -- spec-integrity
 npm run gf -- check-tree conformance/fixtures/pass/*
 npm run gf -- statements
 npm run gf -- deviations
-npm run gf -- deviations-approvals                                       # warns without GH_TOKEN
+npm run gf -- deviations-approvals                                       # warns without GH_TOKEN (an error in CI)
 GF_FORBIDDEN_NAMES="name-one,name-two" npm run gf -- forbidden-names   # or keep a .forbidden-names file
 npm run gf -- forbidden-names --commits                                  # commits not on origin/main
 ```

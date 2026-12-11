@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -343,22 +344,26 @@ describe('the repository', () => {
   const statements = loadStatements();
   const devs = loadDeviations();
 
-  it('DEVIATIONS.md has no error against statements.yaml, and every proposed entry is a warning', () => {
-    const f = lintDeviations(devs, statements, [], loadVocabulary(), { strict: false });
-    expect(errors(f)).toEqual([]);
-    const proposed = devs.filter((d) => d.status === 'proposed').map((d) => d.id);
-    expect(f.map((x) => x.path)).toEqual(proposed);
+  it('DEVIATIONS.md has no finding against statements.yaml, even with --strict', () => {
+    expect(lintDeviations(devs, statements, [], loadVocabulary(), { strict: true })).toEqual([]);
   });
 
-  it('logs D-1 to D-14 proposed, for the owner to approve in one commit, and one L- entry per limit statement', () => {
+  it('logs D-1 to D-14 and one L- entry per limit statement, every entry approved under the owner\'s delegation', () => {
     const byId = new Map(devs.map((d) => [d.id, d]));
-    for (let n = 1; n <= 14; n++) {
-      expect(byId.get(`D-${n}`)?.status, `D-${n}`).toBe('proposed');
-      expect(byId.get(`D-${n}`)?.approvedBy, `D-${n}`).toBeUndefined();
+    for (let n = 1; n <= 14; n++) expect(byId.get(`D-${n}`)?.status, `D-${n}`).toBe('approved');
+    expect(devs).toHaveLength(22);
+    for (const d of devs) {
+      expect(d.status, d.id).toBe('approved');
+      expect(d.approvedBy, d.id).toBe('owner, 2026-12-11, owner instruction: solo training tool, agents may approve and merge');
     }
-    expect(devs.filter((d) => d.status === 'approved')).toEqual([]);
     const limits = statements.filter((s) => s.status === 'limit');
     expect(devs.filter((d) => d.id.startsWith('L-')).map((d) => d.statements)).toEqual(limits.map((s) => [s.id]));
+  });
+
+  it('no tracked file outside vendor/ holds a literal U+FEFF (write \\uFEFF instead; an editor can strip the literal)', () => {
+    const files = execFileSync('git', ['ls-files', '-z'], { cwd: REPO }).toString().split('\0').filter((f) => f !== '' && !f.startsWith('vendor/'));
+    const bom = String.fromCharCode(0xfeff);
+    expect(files.filter((f) => fs.existsSync(path.join(REPO, f)) && fs.readFileSync(path.join(REPO, f), 'utf8').includes(bom))).toEqual([]);
   });
 
   it('the pass fixtures use nothing outside the published vocabulary', () => {

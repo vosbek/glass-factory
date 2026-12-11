@@ -212,7 +212,7 @@ The event stream is the one source of truth, for the live surface and for later 
 
 - `vendor/open-factory-spec/`: the spec, byte-identical to the pinned commit.
 - `conformance/statements.yaml`: one entry per normative statement or behaviour in SPEC.md, the schemas and the docs (seeded from the 122-point table). Each entry: id, file and line, verbatim quote, kind, covering tests, carrying component, status (carried, limit, gap-fill, extension, deviation).
-- `DEVIATIONS.md`: every difference from the spec, however small. Each entry: id, what differs, why, statements affected, class, approved by, date. Approval is a commit authored by a code owner that sets the entry's status to approved (GitHub does not let a pull request's author approve it, and there is one maintainer); CI checks the commit's author through the GitHub API. Required code-owner review is turned on once there is a second maintainer.
+- `DEVIATIONS.md`: every difference from the spec, however small. Each entry: id, what differs, why, statements affected, class, approved by, date. Approval is a commit by a code owner that sets the entry's status to approved (GitHub does not let a pull request's author approve it, and there is one maintainer); for this solo training project the owner has delegated approval to the build, whose commits are authored as the owner. CI checks the commit's author through the GitHub API. Required code-owner review is turned on once there is a second maintainer.
 - `architecture.json`: generated from the synthesized CDK template; every resource tagged with the statement ids it carries or `support`.
 
 ### 8.2 Checks
@@ -259,7 +259,7 @@ OFS is a moving target (v0.1 today). The spec lives in the `glass-factory` repo,
 
 ### 8.5 Initial deviation log
 
-Approved by the owner on 2026-12-11 (to be recorded through the code-owner review when the repo exists):
+Approved by the owner on 2026-12-11. The record is the approval commit in `DEVIATIONS.md` (§8.1): a commit by a code owner; for this solo training project the owner has delegated approval to the build.
 
 | Id | Difference | Why | Class |
 |---|---|---|---|
