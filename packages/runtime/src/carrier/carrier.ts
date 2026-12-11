@@ -27,15 +27,35 @@ const refuse = (rule: string, spec: string, message: string): Decision => ({ ok:
 
 const describeEdge = (i: number, e: Edge): string => (e.when === null ? `edge ${i} (to "${e.to}")` : `edge ${i} (to "${e.to}" when "${e.when}")`);
 
+const SEPARATOR = /,|\/|\s+or\s+/i;
+const cleanAlt = (a: string): string => a.trim().toLowerCase().replace(/^["'`]+|["'`.;:!?]+$/g, '').trim();
+
 /**
- * The alternatives a gate's `outputs` offers: split on `,`, `/` and ` or `, trimmed, lowercased, trailing punctuation and
- * quotes dropped. Fewer than two alternatives means `outputs` is free prose and any non-empty answer satisfies it.
+ * The alternatives of one list, or null when it is not a clean list: at least two alternatives, each one or two words
+ * with no `(`, `)` or `:`, and named by "or" or "/" somewhere, or by commas alone when there are three or more (a
+ * two-part comma phrase such as "Feedback, if any" is prose, not a choice).
+ */
+function cleanList(text: string): string[] | null {
+  const parts = text.split(SEPARATOR).map(cleanAlt).filter((a) => a !== '');
+  if (parts.length < 2) return null;
+  if (!parts.every((a) => a.split(/\s+/).length <= 2 && !/[():]/.test(a))) return null;
+  if (!/\/|\s+or\s+/i.test(text) && parts.length < 3) return null;
+  return parts;
+}
+
+/**
+ * The alternatives a gate's `outputs` offers (D-15): split on `,`, `/` and ` or `, trimmed, lowercased, trailing
+ * punctuation and quotes dropped. When the whole text is not a clean list, the alternatives are read from inside its
+ * first parentheses, else from after its first colon (`A decision (approve/reject) and a reason`, `Decision: approve
+ * or reject`). An empty result means `outputs` is free prose and any non-empty answer satisfies it.
  */
 export function gateAlternatives(outputs: string): string[] {
-  return outputs
-    .split(/,|\/|\s+or\s+/i)
-    .map((a) => a.trim().toLowerCase().replace(/^["'`]+|["'`.;:!?]+$/g, '').trim())
-    .filter((a) => a !== '');
+  const whole = cleanList(outputs);
+  if (whole) return whole;
+  const paren = /\(([^()]*)\)/.exec(outputs);
+  const colon = outputs.indexOf(':');
+  const inner = paren ? paren[1]! : colon >= 0 ? outputs.slice(colon + 1) : null;
+  return (inner === null ? null : cleanList(inner)) ?? [];
 }
 
 /** Whether `answer` starts with `alt` as a whole word or phrase (`approve.` and `approve, ok` match; `approved` does not). */

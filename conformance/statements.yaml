@@ -962,6 +962,8 @@
     - "packages/runtime/test/carrier.test.ts::Carrier.validateGateAnswer — answers satisfy outputs (SPEC.md §5.3) > the first word is matched case-insensitively"
     - "packages/runtime/test/carrier.test.ts::Carrier.validateGateAnswer — answers satisfy outputs (SPEC.md §5.3) > splits outputs on commas, slashes and \" or \""
     - "packages/runtime/test/carrier.test.ts::Carrier.validateGateAnswer — answers satisfy outputs (SPEC.md §5.3) > outputs that do not split into two alternatives accept any non-empty answer"
+    - "packages/runtime/test/carrier.test.ts::Carrier.validateGateAnswer — answers satisfy outputs (SPEC.md §5.3) > prose outputs: alternatives come from inside parentheses or after a colon; a two-part comma phrase is free prose (D-15)"
+    - "packages/runtime/test/carrier.test.ts::Carrier.validateGateAnswer — answers satisfy outputs (SPEC.md §5.3) > prose outputs are answered naturally: \"approve\" passes \"A decision (approve/reject) ...\" and \"Decision: ...\", any feedback passes \"Feedback, if any\""
     - "packages/runtime/test/engine.test.ts::gates: pause, restart, answer > pauses at approval, survives a new engine instance, refuses maybe, accepts approve with approver, completes via ship"
     - "tools/run/commands.test.ts::gf run > pauses at a gate with exit 10, prints the answer command; gf answer approve completes with exit 0"
   deviation: D-15

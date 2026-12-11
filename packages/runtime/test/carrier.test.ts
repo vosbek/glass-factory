@@ -2,7 +2,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadTree } from '@glass-factory/tree';
 import { describe, expect, it } from 'vitest';
-import { Carrier, compileGraph, ROOT_SCOPE, type Decision, type Verdict } from '../src/index.ts';
+import { Carrier, compileGraph, gateAlternatives, ROOT_SCOPE, type Decision, type Verdict } from '../src/index.ts';
 
 const here = fileURLToPath(new URL('.', import.meta.url));
 const pass = (name: string) => join(here, '../../../conformance/fixtures/pass', name);
@@ -266,6 +266,30 @@ describe('Carrier.validateGateAnswer — answers satisfy outputs (SPEC.md §5.3)
   it('outputs that do not split into two alternatives accept any non-empty answer', () => {
     expect(paths.validateGateAnswer('triage', 'security', 'signed by the lead')).toEqual(OK);
     refused(paths.validateGateAnswer('triage', 'security', '   '), 'gate.answer-outside-outputs', S53);
+  });
+
+  it('prose outputs: alternatives come from inside parentheses or after a colon; a two-part comma phrase is free prose (D-15)', () => {
+    expect(gateAlternatives('A decision (approve/reject) and a reason')).toEqual(['approve', 'reject']);
+    expect(gateAlternatives('Decision: approve or reject')).toEqual(['approve', 'reject']);
+    expect(gateAlternatives('Feedback, if any')).toEqual([]);
+    expect(gateAlternatives('approve or reject')).toEqual(['approve', 'reject']);
+    expect(gateAlternatives('approve, revise / reject')).toEqual(['approve', 'revise', 'reject']);
+    expect(gateAlternatives('approve, revise, reject')).toEqual(['approve', 'revise', 'reject']);
+    expect(gateAlternatives('ship it or hold')).toEqual(['ship it', 'hold']);
+    // An alternative longer than two words is not a clean alternative: free prose.
+    expect(gateAlternatives('send it back for more work or ship')).toEqual([]);
+    expect(gateAlternatives('a sign-off note')).toEqual([]);
+  });
+
+  it('prose outputs are answered naturally: "approve" passes "A decision (approve/reject) ..." and "Decision: ...", any feedback passes "Feedback, if any"', () => {
+    const prose = carrierFor(local('carrier-prose-gates')).carrier;
+    for (const g of ['verdict', 'decision']) {
+      expect(prose.validateGateAnswer('draft', g, 'approve')).toEqual(OK);
+      expect(prose.validateGateAnswer('draft', g, 'Reject: the tests fail')).toEqual(OK);
+      expect(refused(prose.validateGateAnswer('draft', g, 'maybe'), 'gate.answer-outside-outputs', S53)).toContain('approve, reject');
+    }
+    expect(prose.validateGateAnswer('draft', 'notes', 'Rename the second heading.')).toEqual(OK);
+    refused(prose.validateGateAnswer('draft', 'notes', ' '), 'gate.answer-outside-outputs', S53);
   });
 
   it('an unknown gate is refused', () => {
