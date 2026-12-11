@@ -30,7 +30,13 @@ You are moving Git repositories into the owner's work organisation on GitHub and
 their checks and run locally. Work step by step, show the owner each command's result, and stop and ask when a step
 fails. Never weaken, skip or disable a check to get past a failure; find the cause and tell the owner.
 
-Every command below assumes a POSIX shell: on Windows, run them in Git Bash.
+### How to run the commands
+
+Every command below assumes a POSIX shell: on Windows, run them in Git Bash. Run each code block as a whole, in its
+own shell (for example as one Bash tool call, or `bash -s` with the block on standard input), so that
+`set -euo pipefail` at its top stops that block at the first failure and nothing after it runs. Every block names
+its folder from `WORK`, the working folder, defined once in step 3; if your shell does not keep variables between
+blocks, put the same `WORK=` line from step 3 first in each block. A block that finds `WORK` unset stops.
 
 ### Rules for this whole session
 
@@ -50,6 +56,7 @@ Ask the owner for these, and use their answers wherever the placeholders appear:
 - `<owner-login>`: the owner's GitHub login in that organisation (the code owner and the only person who merges).
 - `<source-account>`: the GitHub account the repos live under now.
 - Visibility of the new repos: public, internal or private. If not public, read the note in step 4.
+- Who the copyright holder in `LICENSE` should be (step 4). Do not guess it.
 
 ### 1. What you are moving
 
@@ -74,11 +81,18 @@ Check each and stop, saying what is missing, if one fails:
 
 ### 3. Layout
 
-The source clones go in `source/`; the new repos are made beside them. Local runs and the tests expect the trees
-next to the runtime, as `../glass-factory-trees` seen from `glass-factory`:
+Ask the owner for the absolute path of the working folder (an empty folder) and define `WORK` once:
 
 ```
-<working folder>/
+set -euo pipefail
+WORK=<the working folder>
+```
+
+The source clones go in `$WORK/source/`; the new repos are made beside them. Local runs and the tests expect the
+trees next to the runtime, as `../glass-factory-trees` seen from `glass-factory`:
+
+```text
+$WORK/
   source/glass-factory/            the clones you import from; never pushed anywhere
   source/glass-factory-trees/
   glass-factory/                   the new repos, pushed to <work-org>
@@ -91,25 +105,40 @@ In CI the layout differs: the runtime's CI checks the trees repo out at `./trees
 (`.github/workflows/check.yml`). Each picks the other repo's branch of the same name when it exists, else `main`.
 
 ```
-mkdir source
-gh repo clone <source-account>/glass-factory source/glass-factory
-gh repo clone <source-account>/glass-factory-trees source/glass-factory-trees
+set -euo pipefail
+: "${WORK:?WORK is not set; see step 3}"
+mkdir -p "$WORK/source"
+gh repo clone <source-account>/glass-factory "$WORK/source/glass-factory"
+gh repo clone <source-account>/glass-factory-trees "$WORK/source/glass-factory-trees"
 ```
 
 ### 4. Point the files at the work organisation
 
-In each source clone, on `main`, these files name `<source-account>` and must name `<work-org>` (or `<owner-login>`
-for a code owner) instead. Find every place with `git grep -n "<source-account>"`; expect at least:
+In each source clone, on `main`, these files must name `<work-org>` (or `<owner-login>` for a code owner) instead
+of `<source-account>`. Expect at least:
 
 - `glass-factory`: `.github/workflows/ci.yml` (the trees repo in `git ls-remote` and in the second checkout),
   `.github/workflows/spec-watch.yml` (the trees checkout), `CODEOWNERS` (`* @<owner-login>`), and mentions in
   `docs/design/` and `docs/plans/`.
 - `glass-factory-trees`: `.github/workflows/check.yml` (the runtime in `git ls-remote` and in the checkout),
   `CODEOWNERS` (`* @<owner-login>`), `README.md`.
+- `LICENSE` in both repos: its copyright line names the holder. Ask the owner who the copyright holder should be
+  and write exactly their answer. Do not guess.
 
 Replace them all, so that no personal account name is carried in the files, and commit in each source clone (this
-commit stays local; it only feeds the import): `chore: move to the work organisation`. Then `git grep -n
-"<source-account>"` must find nothing.
+commit stays local; it only feeds the import): `chore: move to the work organisation`. Then check that nothing is
+left:
+
+```
+set -euo pipefail
+: "${WORK:?WORK is not set; see step 3}"
+for repo in glass-factory glass-factory-trees; do
+  if git -C "$WORK/source/$repo" grep -n "<source-account>"; then
+    echo "STOP: $repo still names <source-account>" >&2
+    exit 1
+  fi
+done
+```
 
 If the new repos are not public, the cross-repo steps in CI (`git ls-remote` over `https://github.com/...` and the
 second `actions/checkout`) cannot read the other repo with the default token. Do not guess a fix: tell the owner the
@@ -123,35 +152,56 @@ one commit there. Files Git ignores (`node_modules/`, `.forbidden-names`, `.supe
 tracked, so they do not come along.
 
 ```
-mkdir glass-factory
-git -C source/glass-factory archive main | tar -x -C glass-factory
-cd glass-factory
+set -euo pipefail
+: "${WORK:?WORK is not set; see step 3}"
+mkdir "$WORK/glass-factory"
+git -C "$WORK/source/glass-factory" archive main | tar -x -C "$WORK/glass-factory"
+cd "$WORK/glass-factory"
 git init -b main
 ```
 
-Now ask the owner to write `.forbidden-names` in this folder, and wait until they say it is there. Check that Git
-ignores it, without reading it, then install and commit:
+Now ask the owner to write `.forbidden-names` in `$WORK/glass-factory`, and wait until they say it is there. Then
+check that it exists and that Git ignores it, without reading it, and make the import commit. Windows drops the
+executable bit of the pre-push hook (`core.fileMode=false`), so set it in the index before committing:
 
 ```
-git check-ignore -q .forbidden-names && echo ignored
+set -euo pipefail
+: "${WORK:?WORK is not set; see step 3}"
+cd "$WORK/glass-factory"
+test -s .forbidden-names || { echo "STOP: .forbidden-names is missing or empty" >&2; exit 1; }
+git check-ignore -q .forbidden-names || { echo "STOP: .forbidden-names is not ignored" >&2; exit 1; }
 npm ci
 git add -A
-git status --short | grep -F .forbidden-names && echo "STOP: the names file is staged"
+git update-index --chmod=+x tools/hooks/pre-push
+if git ls-files --error-unmatch .forbidden-names >/dev/null 2>&1; then echo "STOP: the names file is staged" >&2; exit 1; fi
 git commit -m "Import Glass Factory into the work organisation"
-cd ..
 ```
 
-Do the same for `glass-factory-trees` (without the names file and `npm ci`: the runtime clone's file serves both
-repos).
-
-Scan both new repos before anything leaves this machine. From `glass-factory`; each command must report 0
-findings, and never prints a name, only where it found one:
+The trees repo the same way. The runtime's names file serves both repos, so the trees folder gets none:
 
 ```
+set -euo pipefail
+: "${WORK:?WORK is not set; see step 3}"
+mkdir "$WORK/glass-factory-trees"
+git -C "$WORK/source/glass-factory-trees" archive main | tar -x -C "$WORK/glass-factory-trees"
+cd "$WORK/glass-factory-trees"
+git init -b main
+git add -A
+git update-index --chmod=+x tools/hooks/pre-push
+git commit -m "Import Glass Factory trees into the work organisation"
+```
+
+Scan both new repos before anything leaves this machine. Each command must report 0 findings, and never prints a
+name, only where it found one:
+
+```
+set -euo pipefail
+: "${WORK:?WORK is not set; see step 3}"
+cd "$WORK/glass-factory"
 npm run gf -- forbidden-names
 npm run gf -- forbidden-names --commits main
-npm run gf -- forbidden-names --root ../glass-factory-trees
-npm run gf -- forbidden-names --root ../glass-factory-trees --commits main
+npm run gf -- forbidden-names --root "$WORK/glass-factory-trees"
+npm run gf -- forbidden-names --root "$WORK/glass-factory-trees" --commits main
 ```
 
 A finding stops the move. Tell the owner where it is (the file and line, or `commit-<n>`) and let them decide how to
@@ -162,49 +212,74 @@ remove it; then remake the import commit.
 Create each repo empty, with the visibility the owner chose (`--public`, `--internal` or `--private`):
 
 ```
+set -euo pipefail
 gh repo create <work-org>/glass-factory-trees --<visibility>
 gh repo create <work-org>/glass-factory --<visibility>
 ```
 
 Set `GF_FORBIDDEN_NAMES` before the first push, or the first CI run fails at its first step (the check exits 2
-without a list). Set it for Actions and for Dependabot, whose pull requests do not get Actions secrets. Run from
-`glass-factory`; the file goes in on standard input and is never shown:
+without a list). Set it for Actions and for Dependabot, whose pull requests do not get Actions secrets. The file
+goes in on standard input and is never shown:
 
 ```
-gh secret set GF_FORBIDDEN_NAMES --app actions    --repo <work-org>/glass-factory       < .forbidden-names
-gh secret set GF_FORBIDDEN_NAMES --app dependabot --repo <work-org>/glass-factory       < .forbidden-names
-gh secret set GF_FORBIDDEN_NAMES --app actions    --repo <work-org>/glass-factory-trees < .forbidden-names
-gh secret set GF_FORBIDDEN_NAMES --app dependabot --repo <work-org>/glass-factory-trees < .forbidden-names
+set -euo pipefail
+: "${WORK:?WORK is not set; see step 3}"
+names="$WORK/glass-factory/.forbidden-names"
+for repo in glass-factory glass-factory-trees; do
+  for app in actions dependabot; do
+    gh secret set GF_FORBIDDEN_NAMES --app "$app" --repo "<work-org>/$repo" < "$names"
+  done
+done
 gh secret list --app actions --repo <work-org>/glass-factory      # names only
 ```
 
 Turn on "Allow GitHub Actions to create and approve pull requests" for `glass-factory`; the daily spec watch opens
-its pull request with it:
+its pull request with it. If the organisation's own Actions settings refuse this, tell the owner: an organisation
+admin has to allow it first.
 
 ```
+set -euo pipefail
 gh api -X PUT repos/<work-org>/glass-factory/actions/permissions/workflow \
   -f default_workflow_permissions=read -F can_approve_pull_request_reviews=true
 ```
 
-If the organisation's own Actions settings refuse this, tell the owner: an organisation admin has to allow it first.
-
-Push the trees first, then the runtime:
+Push the trees first, then the runtime. Each block checks that `origin` is the repo it means to push to:
 
 ```
-cd glass-factory-trees
-git remote add origin https://github.com/<work-org>/glass-factory-trees.git
+set -euo pipefail
+: "${WORK:?WORK is not set; see step 3}"
+cd "$WORK/glass-factory-trees"
+git remote get-url origin >/dev/null 2>&1 || git remote add origin https://github.com/<work-org>/glass-factory-trees.git
+case "$(git remote get-url origin)" in
+  */<work-org>/glass-factory-trees.git) ;;
+  *) echo "STOP: origin of $PWD is not <work-org>/glass-factory-trees" >&2; exit 1 ;;
+esac
 git push -u origin main
-cd ../glass-factory
-git remote add origin https://github.com/<work-org>/glass-factory.git
+```
+
+```
+set -euo pipefail
+: "${WORK:?WORK is not set; see step 3}"
+cd "$WORK/glass-factory"
+git remote get-url origin >/dev/null 2>&1 || git remote add origin https://github.com/<work-org>/glass-factory.git
+case "$(git remote get-url origin)" in
+  */<work-org>/glass-factory.git) ;;
+  *) echo "STOP: origin of $PWD is not <work-org>/glass-factory" >&2; exit 1 ;;
+esac
 git push -u origin main
 ```
 
-The trees repo's first CI run checked out `<work-org>/glass-factory` before it existed, so it failed. Run it again
-now that the runtime is there:
+The trees repo's first CI run checked out `<work-org>/glass-factory` before it existed, so it may have failed. Watch
+it, and run it again only if it failed:
 
 ```
-gh run rerun "$(gh run list --repo <work-org>/glass-factory-trees --branch main --limit 1 --json databaseId --jq '.[0].databaseId')" \
-  --repo <work-org>/glass-factory-trees
+set -euo pipefail
+repo=<work-org>/glass-factory-trees
+id=$(gh run list --repo "$repo" --branch main --limit 1 --json databaseId --jq '.[0].databaseId')
+if ! gh run watch "$id" --repo "$repo" --exit-status; then
+  gh run rerun "$id" --repo "$repo"
+  gh run watch "$id" --repo "$repo" --exit-status
+fi
 ```
 
 ### 7. Why the deviation approvals still hold
@@ -217,6 +292,9 @@ code owner, and the Approved by lines stay exactly as they are. Do not edit them
 commit's author email belongs to `<owner-login>` (step 2). Check it once CI has run, or locally:
 
 ```
+set -euo pipefail
+: "${WORK:?WORK is not set; see step 3}"
+cd "$WORK/glass-factory"
 GH_TOKEN=$(gh auth token) npm run gf -- deviations-approvals
 ```
 
@@ -227,22 +305,26 @@ to a GitHub account, stop and tell the owner; do not change `DEVIATIONS.md` to g
 
 Protect `main` in each repo: changes arrive by pull request, the CI job must pass on an up-to-date branch, and only
 the owner may merge. The required check is `conformance` in `glass-factory` and `check` in `glass-factory-trees`.
-Write this to a file outside the repos (for example in the system temp folder), with the right check name, and apply
-it:
+The settings files are written to `$WORK`, outside both repos:
 
-```json
+```
+set -euo pipefail
+: "${WORK:?WORK is not set; see step 3}"
+protect() { # <repo> <required check>
+  cat > "$WORK/protection-$1.json" <<JSON
 {
-  "required_status_checks": { "strict": true, "contexts": ["conformance"] },
+  "required_status_checks": { "strict": true, "contexts": ["$2"] },
   "enforce_admins": true,
   "required_pull_request_reviews": { "required_approving_review_count": 0, "require_code_owner_reviews": false },
   "restrictions": { "users": ["<owner-login>"], "teams": [], "apps": [] },
   "allow_force_pushes": false,
   "allow_deletions": false
 }
-```
-
-```
-gh api -X PUT repos/<work-org>/glass-factory/branches/main/protection --input <file>
+JSON
+  gh api -X PUT "repos/<work-org>/$1/branches/main/protection" --input "$WORK/protection-$1.json"
+}
+protect glass-factory conformance
+protect glass-factory-trees check
 ```
 
 Required code-owner review stays off until there is a second maintainer (`docs/conformance.md`); the commit check
@@ -250,30 +332,38 @@ on deviation approvals stays on.
 
 ### 9. Install the pre-push hook
 
-In each new repo (the hook compares with `origin/main`, which now exists):
+In each new repo (the hook compares with `origin/main`, which now exists). It runs the forbidden-names scans on the
+files and commits about to be pushed and stops the push on a finding; the trees repo's hook uses the
+`glass-factory` folder beside it.
 
 ```
-git config core.hooksPath tools/hooks
+set -euo pipefail
+: "${WORK:?WORK is not set; see step 3}"
+for repo in glass-factory glass-factory-trees; do
+  git -C "$WORK/$repo" config core.hooksPath tools/hooks
+done
 ```
-
-It runs the forbidden-names scans on the files and commits about to be pushed and stops the push on a finding. The
-trees repo's hook uses the `glass-factory` folder beside it.
 
 ### 10. Check the runtime
 
-From `glass-factory`:
+All must pass with 0 errors:
 
 ```
-npm ci && npm test && npm run gf -- check-tree ../glass-factory-trees/minimal
+set -euo pipefail
+: "${WORK:?WORK is not set; see step 3}"
+cd "$WORK/glass-factory"
+npm test
 npm run typecheck
 npm run gf -- spec-integrity
+npm run gf -- check-tree "$WORK/glass-factory-trees/minimal"
 npm run gf -- statements
-npm run gf -- deviations --strict --trees ../glass-factory-trees/minimal
-npm run gf -- tree-names --trees ../glass-factory-trees/minimal
+npm run gf -- deviations --strict --trees "$WORK/glass-factory-trees/minimal"
+npm run gf -- tree-names --trees "$WORK/glass-factory-trees/minimal"
+gh run list --repo <work-org>/glass-factory --branch main --limit 1
+gh run list --repo <work-org>/glass-factory-trees --branch main --limit 1
 ```
 
-All must pass with 0 errors. Then confirm that the CI runs on `main` in both repos are green
-(`gh run list --repo <work-org>/glass-factory --branch main`, and the same for the trees).
+The last two must show the CI runs on `main` as completed and successful.
 
 ### 11. Run a tree locally
 
@@ -286,21 +376,41 @@ The `minimal` tree (no blueprint). The first spawn is refused on purpose; expect
 `run r-...: completed`:
 
 ```
-npm run gf -- run --tree ../glass-factory-trees/minimal --entry chat/command --field command=ask --text "hello" --script examples/scripts/minimal-ask.yaml
+set -euo pipefail
+: "${WORK:?WORK is not set; see step 3}"
+cd "$WORK/glass-factory"
+npm run gf -- run --tree "$WORK/glass-factory-trees/minimal" --entry chat/command --field command=ask --text "hello" --script examples/scripts/minimal-ask.yaml
 ```
 
 A gate. Expect exit 10, `run <id>: waiting`, and the `gf answer` command to use next:
 
 ```
-npm run gf -- run --tree examples/trees/gate-demo --entry chat/command --field command=review --script examples/scripts/gate-approve.yaml
+set -euo pipefail
+: "${WORK:?WORK is not set; see step 3}"
+cd "$WORK/glass-factory"
+code=0
+npm run gf -- run --tree examples/trees/gate-demo --entry chat/command --field command=review --script examples/scripts/gate-approve.yaml || code=$?
+echo "exit $code"
+[ "$code" -eq 10 ]
 ```
 
 Answer with the run id it printed, through npm. An answer outside the gate's `outputs` is refused and the run keeps
 waiting (exit 10); `approve` completes it (exit 0); answering it again is an operator error (exit 2):
 
 ```
-npm run gf -- answer --run <id> --stage draft --gate approval --answer maybe --by "<owner name>" --reason "not sure" --script examples/scripts/gate-approve.yaml
-npm run gf -- answer --run <id> --stage draft --gate approval --answer approve --by "<owner name>" --reason "looks right" --script examples/scripts/gate-approve.yaml
+set -euo pipefail
+: "${WORK:?WORK is not set; see step 3}"
+cd "$WORK/glass-factory"
+run=<id>
+answer() { # <expected exit> <answer> <reason>
+  local code=0
+  npm run gf -- answer --run "$run" --stage draft --gate approval --answer "$2" --by "<owner name>" --reason "$3" --script examples/scripts/gate-approve.yaml || code=$?
+  echo "exit $code (expected $1)"
+  [ "$code" -eq "$1" ]
+}
+answer 10 maybe "not sure"
+answer 0 approve "looks right"
+answer 2 approve "again"
 npm run gf -- runs
 ```
 
@@ -308,8 +418,8 @@ npm run gf -- runs
 
 Tell the owner: the repos created and their URLs; the secrets set (names only); branch protection and the Actions
 setting; the CI status on `main` of each repo, and the `deviations-approvals` result; the results of steps 10 and 11
-with their exit codes; and anything you skipped or could not do, with the reason. The `source/` clones can be deleted
-once the owner is satisfied.
+with their exit codes; and anything you skipped or could not do, with the reason. The `$WORK/source/` clones and the
+`$WORK/protection-*.json` files can be deleted once the owner is satisfied.
 
 ### AWS sandbox: arrives with plan 4
 
