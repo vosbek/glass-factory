@@ -12,6 +12,7 @@
   carrier: tree
   tests:
     - schema:factory
+    - packages/tree/test/schema.test.ts::validateSchemas rejects what a spec statement forbids > SPEC.md:11 a schemaVersion other than "0.1"
 - id: S-002
   section: 1-3
   sources:
@@ -311,6 +312,7 @@
     - schema:common
     - schema:factory
     - packages/tree/test/resolve.test.ts::resolveWorker > automation level overrides the worker; model and harness are exclusive per level
+    - packages/tree/test/schema.test.ts::validateSchemas rejects what a spec statement forbids > SPEC.md:82-83 workerDefaults with both model and harness, or with neither; a worker with both
 - id: S-026
   section: "4"
   sources:
@@ -430,6 +432,7 @@
   carrier: tree
   tests:
     - schema:factory
+    - packages/tree/test/schema.test.ts::validateSchemas rejects what a spec statement forbids > SPEC.md:96 a factory.yaml without schemaVersion, name, repositories or workerDefaults
 - id: S-037
   section: "5.1"
   sources:
@@ -733,6 +736,7 @@
     - schema:factory
     - crossfile:blueprint.stage-name-unique
     - crossfile:blueprint.stage-name-reserved
+    - packages/tree/test/schema.test.ts::validateSchemas rejects what a spec statement forbids > SPEC.md:119 a stage name containing /
 - id: S-065
   section: "5.3"
   sources:
@@ -922,6 +926,7 @@
   carrier: tree
   tests:
     - schema:automation
+    - packages/tree/test/schema.test.ts::validateSchemas rejects what a spec statement forbids > SPEC.md:132 an automation with an empty or missing triggers list
 - id: S-084
   section: "5.4"
   sources:
@@ -1170,6 +1175,7 @@
   carrier: tree
   tests:
     - schema:webhook
+    - packages/tree/test/schema.test.ts::validateSchemas rejects what a spec statement forbids > SPEC.md:146 a webhook without secretName
 - id: S-108
   section: "5.6"
   sources:
@@ -1253,6 +1259,7 @@
   tests:
     - schema:scorer
     - crossfile:scorers.labels
+    - packages/tree/test/schema.test.ts::validateSchemas rejects what a spec statement forbids > SPEC.md:154 a scorer output other than classification
 - id: S-116
   section: "5.7"
   sources:
@@ -1286,6 +1293,7 @@
   tests:
     - schema:scorer
     - packages/tree/test/resolve.test.ts::resolveScorer > scorer inherits model, runner, secrets, mcpServers from scorerDefaults; scorer level replaces
+    - packages/tree/test/schema.test.ts::validateSchemas rejects what a spec statement forbids > SPEC.md:71 a scorer that declares a harness
 - id: S-119
   section: "5.8"
   sources:

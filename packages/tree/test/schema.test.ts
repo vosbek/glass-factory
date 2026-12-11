@@ -116,3 +116,65 @@ describe('validateSchemas', () => {
     expect(f.some((x) => x.file === 'factory.yaml' && x.path === '/name' && /shorter than 50/.test(x.message))).toBe(true);
   });
 });
+
+// One tree per statement that rests on a schema rule (conformance/statements.yaml cites these by name). Each breaks
+// exactly that rule and must yield exactly the expected `schema` finding.
+describe('validateSchemas rejects what a spec statement forbids', () => {
+  const only = (files: Record<string, string>) => validateSchemas(loadTree(copyWith(files)));
+  const finding = (file: string, p: string, message: string, schema: string) =>
+    ({ rule: 'schema', file, path: p, message, spec: `schemas/${schema}.schema.json`, level: 'error' });
+  const LABELS = 'labels: [{value: good, score: 1}, {value: bad, score: 0}]\npassingScore: 0.5';
+
+  it('SPEC.md:11 a schemaVersion other than "0.1"', () => {
+    expect(only({ 'factory.yaml': FACTORY.replace('schemaVersion: "0.1"', 'schemaVersion: "0.2"') }))
+      .toEqual([finding('factory.yaml', '/schemaVersion', 'schemaVersion must be "0.1"', 'factory')]);
+  });
+
+  it('SPEC.md:96 a factory.yaml without schemaVersion, name, repositories or workerDefaults', () => {
+    for (const key of ['schemaVersion', 'name', 'repositories', 'workerDefaults']) {
+      const without = FACTORY.replace(new RegExp(`^${key}:.*\\n(?:  .*\\n)*`, 'm'), '');
+      expect(without).not.toMatch(new RegExp(`^${key}:`, 'm'));
+      expect(only({ 'factory.yaml': without })).toEqual([finding('factory.yaml', '', `"${key}" is required at /`, 'factory')]);
+    }
+  });
+
+  it('SPEC.md:82-83 workerDefaults with both model and harness, or with neither; a worker with both', () => {
+    const both = FACTORY.replace('  model: claude-haiku-5-5', '  model: claude-haiku-5-5\n  harness:\n    type: claude-code\n    model: claude-haiku-5-5');
+    expect(only({ 'factory.yaml': both })).toEqual([finding('factory.yaml', '/workerDefaults', 'workerDefaults must match exactly one schema in oneOf', 'factory')]);
+    const neither = only({ 'factory.yaml': FACTORY.replace('  model: claude-haiku-5-5', '  runner: r') });
+    expect(neither).toEqual([
+      finding('factory.yaml', '/workerDefaults', '"model" is required at /workerDefaults', 'factory'),
+      finding('factory.yaml', '/workerDefaults', '"harness" is required at /workerDefaults', 'factory'),
+    ]);
+    const worker = only({ 'workers/doer/worker.md': '---\nmodel: claude-haiku-5-5\nharness:\n  type: claude-code\n---\nx' });
+    expect(worker.length).toBeGreaterThan(0);
+    expect(worker.every((f) => f.file === 'workers/doer/worker.md' && f.rule === 'schema')).toBe(true);
+  });
+
+  it('SPEC.md:132 an automation with an empty or missing triggers list', () => {
+    expect(only({ 'automations/a/automation.md': '---\ntriggers: []\n---\nx' }))
+      .toEqual([finding('automations/a/automation.md', '/triggers', 'triggers must have at least 1 items', 'automation')]);
+    expect(only({ 'automations/a/automation.md': '---\nworker: doer\n---\nx' }))
+      .toEqual([finding('automations/a/automation.md', '', '"triggers" is required at /', 'automation')]);
+  });
+
+  it('SPEC.md:146 a webhook without secretName', () => {
+    expect(only({ 'webhooks/w.yaml': 'authMode: token\n' })).toEqual([finding('webhooks/w.yaml', '', '"secretName" is required at /', 'webhook')]);
+  });
+
+  it('SPEC.md:119 a stage name containing /', () => {
+    const f = only({ 'factory.yaml': `${FACTORY}blueprint:\n  worker: foreman\n  start:\n    to: a/b\n  stages:\n    a/b:\n      worker: doer\n      prompt: x\n      to: end\n` });
+    expect(f).toContainEqual(finding('factory.yaml', '/blueprint/stages', 'stages must match the pattern ^[^/]*[^\\s/][^/]*$', 'factory'));
+    expect(f.every((x) => x.path!.startsWith('/blueprint/'))).toBe(true);
+  });
+
+  it('SPEC.md:154 a scorer output other than classification', () => {
+    expect(only({ 'scorers/s/scorer.md': `---\nname: s\nworkers: [doer]\noutput: score\n${LABELS}\n---\nrubric` }))
+      .toEqual([finding('scorers/s/scorer.md', '/output', 'output must be one of: classification', 'scorer')]);
+  });
+
+  it('SPEC.md:71 a scorer that declares a harness', () => {
+    expect(only({ 'scorers/s/scorer.md': `---\nname: s\nworkers: [doer]\n${LABELS}\nharness: {type: claude-code, model: m}\n---\nrubric` }))
+      .toEqual([finding('scorers/s/scorer.md', '', 'unknown field "harness" at /', 'scorer')]);
+  });
+});

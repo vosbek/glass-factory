@@ -168,6 +168,10 @@ export function lintStatements(statements: Statement[], vendorDir: string, opts:
     // tests
     const tests = Array.isArray(s.tests) ? s.tests.filter(nonEmpty) : [];
     if (s.status === 'carried' && !tests.length) add('statements.tests', 'a carried statement needs at least one test');
+    // A schema: id exists whenever the schema file does, so it can never fail for a reason tied to the statement.
+    else if (s.status === 'carried' && tests.every((t) => t.startsWith('schema:'))) {
+      add('statements.tests', 'a carried statement needs a test that can fail: schema: ids alone prove nothing; cite a test that breaks the rule');
+    }
     const unknown = tests.filter((t) => !opts.testIds.has(t));
     if (unknown.length) add('statements.tests', `unknown test id${unknown.length > 1 ? 's' : ''}: ${unknown.join(', ')}`);
 

@@ -108,6 +108,14 @@ describe('lintStatements', () => {
     expect(rules(lint([ok({ tests: [] })]))).toEqual(['statements.tests']);
   });
 
+  it('a carried statement whose only tests are schema: ids gives statements.tests; one real test beside them passes', () => {
+    const f = lint([ok({ tests: ['schema:widget'] })]);
+    expect(rules(f)).toEqual(['statements.tests']);
+    expect(f[0]!.message).toMatch(/schema: ids alone prove nothing/);
+    expect(lint([ok({ tests: ['schema:widget', 'tools/x.test.ts::x > y'] })])).toEqual([]);
+    expect(lint([ok({ status: 'planned', milestone: 2, carrier: undefined, tests: ['schema:widget'] })])).toEqual([]);
+  });
+
   it('a test id that is not in testIds gives statements.tests, on any status', () => {
     const f = lint([ok({ tests: ['crossfile:widgets.blue', 'crossfile:widgets.red'] })]);
     expect(rules(f)).toEqual(['statements.tests']);
