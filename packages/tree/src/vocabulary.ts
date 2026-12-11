@@ -1,5 +1,6 @@
 // The runtime's published vocabulary: the names SPEC.md leaves to the runtime (harness types, trigger providers,
-// events and filter keys, webhook signature schemes, x- extension keys). Read from conformance/vocabulary.yaml.
+// events and filter keys, webhook signature schemes, logical model names, x- extension keys). Read from
+// conformance/vocabulary.yaml.
 import fs from 'node:fs';
 import YAML from 'yaml';
 import { findUp } from './repo.ts';
@@ -9,6 +10,8 @@ export interface Vocabulary {
   harnessTypes: string[];
   providers: Record<string, { events: string[]; filterKeys: string[] }>;
   signatureSchemes: string[];
+  /** Logical model names a tree may use in `model` and `harness.model` (never an ARN or an account number). */
+  models: string[];
   /** x- key -> the sub-keys allowed under it. */
   extensions: Record<string, string[]>;
 }
@@ -20,7 +23,7 @@ export function loadVocabulary(file: string = findUp('conformance/vocabulary.yam
   };
   let doc: unknown;
   try {
-    doc = YAML.parse(fs.readFileSync(file, 'utf8').replace(/^﻿/, ''), { uniqueKeys: true });
+    doc = YAML.parse(fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, ''), { uniqueKeys: true });
   } catch (e) {
     fail((e instanceof Error ? e.message : String(e)).split('\n')[0]!);
   }
@@ -43,6 +46,7 @@ export function loadVocabulary(file: string = findUp('conformance/vocabulary.yam
     harnessTypes: strings(doc.harnessTypes, 'harnessTypes'),
     providers,
     signatureSchemes: strings(doc.signatureSchemes, 'signatureSchemes'),
+    models: strings(doc.models, 'models'),
     extensions,
   };
 }

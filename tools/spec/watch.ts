@@ -11,7 +11,7 @@ import { parseArgs } from 'node:util';
 import { loadTree, validateSchemas } from '@glass-factory/tree';
 import type { Finding, Tree } from '@glass-factory/tree';
 import { DEVIATIONS_FILE, loadDeviations } from '../conformance/deviations.ts';
-import { LINE_SOURCE, SCHEMA_SOURCE, STATEMENTS_FILE, loadStatements, sourceText } from '../conformance/statements.ts';
+import { LINE_SOURCE, NORMATIVE, SCHEMA_SOURCE, STATEMENTS_FILE, loadStatements, sourceText } from '../conformance/statements.ts';
 import type { Statement } from '../conformance/statements.ts';
 import { PIN_FILE, VENDORED, git, listFiles, parseSchemaVersion, readPin, readUpstreamFiles, resolveCommit, vendorPath, writePin } from './pin.ts';
 import { renderReport } from './report.ts';
@@ -42,6 +42,11 @@ export interface SpecChange {
    * pin; every such path when the pinned commit is not in upstream history (there is no way to tell which are new).
    */
   newUpstreamPaths: string[];
+  /**
+   * Vendored files that differ from upstream at the pinned commit (changed, missing or extra), when the pinned
+   * commit is in the clone; empty when they match or when the pinned commit cannot be read.
+   */
+  vendoredMismatch: string[];
 }
 
 export interface DiffOptions {
@@ -60,8 +65,6 @@ const VENDOR_DIR = path.join(REPO, 'vendor', 'open-factory-spec');
 const PASS_FIXTURES = path.join(REPO, 'conformance', 'fixtures', 'pass');
 const SPEC_CHANGES = path.join(REPO, 'conformance', 'spec-changes');
 const RANKS: Rank[] = ['breaking', 'new-feature', 'wording'];
-/** A normative line (brief): MUST, MUST NOT, SHOULD, SHOULD NOT or `required`. */
-const NORMATIVE = /\b(?:MUST|SHOULD)\b|\brequired\b/;
 
 /** Every pass fixture directory, sorted. */
 export function passFixtures(): string[] {
@@ -80,7 +83,7 @@ export function withPassFixtures(extra: string[] = []): string[] {
 }
 
 // ---- text helpers ------------------------------------------------------------------------------------------
-const linesOf = (bytes: Buffer): string[] => bytes.toString('utf8').replace(/^﻿/, '').split(/\r\n|\r|\n/);
+export const linesOf = (bytes: Buffer): string[] => bytes.toString('utf8').replace(/^\uFEFF/, '').split(/\r\n|\r|\n/);
 const isBinary = (bytes: Buffer): boolean => bytes.includes(0);
 const isMarkdown = (file: string) => file.endsWith('.md');
 const isSchema = (file: string) => file.startsWith('schemas/') && file.endsWith('.json');
@@ -271,6 +274,21 @@ const parseJson = (bytes: Buffer | undefined): unknown => {
 
 // ---- git ---------------------------------------------------------------------------------------------------
 const gitOk = (clone: string, args: string[]) => spawnSync('git', ['-C', clone, ...args], { stdio: 'ignore' }).status === 0;
+
+/**
+ * The vendored files that differ from upstream at `commit` (changed, missing or extra), sorted; undefined when the
+ * clone does not have `commit`. PINNED.yaml hashes only prove the files match the pin file, which can be edited in
+ * the same commit; this compares the bytes with the commit itself.
+ */
+export function vendoredMismatch(vendorDir: string, clone: string, commit: string): string[] | undefined {
+  if (!/^[0-9a-f]{4,64}$/i.test(commit) || !gitOk(clone, ['cat-file', '-e', `${commit}^{commit}`])) return undefined;
+  const pinned = readUpstreamFiles(clone, commit);
+  const local = listFiles(vendorDir).filter((f) => f !== PIN_FILE);
+  const out = new Set<string>();
+  for (const f of local) if (!pinned.get(f)?.equals(fs.readFileSync(path.join(vendorDir, f)))) out.add(f);
+  for (const f of pinned.keys()) if (!local.includes(f)) out.add(f);
+  return [...out].sort(byFileOrder);
+}
 
 /** True when `commit` exists in the clone and is an ancestor of (or equal to) `head`. */
 function inHistory(clone: string, commit: string, head: string): boolean {
@@ -464,6 +482,9 @@ function buildActions(change: Omit<SpecChange, 'actions'>, statements: Statement
     return ids.length ? ` Revisit ${ids.join(', ')} in DEVIATIONS.md.` : '';
   };
 
+  if (change.vendoredMismatch.length) {
+    actions.push({ rank: 'breaking', text: `Vendored copy differs from the pinned commit ${change.pinned.slice(0, 7)}: ${change.vendoredMismatch.join(', ')}. The vendored spec must be byte-identical to the commit in PINNED.yaml; find out who changed it and why, then restore it with \`gf spec-pin\` before re-pinning.` });
+  }
   const { from, to } = change.schemaVersion;
   if (from !== to) {
     actions.push({ rank: 'breaking', text: `schemaVersion moves from "${from}" to "${to}": every tree's factory.yaml and the runtime's version check must change together. Plan the migration before re-pinning.` });
@@ -474,6 +495,12 @@ function buildActions(change: Omit<SpecChange, 'actions'>, statements: Statement
     const where = s.state === 'changed' ? `changed at ${s.source}${s.newSource && s.newSource !== s.source ? ` (now ${s.newSource})` : ''}` : `removed from ${s.source}`;
     if (st?.status === 'carried') {
       actions.push({ rank: 'breaking', text: `${s.id} (carried by ${st.carrier ?? 'the runtime'}) ${where}: re-read the new text, update the statement in conformance/statements.yaml, then fix the carrier and its tests (${(st.tests ?? []).length} cited).${revisit(s.id)}` });
+    } else if (st?.status === 'gap-fill' || st?.status === 'deviation') {
+      // The logged choice was made against the old text: it may now contradict the spec, or no longer be needed.
+      actions.push({ rank: 'breaking', text: `${s.id} (${st.status}) ${where}: the logged difference was decided against the old text; re-read the new text, decide whether the entry still holds, then update the statement and the entry.${revisit(s.id)}` });
+    } else if (st?.status === 'limit' || st?.status === 'extension') {
+      // Upstream may now offer what the limit logs as missing, or define what the extension adds.
+      actions.push({ rank: 'new-feature', text: `${s.id} (${st.status}) ${where}: upstream may now offer or define what the entry logs; re-read the new text and update the statement and the entry.${revisit(s.id)}` });
     } else {
       actions.push({ rank: 'wording', text: `${s.id} (${s.status}) ${where}: update the statement in conformance/statements.yaml.${revisit(s.id)}` });
     }
@@ -650,6 +677,7 @@ export function diffSpec(vendorDir: string, upstreamClone: string, ref = 'HEAD',
       newNormative,
       treeImpact: treeImpact(opts.fixtures === false ? (opts.trees ?? []) : withPassFixtures(opts.trees), path.join(vendorDir, 'schemas'), path.join(tmp, 'schemas')),
       newUpstreamPaths: newTopLevel(upstreamClone, upstream, pinnedFound ? pin.commit : undefined),
+      vendoredMismatch: vendoredMismatch(vendorDir, upstreamClone, pin.commit) ?? [],
     };
     return { ...partial, actions: buildActions(partial, statements, opts.deviationsFile ?? DEVIATIONS_FILE, schemaChanges) };
   } finally {
@@ -668,7 +696,7 @@ export interface WatchIo {
 export const SPEC_WATCH_HELP = `usage: gf spec-watch --upstream <clone> [--ref <ref>] [--write [--force]] [--trees <dir>...]
 
 Compares the vendored spec with <ref> (default HEAD) of an upstream clone. When upstream is at the pin it
-prints "spec is current". Otherwise it writes conformance/spec-changes/<UTC date>-<short sha>.md; --write also
+prints "spec is current", unless a vendored file differs from upstream at the pinned commit (breaking, exit 3). Otherwise it writes conformance/spec-changes/<UTC date>-<short sha>.md; --write also
 re-vendors at upstream. --write refuses when the pinned commit is not in upstream history (a stale, shallow or
 rewritten clone could move the pin backwards) unless --force is given. It never pushes.
 
@@ -676,7 +704,8 @@ exit codes:
   0  spec is current, or a report was written with no breaking action
   1  error, or --write refused
   2  usage
-  3  a report was written and at least one action is breaking
+  3  a report was written and at least one action is breaking, or upstream is at the pin and the vendored
+     copy differs from the pinned commit (no report)
 `;
 
 /** `gf spec-watch`. Exit codes as in SPEC_WATCH_HELP. */
@@ -710,6 +739,12 @@ export async function runSpecWatch(args: string[], io: WatchIo = {}): Promise<nu
     const pin = readPin(vendorDir);
     const head = resolveCommit(values.upstream, values.ref!);
     if (head === pin.commit) {
+      // Upstream has not moved, but the vendored bytes must still be the pinned commit's.
+      const mismatch = vendoredMismatch(vendorDir, values.upstream, pin.commit) ?? [];
+      if (mismatch.length) {
+        process.stderr.write(`breaking: vendored copy differs from the pinned commit ${pin.commit}: ${mismatch.join(', ')}. Restore it with gf spec-pin --upstream <clone> --commit ${pin.commit}.\n`);
+        return 3;
+      }
       process.stdout.write('spec is current\n');
       return 0;
     }

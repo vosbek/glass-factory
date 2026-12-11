@@ -41,6 +41,12 @@ export const VENDOR_DIR = path.join(REPO, 'vendor', 'open-factory-spec');
 const FILE = 'conformance/statements.yaml';
 const SPEC = 'conformance';
 
+/**
+ * A normative line (brief): MUST, MUST NOT, SHOULD, SHOULD NOT or `required`. The spec watch flags new lines that
+ * match it, and the coverage test in statements.test.ts proves every vendored line that matches it is mapped.
+ */
+export const NORMATIVE = /\b(?:MUST|SHOULD)\b|\brequired\b/;
+
 // ---- sources -----------------------------------------------------------------------------------------------
 export const LINE_SOURCE = /^(SPEC\.md|docs\/[\w.-]+\.md):(\d+)(?:-(\d+))?$/;
 export const SCHEMA_SOURCE = /^schemas\/([\w-]+)\.schema\.json#((?:\/[^/]*)*)$/;

@@ -78,7 +78,7 @@ describe('fixture content', () => {
     files.flatMap((f) => [...fs.readFileSync(f, 'utf8').matchAll(new RegExp(`\\b${key}: *(\\S+)`, 'g'))].map((m) => [path.relative(FIXTURES, f), m[1]!]));
 
   it('every model is a logical name', () => {
-    expect(values('model').filter(([, m]) => !['claude-haiku-5-5', 'claude-sonnet-5-5'].includes(m!))).toEqual([]);
+    expect(values('model').filter(([, m]) => !VOCAB.models.includes(m!))).toEqual([]);
   });
 
   it('every harness type is one this runtime supports, except in the case that proves it is rejected', () => {
@@ -109,6 +109,7 @@ describe('loadVocabulary', () => {
         webhook: { events: ['delivery'], filterKeys: [] },
       },
       signatureSchemes: ['github-sha256'],
+      models: ['claude-haiku-5-5', 'claude-sonnet-5-5', 'claude-opus-5-5', 'claude-fable-5-2'],
       extensions: { 'x-glass-factory': ['limits', 'fences'] },
     });
     expect(loadVocabulary(path.join(CONF, 'vocabulary.yaml'))).toEqual(VOCAB);
@@ -119,15 +120,21 @@ describe('loadVocabulary', () => {
   });
 
   it('rejects a malformed vocabulary, naming the field', () => {
-    const ok = 'providers: {}\nsignatureSchemes: []\nextensions: {}\n';
+    const ok = 'providers: {}\nsignatureSchemes: []\nmodels: [m]\nextensions: {}\n';
     expect(() => loadVocabulary(write(`harnessTypes: claude-code\n${ok}`))).toThrow(/harnessTypes/);
-    expect(() => loadVocabulary(write('harnessTypes: [pi]\nproviders: {chat: {events: [x]}}\nsignatureSchemes: []\nextensions: {}\n'))).toThrow(/providers\.chat\.filterKeys/);
-    expect(() => loadVocabulary(write('harnessTypes: [pi]\nproviders: {}\nsignatureSchemes: []\nextensions: {glass: [a]}\n'))).toThrow(/extensions.*x-/);
+    expect(() => loadVocabulary(write('harnessTypes: [pi]\nproviders: {chat: {events: [x]}}\nsignatureSchemes: []\nmodels: [m]\nextensions: {}\n'))).toThrow(/providers\.chat\.filterKeys/);
+    expect(() => loadVocabulary(write('harnessTypes: [pi]\nproviders: {}\nsignatureSchemes: []\nmodels: [m]\nextensions: {glass: [a]}\n'))).toThrow(/extensions.*x-/);
     expect(() => loadVocabulary(write('- a\n'))).toThrow(/mapping/);
+    expect(() => loadVocabulary(write('harnessTypes: [pi]\nproviders: {}\nsignatureSchemes: []\nextensions: {}\n'))).toThrow(/models/);
+  });
+
+  it('strips a leading BOM', () => {
+    const v = loadVocabulary(write('\uFEFFharnessTypes: [pi]\nproviders: {}\nsignatureSchemes: []\nmodels: [m]\nextensions: {}\n'));
+    expect(v.harnessTypes).toEqual(['pi']);
   });
 
   it('a missing filterKeys list is not allowed but an empty one is', () => {
-    expect(loadVocabulary(write('harnessTypes: [pi]\nproviders: {schedule: {events: [cron_fired], filterKeys: []}}\nsignatureSchemes: []\nextensions: {}\n')).providers.schedule)
+    expect(loadVocabulary(write('harnessTypes: [pi]\nproviders: {schedule: {events: [cron_fired], filterKeys: []}}\nsignatureSchemes: []\nmodels: [m]\nextensions: {}\n')).providers.schedule)
       .toEqual({ events: ['cron_fired'], filterKeys: [] });
   });
 });

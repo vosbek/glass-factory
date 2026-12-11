@@ -3,8 +3,8 @@
 // vocabulary (a name the runtime does not publish would be a difference nobody logged):
 //   deviations.format      an entry is malformed: heading, bullets, class, statement ids, status or approver
 //   deviations.unlogged    a statement's difference has no matching entry, or an entry is only proposed
-//   deviations.vocabulary  a tree uses an x- key, x- sub-key, trigger provider, event or filter key outside
-//                          conformance/vocabulary.yaml
+//   deviations.vocabulary  a tree uses an x- key, x- sub-key, trigger provider, event, filter key, webhook
+//                          signature scheme or model name outside conformance/vocabulary.yaml
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -61,7 +61,7 @@ export function loadDeviations(file: string = DEVIATIONS_FILE): Deviation[] {
   const out: Deviation[] = [];
   let d: Deviation | null = null;
   fs.readFileSync(file, 'utf8')
-    .replace(/^﻿/, '')
+    .replace(/^\uFEFF/, '')
     .split(/\r\n|\r|\n/)
     .forEach((text, i) => {
       const line = i + 1;
@@ -184,6 +184,13 @@ function documents(tree: Tree): Array<[string, unknown]> {
   ];
 }
 
+/**
+ * Where a document names a model: `model` or `harness.model` at its top level (worker, automation, scorer), under
+ * workerDefaults or scorerDefaults (factory.yaml), under a benchmark configuration's worker override, or under a
+ * suite's correctnessScorer.
+ */
+const MODEL_PATH = /^(?:(?:workerDefaults|scorerDefaults|correctnessScorer|configurations\[\d+\]\.workers\[\d+\])\.)?(?:harness\.)?model$/;
+
 function lintTree(tree: Tree, vocabulary: Vocabulary, out: Finding[]): void {
   const known = Object.keys(vocabulary.extensions);
   for (const [file, value] of documents(tree)) {
@@ -201,6 +208,10 @@ function lintTree(tree: Tree, vocabulary: Vocabulary, out: Finding[]): void {
       if (!isObj(v)) return;
       for (const [k, x] of Object.entries(v)) {
         const kp = p ? `${p}.${k}` : k;
+        if (k === 'model' && MODEL_PATH.test(kp) && typeof x === 'string' && x !== '' && !vocabulary.models.includes(x)) {
+          // Never echo the value: an ARN carries an account number, and CI logs of a public repo are public.
+          add(kp, `${kp} is not a logical model name in the published vocabulary (${vocabulary.models.join(', ')}); a tree names a model only by its logical name, never by an ARN or an account number (value not shown)`, 'conformance/vocabulary.yaml');
+        }
         if (k.startsWith('x-')) extension(k, x, kp);
         else if (k === 'filter') continue; // filter keys are provider-defined; checked with the trigger below
         else if (NAME_MAPS.has(k) && isObj(x)) for (const [n, y] of Object.entries(x)) walk(y, `${kp}.${n}`);
@@ -208,6 +219,10 @@ function lintTree(tree: Tree, vocabulary: Vocabulary, out: Finding[]): void {
       }
     };
     walk(value, '');
+
+    if (file.startsWith('webhooks/') && isObj(value) && typeof value.signatureScheme === 'string' && !vocabulary.signatureSchemes.includes(value.signatureScheme)) {
+      add('signatureScheme', `signature scheme "${value.signatureScheme}" is not in the published vocabulary (${vocabulary.signatureSchemes.join(', ') || 'none'})`, 'SPEC.md §5.6');
+    }
 
     if (!file.startsWith('automations/') || !isObj(value) || !Array.isArray(value.triggers)) continue;
     value.triggers.forEach((t, i) => {

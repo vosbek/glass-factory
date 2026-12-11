@@ -180,8 +180,11 @@
   section: 1-3
   sources:
     - SPEC.md:61
-  quote: "- For `scorer.md`, the body is the **required** evaluation rubric."
-  summary: The `scorer.md` body is the required rubric.
+    - SPEC.md:151
+  quote: |-
+    - For `scorer.md`, the body is the **required** evaluation rubric.
+    - Evaluates completed work using the Markdown body as its rubric (body MUST be non-empty).
+  summary: The `scorer.md` body is the required rubric and must not be empty.
   kind: cross-file
   status: carried
   carrier: tree
@@ -318,13 +321,14 @@
   sources:
     - SPEC.md:84
   quote: "- `model: <id>` is shorthand for selecting `<id>` on the runtime's default agent harness."
-  summary: "`model: <id>` selects that model on the runtime's default agent harness."
+  summary: "`model: <id>` selects that model on the runtime's default agent harness. The spec does not say what happens to the inherited `reasoningLevel` and `auth`; this runtime clears them."
   kind: execution
-  status: carried
+  status: gap-fill
   carrier: tree.resolve
   tests:
     - packages/tree/test/resolve.test.ts::resolveWorker > DEFAULT_HARNESS is claude-code
     - packages/tree/test/resolve.test.ts::resolveWorker > model shorthand selects the default harness
+  deviation: D-13
 - id: S-027
   section: "4"
   sources:
@@ -467,12 +471,13 @@
   sources:
     - SPEC.md:99
   quote: "- Every `requiredRepos` entry on a worker or automation MUST match a repository declared in `factory.yaml` (and MUST specify `codeForge` if the same `owner`/`name` exists on multiple forges)."
-  summary: Every `requiredRepos` entry matches a declared repository.
+  summary: Every `requiredRepos` entry matches a declared repository, and says `codeForge` when that `owner`/`name` is on several forges.
   kind: cross-file
   status: carried
   carrier: tree
   tests:
     - crossfile:factory.required-repos-match
+    - "packages/tree/test/crossfile.test.ts::checkCrossFile > SPEC.md:99 a requiredRepos entry for an owner/name on several forges must say codeForge"
 - id: S-041
   section: "5.1"
   sources:
@@ -711,6 +716,7 @@
   tests:
     - crossfile:blueprint.leaf-needs-prompt
     - crossfile:blueprint.prompt-file-missing
+    - "packages/tree/test/crossfile.test.ts::checkCrossFile > SPEC.md:117 a prompt file that escapes the factory root is blueprint.prompt-file-missing, even when the file exists"
 - id: S-063
   section: "5.3"
   sources:
@@ -1046,13 +1052,14 @@
   quote: |-
     - `platform.os` defaults to `linux`.
     - Linux runners MUST declare `platform.linux.dockerImage` and MUST NOT declare `platform.mac`.
-  summary: "`platform.os` defaults to `linux`; a Linux runner declares `dockerImage`."
+  summary: "`platform.os` defaults to `linux`; a Linux runner declares `dockerImage` and not `platform.mac`."
   kind: cross-file
   status: carried
   carrier: tree
   tests:
     - crossfile:runners.linux-image
     - crossfile:runners.platform-mix
+    - "packages/tree/test/crossfile.test.ts::checkCrossFile > SPEC.md:141 a linux runner (os given or defaulted) must not declare platform.mac"
 - id: S-095
   section: "5.5"
   sources:
@@ -1109,6 +1116,7 @@
   carrier: tree
   tests:
     - crossfile:runners.platform-mix
+    - "packages/tree/test/crossfile.test.ts::checkCrossFile > SPEC.md:142 a windows runner must declare neither platform.linux nor platform.mac"
 - id: S-101
   section: "5.5"
   sources:
@@ -1185,12 +1193,13 @@
   sources:
     - SPEC.md:148
   quote: "- `deliveryIdHeader`, if present, MUST be a valid HTTP header name and MUST NOT name a credential-bearing header (such as `Authorization` or `Cookie`)."
-  summary: "`deliveryIdHeader` is a valid header name and not a credential-bearing one."
+  summary: "`deliveryIdHeader` is a valid header name and not a credential-bearing one. The spec gives `Authorization` and `Cookie` as examples; this runtime's list of credential-bearing names is wider."
   kind: cross-file
-  status: carried
+  status: gap-fill
   carrier: tree
   tests:
     - crossfile:webhooks.delivery-header
+  deviation: D-14
 - id: S-109
   section: "5.6"
   sources:

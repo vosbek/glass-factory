@@ -7,7 +7,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { checkIntegrity } from './integrity.ts';
 import { listFiles, readPin, writePin } from './pin.ts';
 import { renderReport } from './report.ts';
-import { diffSpec, runSpecWatch } from './watch.ts';
+import { diffSpec, linesOf, runSpecWatch } from './watch.ts';
 import type { SpecChange } from './watch.ts';
 
 const REAL_VENDOR = join(__dirname, '..', '..', 'vendor', 'open-factory-spec');
@@ -206,6 +206,30 @@ describe('diffSpec: the 0.1 → 0.2 fixture', () => {
   });
 });
 
+describe('diffSpec: the vendored copy against the pinned commit', () => {
+  it('a vendored file that differs from upstream at the pin is a breaking action, listed first', () => {
+    const dir = pinnedVendor(commitA);
+    writeFileSync(join(dir, 'LICENSE'), 'changed\n');
+    const c = diffSpec(dir, upstream, 'wording', { fixtures: false });
+    expect(c.vendoredMismatch).toEqual(['LICENSE']);
+    expect(c.actions[0]!.rank).toBe('breaking');
+    expect(c.actions[0]!.text).toMatch(/^Vendored copy differs from the pinned commit [0-9a-f]{7}: LICENSE\./);
+    expect(renderReport(c)).toContain('Vendored copy differs from the pinned commit');
+  });
+
+  it('an untouched vendored copy has no mismatch', () => {
+    const c = diffSpec(pinnedVendor(commitA), upstream, 'wording', { fixtures: false });
+    expect(c.vendoredMismatch).toEqual([]);
+    expect(c.actions.some((a) => a.text.includes('differs from the pinned commit'))).toBe(false);
+  });
+});
+
+describe('linesOf', () => {
+  it('drops a leading BOM and splits on CRLF, CR and LF', () => {
+    expect(linesOf(Buffer.from('﻿a\r\nb\rc\nd', 'utf8'))).toEqual(['a', 'b', 'c', 'd']);
+  });
+});
+
 describe('diffSpec when the pinned commit is not in upstream history', () => {
   const NOTICE = (sha: string) => `The pinned commit ${sha} is not in upstream history; compared against the current upstream only.`;
 
@@ -304,11 +328,23 @@ describe('diffSpec on a small spec: moved, changed and removed across lines, ran
     expect(c.actions.find((a) => a.text.includes('S-007'))!.rank).toBe('breaking');
   });
 
-  it('a changed, not-carried statement is wording; its reworded line is not new normative', () => {
+  it('a changed, planned statement is wording; its reworded line is not new normative', () => {
     const c = run();
     expect(c.newNormative.map((x) => x.source)).not.toContain('SPEC.md:14');
     expect(c.actions.find((a) => a.text.includes('S-003'))!.rank).toBe('wording');
     expect(c.actions.find((a) => a.text.includes('S-005'))!.rank).toBe('breaking'); // carried and removed
+  });
+
+  it('a changed or removed gap-fill or deviation statement is breaking; a limit or extension is new-feature', () => {
+    const text = readFileSync(statementsFile, 'utf8');
+    for (const [status, rank] of [['gap-fill', 'breaking'], ['deviation', 'breaking'], ['limit', 'new-feature'], ['extension', 'new-feature'], ['planned', 'wording']] as const) {
+      const file = join(root, `small-statements-${status}.yaml`);
+      // S-003 changes and S-005 is removed; give both the status under test.
+      writeFileSync(file, text.replace(/(- id: S-00[35]\n(?: {2}.*\n)*? {2}status: )\S+/g, `$1${status}`));
+      const c = diffSpec(smallVendor, small, 'HEAD', { statementsFile: file, fixtures: false, deviationsFile: join(root, 'none.md') });
+      expect(c.actions.find((a) => a.text.includes('S-003'))!.rank, `${status} changed`).toBe(rank);
+      expect(c.actions.find((a) => a.text.includes('S-005'))!.rank, `${status} removed`).toBe(rank);
+    }
   });
 
   it('a new schema required entry is new normative; a code-fenced "#" line is not a heading', () => {
@@ -417,6 +453,22 @@ describe('gf spec-watch', () => {
       vi.restoreAllMocks();
     }
     expect(out.join('')).toBe('spec is current\n');
+    expect(existsSync(outDir)).toBe(false);
+  });
+
+  it('upstream at the pin but a vendored file differs from the pinned commit: breaking (exit 3), even with matching hashes', async () => {
+    const dir = pinnedVendor(commitB);
+    const outDir = join(root, `out-${n++}`);
+    writeFileSync(join(dir, 'docs', 'runners.md'), `${readFileSync(join(dir, 'docs', 'runners.md'), 'utf8')}\nEdited by hand.\n`);
+    rmSync(join(dir, 'docs', 'skills.md'));
+    const out = quiet();
+    try {
+      expect(await runSpecWatch(['--upstream', upstream], io(dir, outDir))).toBe(3);
+    } finally {
+      vi.restoreAllMocks();
+    }
+    expect(out.join('')).toContain('vendored copy differs from the pinned commit');
+    expect(out.join('')).toContain('docs/runners.md, docs/skills.md');
     expect(existsSync(outDir)).toBe(false);
   });
 

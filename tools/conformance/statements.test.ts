@@ -6,7 +6,7 @@ import YAML from 'yaml';
 import { main } from '../gf.ts';
 import '../commands.ts';
 import { deviationStatuses } from './deviations.ts';
-import { collectTestIds, lintStatements, loadStatements, runStatements, sourceText, totals, VENDOR_DIR } from './statements.ts';
+import { collectTestIds, LINE_SOURCE, lintStatements, loadStatements, NORMATIVE, runStatements, sourceText, totals, VENDOR_DIR } from './statements.ts';
 import type { Statement } from './statements.ts';
 
 // A small invented vendor directory, so the tests do not depend on the wording of the real spec.
@@ -215,6 +215,50 @@ describe('conformance/statements.yaml', () => {
     const findings = lintStatements(statements, VENDOR_DIR, { strict: false, testIds: await collectTestIds(), deviationIds: deviationStatuses() });
     expect(findings.filter((f) => f.level === 'error')).toEqual([]);
     expect(statements.length).toBeGreaterThanOrEqual(122);
+  });
+
+  describe('coverage', () => {
+    /** Normative-looking lines that are not statements, each with the reason. Keep this list short. */
+    const EXEMPT = new Map([
+      ['docs/scorers.md:28', 'a label description inside the example scorer.md ("skips required checks"), not a rule of the spec'],
+    ]);
+    const vendored = (): Array<[key: string, text: string]> => {
+      const files = ['SPEC.md', ...fs.readdirSync(path.join(VENDOR_DIR, 'docs')).filter((f) => f.endsWith('.md')).sort().map((f) => `docs/${f}`)];
+      return files.flatMap((file) => fs.readFileSync(path.join(VENDOR_DIR, file), 'utf8').replace(/^﻿/, '').split(/\r\n|\r|\n/)
+        .map((text, i): [string, string] => [`${file}:${i + 1}`, text]));
+    };
+    const covered = () => {
+      const out = new Set<string>();
+      for (const s of loadStatements()) {
+        for (const src of s.sources) {
+          const m = LINE_SOURCE.exec(src);
+          if (m) for (let n = Number(m[2]); n <= Number(m[3] ?? m[2]); n++) out.add(`${m[1]}:${n}`);
+        }
+      }
+      return out;
+    };
+
+    it('every normative line of SPEC.md and docs/*.md is a source of at least one statement', () => {
+      const have = covered();
+      const missing = vendored().filter(([key, text]) => NORMATIVE.test(text) && !have.has(key) && !EXEMPT.has(key)).map(([key, text]) => `${key}: ${text.trim()}`);
+      expect(missing).toEqual([]);
+    });
+
+    it('each exemption is still a normative-looking line that no statement covers', () => {
+      const have = covered();
+      const lines = new Map(vendored());
+      for (const key of EXEMPT.keys()) {
+        expect(NORMATIVE.test(lines.get(key) ?? ''), key).toBe(true);
+        expect(have.has(key), key).toBe(false);
+      }
+    });
+
+    it('fails when a statement is dropped', () => {
+      const have = covered();
+      const s001 = loadStatements().find((s) => s.id === 'S-001')!;
+      for (const src of s001.sources) have.delete(src);
+      expect(vendored().some(([key, text]) => NORMATIVE.test(text) && !have.has(key))).toBe(true);
+    });
   });
 
   it('numbers its statements S-001 upwards without gaps', () => {

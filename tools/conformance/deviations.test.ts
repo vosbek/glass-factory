@@ -54,7 +54,8 @@ const VOCAB: Vocabulary = {
     github: { events: ['issues_opened'], filterKeys: ['repository', 'label'] },
     schedule: { events: ['cron_fired'], filterKeys: [] },
   },
-  signatureSchemes: [],
+  signatureSchemes: ['github-sha256'],
+  models: ['claude-haiku-5-5', 'claude-sonnet-5-5'],
   extensions: { 'x-glass-factory': ['limits', 'fences'] },
 };
 
@@ -122,6 +123,10 @@ describe('loadDeviations', () => {
 });
 
 describe('lintDeviations: deviations.format', () => {
+  it('a leading BOM does not hide the first entry', () => {
+    expect(parse(`\uFEFF${doc(entry('D-1'))}`).map((d) => d.id)).toEqual(['D-1']);
+  });
+
   it('a well-formed approved entry gives nothing', () => expect(lint(parse(doc(entry('D-1'))))).toEqual([]));
 
   it('an entry missing Why gives deviations.format naming the entry and the bullet', () => {
@@ -265,6 +270,75 @@ describe('lintDeviations: deviations.vocabulary', () => {
   });
 });
 
+describe('lintDeviations: deviations.vocabulary on models', () => {
+  const vocab = (t: Tree) => lint(parse(doc(entry('D-1'))), { trees: [t] });
+  const base = () => fs.readFileSync(path.join(TINY, 'factory.yaml'), 'utf8');
+  const ARN = 'arn:aws:bedrock:us-east-1:123456789012:inference-profile/x';
+
+  it('a logical model name from the vocabulary passes everywhere a model is set', () => {
+    const t = tree({
+      'workers/doer/worker.md': '---\nharness:\n  type: claude-code\n  model: claude-sonnet-5-5\n---\nDo it.\n',
+      ...automation('model: claude-haiku-5-5\n'),
+    });
+    expect(vocab(t)).toEqual([]);
+  });
+
+  it('an ARN or an unknown name in model or harness.model is an error that never echoes the value', () => {
+    const t = tree({
+      'factory.yaml': base().replace('model: claude-haiku-5-5', `model: ${ARN}`) + `scorerDefaults:\n  model: gpt-x\n`,
+      'workers/doer/worker.md': `---\nharness:\n  type: claude-code\n  model: "${ARN}"\n---\nDo it.\n`,
+      ...automation('model: claude-unknown\n'),
+      'scorers/q/scorer.md': `---\nname: Q\nmodel: ${ARN}\n---\nScore it.\n`,
+    });
+    const f = vocab(t);
+    expect(rules(f).every((r) => r === 'deviations.vocabulary')).toBe(true);
+    expect(f.map((x) => `${x.file}#${x.path}`).sort()).toEqual([
+      'automations/go/automation.md#model',
+      'factory.yaml#scorerDefaults.model',
+      'factory.yaml#workerDefaults.model',
+      'scorers/q/scorer.md#model',
+      'workers/doer/worker.md#harness.model',
+    ]);
+    const text = JSON.stringify(f);
+    expect(text).not.toContain('123456789012');
+    expect(text).not.toContain('gpt-x');
+    expect(text).not.toContain('claude-unknown');
+  });
+
+  it('benchmark configuration models and the correctness scorer model are checked', () => {
+    const t = tree({
+      'benchmarks/b/suite.yaml': `name: B\nworker: doer\ntasks: [t1]\ncorrectnessScorer:\n  model: ${ARN}\nconfigurations:\n  - name: c1\n    workers:\n      - worker: doer\n        model: claude-haiku-5-5\n      - worker: doer\n        harness: {type: claude-code, model: ${ARN}}\n`,
+      'benchmarks/b/tasks/t1.yaml': 'title: T1\nprompt: Do it.\n',
+    });
+    const f = vocab(t);
+    expect(f.map((x) => `${x.file}#${x.path}`).sort()).toEqual([
+      'benchmarks/b/suite.yaml#configurations[0].workers[1].harness.model',
+      'benchmarks/b/suite.yaml#correctnessScorer.model',
+    ]);
+    expect(JSON.stringify(f)).not.toContain('123456789012');
+  });
+
+  it('null and "" are not model names and pass (inherit; the harness default)', () => {
+    const t = tree({
+      'workers/doer/worker.md': '---\nharness:\n  type: claude-code\n  model: ""\n---\nDo it.\n',
+      ...automation('model: null\n'),
+    });
+    expect(vocab(t)).toEqual([]);
+  });
+});
+
+describe('lintDeviations: deviations.vocabulary on webhook signature schemes', () => {
+  const vocab = (t: Tree) => lint(parse(doc(entry('D-1'))), { trees: [t] });
+
+  it('a signatureScheme in the vocabulary passes; any other is an error', () => {
+    expect(vocab(tree({ 'webhooks/hook.yaml': 'authMode: signature\nsignatureScheme: github-sha256\nsecretName: HOOK_SECRET\n' }))).toEqual([]);
+    const f = vocab(tree({ 'webhooks/hook.yaml': 'authMode: signature\nsignatureScheme: stripe\nsecretName: HOOK_SECRET\n' }));
+    expect(rules(f)).toEqual(['deviations.vocabulary']);
+    expect(f[0]).toMatchObject({ file: 'webhooks/hook.yaml', path: 'signatureScheme' });
+    expect(f[0]!.message).toContain('stripe');
+  });
+});
+
 describe('the repository', () => {
   const statements = loadStatements();
   const devs = loadDeviations();
@@ -276,10 +350,13 @@ describe('the repository', () => {
     expect(f.map((x) => x.path)).toEqual(proposed);
   });
 
-  it('logs D-1 to D-4 approved, D-5 to D-10 proposed, and one L- entry per limit statement', () => {
+  it('logs D-1 to D-14 proposed, for the owner to approve in one commit, and one L- entry per limit statement', () => {
     const byId = new Map(devs.map((d) => [d.id, d]));
-    for (const id of ['D-1', 'D-2', 'D-3', 'D-4']) expect(byId.get(id)).toMatchObject({ status: 'approved', approvedBy: 'owner, 2026-12-11, design review' });
-    for (const id of ['D-5', 'D-6', 'D-7', 'D-8', 'D-9', 'D-10']) expect(byId.get(id)?.status, id).toBe('proposed');
+    for (let n = 1; n <= 14; n++) {
+      expect(byId.get(`D-${n}`)?.status, `D-${n}`).toBe('proposed');
+      expect(byId.get(`D-${n}`)?.approvedBy, `D-${n}`).toBeUndefined();
+    }
+    expect(devs.filter((d) => d.status === 'approved')).toEqual([]);
     const limits = statements.filter((s) => s.status === 'limit');
     expect(devs.filter((d) => d.id.startsWith('L-')).map((d) => d.statements)).toEqual(limits.map((s) => [s.id]));
   });

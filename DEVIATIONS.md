@@ -2,39 +2,35 @@
 
 This file lists every way Glass Factory differs from Open Factory Spec v0.1 at the commit pinned in `vendor/open-factory-spec/PINNED.yaml`, however small. A difference is anything a reader of the spec would not expect from a runtime that follows it: a feature the spec defines that this runtime does not offer (a limit, logged as `L-n`); a choice the runtime has to make because the spec is silent or contradicts itself (a gap-fill); something the runtime adds beside the spec, usually under the `x-glass-factory` key (an extension); or behaviour that goes against or beyond what the spec describes (a deviation). Each entry says what differs, why, which statements in `conformance/statements.yaml` it touches, and whether it is approved.
 
-An entry is approved when a code owner approves the pull request that adds or changes it; the review on that pull request is the record, and the `Approved by` line says who, when and where. Until then the entry is proposed. `npm run gf -- deviations` checks the format of every entry, that every statement marked limit, gap-fill, extension or deviation points at an entry that lists it, and, with `--trees`, that trees use only the names published in `conformance/vocabulary.yaml`. A proposed entry is a warning; with `--strict` it is an error, so an unapproved difference cannot ship.
+An entry is approved by a commit, not a review: a commit authored by a code owner (`CODEOWNERS`) that sets the entry's `- **Status:** approved` and adds its `- **Approved by:** <name>, <YYYY-MM-DD>, <where>` line. GitHub does not let the author of a pull request approve it, and the project has one maintainer, so a pull request review cannot be the record; the commit and its author are. Until then the entry is proposed. `npm run gf -- deviations` checks the format of every entry, that every statement marked limit, gap-fill, extension or deviation points at an entry that lists it, and, with `--trees`, that trees use only the names published in `conformance/vocabulary.yaml`. A proposed entry is a warning; with `--strict` it is an error, so an unapproved difference cannot ship. `npm run gf -- deviations-approvals` checks, for every approved entry, that the commit that last changed its Status and Approved by lines was authored by a code owner; CI looks the author up through the GitHub API, and without a GitHub token it only warns that the approval author is not verified. Required code-owner review on pull requests is turned on once there is a second maintainer (for example after the move to the work organisation).
 
 ## D-1 · Cost caps and run limits
 - **Class:** extension, gap-fill
 - **What differs:** The runtime enforces run, day and total cost caps, `maxTurns`, `maxBudgetUsd`, timeouts, and a 7-day limit on how long a gate may stay open. A tree may set its own limits under `x-glass-factory.limits`. A run that reaches a cap ends there, outside the blueprint graph, not through an edge to `end`.
 - **Why:** To stop a runaway run or a runaway bill. The spec has none of these fields and does not say how a run ends other than through its edges.
 - **Statements:** S-003, S-072
-- **Status:** approved
-- **Approved by:** owner, 2026-12-11, design review
+- **Status:** proposed
 
 ## D-2 · Fences enforced by harness hooks
 - **Class:** extension
 - **What differs:** Fences (the home rule and a leak scan) block tool calls through harness hooks. A tree declares them under `x-glass-factory.fences`. The same checks are also shipped as skill scripts, so a worker can run them itself.
 - **Why:** None of the spec's controls (network policy, secrets, MCP servers, skills) can block a single tool call.
 - **Statements:** S-003
-- **Status:** approved
-- **Approved by:** owner, 2026-12-11, design review
+- **Status:** proposed
 
 ## D-3 · Benchmarks compare two tree versions
 - **Class:** deviation
 - **What differs:** A benchmark run can compare two versions of the same tree (the current one and a candidate) on the same tasks, not only configurations of one tree.
 - **Why:** SPEC.md §5.8 configurations vary only `model` or `harness` for named workers. The improvement loop has to show whether a changed tree does better than the tree it replaces.
 - **Statements:** S-121, S-125
-- **Status:** approved
-- **Approved by:** owner, 2026-12-11, design review
+- **Status:** proposed
 
 ## D-4 · In twilight mode the factory merges its own tree change
 - **Class:** deviation
 - **What differs:** In twilight mode, when the evidence passes (the candidate tree beats the current one on the benchmark), the factory merges its own change to its tree without asking a person; a gate opens only when a check fails. A merged change can be rolled back in one action.
 - **Why:** Twilight mode exists so that a change that proves itself on the benchmark lands without waiting for a person. The spec does not forbid this, but Warp's product never merges on its own, so it is logged rather than presented as spec behaviour.
 - **Statements:** none
-- **Status:** approved
-- **Approved by:** owner, 2026-12-11, design review
+- **Status:** proposed
 
 ## D-5 · Orchestration tools and stated reasons in the foreman's prompt
 - **Class:** extension, deviation
@@ -132,4 +128,32 @@ An entry is approved when a code owner approves the pull request that adds or ch
 - **What differs:** `capabilities.computerUse` asks for GUI tooling in the sandbox. It is valid in a tree but not offered in the first build.
 - **Why:** The first build has no GUI sandbox, and none of its trees needs one.
 - **Statements:** S-103
+- **Status:** proposed
+
+## D-11 · A scorer's runner must exist
+- **Class:** gap-fill
+- **What differs:** `check-tree` fails a tree in which a scorer or `scorerDefaults` names a runner that has no `runners/<name>.yaml` (rule `runtime.runner-missing`). The spec accepts such a tree.
+- **Why:** SPEC.md §5.2 requires the runner a worker names to exist but says nothing about scorers. A scorer runs on its runner, so a missing one could only fail when the scorer runs; the runtime refuses the tree up front instead.
+- **Statements:** none
+- **Status:** proposed
+
+## D-12 · A benchmark suite's target must exist
+- **Class:** gap-fill
+- **What differs:** `check-tree` fails a benchmark suite whose `worker` has no `workers/<name>/` directory, or whose `stage` is not a stage of the blueprint (rule `runtime.benchmark-target-missing`). The spec accepts such a tree.
+- **Why:** SPEC.md §5.8 requires a suite to name exactly one target but not that the target exists. A suite whose target does not exist could never run, so the runtime refuses it up front.
+- **Statements:** none
+- **Status:** proposed
+
+## D-13 · `model:` shorthand clears an inherited reasoningLevel and auth
+- **Class:** gap-fill
+- **What differs:** `model: <id>` on a worker, automation or `workerDefaults` selects `<id>` on the default harness (`claude-code`) and clears the `reasoningLevel` and `auth` inherited from the level above, instead of keeping them.
+- **Why:** SPEC.md §4 says `model: <id>` is shorthand for selecting `<id>` on the runtime's default agent harness, but not what happens to the inherited harness's other fields. They belong to the harness being replaced, which may be of another type, so keeping them could apply one harness's settings to another.
+- **Statements:** S-026
+- **Status:** proposed
+
+## D-14 · Credential-bearing header names for `deliveryIdHeader`
+- **Class:** gap-fill
+- **What differs:** A webhook's `deliveryIdHeader` is refused when it is `Authorization`, `Proxy-Authorization`, `Cookie` or `Set-Cookie`, or contains `api-key`, `apikey`, `auth-token`, `authtoken`, `secret` or `password`, in any case.
+- **Why:** SPEC.md §5.6 forbids naming a credential-bearing header and gives only `Authorization` and `Cookie` as examples ("such as"). The rest of the list is this runtime's reading of that phrase.
+- **Statements:** S-108
 - **Status:** proposed

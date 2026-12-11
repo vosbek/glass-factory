@@ -123,6 +123,45 @@ blueprint:
   it('scorers.labels: no label below passingScore', () => {
     expect(labelsOf([{ value: 'a', score: 1 }, { value: 'b', score: 0.5 }])[0]!.message).toMatch(/no label that fails/);
   });
+
+  // ---- clauses of carried statements that the fail fixtures do not reach
+  it('SPEC.md:99 a requiredRepos entry for an owner/name on several forges must say codeForge', () => {
+    const factory = 'schemaVersion: "0.1"\nname: t\ncodeForges: [github, gitlab]\nrepositories:\n  - {owner: example, name: t, codeForge: github}\n  - {owner: example, name: t, codeForge: gitlab}\nworkerDefaults: {model: claude-haiku-5-5}\n';
+    const worker = (entry: string) => `---\ndescription: d\nrequiredRepos:\n  - ${entry}\n---\nx`;
+    const without = checkCrossFile(loadTree(tiny({ 'factory.yaml': factory, 'workers/doer/worker.md': worker('{owner: example, name: t}') })), VOCAB);
+    expect(rules(without)).toEqual(['factory.required-repos-match']);
+    expect(without[0]!.message).toMatch(/several code forges \(github, gitlab\).*codeForge/);
+    expect(checkCrossFile(loadTree(tiny({ 'factory.yaml': factory, 'workers/doer/worker.md': worker('{owner: example, name: t, codeForge: gitlab}') })), VOCAB)).toEqual([]);
+  });
+
+  it('SPEC.md:117 a prompt file that escapes the factory root is blueprint.prompt-file-missing, even when the file exists', () => {
+    const root = tiny({ 'stages/draft.md': 'Draft it.\n' });
+    const factory = (file: string) => `schemaVersion: "0.1"\nname: t\nrepositories: [{owner: example, name: t}]\nworkerDefaults: {model: claude-haiku-5-5}\nblueprint:\n  worker: foreman\n  start: {to: draft}\n  stages:\n    draft: {worker: foreman, prompt: {file: ${JSON.stringify(file)}}, to: end}\n`;
+    fs.writeFileSync(path.join(root, '..', `outside-${path.basename(root)}.md`), 'outside\n');
+    for (const file of [`../outside-${path.basename(root)}.md`, 'stages/../../x.md', '/etc/passwd', 'C:/Windows/win.ini']) {
+      fs.writeFileSync(path.join(root, 'factory.yaml'), factory(file));
+      const f = checkCrossFile(loadTree(root), VOCAB);
+      expect(rules(f), file).toEqual(['blueprint.prompt-file-missing']);
+      expect(f[0]!.message, file).toMatch(/outside the factory root/);
+    }
+    fs.rmSync(path.join(root, '..', `outside-${path.basename(root)}.md`));
+    fs.writeFileSync(path.join(root, 'factory.yaml'), factory('stages/../stages/draft.md'));
+    expect(checkCrossFile(loadTree(root), VOCAB)).toEqual([]);
+  });
+
+  it('SPEC.md:141 a linux runner (os given or defaulted) must not declare platform.mac', () => {
+    for (const os of ['os: linux\n  ', '']) {
+      const f = checkCrossFile(loadTree(tiny({ 'runners/box.yaml': `platform:\n  ${os}linux: {dockerImage: "node:22"}\n  mac: {}\n` })), VOCAB);
+      expect(rules(f), os).toEqual(['runners.platform-mix']);
+      expect(f[0]).toMatchObject({ file: 'runners/box.yaml', path: 'platform.mac' });
+    }
+  });
+
+  it('SPEC.md:142 a windows runner must declare neither platform.linux nor platform.mac', () => {
+    const f = checkCrossFile(loadTree(tiny({ 'runners/box.yaml': 'platform:\n  os: windows\n  linux: {dockerImage: "node:22"}\n  mac: {}\n' })), VOCAB);
+    expect(f.map((x) => `${x.rule} ${x.path}`)).toEqual(['runners.platform-mix platform.linux', 'runners.platform-mix platform.mac']);
+    expect(checkCrossFile(loadTree(tiny({ 'runners/box.yaml': 'platform:\n  os: windows\n' })), VOCAB)).toEqual([]);
+  });
 });
 
 describe('runtime rules', () => {
