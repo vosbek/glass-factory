@@ -1,6 +1,6 @@
 # Migration prompt: Glass Factory into your work organisation
 
-Written against glass-factory f609f10 (plan 2: the last code commit of the final-review fix wave).
+Written against glass-factory 0667985 (plan 2: the last code commit of the final-review fix wave).
 
 ## For you, before you paste
 
