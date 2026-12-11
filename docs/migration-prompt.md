@@ -1,6 +1,6 @@
 # Migration prompt: Glass Factory into your work organisation
 
-Written against glass-factory 08768fa (plan 2).
+Written against glass-factory 6ab0158 (plan 2: the last code commit of the final-review fix wave).
 
 ## For you, before you paste
 
@@ -85,7 +85,7 @@ Ask the owner for the absolute path of the working folder (an empty folder) and 
 
 ```
 set -euo pipefail
-WORK=<the working folder>
+WORK="<the working folder>"
 ```
 
 The source clones go in `$WORK/source/`; the new repos are made beside them. Local runs and the tests expect the
@@ -125,16 +125,20 @@ of `<source-account>`. Expect at least:
 - `LICENSE` in both repos: its copyright line names the holder. Ask the owner who the copyright holder should be
   and write exactly their answer. Do not guess.
 
-Replace them all, so that no personal account name is carried in the files, and commit in each source clone (this
-commit stays local; it only feeds the import): `chore: move to the work organisation`. Then check that nothing is
-left:
+Replace them all, so that no personal account name is carried in the files, and commit in each source clone on
+`main` (this commit stays local; it only feeds the import): `chore: move to the work organisation`. Then check that
+everything is committed and that nothing is left in `main`, which is what step 5 exports:
 
 ```
 set -euo pipefail
 : "${WORK:?WORK is not set; see step 3}"
 for repo in glass-factory glass-factory-trees; do
-  if git -C "$WORK/source/$repo" grep -n "<source-account>"; then
-    echo "STOP: $repo still names <source-account>" >&2
+  if [ -n "$(git -C "$WORK/source/$repo" status --porcelain)" ]; then
+    echo "STOP: $repo has changes that are not committed on main" >&2
+    exit 1
+  fi
+  if git -C "$WORK/source/$repo" grep -n "<source-account>" main; then
+    echo "STOP: $repo still names <source-account> on main" >&2
     exit 1
   fi
 done
@@ -205,7 +209,21 @@ npm run gf -- forbidden-names --root "$WORK/glass-factory-trees" --commits main
 ```
 
 A finding stops the move. Tell the owner where it is (the file and line, or `commit-<n>`) and let them decide how to
-remove it; then remake the import commit.
+remove it. Once the fix is committed on `main` in the source clone (and step 4's check passes again), remake the
+import: delete the new repo's folder, after checking that it is the folder of that repo directly under `$WORK`, then
+run this step again for that repo from its first block. For `glass-factory` the owner writes `.forbidden-names` again
+when asked; deleting the folder deletes it too.
+
+```
+set -euo pipefail
+: "${WORK:?WORK is not set; see step 3}"
+repo=<glass-factory or glass-factory-trees>
+case "$repo" in glass-factory|glass-factory-trees) ;; *) echo "STOP: not a repo of this move: $repo" >&2; exit 1 ;; esac
+work=$(cd "$WORK" && pwd -P)
+target=$(cd "$WORK/$repo" && pwd -P)
+[ "$target" = "$work/$repo" ] || { echo "STOP: $target is not $work/$repo" >&2; exit 1; }
+rm -rf "$target"
+```
 
 ### 6. Create the repos, set the secret and the settings, then push
 
@@ -270,14 +288,25 @@ git push -u origin main
 ```
 
 The trees repo's first CI run checked out `<work-org>/glass-factory` before it existed, so it may have failed. Watch
-it, and run it again only if it failed:
+it, and run it again only if it failed. A run can take a little while to appear after a push to a new repo, so the
+block waits for one, and it lists the runs again after a rerun before watching:
 
 ```
 set -euo pipefail
 repo=<work-org>/glass-factory-trees
-id=$(gh run list --repo "$repo" --branch main --limit 1 --json databaseId --jq '.[0].databaseId')
+latest() { gh run list --repo "$repo" --branch main --limit 1 --json databaseId --jq '.[0].databaseId // empty'; }
+id=""
+for _ in $(seq 1 30); do
+  id=$(latest)
+  [ -n "$id" ] && break
+  sleep 10
+done
+[ -n "$id" ] || { echo "STOP: no CI run on main of $repo after 5 minutes" >&2; exit 1; }
 if ! gh run watch "$id" --repo "$repo" --exit-status; then
   gh run rerun "$id" --repo "$repo"
+  sleep 10
+  id=$(latest)
+  [ -n "$id" ] || { echo "STOP: no CI run listed after the rerun" >&2; exit 1; }
   gh run watch "$id" --repo "$repo" --exit-status
 fi
 ```
@@ -370,7 +399,13 @@ The last two must show the CI runs on `main` as completed and successful.
 `gf run` runs a tree end to end with the scripted harness: a YAML script says what each worker does, and the runtime
 checks every move against the tree. Lines marked `(not spec semantics)` came from the script, not a model. Runs are
 written under `.glass/` (git-ignored). Exit codes: 0 completed, 10 waiting at a gate, 1 stopped (a cap, `idle`, or a
-harness error), 2 an operator error (bad usage, no automation matches, unknown run or gate, gate not open).
+harness error) or the runtime itself failed (a run or event file it could not write), 2 an operator error (bad usage,
+no automation matches, unknown run or gate, gate not open, or a tree that changed since the run started:
+`run.tree-changed`).
+
+`gf resume --run <id> [--script <file>]` picks a run up from its saved state, with the same exit codes. A run left
+`running` by a crash or Ctrl-C goes on from where it stopped; a run waiting at a gate is checked against the gate wait
+limit and stays waiting (exit 10, with the `gf answer` command printed again); a finished run is reported as it is.
 
 The `minimal` tree (no blueprint). The first spawn is refused on purpose; expect exit 0 and a last line
 `run r-...: completed`:
@@ -394,8 +429,9 @@ echo "exit $code"
 [ "$code" -eq 10 ]
 ```
 
-Answer with the run id it printed, through npm. An answer outside the gate's `outputs` is refused and the run keeps
-waiting (exit 10); `approve` completes it (exit 0); answering it again is an operator error (exit 2):
+Resume and answer it with the run id it printed, through npm. Resuming a waiting run leaves it waiting (exit 10). An
+answer outside the gate's `outputs` is refused and the run keeps waiting (exit 10); `approve` completes it (exit 0);
+answering it again is an operator error (exit 2); resuming the completed run reports it as completed (exit 0):
 
 ```
 set -euo pipefail
@@ -408,9 +444,17 @@ answer() { # <expected exit> <answer> <reason>
   echo "exit $code (expected $1)"
   [ "$code" -eq "$1" ]
 }
+resume() { # <expected exit>
+  local code=0
+  npm run gf -- resume --run "$run" --script examples/scripts/gate-approve.yaml || code=$?
+  echo "exit $code (expected $1)"
+  [ "$code" -eq "$1" ]
+}
+resume 10
 answer 10 maybe "not sure"
 answer 0 approve "looks right"
 answer 2 approve "again"
+resume 0
 npm run gf -- runs
 ```
 
