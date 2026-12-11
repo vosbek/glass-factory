@@ -1,0 +1,1378 @@
+# Every normative statement of the vendored Open Factory Spec (vendor/open-factory-spec), one entry each.
+# quote is verbatim: the source line(s) trimmed and joined with newlines, or the schema description at the pointer.
+# Checked by `gf statements`. Seeded on 2026-12-11 by tools/conformance/seed.ts; edited by hand since.
+- id: S-001
+  section: 1-3
+  sources:
+    - SPEC.md:11
+  quote: '- Every Factory tree MUST declare `schemaVersion: "0.1"` in `factory.yaml`.'
+  summary: 'Every tree declares `schemaVersion: "0.1"`.'
+  kind: format
+  status: carried
+  carrier: tree
+  tests:
+    - schema:factory
+- id: S-002
+  section: 1-3
+  sources:
+    - SPEC.md:12
+  quote: '- **Strict core, open extensions:** Core schema objects reject unknown keys (`additionalProperties: false`) except extension fields prefixed with `x-` (`patternProperties: { "^x-": {} }`). Runtimes and tools SHOULD place platform-specific configuration under a namespaced extension key (for example, `x-warp: { ... }`) rather than adding unprefixed top-level keys.'
+  summary: Core objects reject unknown keys.
+  kind: format
+  status: carried
+  carrier: tree
+  tests:
+    - schema:factory
+    - packages/tree/test/schema.test.ts::validateSchemas > reports an unknown top-level key in factory.yaml with its location
+- id: S-003
+  section: 1-3
+  sources:
+    - SPEC.md:12
+  quote: '- **Strict core, open extensions:** Core schema objects reject unknown keys (`additionalProperties: false`) except extension fields prefixed with `x-` (`patternProperties: { "^x-": {} }`). Runtimes and tools SHOULD place platform-specific configuration under a namespaced extension key (for example, `x-warp: { ... }`) rather than adding unprefixed top-level keys.'
+  summary: "`x-` keys are allowed; platform settings go under a namespaced key."
+  kind: format
+  status: carried
+  carrier: tree
+  tests:
+    - packages/tree/test/schema.test.ts::validateSchemas > accepts x-glass-factory extension keys
+- id: S-004
+  section: 1-3
+  sources:
+    - SPEC.md:18
+  quote: A Factory tree is rooted at the directory containing `factory.yaml`. All paths below are relative to that root. Symlinks SHOULD NOT be followed when reading a Factory tree.
+  summary: A tree is rooted at the directory holding `factory.yaml`.
+  kind: format
+  status: carried
+  carrier: tree
+  tests:
+    - packages/tree/test/load.test.ts::loadTree > loads a small tree into the Tree shape
+    - packages/tree/test/load.test.ts::loadTree > missing factory.yaml throws
+- id: S-005
+  section: 1-3
+  sources:
+    - SPEC.md:18
+  quote: A Factory tree is rooted at the directory containing `factory.yaml`. All paths below are relative to that root. Symlinks SHOULD NOT be followed when reading a Factory tree.
+  summary: Symlinks should not be followed.
+  kind: format
+  status: carried
+  carrier: tree
+  tests:
+    - packages/tree/test/load.test.ts::symlinks > a symlink in the tree is a tree.symlink warning and is not followed
+    - packages/tree/test/load.test.ts::symlinks > a linked factory.yaml is not followed, so the tree has no factory.yaml and loading throws
+- id: S-006
+  section: 1-3
+  sources:
+    - SPEC.md:21-31
+  quote: |-
+    factory.yaml                                    # required, exactly one
+    stages/<name>.md                                # optional; stage prompt files referenced by blueprint
+    workers/<name>/worker.md                        # at least one; exactly one must have workerRole: foreman
+    workers/<name>/skills/**                        # optional; skills scoped to a single worker
+    skills/**                                       # optional; skills shared by all workers
+    automations/<name>/automation.md                # optional; event- or schedule-driven triggers
+    runners/<name>.yaml                             # optional; sandbox / execution environments
+    webhooks/<name>.yaml                            # optional; custom inbound webhook sources
+    scorers/<slug>/scorer.md                        # optional; run / stage / task quality evaluators
+    benchmarks/<suite-slug>/suite.yaml              # optional; benchmark suite manifest
+    benchmarks/<suite-slug>/tasks/<task-slug>.yaml  # optional; benchmark task definitions
+  summary: "The directory layout: eleven path patterns, one `factory.yaml`."
+  kind: format
+  status: carried
+  carrier: tree
+  tests:
+    - packages/tree/test/load.test.ts::loadTree > loads a small tree into the Tree shape
+    - packages/tree/test/load.test.ts::loadTree > finds skills/ nested at any depth, sorted by directory
+    - packages/tree/test/schema.test.ts::validateSchemas > maps every resource kind to its schema
+- id: S-007
+  section: 1-3
+  sources:
+    - SPEC.md:36
+  quote: "- **Path-derived identity:** Workers (`<name>`), automations (`<name>`), runners (`<name>`), and webhooks (`<name>`) derive their canonical identity from their directory or file name, never from a field inside the file. Renaming one means moving or renaming its path."
+  summary: Workers, automations, runners and webhooks take their identity from the path.
+  kind: format
+  status: carried
+  carrier: tree
+  tests:
+    - packages/tree/test/load.test.ts::loadTree > loads a small tree into the Tree shape
+- id: S-008
+  section: 1-3
+  sources:
+    - SPEC.md:37
+  quote: "- **Field-derived identity with stable slugs:** Scorers (`scorers/<slug>/scorer.md`) and benchmark suites (`benchmarks/<suite-slug>/suite.yaml`) use their `name` field as their unique display identity within the Factory, while `<slug>` serves as a stable filesystem path. Benchmark tasks (`tasks/<task-slug>.yaml`) use `<task-slug>` as their stable reference key in `suite.yaml`, distinct from their display `title`."
+  summary: "Scorers and suites: `name` is the unique display identity, the slug is the stable path."
+  kind: cross-file
+  status: carried
+  carrier: tree
+  tests:
+    - crossfile:scorers.name-unique
+    - crossfile:benchmarks.name-unique
+- id: S-009
+  section: 1-3
+  sources:
+    - SPEC.md:37
+  quote: "- **Field-derived identity with stable slugs:** Scorers (`scorers/<slug>/scorer.md`) and benchmark suites (`benchmarks/<suite-slug>/suite.yaml`) use their `name` field as their unique display identity within the Factory, while `<slug>` serves as a stable filesystem path. Benchmark tasks (`tasks/<task-slug>.yaml`) use `<task-slug>` as their stable reference key in `suite.yaml`, distinct from their display `title`."
+  summary: A benchmark task is referenced by its slug, apart from its `title`.
+  kind: cross-file
+  status: carried
+  carrier: tree
+  tests:
+    - crossfile:benchmarks.tasks-match
+- id: S-010
+  section: 1-3
+  sources:
+    - SPEC.md:44
+  quote: "`factory.yaml`, `runners/<name>.yaml`, `webhooks/<name>.yaml`, `benchmarks/<suite-slug>/suite.yaml`, and `benchmarks/<suite-slug>/tasks/<task-slug>.yaml` are UTF-8 YAML documents representing a single mapping object. Duplicate mapping keys MUST be rejected."
+  summary: YAML files are UTF-8 and hold one mapping; duplicate keys must be rejected.
+  kind: format
+  status: carried
+  carrier: tree
+  tests:
+    - packages/tree/test/load.test.ts::loadTree > a duplicate key in factory.yaml is a parse error citing SPEC.md §3
+    - packages/tree/test/load.test.ts::loadTree > duplicate keys are rejected in every YAML file and in frontmatter
+    - packages/tree/test/load.test.ts::loadTree > a YAML file that is not a single mapping is a parse error
+- id: S-011
+  section: 1-3
+  sources:
+    - SPEC.md:56-57
+  quote: |-
+    - The file MUST begin with an opening `---` fence and contain a matching closing `---` fence.
+    - The frontmatter is parsed as a YAML mapping (an empty frontmatter block is treated as an empty mapping `{}`).
+  summary: "`worker.md`, `automation.md` and `scorer.md` open and close a `---` fence; an empty block is `{}`."
+  kind: format
+  status: carried
+  carrier: tree
+  tests:
+    - packages/tree/test/load.test.ts::loadTree > a worker.md without an opening --- is a parse error, and the tree still loads
+    - packages/tree/test/load.test.ts::loadTree > automation.md and scorer.md also require the opening fence; SKILL.md does not
+    - packages/tree/test/load.test.ts::loadTree > an unclosed fence and non-mapping frontmatter are parse errors
+    - packages/tree/test/load.test.ts::parseFrontmatter > splits meta and body; empty frontmatter is {}
+- id: S-012
+  section: 1-3
+  sources:
+    - SPEC.md:58
+  quote: "- The body after the closing fence is treated as raw text (not parsed into a Markdown AST):"
+  summary: The body is raw text, not parsed as Markdown.
+  kind: format
+  status: carried
+  carrier: tree
+  tests:
+    - packages/tree/test/load.test.ts::parseFrontmatter > splits meta and body; empty frontmatter is {}
+- id: S-013
+  section: 1-3
+  sources:
+    - SPEC.md:59
+  quote: "- For `worker.md`, the body is the worker's system prompt / instructions."
+  summary: The `worker.md` body is the worker's system prompt.
+  kind: execution
+  status: planned
+  milestone: 2
+- id: S-014
+  section: 1-3
+  sources:
+    - SPEC.md:60
+  quote: "- For `automation.md`, the body is the run prompt dispatched when a trigger fires."
+  summary: The `automation.md` body is the run prompt dispatched when a trigger fires.
+  kind: execution
+  status: planned
+  milestone: 2
+- id: S-015
+  section: 1-3
+  sources:
+    - SPEC.md:61
+  quote: "- For `scorer.md`, the body is the **required** evaluation rubric."
+  summary: The `scorer.md` body is the required rubric.
+  kind: cross-file
+  status: carried
+  carrier: tree
+  tests:
+    - crossfile:scorers.body-empty
+- id: S-016
+  section: 1-3
+  sources:
+    - SPEC.md:62
+  quote: "- Parsers SHOULD normalize line endings (`CRLF` / `CR` → `LF`)."
+  summary: Parsers should normalise CRLF and CR to LF.
+  kind: format
+  status: carried
+  carrier: tree
+  tests:
+    - packages/tree/test/load.test.ts::loadTree > a CRLF + BOM worker.md loads exactly like its LF twin
+    - packages/tree/test/load.test.ts::loadTree > a CRLF + BOM factory.yaml loads like its LF twin
+- id: S-017
+  section: "4"
+  sources:
+    - SPEC.md:70
+  quote: 1. **Workers & Automations:** `factory.yaml` (`workerDefaults`) → `workers/<name>/worker.md` → `automations/<name>/automation.md`
+  summary: "Chain one: `workerDefaults` → `worker.md` → `automation.md`."
+  kind: execution
+  status: carried
+  carrier: tree.resolve
+  tests:
+    - packages/tree/test/resolve.test.ts::resolveWorker > automation level overrides the worker; model and harness are exclusive per level
+    - 'packages/tree/test/resolve.test.ts::resolveWorker > omitted inherits (§4 "Omitted field: Inherits from the parent level")'
+- id: S-018
+  section: "4"
+  sources:
+    - SPEC.md:71
+  quote: 2. **Scorers:** `factory.yaml` (`scorerDefaults`) → `scorers/<slug>/scorer.md` (scorers do **not** inherit `model` from `workerDefaults`)
+  summary: "Chain two: `scorerDefaults` → `scorer.md`. Scorers do not inherit `model` from `workerDefaults`."
+  kind: execution
+  status: carried
+  carrier: tree.resolve
+  tests:
+    - packages/tree/test/resolve.test.ts::resolveScorer > scorers do not inherit model from workerDefaults
+    - packages/tree/test/resolve.test.ts::resolveScorer > scorer inherits model, runner, secrets, mcpServers from scorerDefaults; scorer level replaces
+- id: S-019
+  section: "4"
+  sources:
+    - SPEC.md:70
+    - SPEC.md:71
+  quote: |-
+    1. **Workers & Automations:** `factory.yaml` (`workerDefaults`) → `workers/<name>/worker.md` → `automations/<name>/automation.md`
+    2. **Scorers:** `factory.yaml` (`scorerDefaults`) → `scorers/<slug>/scorer.md` (scorers do **not** inherit `model` from `workerDefaults`)
+  summary: "The chains start at `workerDefaults` and `scorerDefaults`; the spec does not place factory.yaml's top-level `secrets`, `mcpServers` and `networkPolicy`. This runtime makes them the root level of both chains, so a factory `networkPolicy: {}` also holds for scorers."
+  kind: silent
+  status: gap-fill
+  carrier: tree.resolve
+  tests:
+    - "packages/tree/test/resolve.test.ts::factory root level (top-level secrets, mcpServers, networkPolicy) > a scorer under a factory networkPolicy: {} resolves to {} (deny all), not to null"
+    - "packages/tree/test/resolve.test.ts::factory root level (top-level secrets, mcpServers, networkPolicy) > a worker under a factory networkPolicy: {} resolves to {} too"
+    - packages/tree/test/resolve.test.ts::factory root level (top-level secrets, mcpServers, networkPolicy) > factory secrets reach a worker that declares none; the worker's own list replaces them
+    - packages/tree/test/resolve.test.ts::factory root level (top-level secrets, mcpServers, networkPolicy) > factory secrets reach a scorer that declares none; the scorer's own list replaces them
+    - packages/tree/test/resolve.test.ts::factory root level (top-level secrets, mcpServers, networkPolicy) > scorerDefaults and workerDefaults override the factory root
+  deviation: D-9
+- id: S-020
+  section: "4"
+  sources:
+    - SPEC.md:75
+  quote: "- **Omitted field:** Inherits from the parent level."
+  summary: An omitted field inherits.
+  kind: execution
+  status: carried
+  carrier: tree.resolve
+  tests:
+    - 'packages/tree/test/resolve.test.ts::resolveWorker > omitted inherits (§4 "Omitted field: Inherits from the parent level")'
+- id: S-021
+  section: "4"
+  sources:
+    - SPEC.md:77
+  quote: "- On nullable overrides (`model`, `runner`, `networkPolicy`, `harness.type`), `null` inherits from the parent level."
+  summary: "`null` on `model`, `runner`, `networkPolicy` or `harness.type` inherits."
+  kind: execution
+  status: carried
+  carrier: tree.resolve
+  tests:
+    - packages/tree/test/resolve.test.ts::resolveWorker > null on model, runner, networkPolicy and harness.type inherits
+- id: S-022
+  section: "4"
+  sources:
+    - SPEC.md:78
+  quote: "- On clearable fields (`harness.reasoningLevel`, `harness.auth`), `null` explicitly clears an inherited value rather than inheriting it."
+  summary: "`null` on `harness.reasoningLevel` or `harness.auth` clears the inherited value."
+  kind: execution
+  status: carried
+  carrier: tree.resolve
+  tests:
+    - packages/tree/test/resolve.test.ts::resolveWorker > null on reasoningLevel and auth clears the inherited value
+- id: S-023
+  section: "4"
+  sources:
+    - SPEC.md:79
+  quote: "- **Lists & maps (`secrets`, `mcpServers`):** Declaring the field at a lower level **replaces** the inherited list or map completely (it does not merge). An explicit empty list `[]` or empty map `{}` clears the inherited value."
+  summary: "`secrets` and `mcpServers` replace the inherited value; `[]` or `{}` clears it."
+  kind: execution
+  status: carried
+  carrier: tree.resolve
+  tests:
+    - packages/tree/test/resolve.test.ts::resolveWorker > mcpServers declared lower replaces, {} clears; secrets likewise, [] clears
+- id: S-024
+  section: "4"
+  sources:
+    - SPEC.md:80
+  quote: "- **Additive repositories (`requiredRepos`):** An automation's `requiredRepos` are prepared **in addition to** the target worker's `requiredRepos`."
+  summary: An automation's `requiredRepos` are prepared in addition to the worker's.
+  kind: execution
+  status: carried
+  carrier: tree.resolve
+  tests:
+    - packages/tree/test/resolve.test.ts::resolveWorker > automation requiredRepos add to the worker's, deduped by owner/name/codeForge
+- id: S-025
+  section: "4"
+  sources:
+    - SPEC.md:82-83
+  quote: |-
+    - `model` and `harness` are mutually exclusive wherever both appear.
+    - `workerDefaults` MUST declare exactly one of `model` or `harness`; workers and automations may omit both to inherit.
+  summary: "`model` and `harness` are mutually exclusive; `workerDefaults` declares exactly one."
+  kind: format
+  status: carried
+  carrier: tree
+  tests:
+    - schema:common
+    - schema:factory
+    - packages/tree/test/resolve.test.ts::resolveWorker > automation level overrides the worker; model and harness are exclusive per level
+- id: S-026
+  section: "4"
+  sources:
+    - SPEC.md:84
+  quote: "- `model: <id>` is shorthand for selecting `<id>` on the runtime's default agent harness."
+  summary: "`model: <id>` selects that model on the runtime's default agent harness."
+  kind: execution
+  status: carried
+  carrier: tree.resolve
+  tests:
+    - packages/tree/test/resolve.test.ts::resolveWorker > DEFAULT_HARNESS is claude-code
+    - packages/tree/test/resolve.test.ts::resolveWorker > model shorthand selects the default harness
+- id: S-027
+  section: "4"
+  sources:
+    - SPEC.md:85
+  quote: "- `harness` selects an explicit harness (`type`, `model`, optional `reasoningLevel` and `auth`)."
+  summary: "`harness` selects an explicit harness by `type`."
+  kind: execution
+  status: carried
+  carrier: tree.resolve
+  tests:
+    - packages/tree/test/resolve.test.ts::resolveWorker > a sparse harness override changes only the fields it names
+    - crossfile:runtime.harness-unsupported
+- id: S-028
+  section: "4"
+  sources:
+    - schemas/common.schema.json#/$defs/harnessCommon/properties/model
+    - schemas/common.schema.json#/$defs/clearableString
+  quote: |-
+    Model identifier for the harness. Null or omission inherits; an empty string defers to the harness environment default where supported.
+    A string override. Null or an empty string explicitly clears an inherited value; omitting the field inherits it.
+  summary: '`harness.model` names the model; `""` defers to the harness default. The property says null inherits, but the `clearableString` it refers to says null clears. The resolver follows the property and §4 prose: null inherits.'
+  kind: execution
+  status: gap-fill
+  carrier: tree.resolve
+  tests:
+    - packages/tree/test/resolve.test.ts::resolveWorker > harness model "" keeps "" (the harness default)
+    - packages/tree/test/resolve.test.ts::resolveWorker > null on model, runner, networkPolicy and harness.type inherits
+  deviation: D-10
+- id: S-029
+  section: "4"
+  sources:
+    - schemas/common.schema.json#/$defs/harnessCommon/properties/reasoningLevel
+  quote: Optional reasoning effort level supported by the harness/model. Null or empty clears an inherited value.
+  summary: "`harness.reasoningLevel` sets the reasoning effort."
+  kind: execution
+  status: planned
+  milestone: 2
+- id: S-030
+  section: "4"
+  sources:
+    - schemas/common.schema.json#/$defs/harnessAuth/properties/source
+  quote: "Where harness credentials are sourced from: secret (a named managed secret) or environment (ambient runtime environment variables)."
+  summary: "`auth.source: environment` uses the ambient environment."
+  kind: execution
+  status: planned
+  milestone: 4
+- id: S-031
+  section: "4"
+  sources:
+    - schemas/common.schema.json#/$defs/harnessAuth/properties/source
+    - schemas/common.schema.json#/$defs/harnessAuth/properties/secretName
+  quote: |-
+    Where harness credentials are sourced from: secret (a named managed secret) or environment (ambient runtime environment variables).
+    Required when source is secret; disallowed when source is environment.
+  summary: "`auth.source: secret` with `secretName` uses a managed secret. Not offered: the sandbox allows no model key, so a tree that uses it is refused in plain words."
+  kind: execution
+  status: limit
+  deviation: L-1
+- id: S-032
+  section: "4"
+  sources:
+    - SPEC.md:89
+  quote: Skills follow the standard `SKILL.md` directory convention. A worker sees skills from `workers/<name>/skills/**` and `skills/**`, with worker-specific skills taking precedence over Factory-wide skills on name collision.
+  summary: Skills follow the `SKILL.md` directory convention.
+  kind: format
+  status: carried
+  carrier: tree
+  tests:
+    - packages/tree/test/load.test.ts::loadTree > finds skills/ nested at any depth, sorted by directory
+- id: S-033
+  section: "4"
+  sources:
+    - SPEC.md:89
+  quote: Skills follow the standard `SKILL.md` directory convention. A worker sees skills from `workers/<name>/skills/**` and `skills/**`, with worker-specific skills taking precedence over Factory-wide skills on name collision.
+  summary: A worker sees its own skills and the factory's; its own win on a name clash.
+  kind: execution
+  status: planned
+  milestone: 2
+- id: S-034
+  section: "4"
+  sources:
+    - docs/skills.md:3
+  quote: "**Skills** package repeatable procedures, domain knowledge, and checklists that workers load on demand when a task matches a skill's description. The Open Factory Spec uses the open [Agent Skills (`SKILL.md`)](https://github.com/agentskills/agentskills) format."
+  summary: Workers load a skill on demand when the task matches its description.
+  kind: prose-judged
+  status: planned
+  milestone: 2
+- id: S-035
+  section: "4"
+  sources:
+    - docs/skills.md:33
+  quote: "- **Shared vs. role-specific:** Skills under `skills/` are available to every worker in the factory; skills under `workers/<name>/skills/` are visible only to that worker, keeping specialized playbooks out of other workers' context."
+  summary: A worker-scoped skill is visible to that worker only.
+  kind: execution
+  status: planned
+  milestone: 2
+- id: S-036
+  section: "5.1"
+  sources:
+    - SPEC.md:96
+  quote: "- Declares `schemaVersion`, `name`, `repositories`, and `workerDefaults` (all required)."
+  summary: "`schemaVersion`, `name`, `repositories` and `workerDefaults` are required."
+  kind: format
+  status: carried
+  carrier: tree
+  tests:
+    - schema:factory
+- id: S-037
+  section: "5.1"
+  sources:
+    - SPEC.md:97
+  quote: "- If `codeForges` lists more than one forge, every entry in `repositories` MUST declare `codeForge`. If `codeForges` lists a single forge, repository entries may omit `codeForge` and inherit it."
+  summary: A tree may name any code forge. This runtime prepares repositories through GitHub only, so a tree on another forge is valid but not deployable here.
+  kind: execution
+  status: limit
+  deviation: L-2
+- id: S-038
+  section: "5.1"
+  sources:
+    - SPEC.md:97
+  quote: "- If `codeForges` lists more than one forge, every entry in `repositories` MUST declare `codeForge`. If `codeForges` lists a single forge, repository entries may omit `codeForge` and inherit it."
+  summary: With more than one code forge, every repository must declare `codeForge`; with one, entries may omit it and inherit it.
+  kind: cross-file
+  status: carried
+  carrier: tree
+  tests:
+    - crossfile:factory.codeforge-required
+- id: S-039
+  section: "5.1"
+  sources:
+    - SPEC.md:98
+  quote: "- Repositories marked `deferred: true` are attached to the Factory without being eagerly checked out unless listed in a worker/automation `requiredRepos` or requested at launch."
+  summary: "A `deferred: true` repository is not checked out unless a `requiredRepos` entry or the launch asks for it."
+  kind: execution
+  status: planned
+  milestone: 6
+- id: S-040
+  section: "5.1"
+  sources:
+    - SPEC.md:99
+  quote: "- Every `requiredRepos` entry on a worker or automation MUST match a repository declared in `factory.yaml` (and MUST specify `codeForge` if the same `owner`/`name` exists on multiple forges)."
+  summary: Every `requiredRepos` entry matches a declared repository.
+  kind: cross-file
+  status: carried
+  carrier: tree
+  tests:
+    - crossfile:factory.required-repos-match
+- id: S-041
+  section: "5.1"
+  sources:
+    - SPEC.md:100
+  quote: "- `secrets` lists secret **names** only; secret values are managed by the runtime and MUST never appear in Factory files."
+  summary: "`secrets` lists names only; values are runtime-managed and never in files."
+  kind: execution
+  status: planned
+  milestone: 4
+- id: S-042
+  section: "5.1"
+  sources:
+    - SPEC.md:101
+  quote: "- `networkPolicy`: an empty object `{}` denies all non-platform egress; omitting or setting `null` inherits (or allows egress when no policy applies)."
+  summary: "`networkPolicy: {}` denies all non-platform egress."
+  kind: execution
+  status: planned
+  milestone: 4
+- id: S-043
+  section: "5.1"
+  sources:
+    - SPEC.md:101
+  quote: "- `networkPolicy`: an empty object `{}` denies all non-platform egress; omitting or setting `null` inherits (or allows egress when no policy applies)."
+  summary: An omitted or `null` policy inherits; with no policy at all, egress is allowed.
+  kind: execution
+  status: carried
+  carrier: tree.resolve
+  tests:
+    - packages/tree/test/resolve.test.ts::resolveWorker > null on model, runner, networkPolicy and harness.type inherits
+    - packages/tree/test/resolve.test.ts::resolveWorker networkPolicy > the factory-level networkPolicy (where the schema puts it) reaches a worker that declares none
+    - packages/tree/test/resolve.test.ts::resolveWorker > nothing declared resolves to explicit nulls with source default
+- id: S-044
+  section: "5.1"
+  sources:
+    - schemas/common.schema.json#/$defs/networkPolicy/properties/allowedHosts
+    - schemas/common.schema.json#/$defs/networkPolicy/properties/deniedHosts
+  quote: |-
+    Literal hostnames or IP addresses permitted for outbound network egress.
+    Literal hostnames or IP addresses denied for outbound network egress.
+  summary: "`allowedHosts` and `deniedHosts` are literal hostnames or addresses."
+  kind: execution
+  status: planned
+  milestone: 4
+- id: S-045
+  section: "5.1"
+  sources:
+    - schemas/common.schema.json#/$defs/mcpServers
+  quote: MCP servers keyed by the name exposed to the agent. Declaring this field on a worker, automation, or scorer replaces the inherited map rather than merging.
+  summary: MCP servers may be attached at the factory level. The spec does not say who inherits them; this runtime makes the factory level the root of both chains, so lower levels replace it.
+  kind: silent
+  status: gap-fill
+  carrier: tree.resolve
+  tests:
+    - packages/tree/test/resolve.test.ts::factory root level (top-level secrets, mcpServers, networkPolicy) > scorerDefaults and workerDefaults override the factory root
+  deviation: D-9
+- id: S-046
+  section: "5.1"
+  sources:
+    - schemas/factory.schema.json#/$defs/cloudProviders
+  quote: Cloud-provider identity federation used by worker runs.
+  summary: "`cloudProviders.aws.roleArn` federates worker runs into AWS."
+  kind: execution
+  status: planned
+  milestone: 4
+- id: S-047
+  section: "5.1"
+  sources:
+    - schemas/factory.schema.json#/$defs/cloudProviders
+  quote: Cloud-provider identity federation used by worker runs.
+  summary: GCP workload identity federation (`cloudProviders.gcp`) is valid in a tree but not offered by this runtime.
+  kind: execution
+  status: limit
+  deviation: L-3
+- id: S-048
+  section: "5.1"
+  sources:
+    - schemas/factory.schema.json#/properties/integrations
+    - schemas/factory.schema.json#/properties/integrations/items/properties/type
+  quote: |-
+    External integration providers attached to the Factory.
+    Integration provider identifier.
+  summary: "`integrations` attach external providers by `type`. Valid in a tree, but this runtime offers only its own event providers, so any integration is refused."
+  kind: execution
+  status: limit
+  deviation: L-4
+- id: S-049
+  section: "5.1"
+  sources:
+    - schemas/factory.schema.json#/properties/scorerDefaults
+  quote: Execution defaults inherited by scorers. Models inherit from scorerDefaults rather than workerDefaults.
+  summary: "`scorerDefaults` sets `model`, `runner`, `secrets` and `mcpServers` for scorers."
+  kind: execution
+  status: carried
+  carrier: tree.resolve
+  tests:
+    - packages/tree/test/resolve.test.ts::resolveScorer > scorer inherits model, runner, secrets, mcpServers from scorerDefaults; scorer level replaces
+- id: S-050
+  section: "5.2"
+  sources:
+    - SPEC.md:104
+  quote: "- A Factory tree MUST declare at least one worker."
+  summary: A tree declares at least one worker.
+  kind: cross-file
+  status: carried
+  carrier: tree
+  tests:
+    - crossfile:workers.at-least-one
+- id: S-051
+  section: "5.2"
+  sources:
+    - SPEC.md:105
+  quote: "- Exactly **one** worker MUST declare `workerRole: foreman`. Omitting `workerRole` (or setting `null`) defaults to `custom`."
+  summary: Exactly one worker is the foreman; an omitted or `null` role is `custom`.
+  kind: cross-file
+  status: carried
+  carrier: tree
+  tests:
+    - crossfile:workers.one-foreman
+- id: S-052
+  section: "5.2"
+  sources:
+    - docs/workers.md:36
+  quote: "- **Foreman & specialists:** Exactly one worker in the factory serves as the Foreman (`workerRole: foreman`), acting as the primary entry point and root orchestrator."
+  summary: The foreman is the primary entry point and root orchestrator.
+  kind: execution
+  status: planned
+  milestone: 2
+- id: S-053
+  section: "5.2"
+  sources:
+    - SPEC.md:107
+  quote: "- Omitted: only the `foreman` worker may spawn it."
+  summary: "`spawnableBy` omitted: only the foreman may spawn the worker."
+  kind: execution
+  status: planned
+  milestone: 2
+- id: S-054
+  section: "5.2"
+  sources:
+    - SPEC.md:108
+  quote: "- `[]`: no sibling worker may spawn it."
+  summary: "`spawnableBy: []`: no sibling may spawn it."
+  kind: execution
+  status: planned
+  milestone: 2
+- id: S-055
+  section: "5.2"
+  sources:
+    - SPEC.md:109
+  quote: "- Non-empty list: exact allowlist of worker directory names (every name MUST exist in `workers/`)."
+  summary: Every name in a non-empty `spawnableBy` list must be a worker directory name.
+  kind: cross-file
+  status: carried
+  carrier: tree
+  tests:
+    - crossfile:workers.spawnable-by-unknown
+- id: S-056
+  section: "5.2"
+  sources:
+    - SPEC.md:109
+  quote: "- Non-empty list: exact allowlist of worker directory names (every name MUST exist in `workers/`)."
+  summary: "A non-empty `spawnableBy` is the exact allowlist: only the workers it names may spawn this worker."
+  kind: execution
+  status: planned
+  milestone: 2
+- id: S-057
+  section: "5.2"
+  sources:
+    - SPEC.md:110
+  quote: "- `spawnableBy` MUST NOT be declared when `factory.yaml` defines a `blueprint`; the blueprint graph determines all spawning relationships."
+  summary: "`spawnableBy` must not be declared when a blueprint exists; the graph decides."
+  kind: cross-file
+  status: carried
+  carrier: tree
+  tests:
+    - crossfile:workers.spawnable-by-with-blueprint
+- id: S-058
+  section: "5.2"
+  sources:
+    - SPEC.md:96
+    - schemas/factory.schema.json#/$defs/blueprint
+  quote: |-
+    - Declares `schemaVersion`, `name`, `repositories`, and `workerDefaults` (all required).
+    Explicit multi-stage workflow graph for the Factory. A stage is either a leaf with a prompt or a nested scope with its own start and stages.
+  summary: A tree may have no blueprint.
+  kind: format
+  status: carried
+  carrier: tree
+  tests:
+    - schema:factory
+    - packages/tree/test/conformance.test.ts::conformance pass > no-blueprint-spawnable has no error finding
+- id: S-059
+  section: "5.2"
+  sources:
+    - SPEC.md:111
+  quote: "- If `runner` is specified, `runners/<runner>.yaml` MUST exist."
+  summary: A named `runner` must exist.
+  kind: cross-file
+  status: carried
+  carrier: tree
+  tests:
+    - crossfile:workers.runner-missing
+- id: S-060
+  section: "5.2"
+  sources:
+    - docs/workers.md:37
+  quote: "- **Scoped overrides:** Workers inherit defaults from [`factory.yaml`](./factory.md) and can override their model, agent harness, [`runner`](./runners.md), credentials, MCP servers, or network access so permissions stay scoped to the role that needs them."
+  summary: A worker may override model, harness, runner, credentials, MCP servers and network access.
+  kind: execution
+  status: carried
+  carrier: tree.resolve
+  tests:
+    - packages/tree/test/resolve.test.ts::resolveWorker > automation level overrides the worker; model and harness are exclusive per level
+    - packages/tree/test/resolve.test.ts::resolveWorker networkPolicy > a worker's own policy replaces the inherited one (no merge); {} replaces too (deny all)
+    - packages/tree/test/resolve.test.ts::resolveWorker > mcpServers declared lower replaces, {} clears; secrets likewise, [] clears
+- id: S-061
+  section: "5.3"
+  sources:
+    - SPEC.md:115
+  quote: "- **Root scope:** `blueprint.worker` MUST name the `foreman` worker."
+  summary: "`blueprint.worker` names the foreman."
+  kind: cross-file
+  status: carried
+  carrier: tree
+  tests:
+    - crossfile:blueprint.root-worker-foreman
+- id: S-062
+  section: "5.3"
+  sources:
+    - SPEC.md:117
+  quote: '- a **leaf stage** with a `prompt` (inline text or `{ file: "<relative-path>" }` pointing to an existing file inside the Factory root, conventionally `stages/<name>.md`), or'
+  summary: A leaf stage has a `prompt`, inline or a file inside the factory root.
+  kind: cross-file
+  status: carried
+  carrier: tree
+  tests:
+    - crossfile:blueprint.leaf-needs-prompt
+    - crossfile:blueprint.prompt-file-missing
+- id: S-063
+  section: "5.3"
+  sources:
+    - SPEC.md:118
+  quote: "- a **nested scope** with its own `start` and `stages`."
+  summary: A stage may be a nested scope with its own `start` and `stages`.
+  kind: format
+  status: carried
+  carrier: tree
+  tests:
+    - schema:factory
+    - packages/tree/test/conformance.test.ts::conformance pass > blueprint-nested has no error finding
+- id: S-064
+  section: "5.3"
+  sources:
+    - SPEC.md:119
+  quote: "- **Stage names:** Globally unique across the entire blueprint (including nested scopes), non-empty, without `/`, and not equal to the reserved names `start`, `end`, or `foreman`."
+  summary: Stage names are unique across the blueprint, without `/`, and not `start`, `end` or `foreman`.
+  kind: cross-file
+  status: carried
+  carrier: tree
+  tests:
+    - schema:factory
+    - crossfile:blueprint.stage-name-unique
+    - crossfile:blueprint.stage-name-reserved
+- id: S-065
+  section: "5.3"
+  sources:
+    - SPEC.md:121
+  quote: "- The enclosing scope's `worker` drives execution of that scope."
+  summary: The enclosing scope's worker drives execution of that scope.
+  kind: execution
+  status: planned
+  milestone: 2
+- id: S-066
+  section: "5.3"
+  sources:
+    - SPEC.md:122
+  quote: "- When a stage's `worker` equals the enclosing scope's `worker`, the stage runs **inline** in that worker's session."
+  summary: A stage staffed by the scope's worker runs inline in that worker's session.
+  kind: execution
+  status: planned
+  milestone: 2
+- id: S-067
+  section: "5.3"
+  sources:
+    - SPEC.md:123
+  quote: "- When a stage's `worker` differs, the scope's worker dispatches it as a **child run**, passing `inputs` from context and reading `outputs` from the child's result."
+  summary: Any other stage is a child run, given `inputs` from context, with `outputs` read from its result.
+  kind: execution
+  status: planned
+  milestone: 2
+- id: S-068
+  section: "5.3"
+  sources:
+    - docs/blueprints.md:68
+  quote: "- **Workers & execution:** Stages assigned to the same [`worker`](./workers.md) share one conversation; stages assigned to different workers run as separate child runs with their own models and [`runners`](./runners.md)."
+  summary: Stages given to the same worker share one conversation.
+  kind: execution
+  status: planned
+  milestone: 2
+- id: S-069
+  section: "5.3"
+  sources:
+    - docs/blueprints.md:68
+  quote: "- **Workers & execution:** Stages assigned to the same [`worker`](./workers.md) share one conversation; stages assigned to different workers run as separate child runs with their own models and [`runners`](./runners.md)."
+  summary: Stages given to different workers are separate child runs with their own models and runners.
+  kind: execution
+  status: planned
+  milestone: 4
+- id: S-070
+  section: "5.3"
+  sources:
+    - SPEC.md:125
+  quote: "- Worker containment across nested scopes MUST be acyclic (a worker cannot directly or indirectly contain a scope staffed by itself), and the root `foreman` worker MUST NOT be staffed inside a nested scope."
+  summary: Worker containment is acyclic; the foreman is not staffed inside a nested scope.
+  kind: cross-file
+  status: carried
+  carrier: tree
+  tests:
+    - crossfile:blueprint.containment-acyclic
+    - crossfile:blueprint.foreman-nested
+- id: S-071
+  section: "5.3"
+  sources:
+    - SPEC.md:126
+  quote: "- `start.to` targets MUST be sibling stages in the same scope (never `end`)."
+  summary: "`start.to` targets sibling stages, never `end`; it may be a conditional list."
+  kind: cross-file
+  status: carried
+  carrier: tree
+  tests:
+    - crossfile:blueprint.start-target
+- id: S-072
+  section: "5.3"
+  sources:
+    - SPEC.md:127
+  quote: "- Stage `to` edges target sibling stages in the same scope or `end` (which completes the scope). Edges in a conditional list are evaluated in order."
+  summary: A `to` edge targets a sibling stage or `end`; `end` completes the scope.
+  kind: cross-file
+  status: carried
+  carrier: tree
+  tests:
+    - crossfile:blueprint.edge-target
+- id: S-073
+  section: "5.3"
+  sources:
+    - SPEC.md:127
+  quote: "- Stage `to` edges target sibling stages in the same scope or `end` (which completes the scope). Edges in a conditional list are evaluated in order."
+  summary: Edges in a conditional list are evaluated in order.
+  kind: execution
+  status: planned
+  milestone: 2
+- id: S-074
+  section: "5.3"
+  sources:
+    - schemas/factory.schema.json#/$defs/blueprintEdges/oneOf/1/items/properties/when
+  quote: Natural-language condition evaluated by the scope's worker to decide whether to follow this edge.
+  summary: "`when` is a natural-language condition evaluated by the scope's worker."
+  kind: prose-judged
+  status: planned
+  milestone: 2
+- id: S-075
+  section: "5.3"
+  sources:
+    - SPEC.md:128
+  quote: "- `end` MUST be reachable from `start` in every scope. Disconnected stages are permitted and may be entered directly by stage-targeted automations or benchmarks."
+  summary: "`end` is reachable from `start` in every scope."
+  kind: cross-file
+  status: carried
+  carrier: tree
+  tests:
+    - crossfile:blueprint.end-reachable
+    - packages/tree/test/conformance.test.ts::conformance fail > end must be reachable in a nested scope too
+- id: S-076
+  section: "5.3"
+  sources:
+    - SPEC.md:128
+  quote: "- `end` MUST be reachable from `start` in every scope. Disconnected stages are permitted and may be entered directly by stage-targeted automations or benchmarks."
+  summary: Disconnected stages are allowed and may be entered by a stage-targeted automation or a benchmark.
+  kind: cross-file
+  status: carried
+  carrier: tree
+  tests:
+    - packages/tree/test/conformance.test.ts::conformance pass > disconnected-stage has no error finding
+    - packages/tree/test/conformance.test.ts::conformance pass > automation-stage has no error finding
+- id: S-077
+  section: "5.3"
+  sources:
+    - SPEC.md:129
+  quote: "- **Human gates (`gates`):** Ordered pause points checked during or upon completion of a stage. When a gate opens (`when` holds, or unconditionally when `when` is omitted), the stage pauses until a human response satisfies `outputs`. Outgoing `to` edges may reference gate answers by gate name."
+  summary: Gates are ordered pause points checked during or on completion of a stage.
+  kind: execution
+  status: planned
+  milestone: 2
+- id: S-078
+  section: "5.3"
+  sources:
+    - SPEC.md:129
+  quote: "- **Human gates (`gates`):** Ordered pause points checked during or upon completion of a stage. When a gate opens (`when` holds, or unconditionally when `when` is omitted), the stage pauses until a human response satisfies `outputs`. Outgoing `to` edges may reference gate answers by gate name."
+  summary: A gate opens when its `when` holds, or always when `when` is omitted.
+  kind: prose-judged
+  status: planned
+  milestone: 2
+- id: S-079
+  section: "5.3"
+  sources:
+    - SPEC.md:129
+  quote: "- **Human gates (`gates`):** Ordered pause points checked during or upon completion of a stage. When a gate opens (`when` holds, or unconditionally when `when` is omitted), the stage pauses until a human response satisfies `outputs`. Outgoing `to` edges may reference gate answers by gate name."
+  summary: The stage pauses until a human response satisfies `outputs`.
+  kind: prose-judged
+  status: planned
+  milestone: 2
+- id: S-080
+  section: "5.3"
+  sources:
+    - SPEC.md:129
+  quote: "- **Human gates (`gates`):** Ordered pause points checked during or upon completion of a stage. When a gate opens (`when` holds, or unconditionally when `when` is omitted), the stage pauses until a human response satisfies `outputs`. Outgoing `to` edges may reference gate answers by gate name."
+  summary: Outgoing edges may refer to gate answers by gate name.
+  kind: prose-judged
+  status: planned
+  milestone: 2
+- id: S-081
+  section: "5.3"
+  sources:
+    - schemas/factory.schema.json#/$defs/blueprintGate/properties/prompt
+  quote: Instructions for what to present to the human reviewer and what decision is needed.
+  summary: A gate's `prompt` says what to show the reviewer.
+  kind: execution
+  status: planned
+  milestone: 3
+- id: S-082
+  section: "5.3"
+  sources:
+    - schemas/factory.schema.json#/$defs/blueprintStage/properties/displayName
+    - schemas/factory.schema.json#/$defs/blueprintStage/properties/description
+  quote: |-
+    Optional display label. Stage identity still comes from its mapping key.
+    Optional human-readable summary of the stage.
+  summary: "`displayName` and `description` label a stage; identity is its key."
+  kind: format
+  status: planned
+  milestone: 3
+- id: S-083
+  section: "5.4"
+  sources:
+    - SPEC.md:132
+  quote: "- MUST declare at least one entry in `triggers`."
+  summary: An automation declares at least one trigger.
+  kind: format
+  status: carried
+  carrier: tree
+  tests:
+    - schema:automation
+- id: S-084
+  section: "5.4"
+  sources:
+    - SPEC.md:133
+  quote: "- Targets either a `worker` (defaults to the `foreman` when omitted) or a blueprint `stage` (mutually exclusive):"
+  summary: It targets a worker, the foreman by default, or a stage, never both.
+  kind: cross-file
+  status: carried
+  carrier: tree
+  tests:
+    - schema:automation
+    - crossfile:automations.worker-missing
+- id: S-085
+  section: "5.4"
+  sources:
+    - SPEC.md:134
+  quote: "- Targeting `stage` requires a `blueprint` in `factory.yaml`, MUST reference an existing stage name, and MUST NOT declare per-run overrides (`model`, `harness`, `runner`, `secrets`, `mcpServers`, `requiredRepos`)."
+  summary: A stage target needs a blueprint and an existing stage, and may not carry per-run overrides.
+  kind: cross-file
+  status: carried
+  carrier: tree
+  tests:
+    - crossfile:automations.stage-needs-blueprint
+    - crossfile:automations.stage-missing
+    - crossfile:automations.stage-overrides
+- id: S-086
+  section: "5.4"
+  sources:
+    - SPEC.md:70
+    - SPEC.md:134
+  quote: |-
+    1. **Workers & Automations:** `factory.yaml` (`workerDefaults`) → `workers/<name>/worker.md` → `automations/<name>/automation.md`
+    - Targeting `stage` requires a `blueprint` in `factory.yaml`, MUST reference an existing stage name, and MUST NOT declare per-run overrides (`model`, `harness`, `runner`, `secrets`, `mcpServers`, `requiredRepos`).
+  summary: A worker-targeted automation may override `model`, `harness`, `runner`, `secrets`, `mcpServers`, `requiredRepos`.
+  kind: execution
+  status: carried
+  carrier: tree.resolve
+  tests:
+    - packages/tree/test/resolve.test.ts::resolveWorker > automation level overrides the worker; model and harness are exclusive per level
+    - packages/tree/test/resolve.test.ts::resolveWorker > automation requiredRepos add to the worker's, deduped by owner/name/codeForge
+- id: S-087
+  section: "5.4"
+  sources:
+    - SPEC.md:135
+  quote: "- Trigger `filter` predicates combine with logical AND; absent keys act as wildcards. Specific provider/event names and filter keys are runtime-defined."
+  summary: Filters combine with AND; absent keys are wildcards.
+  kind: execution
+  status: planned
+  milestone: 2
+- id: S-088
+  section: "5.4"
+  sources:
+    - SPEC.md:135
+  quote: "- Trigger `filter` predicates combine with logical AND; absent keys act as wildcards. Specific provider/event names and filter keys are runtime-defined."
+  summary: Provider names, event names and filter keys are runtime-defined.
+  kind: silent
+  status: planned
+  milestone: 1
+- id: S-089
+  section: "5.4"
+  sources:
+    - SPEC.md:136
+  quote: "- Scheduled triggers (`provider: schedule`, `event: cron_fired`) MUST declare `schedule.cron` (interpreted in UTC). At most one inline schedule per automation may omit `schedule.name`. Non-schedule triggers MUST NOT declare `schedule`."
+  summary: A scheduled trigger declares `schedule.cron`, read in UTC.
+  kind: cross-file
+  status: carried
+  carrier: tree
+  tests:
+    - crossfile:automations.schedule-cron
+- id: S-090
+  section: "5.4"
+  sources:
+    - SPEC.md:136
+  quote: "- Scheduled triggers (`provider: schedule`, `event: cron_fired`) MUST declare `schedule.cron` (interpreted in UTC). At most one inline schedule per automation may omit `schedule.name`. Non-schedule triggers MUST NOT declare `schedule`."
+  summary: At most one inline schedule per automation omits `schedule.name`; other triggers declare no schedule.
+  kind: cross-file
+  status: carried
+  carrier: tree
+  tests:
+    - crossfile:automations.schedule-unnamed
+    - crossfile:automations.schedule-on-non-schedule
+- id: S-091
+  section: "5.4"
+  sources:
+    - schemas/automation.schema.json#/properties/enabled
+  quote: Whether this automation actively dispatches runs. Defaults to true.
+  summary: "`enabled: false` stops an automation from dispatching."
+  kind: execution
+  status: planned
+  milestone: 2
+- id: S-092
+  section: "5.5"
+  sources:
+    - SPEC.md:139
+  quote: "- Defines sandbox OS, architecture, container image / OS version, compute shape (`instanceShape`), setup commands, and optional capabilities (`computerUse`)."
+  summary: A runner defines OS, architecture, image, compute shape, setup commands and capabilities.
+  kind: execution
+  status: planned
+  milestone: 4
+- id: S-093
+  section: "5.5"
+  sources:
+    - docs/runners.md:3
+  quote: "**Runners** define the cloud sandboxes used by worker and scorer runs, including their operating system, CPU architecture, container image or OS version, compute sizing, setup commands, and optional GUI capabilities."
+  summary: Runners are the sandboxes for worker and scorer runs.
+  kind: execution
+  status: planned
+  milestone: 4
+- id: S-094
+  section: "5.5"
+  sources:
+    - SPEC.md:140-141
+  quote: |-
+    - `platform.os` defaults to `linux`.
+    - Linux runners MUST declare `platform.linux.dockerImage` and MUST NOT declare `platform.mac`.
+  summary: "`platform.os` defaults to `linux`; a Linux runner declares `dockerImage`."
+  kind: cross-file
+  status: carried
+  carrier: tree
+  tests:
+    - crossfile:runners.linux-image
+    - crossfile:runners.platform-mix
+- id: S-095
+  section: "5.5"
+  sources:
+    - schemas/runner.schema.json#/properties/platform/properties/linux/properties/registryCredentialSecretName
+  quote: Optional secret name holding registry credentials for pulling dockerImage.
+  summary: A secret may hold registry credentials for the image.
+  kind: execution
+  status: planned
+  milestone: 4
+- id: S-096
+  section: "5.5"
+  sources:
+    - schemas/runner.schema.json#/properties/setupCommands
+  quote: Shell commands run while preparing the execution sandbox.
+  summary: "`setupCommands` run while the sandbox is prepared."
+  kind: execution
+  status: planned
+  milestone: 4
+- id: S-097
+  section: "5.5"
+  sources:
+    - schemas/runner.schema.json#/properties/instanceShape
+  quote: Requested compute size for the sandbox. Omit to use the runtime default.
+  summary: "`instanceShape` asks for vCPUs and memory; omitted means the runtime default."
+  kind: execution
+  status: planned
+  milestone: 4
+- id: S-098
+  section: "5.5"
+  sources:
+    - schemas/runner.schema.json#/properties/platform/properties/arch
+  quote: Target CPU architecture. Defaults to the runtime's default architecture for the chosen OS.
+  summary: "`platform.arch` is `x86_64` or `aarch64`."
+  kind: execution
+  status: planned
+  milestone: 4
+- id: S-099
+  section: "5.5"
+  sources:
+    - docs/runners.md:3
+  quote: "**Runners** define the cloud sandboxes used by worker and scorer runs, including their operating system, CPU architecture, container image or OS version, compute sizing, setup commands, and optional GUI capabilities."
+  summary: A runner applies to every worker run, the foreman's included. The foreman runs where `instanceShape` maps only onto coarser sizes, so a shape that cannot be honoured is a limit.
+  kind: execution
+  status: limit
+  deviation: L-5
+- id: S-100
+  section: "5.5"
+  sources:
+    - SPEC.md:142
+  quote: "- macOS runners MUST NOT declare `platform.linux`; Windows runners MUST NOT declare `platform.linux` or `platform.mac`."
+  summary: A macOS runner must not declare `platform.linux`; a Windows runner must declare neither `platform.linux` nor `platform.mac`.
+  kind: cross-file
+  status: carried
+  carrier: tree
+  tests:
+    - crossfile:runners.platform-mix
+- id: S-101
+  section: "5.5"
+  sources:
+    - SPEC.md:142
+  quote: "- macOS runners MUST NOT declare `platform.linux`; Windows runners MUST NOT declare `platform.linux` or `platform.mac`."
+  summary: "macOS runners are valid in a tree but not offered: the sandbox has no macOS hosts."
+  kind: execution
+  status: limit
+  deviation: L-6
+- id: S-102
+  section: "5.5"
+  sources:
+    - SPEC.md:142
+  quote: "- macOS runners MUST NOT declare `platform.linux`; Windows runners MUST NOT declare `platform.linux` or `platform.mac`."
+  summary: Windows runners are valid in a tree but not offered in this sandbox.
+  kind: execution
+  status: limit
+  deviation: L-7
+- id: S-103
+  section: "5.5"
+  sources:
+    - schemas/runner.schema.json#/properties/capabilities/properties/computerUse
+  quote: Whether GUI / computer-use tooling is enabled in the sandbox.
+  summary: "`computerUse` asks for GUI tooling in the sandbox. Valid in a tree, not offered in the first build."
+  kind: execution
+  status: limit
+  deviation: L-8
+- id: S-104
+  section: "5.6"
+  sources:
+    - SPEC.md:145
+  quote: "- Declares a custom inbound webhook source authenticated by `token` (default), `url-token`, or `signature`."
+  summary: A webhook is a custom inbound source; `token` is the default auth mode.
+  kind: execution
+  status: planned
+  milestone: 4
+- id: S-105
+  section: "5.6"
+  sources:
+    - SPEC.md:145
+  quote: "- Declares a custom inbound webhook source authenticated by `token` (default), `url-token`, or `signature`."
+  summary: "`url-token` auth."
+  kind: execution
+  status: planned
+  milestone: 4
+- id: S-106
+  section: "5.6"
+  sources:
+    - SPEC.md:145
+    - SPEC.md:147
+  quote: |-
+    - Declares a custom inbound webhook source authenticated by `token` (default), `url-token`, or `signature`.
+    - `signatureScheme` is required when `authMode: signature` and forbidden otherwise.
+  summary: "`signature` auth needs `signatureScheme`; other modes must not declare it."
+  kind: cross-file
+  status: carried
+  carrier: tree
+  tests:
+    - crossfile:webhooks.signature-scheme
+- id: S-107
+  section: "5.6"
+  sources:
+    - SPEC.md:146
+  quote: "- `secretName` is always required and references a runtime-managed secret; secret material is never stored in the file."
+  summary: "`secretName` is required and names a runtime-managed secret."
+  kind: format
+  status: carried
+  carrier: tree
+  tests:
+    - schema:webhook
+- id: S-108
+  section: "5.6"
+  sources:
+    - SPEC.md:148
+  quote: "- `deliveryIdHeader`, if present, MUST be a valid HTTP header name and MUST NOT name a credential-bearing header (such as `Authorization` or `Cookie`)."
+  summary: "`deliveryIdHeader` is a valid header name and not a credential-bearing one."
+  kind: cross-file
+  status: carried
+  carrier: tree
+  tests:
+    - crossfile:webhooks.delivery-header
+- id: S-109
+  section: "5.6"
+  sources:
+    - schemas/webhook.schema.json#/properties/enabled
+  quote: Whether inbound webhook deliveries are accepted. Defaults to true.
+  summary: "`enabled: false` stops deliveries from being accepted."
+  kind: execution
+  status: planned
+  milestone: 4
+- id: S-110
+  section: "5.6"
+  sources:
+    - docs/webhooks.md:25
+  quote: "- **Authenticated ingress:** Supports bearer token headers, URL tokens, and cryptographic request signatures so untrusted traffic is rejected before reaching any worker."
+  summary: Untrusted traffic is rejected before it reaches any worker.
+  kind: execution
+  status: planned
+  milestone: 4
+- id: S-111
+  section: "5.7"
+  sources:
+    - SPEC.md:151
+  quote: "- Evaluates completed work using the Markdown body as its rubric (body MUST be non-empty)."
+  summary: A scorer evaluates completed work with its body as the rubric.
+  kind: prose-judged
+  status: planned
+  milestone: 7
+- id: S-112
+  section: "5.7"
+  sources:
+    - docs/scorers.md:3
+  quote: "**Scorers** use LLM-as-a-judge rubrics to grade completed factory conversations, giving teams continuous visibility into code quality, test coverage, and agent efficiency over time."
+  summary: Scorers grade completed factory conversations.
+  kind: prose-judged
+  status: planned
+  milestone: 7
+- id: S-113
+  section: "5.7"
+  sources:
+    - SPEC.md:152
+  quote: "- MUST target exactly one of: `workers` (existing worker names), `stages` (existing blueprint stages; requires a blueprint), or `scopeMode: task` (evaluates the entire logical task tree)."
+  summary: "It targets exactly one of `workers`, `stages` or `scopeMode: task`."
+  kind: cross-file
+  status: carried
+  carrier: tree
+  tests:
+    - crossfile:scorers.target-one
+    - crossfile:scorers.workers-missing
+    - crossfile:scorers.stages-missing
+- id: S-114
+  section: "5.7"
+  sources:
+    - SPEC.md:153
+  quote: "- `name` MUST be unique across all scorers in the Factory."
+  summary: "`name` is unique across scorers."
+  kind: cross-file
+  status: carried
+  carrier: tree
+  tests:
+    - crossfile:scorers.name-unique
+- id: S-115
+  section: "5.7"
+  sources:
+    - SPEC.md:154
+  quote: "- `labels` MUST contain at least 2 entries with unique `value` strings, including at least one label with `score >= passingScore` and at least one label with `score < passingScore`."
+  summary: At least two labels with unique values, on both sides of `passingScore`; `output` is `classification`.
+  kind: cross-file
+  status: carried
+  carrier: tree
+  tests:
+    - schema:scorer
+    - crossfile:scorers.labels
+- id: S-116
+  section: "5.7"
+  sources:
+    - schemas/scorer.schema.json#/properties/passingScore
+  quote: Minimum score in [0, 1] considered passing.
+  summary: "`passingScore` is the least passing score."
+  kind: execution
+  status: planned
+  milestone: 7
+- id: S-117
+  section: "5.7"
+  sources:
+    - SPEC.md:155
+  quote: "- `samplingRate` is a percentage in `[0, 100]` (defaults to `100`; `0` disables automatic scoring)."
+  summary: "`samplingRate` is a percentage; default 100; 0 turns automatic scoring off."
+  kind: execution
+  status: planned
+  milestone: 7
+- id: S-118
+  section: "5.7"
+  sources:
+    - schemas/scorer.schema.json#/properties/model
+    - SPEC.md:71
+  quote: |-
+    Model override for this scorer. Inherits from factory.yaml scorerDefaults.model when omitted.
+    2. **Scorers:** `factory.yaml` (`scorerDefaults`) → `scorers/<slug>/scorer.md` (scorers do **not** inherit `model` from `workerDefaults`)
+  summary: A scorer may override `model`, `runner`, `secrets` and `mcpServers`; it has no harness field.
+  kind: execution
+  status: carried
+  carrier: tree.resolve
+  tests:
+    - schema:scorer
+    - packages/tree/test/resolve.test.ts::resolveScorer > scorer inherits model, runner, secrets, mcpServers from scorerDefaults; scorer level replaces
+- id: S-119
+  section: "5.8"
+  sources:
+    - SPEC.md:158
+  quote: "- A suite manifest MUST declare a unique `name` and target exactly one of: `worker`, `stage` (requires a blueprint), or `scopeMode: task`."
+  summary: "A suite has a unique `name` and exactly one target: `worker`, `stage` or `scopeMode: task`."
+  kind: cross-file
+  status: carried
+  carrier: tree
+  tests:
+    - crossfile:benchmarks.name-unique
+    - crossfile:benchmarks.target-one
+- id: S-120
+  section: "5.8"
+  sources:
+    - SPEC.md:159
+  quote: "- Every slug in `suite.yaml`'s `tasks` list MUST have a matching `benchmarks/<suite-slug>/tasks/<task-slug>.yaml` file, and every task file in `tasks/` MUST appear in `tasks` exactly once."
+  summary: The `tasks` list and the task files match one to one.
+  kind: cross-file
+  status: carried
+  carrier: tree
+  tests:
+    - crossfile:benchmarks.tasks-match
+- id: S-121
+  section: "5.8"
+  sources:
+    - SPEC.md:160
+  quote: "- `configurations` defines named comparison variants overriding `model` or `harness` for specific workers (every referenced worker MUST exist in `workers/`, and configuration names MUST be unique within the suite)."
+  summary: "`configurations` are named variants overriding `model` or `harness` for named workers."
+  kind: cross-file
+  status: carried
+  carrier: tree
+  tests:
+    - crossfile:benchmarks.config-worker-missing
+    - crossfile:benchmarks.config-name-unique
+    - packages/tree/test/resolve.test.ts::resolveWorker > benchmark overrides apply last with the same model-vs-harness rules (R6)
+- id: S-122
+  section: "5.8"
+  sources:
+    - schemas/benchmark-task.schema.json#/properties/title
+    - schemas/benchmark-task.schema.json#/properties/prompt
+    - schemas/benchmark-task.schema.json#/properties/successCriteria
+    - schemas/benchmark-task.schema.json#/properties/tags
+  quote: |-
+    Human-readable task display title.
+    Input prompt dispatched to start the benchmark trial.
+    Rubric or expected outcome used to judge whether a trial succeeded.
+    Optional labels for grouping and filtering benchmark tasks.
+  summary: A task has a `title`, a `prompt`, `successCriteria` and optional `tags`.
+  kind: execution
+  status: planned
+  milestone: 7
+- id: S-123
+  section: "5.8"
+  sources:
+    - schemas/benchmark-suite.schema.json#/properties/correctnessScorer
+  quote: Optional overrides for the built-in correctness scorer used during benchmark trials.
+  summary: "`correctnessScorer` overrides the built-in scorer's `runner` and `model`."
+  kind: execution
+  status: planned
+  milestone: 7
+- id: S-124
+  section: "5.8"
+  sources:
+    - SPEC.md:161
+  quote: "- Task `startingRepoRefs` pin repositories to exact 40-character hexadecimal commit SHAs so benchmark trials are reproducible."
+  summary: "`startingRepoRefs` pin repositories to full commit SHAs."
+  kind: cross-file
+  status: carried
+  carrier: tree
+  tests:
+    - crossfile:benchmarks.repo-ref-sha
+- id: S-125
+  section: "5.8"
+  sources:
+    - docs/benchmarks.md:3
+  quote: "**Benchmarks** replay repeatable engineering tasks from your own repositories across different worker models and harnesses so you can compare quality, latency, and cost before changing your factory's configuration."
+  summary: Benchmarks compare quality, latency and cost.
+  kind: execution
+  status: planned
+  milestone: 7
+- id: S-126
+  section: "5.8"
+  sources:
+    - docs/benchmarks.md:57
+  quote: "- **Controlled experiments:** A suite targets a single [`worker`](./workers.md), a [`blueprint`](./blueprints.md) stage, or the full task workflow, varying only the worker models or harnesses under test while keeping everything else constant."
+  summary: Only the models or harnesses vary; everything else is held constant.
+  kind: execution
+  status: planned
+  milestone: 7
