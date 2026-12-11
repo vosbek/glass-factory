@@ -8,3 +8,5 @@ export { compileGraph, ROOT_SCOPE, scopeLabel } from './carrier/graph.ts';
 export type { Edge, Gate, Graph, ScopeNode, StageNode } from './carrier/graph.ts';
 export { Carrier, gateAlternatives } from './carrier/carrier.ts';
 export type { Decision, ScopeState, Verdict } from './carrier/carrier.ts';
+export { DEFAULT_LIMITS, limitsFor, Ledger, FileLedgerStore, MemoryLedgerStore } from './ledger.ts';
+export type { Limits, LedgerState, LedgerStore } from './ledger.ts';
