@@ -1,0 +1,8 @@
+schemaVersion: "0.1"
+name: tiny
+description: A one-worker factory used by the tests.
+repositories:
+  - owner: example
+    name: tiny
+workerDefaults:
+  model: claude-haiku-5-5

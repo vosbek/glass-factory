@@ -1,0 +1,9 @@
+name: basics
+worker: doer
+tasks:
+  - t1
+configurations:
+  - name: alt
+    workers:
+      - worker: ghost
+        model: claude-sonnet-5-5

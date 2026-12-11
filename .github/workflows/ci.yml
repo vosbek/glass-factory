@@ -1,0 +1,118 @@
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+      - 'plan-*'
+
+permissions:
+  contents: read
+
+jobs:
+  conformance:
+    runs-on: ubuntu-latest
+    steps:
+      # Full history: the commit scan needs the pushed range, and deviations-approvals blames real commits.
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      # First, before any step can print tree content into this public log. Exits 2 when the secret is missing,
+      # which fails the job. The value is never printed.
+      - name: forbidden-names
+        env:
+          GF_FORBIDDEN_NAMES: ${{ secrets.GF_FORBIDDEN_NAMES }}
+        run: npm run gf -- forbidden-names
+
+      # Commit messages and author/committer names and emails of this push or pull request.
+      - name: forbidden-names in commits
+        env:
+          GF_FORBIDDEN_NAMES: ${{ secrets.GF_FORBIDDEN_NAMES }}
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          if [ -n "$BASE" ] && [ "$BASE" != 0000000000000000000000000000000000000000 ] && git cat-file -e "$BASE^{commit}" 2>/dev/null; then
+            range="$BASE..$HEAD_SHA"
+          else
+            range="origin/main..$HEAD_SHA" # a new branch, or a base this clone does not have
+          fi
+          npm run gf -- forbidden-names --commits "$range"
+
+      # Lint the workflow files on every change (repository hygiene, not part of OFS). actionlint also runs
+      # shellcheck on each run: script.
+      - name: actionlint
+        run: |
+          bash <(curl -sSfL https://raw.githubusercontent.com/rhysd/actionlint/v1.7.12/scripts/download-actionlint.bash) 1.7.12 "$RUNNER_TEMP"
+          "$RUNNER_TEMP/actionlint" -color
+
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run gf -- spec-integrity
+      - run: npm run gf -- check-tree conformance/fixtures/pass/*
+      - run: npm run gf -- statements
+      # strict at the merge gate: an unapproved DEVIATIONS.md entry blocks merging to main
+      - name: deviations
+        run: |
+          STRICT=""
+          if [ "$GITHUB_EVENT_NAME" = pull_request ] || [ "$GITHUB_REF" = refs/heads/main ]; then STRICT=--strict; fi
+          npm run gf -- deviations $STRICT
+
+      # An approved entry must be approved by a commit authored by a code owner (looked up through the GitHub API).
+      - name: deviations-approvals
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: npm run gf -- deviations-approvals
+
+      # Trees live in a second repo. Use the branch with this run's name when it exists, else main.
+      - name: Pick trees branch
+        id: trees-ref
+        env:
+          BRANCH: ${{ github.head_ref || github.ref_name }}
+        run: |
+          if git ls-remote --exit-code --heads "https://github.com/vosbek/glass-factory-trees.git" "refs/heads/${BRANCH}" > /dev/null; then
+            echo "ref=${BRANCH}" >> "$GITHUB_OUTPUT"
+          else
+            echo "ref=main" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/checkout@v4
+        with:
+          repository: vosbek/glass-factory-trees
+          ref: ${{ steps.trees-ref.outputs.ref }}
+          path: trees
+
+      - name: Find tree roots
+        id: trees
+        run: |
+          found=$(find trees -name factory.yaml -not -path '*/node_modules/*' -not -path '*/.git/*' -exec dirname {} \; | sort)
+          if grep -q '[[:space:]]' <<< "$found"; then echo "a tree path contains whitespace; tree directory names must be kebab-case" >&2; exit 1; fi
+          roots=$(printf '%s\n' "$found" | tr '\n' ' ')
+          if [ -z "$found" ]; then echo "no tree roots found" >&2; exit 1; fi
+          echo "roots=${roots}" >> "$GITHUB_OUTPUT"
+          echo "tree roots: ${roots:-none}"
+
+      # strict at the merge gate: an unapproved DEVIATIONS.md entry blocks merging to main
+      - name: deviations against trees
+        env:
+          ROOTS: ${{ steps.trees.outputs.roots }}
+        run: |
+          STRICT=""
+          if [ "$GITHUB_EVENT_NAME" = pull_request ] || [ "$GITHUB_REF" = refs/heads/main ]; then STRICT=--strict; fi
+          # shellcheck disable=SC2086 # ROOTS (and STRICT) are split into words on purpose
+          npm run gf -- deviations $STRICT --trees $ROOTS
+
+      - name: tree-names
+        env:
+          ROOTS: ${{ steps.trees.outputs.roots }}
+        run: |
+          # shellcheck disable=SC2086 # ROOTS (and STRICT) are split into words on purpose
+          npm run gf -- tree-names --trees $ROOTS

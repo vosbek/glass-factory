@@ -1,0 +1,4 @@
+name: basics
+worker: ghost
+tasks:
+  - t1

@@ -1,0 +1,8 @@
+schemaVersion: "0.1"
+name: valid
+description: A schema-valid one-worker tree.
+repositories:
+  - owner: example
+    name: valid
+workerDefaults:
+  model: claude-haiku-5-5

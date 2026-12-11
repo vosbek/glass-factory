@@ -1,0 +1,7 @@
+name: basics
+worker: doer
+tasks:
+  - t1
+configurations:
+  - name: alt
+  - name: alt

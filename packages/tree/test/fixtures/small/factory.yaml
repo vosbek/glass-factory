@@ -1,0 +1,8 @@
+schemaVersion: "0.1"
+name: small
+description: A small tree the loader tests read.
+repositories:
+  - owner: example
+    name: small
+workerDefaults:
+  model: claude-haiku-5-5

@@ -1,0 +1,9 @@
+schemaVersion: "0.1"
+name: case
+repositories:
+  - owner: example
+    name: case
+workerDefaults:
+  harness:
+    type: codex
+    model: claude-haiku-5-5

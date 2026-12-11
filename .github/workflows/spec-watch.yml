@@ -1,0 +1,148 @@
+name: spec-watch
+
+on:
+  schedule:
+    - cron: '0 6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      # Trees live in a second repo; the watch checks them against the new spec. Use main.
+      - uses: actions/checkout@v4
+        with:
+          repository: vosbek/glass-factory-trees
+          ref: main
+          path: trees
+
+      - name: Find tree roots
+        id: trees
+        run: |
+          found=$(find trees -name factory.yaml -not -path '*/node_modules/*' -not -path '*/.git/*' -exec dirname {} \; | sort)
+          if grep -q '[[:space:]]' <<< "$found"; then echo "a tree path contains whitespace; tree directory names must be kebab-case" >&2; exit 1; fi
+          roots=$(printf '%s\n' "$found" | tr '\n' ' ')
+          if [ -z "$found" ]; then echo "no tree roots found" >&2; exit 1; fi
+          echo "roots=${roots}" >> "$GITHUB_OUTPUT"
+          echo "tree roots: ${roots}"
+
+      - name: Clone upstream
+        run: git clone https://github.com/warpdotdev/open-factory-spec.git "$RUNNER_TEMP/upstream"
+
+      - name: Run the watch
+        id: watch
+        env:
+          ROOTS: ${{ steps.trees.outputs.roots }}
+        run: |
+          from=$(sed -n 's/^schemaVersion: "\(.*\)"$/\1/p' vendor/open-factory-spec/PINNED.yaml)
+          echo "from=${from}" >> "$GITHUB_OUTPUT"
+          set +e
+          # shellcheck disable=SC2086 # ROOTS (and STRICT) are split into words on purpose
+          npm run gf -- spec-watch --upstream "$RUNNER_TEMP/upstream" --write --trees $ROOTS
+          code=$?
+          set -e
+          echo "exit code: ${code}"
+          if [ "$code" -ne 0 ] && [ "$code" -ne 3 ]; then exit "$code"; fi
+          echo "breaking=$([ "$code" -eq 3 ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+
+      - name: Open a pull request
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          FROM: ${{ steps.watch.outputs.from }}
+          BREAKING: ${{ steps.watch.outputs.breaking }}
+          BASE: ${{ github.event.repository.default_branch }}
+          REPO: ${{ github.repository }}
+          ROOTS: ${{ steps.trees.outputs.roots }}
+        run: |
+          if [ -z "$(git status --porcelain -- vendor conformance)" ]; then
+            if [ "$BREAKING" = "true" ]; then
+              # Upstream is at the pin, but the vendored copy differs from the pinned commit: no report to open.
+              echo "::error::the vendored copy differs from the pinned commit; see the watch step's output" >&2
+              exit 1
+            fi
+            echo "spec is current; nothing to do"
+            exit 0
+          fi
+          to=$(sed -n 's/^schemaVersion: "\(.*\)"$/\1/p' vendor/open-factory-spec/PINNED.yaml)
+          sha=$(sed -n 's/^commit: "\(.*\)"$/\1/p' vendor/open-factory-spec/PINNED.yaml)
+          short=${sha:0:7}
+          if [ -z "$FROM" ] || [ -z "$to" ] || [ -z "$short" ]; then
+            echo "could not read from='${FROM}' to='${to}' sha='${sha}'" >&2
+            exit 1
+          fi
+          branch="spec-watch/${short}"
+          report=$(git status --porcelain --untracked-files=all -- conformance/spec-changes | sed -n 's/^?? //p' | grep -v README.md | head -n 1)
+          if [ -z "$report" ]; then
+            echo "no new report file found" >&2
+            exit 1
+          fi
+          if git ls-remote --exit-code --heads origin "$branch" > /dev/null; then
+            echo "::notice::branch ${branch} already exists on origin; skipping"
+            exit 0
+          fi
+          if [ -n "$(gh pr list --head "$branch" --state open --json number --jq '.[].number')" ]; then
+            echo "::notice::a pull request from ${branch} is already open; skipping"
+            exit 0
+          fi
+
+          # The pull request is opened with GITHUB_TOKEN, so CI does not start on it. Run the checks here.
+          rows=""
+          run_check() {
+            name=$1; shift
+            set +e
+            "$@"
+            c=$?
+            set -e
+            if [ "$c" -eq 0 ]; then rows="${rows}| ${name} | ✅ |"$'\n'; else rows="${rows}| ${name} | ❌ (exit ${c}) |"$'\n'; fi
+          }
+          run_check typecheck npm run typecheck
+          run_check test npm test
+          run_check spec-integrity npm run gf -- spec-integrity
+          run_check statements npm run gf -- statements
+          run_check check-tree npm run gf -- check-tree conformance/fixtures/pass/*
+          # shellcheck disable=SC2086 # ROOTS (and STRICT) are split into words on purpose
+          run_check trees-check-tree npm run gf -- check-tree $ROOTS
+
+          title="Spec update available: OFS ${FROM} → ${to} (${short})"
+          body="$RUNNER_TEMP/pr-body.md"
+          : > "$body"
+          if [ "$BREAKING" = "true" ]; then
+            printf '**Breaking changes — see "What we must do".**\n\n' >> "$body"
+          fi
+          {
+            printf 'Checks run by the workflow on this branch:\n\n| Check | Result |\n| --- | --- |\n%s\n' "$rows"
+            printf 'Required CI does not start on a pull request opened by the workflow; close and reopen it, or push an empty commit, to run CI before merging.\n\n'
+          } >> "$body"
+          full="$RUNNER_TEMP/report-full.md"
+          cp "$report" "$full"
+          limit=60000
+          if [ "$(( $(wc -c < "$body") + $(wc -c < "$full") ))" -gt "$limit" ]; then
+            room=$(( limit - $(wc -c < "$body") - 400 ))
+            head -c "$room" "$full" >> "$body"
+            printf '\n\n_Report truncated. Full report: https://github.com/%s/blob/%s/%s_\n' "$REPO" "$branch" "$report" >> "$body"
+          else
+            cat "$full" >> "$body"
+          fi
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -b "$branch"
+          git add vendor/open-factory-spec conformance/spec-changes
+          git commit -m "chore(spec): re-pin Open Factory Spec to ${short}"
+          git push origin "$branch"
+          gh pr create --base "$BASE" --head "$branch" --title "$title" --body-file "$body"
