@@ -609,9 +609,13 @@ describe('resume after a restart while running', () => {
     expect(st.status).toBe('completed');
     expect(ofKind(b.sink.events, 'session.resumed').map((e) => [e.worker, e.session])).toEqual([['foreman', saved.sessions.foreman!.id]]);
     expect(st.outputs.build).toBe('built');
-    expect(b.sink.events[0]!.seq).toBe(saved.seq + 1);
+    // Round 1 (outbox): the saved outbox still lists the events of a's last good save, whose clear the failed save
+    // never stored; b writes them again first (sinks tolerate a repeat of run#seq), then goes on from the saved seq.
+    const stale = saved.outbox ?? [];
+    expect(b.sink.events.slice(0, stale.length)).toEqual(stale);
+    expect(b.sink.events[stale.length]!.seq).toBe(saved.seq + 1);
     // The interrupted turn's $1 reservation is settled at $0 on resume, so it does not count against the caps.
-    expect(b.sink.events[0]).toMatchObject({ kind: 'cost.settled', payload: { reservedUsd: 1, actualUsd: 0, stale: true } });
+    expect(b.sink.events[stale.length]).toMatchObject({ kind: 'cost.settled', payload: { reservedUsd: 1, actualUsd: 0, stale: true } });
     expect((await b.deps.ledger.spent(st.id)).run).toBeLessThan(0.5);
   });
 
@@ -709,6 +713,8 @@ describe('plan 4 ports: versioned run state, conflicts, model-sized reservations
     expect(versions.length).toBeGreaterThan(2);
     expect(st.version).toBe(versions.at(-1));
     expect((await store.load(st.id))!.version).toBe(st.version);
+    // Every engine call leaves the saved outbox empty: its events were written.
+    expect((await store.load(st.id))!.outbox ?? []).toEqual([]);
   });
 
   it('a run whose save conflicts stops emitting (Review Focus 1)', async () => {
@@ -733,7 +739,80 @@ describe('plan 4 ports: versioned run state, conflicts, model-sized reservations
     expect(log.slice(at + 1).filter((l) => l.startsWith('event '))).toEqual([]);
     expect(log.slice(at + 1).filter((l) => l.startsWith('save '))).toEqual([]);
     // The stored state is the one the second save wrote.
-    expect((await store.list())[0]!.version).toBe(2);
+    const stored = (await store.list())[0]!;
+    expect(stored.version).toBe(2);
+    // Only events saved with the state reached the sink: none queued after save 2, not even before save 3 (outbox).
+    expect(r.sink.events.map((e) => e.seq)).toEqual(Array.from({ length: stored.seq }, (_, i) => i + 1));
+  });
+
+  it('the loser of a conflict writes no event at all, not even ones queued before its failed save (Review Focus 1)', async () => {
+    const store = new MemoryRunStore();
+    const ledgerStore = new MemoryLedgerStore();
+    const a = rig(pass('gate'), 'gate', { store, ledgerStore });
+    const st = await startRun(a.deps, matchFor());
+    // Another engine instance saves the run between this instance's load and its first save.
+    let raced = false;
+    const racing: RunStore = {
+      load: (id) => store.load(id),
+      list: () => store.list(),
+      async save(s) {
+        if (!raced) {
+          raced = true;
+          await store.save({ ...structuredClone(s), stopReason: 'the winner' });
+        }
+        return store.save(s);
+      },
+    };
+    const loser = rig(pass('gate'), 'gate', { store: racing, ledgerStore });
+    const answered = answerGate(loser.deps, st.id, 'draft', 'approval', { text: 'approve', approver, reason: 'Fine.' });
+    await expect(answered).rejects.toBeInstanceOf(RunConflict);
+    expect(loser.sink.events).toEqual([]);
+    expect((await store.load(st.id))!.stopReason).toBe('the winner');
+  });
+
+  it('a crash after a save and before its events are written loses no event across a resume; order holds', async () => {
+    const store = new MemoryRunStore();
+    const ledgerStore = new MemoryLedgerStore();
+    // The store keeps the state, then the process dies before the engine writes the saved events.
+    let armed = true;
+    const dying: RunStore = {
+      load: (id) => store.load(id),
+      list: () => store.list(),
+      async save(s) {
+        await store.save(s);
+        if (armed && s.scopes['']?.current === 'ship') {
+          armed = false;
+          throw new Error('power cut');
+        }
+      },
+    };
+    const a = rig(pass('blueprint-nested'), 'blueprint-nested', { store: dying, ledgerStore });
+    await expect(startRun(a.deps, matchFor())).rejects.toThrow('power cut');
+    const saved = (await store.list())[0]!;
+    expect(saved.outbox!.length).toBeGreaterThan(0);
+    const b = rig(pass('blueprint-nested'), 'blueprint-nested', { store, ledgerStore });
+    const st = await resumeRun(b.deps, saved.id);
+    expect(st.status).toBe('completed');
+    // b first writes what a saved but never wrote, then its own events, in seq order.
+    const bSeqs = b.sink.events.map((e) => e.seq);
+    expect(bSeqs).toEqual([...bSeqs].sort((x, y) => x - y));
+    expect(b.sink.events[0]!.seq).toBe(saved.outbox![0]!.seq);
+    const all = new Set([...a.sink.events, ...b.sink.events].map((e) => e.seq));
+    const last = b.sink.events.at(-1)!.seq;
+    expect([...all].sort((x, y) => x - y)).toEqual(Array.from({ length: last }, (_, i) => i + 1));
+    // At rest the outbox is empty again.
+    expect((await store.load(st.id))!.outbox ?? []).toEqual([]);
+  });
+
+  it('exact secret values are redacted from messages sent into a session; emails survive', async () => {
+    const r = rig(pass('no-blueprint-spawnable'), 'no-blueprint-spawnable', { secrets: async () => ['work done'] });
+    const st = await startRun(r.deps, matchFor('foreman', 'Write to ada@acmecorp.example when done.'));
+    expect(st.status).toBe('completed');
+    const [first, second] = r.sent('foreman');
+    expect(first).toContain('ada@acmecorp.example');
+    // The child's result reaches the foreman in its next message with the secret value redacted.
+    expect(second).toContain('Result of the run of "doer" you spawned:\n[redacted]');
+    expect(second).not.toContain('work done');
   });
 
   it('an engine error that is not a failed save still writes the events queued before it', async () => {

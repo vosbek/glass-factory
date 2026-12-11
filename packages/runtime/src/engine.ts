@@ -9,6 +9,7 @@ import { Carrier, type Decision } from './carrier/carrier.ts';
 import { compileGraph, ROOT_SCOPE, scopeLabel, type ReadonlyGraph, type StageNode } from './carrier/graph.ts';
 import type { Entry, Match } from './dispatch.ts';
 import { EventBus } from './events/bus.ts';
+import { redact } from './events/redact.ts';
 import type { EventInput, EventKind, EventSink } from './events/envelope.ts';
 import { FOREMAN_TOOLS, interpret, toolsFor, type ForemanAction } from './foreman-tools.ts';
 import type { Harness, Session, ToolCall, ToolDef, ToolHost, ToolResult, TurnOutcome } from './harness/port.ts';
@@ -104,8 +105,12 @@ class Run {
    * this engine call, and nothing more is flushed or saved.
    */
   private fatal: { err: unknown } | null = null;
-  /** A save or flush failed: from then on no event is written, not even on the way out of an error. */
+  /** A save failed: from then on no event is written, not even on the way out of an error. */
   private quiet = false;
+  /** The stored state's outbox still lists events already written: a later save must clear it. */
+  private outboxSaved = false;
+  /** Exact secret values: redacted from messages sent into a session (no email pattern there). */
+  private readonly secrets: string[];
   /** Model turns in progress (`send`). A run that completes inside one writes run.completed once the turn settles. */
   private turns = 0;
   /** The payload of a run.completed not yet written. */
@@ -123,9 +128,11 @@ class Run {
   ) {
     this.graph = compileGraph(deps.tree);
     this.carrier = new Carrier(deps.tree, this.graph);
+    this.secrets = secrets;
+    // The bus only queues: the engine moves its events into the state's outbox and writes the sinks itself.
     this.bus = new EventBus(
       { run: state.id, tree: state.tree, treeCommit: deps.treeCommit, runtimeCommit: deps.runtimeCommit, specCommit: deps.specCommit },
-      deps.sinks,
+      [],
       { clock: deps.clock, secrets, seq: state.seq },
     );
     this.limits = deps.limits ?? limitsFor(deps.tree).limits;
@@ -149,33 +156,58 @@ class Run {
   }
 
   /**
-   * Flushes the queued events, then saves the state at the next version. A failure (a sink, the store, or a
-   * `RunConflict` when another engine instance saved first) is fatal: no event is written and nothing is saved after
-   * it, so the loser of a conflict goes quiet.
+   * Transactional outbox. The queued events join `state.outbox` and are saved with the state at the next version; only
+   * after the save succeeds are they written to the sinks. A failed save (the store, or a `RunConflict` when another
+   * engine instance saved first) is fatal and discards the queue and the outbox: the loser of a conflict writes no
+   * event, and nothing is saved after it.
    */
   async save(): Promise<void> {
     if (this.fatal) throw this.fatal.err;
     try {
       this.state.seq = this.bus.lastSeq;
-      await this.bus.flush();
+      this.state.outbox = [...(this.state.outbox ?? []), ...this.bus.take()];
       this.state.version += 1;
       await this.deps.store.save(this.state);
     } catch (err) {
       this.fatal ??= { err };
       this.quiet = true;
+      this.state.outbox = [];
       throw err;
+    }
+    this.outboxSaved = this.state.outbox.length > 0;
+    await this.writeOutbox();
+  }
+
+  /**
+   * Writes the outbox to every sink, oldest first, removing each event once every sink took it. A crash between a save
+   * and this write leaves the events in the stored outbox, and the next engine call writes them again: sinks must
+   * tolerate a repeat of the same run#seq (the SQS FIFO sink deduplicates on it; the local sinks may show a line twice).
+   */
+  async writeOutbox(): Promise<void> {
+    const box = this.state.outbox ?? [];
+    while (box.length > 0) {
+      const e = box[0]!;
+      for (const s of this.deps.sinks) await s.write(e);
+      box.shift();
     }
   }
 
   /**
-   * Runs one engine call's work. When it throws for any reason but a failed save or flush, the events queued so far
-   * are still written (best effort), so the trace shows what happened up to the error, as it did before events queued.
+   * Runs one engine call's work: first the events a crashed call saved but did not write, then the work, then a save
+   * that clears the stored outbox. When the work throws for any reason but a failed save, the state is saved if it
+   * still can be, so the events queued so far go out with it; a failed save writes nothing.
    */
   async guard<T>(work: () => Promise<T>): Promise<T> {
     try {
-      return await work();
+      if ((this.state.outbox ?? []).length > 0) {
+        this.outboxSaved = true;
+        await this.writeOutbox();
+      }
+      const result = await work();
+      if (this.outboxSaved) await this.save();
+      return result;
     } catch (err) {
-      if (!this.quiet) await this.bus.flush().catch(() => undefined);
+      if (!this.quiet) await this.save().catch(() => undefined);
       throw err;
     }
   }
@@ -360,8 +392,10 @@ class Run {
     this.note('cost.reserved', worker, { usd: reserved }, { spec: [D1] });
     let out: TurnOutcome;
     this.turns += 1;
+    // Child results, gate answers and other notes may carry a secret value; exact values only, so emails survive.
+    const sent = this.secrets.length > 0 ? (redact(message, this.secrets, { emails: false }).value as string) : message;
     try {
-      out = await s.send(message, this.toolsOf(worker));
+      out = await s.send(sent, this.toolsOf(worker));
     } catch (err) {
       if (this.fatal) throw this.fatal.err;
       await this.deps.ledger.settle(this.state.id, reserved, 0);

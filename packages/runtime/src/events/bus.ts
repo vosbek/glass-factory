@@ -86,6 +86,11 @@ export class EventBus {
     return event;
   }
 
+  /** Removes the queued events and returns them, oldest first, without writing them (the engine's outbox takes them). */
+  take(): RunEvent[] {
+    return this.queue.splice(0);
+  }
+
   /**
    * Writes every queued event, oldest first, waiting for each sink write. Calls run one after another. When a sink
    * throws, the event it failed on and every later one stay queued (sinks that took it may get it again) and the

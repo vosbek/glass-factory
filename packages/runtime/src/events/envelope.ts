@@ -42,7 +42,11 @@ export interface RunEvent {
   redactions: number;
 }
 
-/** Where events go. The bus writes one event at a time, in seq order, and waits for each write. */
+/**
+ * Where events go, one at a time in seq order. The engine writes an event only after the state that lists it in its
+ * outbox is saved, and writes it again after a crash between the two: a sink must tolerate a repeat of the same
+ * run#seq (SQS FIFO deduplicates on it).
+ */
 export interface EventSink {
   write(e: RunEvent): Promise<void>;
 }
