@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { loadTree } from '@glass-factory/tree';
 import { main } from '../gf.ts';
 import '../commands.ts';
-import { findForbidden } from './forbidden.ts';
+import { findForbidden, findForbiddenInCommits } from './forbidden.ts';
 import { findTreeNames } from './tree-names.ts';
 
 let tmp: string;
@@ -84,12 +84,104 @@ describe('findForbidden', () => {
     expect(findForbidden(tmp, ['a.c']).map((x) => x.file)).toEqual(['a.txt:2']);
   });
 
-  it('skips binary files, vendor/ and untracked files', () => {
-    write('bin.dat', Buffer.concat([Buffer.from('acmecorp'), Buffer.from([0])]));
+  it('skips vendor/ and untracked files, and a binary file without a name', () => {
+    write('clean.dat', Buffer.concat([Buffer.from('nothing here'), Buffer.from([0, 1, 2])]));
     write('vendor/x.md', 'acmecorp\n');
     track();
     write('untracked.txt', 'acmecorp\n');
     expect(findForbidden(tmp, ['acmecorp'])).toEqual([]);
+  });
+
+  it('decodes a file that starts with a UTF-16 BOM (LE or BE) and reports the line', () => {
+    write('le.txt', Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from('one\r\ntwo Acmecorp\r\n', 'utf16le')]));
+    const be = Buffer.from('one\nacmecorp two\n', 'utf16le').swap16();
+    write('be.txt', Buffer.concat([Buffer.from([0xfe, 0xff]), be]));
+    track();
+    const f = findForbidden(tmp, ['acmecorp']);
+    expect(f.map((x) => x.file)).toEqual(['be.txt:2', 'le.txt:2']);
+    expect(JSON.stringify(f).toLowerCase()).not.toContain('acmecorp');
+  });
+
+  it('searches other binary files for each name as latin1 and as UTF-16LE (any case), without printing it', () => {
+    write('a.bin', Buffer.concat([Buffer.from([0, 1]), Buffer.from('xx ACMECORP yy', 'latin1'), Buffer.from([0])]));
+    write('b.bin', Buffer.concat([Buffer.from([0, 1, 2]), Buffer.from('id=acmecorp;', 'utf16le')])); // odd offset
+    write('c.bin', Buffer.concat([Buffer.from([0, 1]), Buffer.from('acmecorpx', 'utf16le')])); // not a whole word
+    track();
+    const f = findForbidden(tmp, ['acmecorp']);
+    expect(f.map((x) => x.file)).toEqual(['a.bin', 'b.bin']);
+    expect(f[0]!.message).toMatch(/binary/);
+    expect(JSON.stringify(f).toLowerCase()).not.toContain('acmecorp');
+  });
+});
+
+describe('findForbiddenInCommits', () => {
+  const commit = (message: string, author = 'Some One <one@example.com>') => {
+    write(`f-${Math.random()}.txt`, 'x\n');
+    execFileSync('git', ['add', '-A'], { cwd: tmp });
+    execFileSync('git', ['-c', 'user.name=Some One', '-c', 'user.email=one@example.com', '-c', 'commit.gpgsign=false', 'commit', '-q', '--author', author, '-m', message], { cwd: tmp });
+  };
+  const init = () => execFileSync('git', ['init', '-q'], { cwd: tmp });
+
+  it('reports a name in a commit message or an author identity as commit-<n>, never the sha, subject or name', () => {
+    init();
+    commit('feat: first');
+    commit('fix: second\n\nworks for Acmecorp');
+    commit('docs: third', 'acmecorp bot <bot@example.com>');
+    commit('chore: fourth', 'Some One <one@acmecorp.example>');
+    const f = findForbiddenInCommits(tmp, ['acmecorp'], ['HEAD']);
+    // n is the position in `git rev-list <range>` output, newest first
+    expect(f.map((x) => `${x.file} ${x.message}`)).toEqual([
+      'commit-1 forbidden name found in the author or committer name or email',
+      'commit-2 forbidden name found in the author or committer name or email',
+      'commit-3 forbidden name found in the commit message',
+    ]);
+    const text = JSON.stringify(f);
+    expect(text.toLowerCase()).not.toContain('acmecorp');
+    const shas = execFileSync('git', ['rev-list', 'HEAD'], { cwd: tmp }).toString().trim().split('\n');
+    for (const sha of shas) expect(text).not.toContain(sha.slice(0, 7));
+    expect(text).not.toContain('second');
+  });
+
+  it('scans only the given range', () => {
+    init();
+    commit('feat: about acmecorp');
+    commit('feat: clean');
+    expect(findForbiddenInCommits(tmp, ['acmecorp'], ['HEAD~1..HEAD'])).toEqual([]);
+  });
+
+  it('gf forbidden-names --commits <range> exits 1 on a finding, 0 when clean', async () => {
+    init();
+    commit('feat: about acmecorp');
+    commit('feat: clean');
+    vi.stubEnv('GF_FORBIDDEN_NAMES', 'acmecorp');
+    const out = vi.spyOn(process.stdout, 'write').mockImplementation(() => true);
+    expect(await main(['forbidden-names', '--root', tmp, '--commits', 'HEAD~1..HEAD'])).toBe(0);
+    expect(await main(['forbidden-names', '--root', tmp, '--commits', 'HEAD'])).toBe(1);
+    const text = out.mock.calls.map((c) => String(c[0])).join('');
+    expect(text).toContain('error names.forbidden commit-2: forbidden name found in the commit message');
+    expect(text.toLowerCase()).not.toContain('acmecorp');
+  });
+
+  it('gf forbidden-names --commits defaults to commits not on origin/main; without origin/main it exits 2', async () => {
+    init();
+    commit('feat: about acmecorp');
+    vi.stubEnv('GF_FORBIDDEN_NAMES', 'acmecorp');
+    const err = vi.spyOn(process.stderr, 'write').mockImplementation(() => true);
+    vi.spyOn(process.stdout, 'write').mockImplementation(() => true);
+    expect(await main(['forbidden-names', '--root', tmp, '--commits'])).toBe(2);
+    expect(err.mock.calls.map((c) => String(c[0])).join('')).toMatch(/could not list the commits/);
+    const head = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: tmp }).toString().trim();
+    execFileSync('git', ['update-ref', 'refs/remotes/origin/main', head], { cwd: tmp });
+    commit('feat: clean');
+    expect(await main(['forbidden-names', '--root', tmp, '--commits'])).toBe(0);
+  });
+
+  it('refuses a range that starts with "-"', async () => {
+    init();
+    commit('feat: clean');
+    vi.stubEnv('GF_FORBIDDEN_NAMES', 'acmecorp');
+    vi.spyOn(process.stderr, 'write').mockImplementation(() => true);
+    expect(await main(['forbidden-names', '--root', tmp, '--commits', '--', '--output=x'])).toBe(2);
   });
 });
 
@@ -159,11 +251,17 @@ describe('findTreeNames', () => {
     expect(f[0]!.file.endsWith('a.ts:2')).toBe(true);
   });
 
-  it('reports an identifier, ignores comments and partial words, and exempts foreman, start and end', () => {
+  it('ignores comments, partial words and plain single-word identifiers, and exempts foreman, start and end', () => {
     const tree = makeTree();
     write('code/b.ts', "// polish in a comment\nconst polish = 1;\nconst polisher = 2;\nconst s = ['foreman', 'start', 'end'];\n");
+    expect(findTreeNames([path.join(tmp, 'code')], [tree])).toEqual([]);
+  });
+
+  it('reports a compound name used as an identifier in its camelCase or snake_case form', () => {
+    const tree = makeTree();
+    write('code/b.ts', 'const alphaStage = 1;\nconst alpha_stage = 2;\nconst AlphaStage = 3;\nconst ALPHA_STAGE = 4;\nconst alphaStager = 5;\nconst alpha = 6;\n');
     const f = findTreeNames([path.join(tmp, 'code')], [tree]);
-    expect(f.map((x) => x.file.replace(/^.*\//, ''))).toEqual(['b.ts:2']);
+    expect(f.map((x) => x.file.replace(/^.*\//, ''))).toEqual(['b.ts:1', 'b.ts:2', 'b.ts:3', 'b.ts:4']);
   });
 
   it('ignores a plain word inside longer prose, matches a whole literal, matches a compound name inside prose', () => {

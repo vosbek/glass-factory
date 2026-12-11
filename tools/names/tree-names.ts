@@ -1,7 +1,7 @@
 // Tree names: the runtime stays generic, so no factory tree's worker, stage, skill, scorer or automation name
 // may be hard-coded under packages/.
-//   names.tree-in-runtime   such a name is an identifier, a whole string literal, or (compound names) a word in a
-//                           string literal, in a non-test .ts file
+//   names.tree-in-runtime   such a name is a whole string literal, or (compound names only) a word in a string
+//                           literal or an identifier in camelCase / snake_case form, in a non-test .ts file
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -92,15 +92,22 @@ function tsFiles(dir: string): string[] {
 }
 
 /**
- * Is `name` hard-coded in `tok`? An identifier equal to the name; a string literal whose whole trimmed content
- * equals it; or, for a compound name (contains `-` or `_`), the name as a whole word inside a string literal.
- * A plain word inside longer prose does not count.
+ * Is `name` hard-coded in `tok`? A string literal whose whole trimmed content equals it; for a compound name
+ * (contains `-` or `_`), the name as a whole word inside a string literal, or an identifier spelling it in
+ * camelCase, PascalCase or snake_case (`alpha-stage`: `alphaStage`, `AlphaStage`, `alpha_stage`, `ALPHA_STAGE`).
+ * A plain single-word name as an identifier does not count (`writer`, `reviewer` are ordinary variable names),
+ * and neither does a plain word inside longer prose.
  */
 function hardCoded(tok: Token, name: string, re: RegExp): boolean {
   const lower = name.toLowerCase();
-  if (tok.kind === 'identifier') return tok.text.toLowerCase() === lower;
+  const compound = /[-_]/.test(name);
+  if (tok.kind === 'identifier') {
+    if (!compound) return false;
+    const id = tok.text.toLowerCase();
+    return id === lower.replace(/[-_]/g, '') || id === lower.replace(/-/g, '_');
+  }
   if (tok.text.trim().toLowerCase() === lower) return true;
-  return /[-_]/.test(name) && re.test(tok.text);
+  return compound && re.test(tok.text);
 }
 
 /** Report every tree name hard-coded in an identifier or string literal of non-test .ts under `codeRoots`. */
