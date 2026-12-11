@@ -4,21 +4,21 @@
 
 **Goal:** Two new repos. In them, the vendored OFS v0.1 spec is pinned and watched upstream, every factory tree is validated against the spec's schemas and cross-file rules, every normative statement is mapped in `statements.yaml`, every difference from the spec is gated by `DEVIATIONS.md`, and the `minimal` tree passes all of it in CI.
 
-**Architecture:** A TypeScript npm-workspace repo (`glass-factory`) holds the vendored spec, a `tree` package (loader, schema validation, §4 resolver, §5 cross-file rules), the conformance fixtures and data, and a small `gf` CLI that CI runs. A second repo (`glass-factory-trees`) holds the trees; its CI checks out `glass-factory` and runs `gf check-tree`. The tree code is ported from the old project's `runtime/tree/*.mjs` (read it as reference; do not copy its names or its pocket-specific rules).
+**Architecture:** A TypeScript npm-workspace repo (`glass-factory`) holds the vendored spec, a `tree` package (loader, schema validation, §4 resolver, §5 cross-file rules), the conformance fixtures and data, and a small `gf` CLI that CI runs. A second repo (`glass-factory-trees`) holds the trees; its CI checks out `glass-factory` and runs `gf check-tree`. The tree code is ported from the earlier prototype's `runtime/tree/*.mjs` (read it as reference; do not copy its names or its prototype-specific rules).
 
 **Tech Stack:** Node 22, TypeScript 5 (strict, ESM), npm workspaces, vitest, `yaml` 2, `ajv` 8 (Ajv2020), `tsx` for the CLI, GitHub Actions.
 
-**Spec:** `docs/design/2026-12-11-glass-factory-design.md` (sections 3, 8, 9.3, 9.4 drive this plan). Moved there from `C:\devl\workspace\factory-spec\docs\superpowers\specs\` in Task 1.
+**Spec:** `docs/design/2026-12-11-glass-factory-design.md` (sections 3, 8, 9.3, 9.4 drive this plan). Moved there from the planning workspace in Task 1.
 
 ## Global Constraints
 
 - OFS v0.1, pinned commit `a2e08ab586c0c962b19a74cec89781c8bd6f88fa`, upstream `https://github.com/warpdotdev/open-factory-spec`. The vendored files are byte-identical to that commit.
 - No company name, company data or company reference in any file, path, commit message or test. Never type the employer's name into the repo, not even in the forbidden-names check (Task 8 reads the list from outside the repo).
-- No reference to the old project name ("Pocket Factory") in code, tests or data. The tree name `pocket-city` and the kit name "Pocket City" are allowed: they name the drawing kit.
+- No reference to the earlier prototype's name in code, tests or data. The tree name `pocket-city` and the kit name "Pocket City" are allowed: they name the drawing kit.
 - Runtime code never names a tree's stage, worker or skill (checked in Task 8).
 - Extension namespace: `x-glass-factory`. Default agent harness: `claude-code`. Harness types this runtime supports: `claude-code`, `pi`.
 - Models in trees are logical names (`claude-haiku-5-5`, `claude-sonnet-5-5`); never an ARN, never an account number.
-- Repos (owner `vosbek`, public): `glass-factory`, `glass-factory-trees`. Local clones at `C:\devl\workspace\glass-factory` and `C:\devl\workspace\glass-factory-trees`.
+- Repos (owner `vosbek`, public): `glass-factory`, `glass-factory-trees`. Local clones sit side by side in one parent directory, as `glass-factory` and `glass-factory-trees`.
 - Nothing is deployed and no AWS call is made in this plan.
 - Commit messages: conventional (`feat:`, `test:`, `ci:`, `docs:`), written normally.
 
@@ -44,7 +44,7 @@
 **Interfaces:**
 - Produces: `npm test` (vitest, all packages and tools), `npm run typecheck` (`tsc -b`), `npm run gf -- <command> [...args]` (runs `tsx tools/gf.ts`). `tools/gf.ts` exports `main(argv: string[]): Promise<number>` (exit code) and dispatches commands registered by later tasks through `register(name: string, run: (args: string[]) => Promise<number>)`.
 
-- [ ] **Step 1: Ask the owner to confirm, then create both public repos.** Run `gh repo create vosbek/glass-factory --public --description "A faithful Open Factory Spec runtime on AWS, with a shared surface that shows how a factory works"` and the same for `vosbek/glass-factory-trees` ("Factory trees run by Glass Factory"). Clone both into `C:\devl\workspace\`. Do not create them without the owner's yes in this session.
+- [ ] **Step 1: Ask the owner to confirm, then create both public repos.** Run `gh repo create vosbek/glass-factory --public --description "A faithful Open Factory Spec runtime on AWS, with a shared surface that shows how a factory works"` and the same for `vosbek/glass-factory-trees` ("Factory trees run by Glass Factory"). Clone both into the same parent directory. Do not create them without the owner's yes in this session.
 - [ ] **Step 2: Write the failing test** `tools/gf.test.ts`: `main(['nope'])` resolves to `2` and writes `unknown command: nope` to stderr; `main(['help'])` resolves to `0` and lists registered commands.
 - [ ] **Step 3: Run** `npm test -- tools/gf.test.ts`. Expected: FAIL (module not found).
 - [ ] **Step 4: Implement** the workspace (`"workspaces": ["packages/*"]`, `"type": "module"`, `"engines": {"node": ">=22"}`), strict `tsconfig.base.json` (`"module": "NodeNext"`, `"strict": true`, `"noUncheckedIndexedAccess": true`), and `tools/gf.ts` with `main` and `register`. `.gitattributes`: `* text=auto eol=lf`, and `vendor/** -text` so vendored bytes are never normalised. `CODEOWNERS`: `* @vosbek`.
@@ -123,7 +123,7 @@
 - Produces (`crossfile.ts`): `RULE_IDS: string[]`; `checkCrossFile(tree: Tree, vocabulary?: Vocabulary): Finding[]`. Port the old rule table, minus `runtime.skill-missing` and `runtime.skill-ambiguous` (they belonged to the removed script harness). `runtime.harness-unsupported` reads `vocabulary.harnessTypes`.
 - Produces (`check.ts`): `checkTree(dir: string, vocabulary?: Vocabulary): { tree: Tree; findings: Finding[]; ok: boolean }` (`ok` = no finding at level `error`). `gf check-tree <dir...>` prints findings as `<level> <rule> <file>[<path>]: <message> (<spec>)` and exits 1 if any tree is not ok.
 
-- [ ] **Step 1: Port the fixtures.** Copy the old `conformance/pass/*` and `conformance/fail/*` (44 fail cases after dropping the two skill rules). Replace every `bedrock-converse` or `pocket-script` harness with `claude-code`, and every model id with a logical name. Grep the result for `pocket` and `bedrock-converse` (case-insensitive): expect no match.
+- [ ] **Step 1: Port the fixtures.** Copy the old `conformance/pass/*` and `conformance/fail/*` (44 fail cases after dropping the two skill rules). Replace every harness of the earlier prototype with `claude-code`, and every model id with a logical name. Grep the result for the earlier prototype's name and its harness names (case-insensitive): expect no match.
 - [ ] **Step 2: Write failing tests:**
   - `resolve.test.ts`: the old resolver tests ported (inheritance order, `model:` shorthand selects `claude-code` and clears `reasoningLevel` and `auth`, scorers skip `workerDefaults`, additive `requiredRepos`). New: `networkPolicy` from `workerDefaults` reaches a worker that declares none; a worker's own policy replaces it; `sources.networkPolicy` names the level.
   - `conformance.test.ts`: every `pass/<case>` has no error finding; every `fail/<rule>` is reported by a rule in its `expect.json`; every rule id has a fail case; every fail case names a known rule; each fail case is caught by its own rule, not only by `schema`.
@@ -153,7 +153,7 @@
   - `tests?: string[]` (test ids: `crossfile:<rule-id>`, `schema:<schema-name>`, or `<test file>::<test name>`; at least one when `carried`)
   - `deviation?: string` (`D-n` or `L-n`; required when status is `limit`, `gap-fill`, `extension` or `deviation`)
 - Produces: `loadStatements(file?: string): Statement[]`; `lintStatements(statements: Statement[], vendorDir: string, opts: { strict: boolean; testIds: Set<string>; deviationIds: Map<string, 'approved' | 'proposed'> }): Finding[]` (rule ids `statements.quote`, `statements.fields`, `statements.tests`, `statements.deviation`); `gf statements [--strict]`.
-- Seed: the 122 rows in `C:\devl\workspace\factory-spec\docs\superpowers\specs\2026-12-11-spec-alignment-review.html`, lines 822–952, each `[section, source, summary, target, shownBy, status]`. Status `met` → `planned` (with the milestone from design section 9.2) unless this plan's Tasks 3–5 carry it (format and cross-file statements → `carried`, carrier `tree`, tests from the conformance fixtures); `limit` → `limit` with a new `L-n`. `quote` is filled by the seed script from the source, never typed by hand.
+- Seed: the 122 rows of the spec alignment review page (`2026-12-11-spec-alignment-review.html`, kept in the planning workspace), lines 822–952, each `[section, source, summary, target, shownBy, status]`. Status `met` → `planned` (with the milestone from design section 9.2) unless this plan's Tasks 3–5 carry it (format and cross-file statements → `carried`, carrier `tree`, tests from the conformance fixtures); `limit` → `limit` with a new `L-n`. `quote` is filled by the seed script from the source, never typed by hand.
 
 - [ ] **Step 1: Write failing tests:** a quote that matches its line passes; a quote that does not gives `statements.quote` naming the id and the source; a range source (`SPEC.md:145-147`) matches its joined lines; a schema pointer source matches the `description` there; `carried` without `tests` gives `statements.tests`; a test id that is not in `testIds` gives `statements.tests`; `limit` without `deviation` gives `statements.deviation`; with `strict: true`, a statement whose deviation is `proposed` gives an error, and with `strict: false` a warning.
 - [ ] **Step 2: Run.** Expected: FAIL.

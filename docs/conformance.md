@@ -10,15 +10,25 @@ All commands run as `npm run gf -- <command>`.
 
 | Command | What it proves |
 | --- | --- |
-| `spec-integrity` | The vendored spec in `vendor/open-factory-spec` is byte-identical to the commit pinned in `PINNED.yaml` (hashes match, no file added or missing). |
-| `check-tree <dir...>` | A tree loads and passes the OFS schemas and the rules in SPEC.md. CI runs it on every pass fixture in `conformance/fixtures/pass`. |
-| `statements` | Every normative line of SPEC.md has an entry in `conformance/statements.yaml`, each quote still exists at its source, and each carried statement names a test. `--strict` also fails on statements still undecided. |
-| `deviations` | `DEVIATIONS.md` is well formed and agrees with `statements.yaml`. With `--trees <dir...>`, trees use only names in `conformance/vocabulary.yaml`. `--strict` fails on entries not yet approved. |
-| `forbidden-names` | No tracked file contains a name from a private list. The list is read from the `GF_FORBIDDEN_NAMES` secret (or a git-ignored `.forbidden-names` file locally). With no list configured it exits 2 and the job fails. |
-| `tree-names --trees <dir...>` | Runtime code never names a stage, worker or skill of a tree, and trees stay inside the published vocabulary. |
+| `spec-integrity` | The vendored spec in `vendor/open-factory-spec` matches `PINNED.yaml` (hashes match, no file added or missing). The spec watch also compares the vendored bytes with the pinned commit itself (see below). |
+| `check-tree <dir...>` | A tree loads and passes the OFS schemas and the rules in SPEC.md. CI runs it on every pass fixture in `conformance/fixtures/pass`. A file the loader skips (a `webhooks/x.yml`, a `workers/x/` with no `worker.md`) is a `tree.ignored` warning. |
+| `statements` | Every entry in `conformance/statements.yaml` is well formed, each quote still matches its source verbatim, each carried statement names a test that exists, and each limit, gap-fill, extension or deviation names a `DEVIATIONS.md` entry. A missing or proposed entry is a warning; `--strict` makes it an error. That every normative line (MUST, MUST NOT, SHOULD, SHOULD NOT, `required`) of SPEC.md and `docs/*.md` is the source of some statement is proved by a test in `tools/conformance/statements.test.ts`, which `npm test` runs. |
+| `deviations` | `DEVIATIONS.md` is well formed and agrees with `statements.yaml`. With `--trees <dir...>`, trees use only names in `conformance/vocabulary.yaml`: x- keys, trigger providers, events and filter keys, webhook signature schemes, and logical model names in every `model` and `harness.model` (an ARN or any name not listed is an error whose message never shows the value). `--strict` fails on entries not yet approved. |
+| `deviations-approvals` | Every approved `DEVIATIONS.md` entry was approved by a commit authored by a code owner (see below). Without a GitHub token it warns that the approval author is not verified. |
+| `forbidden-names` | No tracked path or file contains a name from a private list: text files line by line, files with a UTF-16 BOM decoded, other binary files searched as latin1 and UTF-16LE. With `--commits [<range>]` it scans commit messages and author and committer names and emails instead (default range: commits not on `origin/main`) and reports a hit as `commit-<n>`, never by sha or text. The list is read from the `GF_FORBIDDEN_NAMES` secret (or a git-ignored `.forbidden-names` file locally). With no list configured it exits 2 and the job fails. |
+| `tree-names --trees <dir...>` | Runtime code never names a worker, stage, skill, scorer or automation of a tree: as a whole string literal, or, for a compound name such as `alpha-stage`, also inside a string or as an identifier (`alphaStage`, `alpha_stage`). |
 | `spec-watch` | How upstream OFS has moved away from our pin (see below). |
 
-CI also runs `npm run typecheck` and `npm test`. Pull requests from forks fail `forbidden-names` by design: GitHub does not give them the secret.
+CI runs `forbidden-names` first, on the tracked files and on the commits of the push or pull request, so a name
+is caught before a later step prints tree content into a public log. CI also runs `npm run typecheck` and
+`npm test`. Pull requests from forks fail `forbidden-names` by design: GitHub does not give them the secret.
+
+CI only detects a name once it has been pushed, and these repos are public. Install the pre-push hook, which runs
+both scans on what you are about to push and stops the push on a hit:
+
+```
+git config core.hooksPath tools/hooks
+```
 
 ## statements.yaml
 
@@ -29,10 +39,22 @@ deviation and so on), and the tests that prove it. It is the map between the spe
 ## DEVIATIONS.md and approval
 
 `DEVIATIONS.md` lists every way we differ from the spec. Each entry says what differs, why, and which statements
-it touches. An entry is approved when a code owner approves the pull request that adds or changes it
-(`CODEOWNERS`); the `Approved by` line records who and where. Until then the entry is proposed, which is a
-warning from `gf deviations` and an error with `--strict`.
-CI runs `--strict` on pull requests and on pushes to `main`, so an unapproved entry blocks merging; pushes to `plan-*` branches run without it.
+it touches. Until it is approved an entry is proposed, which is a warning from `gf deviations` and an error with
+`--strict`. CI runs `--strict` on pull requests and on pushes to `main`, so an unapproved entry blocks merging;
+pushes to `plan-*` branches run without it.
+
+An entry is approved by a commit: a commit authored by a code owner (`CODEOWNERS`) that sets the entry's
+`- **Status:** approved` and adds its `- **Approved by:** <name>, <YYYY-MM-DD>, <where>` line. A pull request
+review cannot be the record: GitHub does not let the author of a pull request approve it, and the project has one
+maintainer, who authors the pull requests. `gf deviations-approvals` checks the record. For every approved entry
+it finds the commit that last changed the Status line and the Approved by line (`git blame`) and, in CI, looks up
+that commit's author through the GitHub API (`gh api repos/<repo>/commits/<sha>`, with `GH_TOKEN` set from
+`GITHUB_TOKEN`). An author who is not a code owner, or an approval that is not committed, is an error. Locally,
+without a token, it warns "approval author not verified (no GitHub token)". CI checks out full history so the
+blame sees the real commits. A later edit to either line needs a code owner's commit again.
+
+Required code-owner review on pull requests is turned on once there is a second maintainer (for example after the
+move to the work organisation); the commit check stays.
 
 ## The spec watch
 
@@ -40,8 +62,14 @@ CI runs `--strict` on pull requests and on pushes to `main`, so an unapproved en
 `gf spec-watch --upstream <clone> --write`, and if anything changed opens a pull request titled
 `Spec update available: OFS <from> → <to> (<short-sha>)`. The body is the change report, also saved in
 `conformance/spec-changes/`. The pull request re-vendors the spec at the new commit and moves the pin. If the
-report holds a breaking action (a carried statement changed or went away, a fixture fails the new schemas, a new
-`schemaVersion`), the body starts with a line saying so.
+report holds a breaking action (a carried, gap-fill or deviation statement changed or went away, a fixture fails
+the new schemas, a new `schemaVersion`, or the vendored copy differs from the pinned commit), the body starts with
+a line saying so.
+
+Whenever the clone has the pinned commit, the watch compares the vendored files byte for byte with that commit,
+even when upstream has not moved: `PINNED.yaml` hashes can be edited along with the files, the commit cannot. A
+difference is breaking ("vendored copy differs from the pinned commit"); with upstream at the pin there is no
+report to open, so the workflow fails instead.
 
 The workflow runs typecheck, tests, `spec-integrity`, `statements` and `check-tree` before pushing and puts the results at the top of the pull request body. Required CI does not start on a pull request opened by the workflow; close and reopen it, or push an empty commit, to run CI before merging.
 
@@ -60,7 +88,9 @@ npm run gf -- spec-integrity
 npm run gf -- check-tree conformance/fixtures/pass/*
 npm run gf -- statements
 npm run gf -- deviations
+npm run gf -- deviations-approvals                                       # warns without GH_TOKEN
 GF_FORBIDDEN_NAMES="name-one,name-two" npm run gf -- forbidden-names   # or keep a .forbidden-names file
+npm run gf -- forbidden-names --commits                                  # commits not on origin/main
 ```
 
 To try the watch without changing anything, clone upstream next to this repo and run

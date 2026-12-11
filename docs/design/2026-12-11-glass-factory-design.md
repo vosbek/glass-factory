@@ -150,7 +150,7 @@ A person in the room names a place; the factory researches it, checks the reques
 - Shows: leaf stages, child runs and one inline stage, ordered conditional edges and a loop (check → redraw), a review gate in supervised runs, scorers on a stage, `networkPolicy` allowing only the hosts the kit needs (OpenStreetMap, elevation tiles), two runners (a light one and one with the kit's Python, Node and Chromium), a stage benchmark.
 - Safety checks to demonstrate: refuse private homes (the existing home-rule detector), never store typed addresses (sealed, redacted before the first write), leak scan on everything published.
 - Licence: the kit is free for noncommercial use and is not committed to the repo. The kit runner's image downloads it at build time from the author's published URL, with its licence, and the README says so. The owner has cleared use in this noncommercial demo.
-- The skill is rebuilt from the original kit (re-fetched if needed); the old repo's copy is reference only.
+- The skill is rebuilt from the original kit (re-fetched if needed); the earlier prototype's copy is reference only.
 
 ### 6.2 `issue-desk` (software)
 
@@ -212,7 +212,7 @@ The event stream is the one source of truth, for the live surface and for later 
 
 - `vendor/open-factory-spec/`: the spec, byte-identical to the pinned commit.
 - `conformance/statements.yaml`: one entry per normative statement or behaviour in SPEC.md, the schemas and the docs (seeded from the 122-point table). Each entry: id, file and line, verbatim quote, kind, covering tests, carrying component, status (carried, limit, gap-fill, extension, deviation).
-- `DEVIATIONS.md`: every difference from the spec, however small. Each entry: id, what differs, why, statements affected, class, approved by, date. Approval is a code-owner review on the pull request that adds the entry, so the record is GitHub's.
+- `DEVIATIONS.md`: every difference from the spec, however small. Each entry: id, what differs, why, statements affected, class, approved by, date. Approval is a commit authored by a code owner that sets the entry's status to approved (GitHub does not let a pull request's author approve it, and there is one maintainer); CI checks the commit's author through the GitHub API. Required code-owner review is turned on once there is a second maintainer.
 - `architecture.json`: generated from the synthesized CDK template; every resource tagged with the statement ids it carries or `support`.
 
 ### 8.2 Checks
@@ -272,9 +272,9 @@ To add during the build, each needing owner approval: D-5 orchestration tools an
 
 ## 9. Delivery
 
-### 9.1 What carries over from the old repo
+### 9.1 What carries over from the earlier prototype
 
-Reference only, ported deliberately with tests and review, never copied wholesale: the tree loader, schema and cross-file checks, the §4 resolver (fix on port: it drops `networkPolicy`), the cost ledger, invite sign-in and the privacy and home-rule code, the vendored DevPin assets. Nothing named after the old project or any company comes across. The old repo's chat work (uncommitted, unreviewed) is read as a reference for the room, not ported.
+Reference only, ported deliberately with tests and review, never copied wholesale: the tree loader, schema and cross-file checks, the §4 resolver (fix on port: it drops `networkPolicy`), the cost ledger, invite sign-in and the privacy and home-rule code, the vendored DevPin assets. Nothing named after the earlier prototype or any company comes across. The earlier prototype's chat work (uncommitted, unreviewed) is read as a reference for the room, not ported.
 
 ### 9.2 Order of work (milestones)
 

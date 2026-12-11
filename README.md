@@ -14,3 +14,9 @@ npm test            # vitest, all packages and tools
 npm run typecheck   # tsc -b
 npm run gf -- help  # the gf CLI
 ```
+
+Before your first push, install the pre-push hook. It stops a push that would publish a forbidden name (see [docs/conformance.md](docs/conformance.md)):
+
+```
+git config core.hooksPath tools/hooks
+```
