@@ -27,8 +27,42 @@ const refuse = (rule: string, spec: string, message: string): Decision => ({ ok:
 
 const describeEdge = (i: number, e: Edge): string => (e.when === null ? `edge ${i} (to "${e.to}")` : `edge ${i} (to "${e.to}" when "${e.when}")`);
 
-const SEPARATOR = /,|\/|\s+or\s+/i;
-const cleanAlt = (a: string): string => a.trim().toLowerCase().replace(/^["'`]+|["'`.;:!?]+$/g, '').trim();
+const QUOTES = '"\'`';
+const TRAILING = '"\'`.;:!?';
+
+/** Linear-time `trim().toLowerCase()` plus dropping leading quotes and trailing quotes/punctuation. */
+const cleanAlt = (a: string): string => {
+  const t = a.trim().toLowerCase();
+  let start = 0;
+  let end = t.length;
+  while (start < end && QUOTES.includes(t.charAt(start))) start++;
+  while (end > start && TRAILING.includes(t.charAt(end - 1))) end--;
+  return t.slice(start, end).trim();
+};
+
+/**
+ * Split on `,`, `/` and whitespace-delimited `or` (case-insensitive) in one linear pass, with no backtracking regex.
+ * `named` is true when a `/` or an `or` separator was present.
+ */
+function splitAlternatives(text: string): { parts: string[]; named: boolean } {
+  let named = text.includes('/');
+  const parts: string[] = [];
+  for (const piece of text.split(/[,/]/)) {
+    const tokens = piece.split(/(\s+)/); // words at even indices, whitespace runs at odd ones
+    let from = 0;
+    let consumed = -1; // index of the last whitespace token an `or` separator used up
+    for (let i = 2; i + 1 < tokens.length; i += 2) {
+      if (tokens[i]!.toLowerCase() === 'or' && i - 1 > consumed) {
+        parts.push(tokens.slice(from, i - 1).join(''));
+        from = i + 2;
+        consumed = i + 1;
+        named = true;
+      }
+    }
+    parts.push(tokens.slice(from).join(''));
+  }
+  return { parts, named };
+}
 
 /**
  * The alternatives of one list, or null when it is not a clean list: at least two alternatives, each one or two words
@@ -36,11 +70,26 @@ const cleanAlt = (a: string): string => a.trim().toLowerCase().replace(/^["'`]+|
  * two-part comma phrase such as "Feedback, if any" is prose, not a choice).
  */
 function cleanList(text: string): string[] | null {
-  const parts = text.split(SEPARATOR).map(cleanAlt).filter((a) => a !== '');
+  const split = splitAlternatives(text);
+  const parts = split.parts.map(cleanAlt).filter((a) => a !== '');
   if (parts.length < 2) return null;
   if (!parts.every((a) => a.split(/\s+/).length <= 2 && !/[():]/.test(a))) return null;
-  if (!/\/|\s+or\s+/i.test(text) && parts.length < 3) return null;
+  if (!split.named && parts.length < 3) return null;
   return parts;
+}
+
+/** The text inside the first `(...)` that holds no other parenthesis, or null; one linear scan. */
+function firstParenthesised(text: string): string | null {
+  let open = -1;
+  for (let i = 0; i < text.length; i++) {
+    const c = text.charAt(i);
+    if (c === '(') open = i;
+    else if (c === ')') {
+      if (open >= 0) return text.slice(open + 1, i);
+      open = -1;
+    }
+  }
+  return null;
 }
 
 /**
@@ -52,9 +101,9 @@ function cleanList(text: string): string[] | null {
 export function gateAlternatives(outputs: string): string[] {
   const whole = cleanList(outputs);
   if (whole) return whole;
-  const paren = /\(([^()]*)\)/.exec(outputs);
+  const paren = firstParenthesised(outputs);
   const colon = outputs.indexOf(':');
-  const inner = paren ? paren[1]! : colon >= 0 ? outputs.slice(colon + 1) : null;
+  const inner = paren !== null ? paren : colon >= 0 ? outputs.slice(colon + 1) : null;
   return (inner === null ? null : cleanList(inner)) ?? [];
 }
 

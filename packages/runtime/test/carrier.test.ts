@@ -276,6 +276,8 @@ describe('Carrier.validateGateAnswer — answers satisfy outputs (SPEC.md §5.3)
     expect(gateAlternatives('approve, revise / reject')).toEqual(['approve', 'revise', 'reject']);
     expect(gateAlternatives('approve, revise, reject')).toEqual(['approve', 'revise', 'reject']);
     expect(gateAlternatives('ship it or hold')).toEqual(['ship it', 'hold']);
+    expect(gateAlternatives('a or or b')).toEqual(['a', 'or b']);
+    expect(gateAlternatives('x (a (approve/reject) y')).toEqual(['approve', 'reject']);
     // An alternative longer than two words is not a clean alternative: free prose.
     expect(gateAlternatives('send it back for more work or ship')).toEqual([]);
     expect(gateAlternatives('a sign-off note')).toEqual([]);
@@ -387,5 +389,17 @@ describe('blueprint moves on a factory without a blueprint', () => {
     refused(c.validateTransition('x', [], 0, {}), 'blueprint.absent', S53);
     refused(c.validateGateOpen('x', 'g', []), 'blueprint.absent', S53);
     refused(c.validateGateAnswer('x', 'g', 'a'), 'blueprint.absent', S53);
+  });
+});
+
+describe('gateAlternatives — linear-time on hostile outputs (CodeQL js/polynomial-redos)', () => {
+  it('parses a 100k-char run of spaces and "!" in under 100 ms', () => {
+    for (const unit of [' ', '!', ' !', '( ', '(']) {
+      const hostile = `a${unit.repeat(100_000 / unit.length)}`;
+      const start = performance.now();
+      gateAlternatives(hostile);
+      gateAlternatives(`${hostile} or ${hostile}`);
+      expect(performance.now() - start).toBeLessThan(100);
+    }
   });
 });
