@@ -212,6 +212,24 @@ describe('symlinks', () => {
     expect(t.skills.map((s) => s.name)).not.toContain('smuggled');
     expect(t.files.some((f) => f.startsWith('skills/linked'))).toBe(false);
   });
+
+  it.skipIf(LINK_KIND === null)('a linked factory.yaml is not followed, so the tree has no factory.yaml and loading throws', () => {
+    const real = fs.mkdtempSync(path.join(os.tmpdir(), 'gf-outside-'));
+    temps.push(real);
+    fs.copyFileSync(path.join(SMALL, 'factory.yaml'), path.join(real, 'factory.yaml'));
+    const dir = copyWith();
+    const link = path.join(dir, 'factory.yaml');
+    fs.rmSync(link);
+    // A file symlink when allowed; otherwise (Windows without the privilege) a junction named factory.yaml.
+    try {
+      fs.symlinkSync(path.join(real, 'factory.yaml'), link, 'file');
+    } catch (e) {
+      if ((e as NodeJS.ErrnoException).code !== 'EPERM') throw e;
+      expect(linkDir(real, link)).not.toBeNull();
+    }
+    expect(fs.existsSync(link)).toBe(true); // the link resolves; only the no-follow rule makes it missing
+    expect(() => loadTree(dir)).toThrow(`no factory.yaml in ${path.resolve(dir)}`);
+  });
 });
 
 describe('parseFrontmatter', () => {

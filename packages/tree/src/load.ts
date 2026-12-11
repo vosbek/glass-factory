@@ -46,10 +46,12 @@ export function parseFrontmatter(text: string, file: string, opts: { required?: 
   return { meta, body: lines.slice(end + 1).join('\n') };
 }
 
-/** Load the tree rooted at `dir`. Throws only when `dir/factory.yaml` is missing. */
+/** Load the tree rooted at `dir`. Throws only when `dir/factory.yaml` is missing or is a symlink (not followed). */
 export function loadTree(dir: string): Tree {
   const root = path.resolve(dir);
-  if (!fs.existsSync(path.join(root, 'factory.yaml'))) throw new Error(`no factory.yaml in ${root}`);
+  // lstat, not stat: symlinks are not followed (SPEC.md §2), so a linked factory.yaml counts as missing.
+  const factoryStat = fs.lstatSync(path.join(root, 'factory.yaml'), { throwIfNoEntry: false });
+  if (!factoryStat?.isFile()) throw new Error(`no factory.yaml in ${root}`);
 
   const parseErrors: Finding[] = [];
   const fail = (file: string, e: unknown) =>
@@ -108,7 +110,7 @@ export function loadTree(dir: string): Tree {
     }
   };
 
-  const factory = hasFile('factory.yaml') ? readYaml('factory.yaml') : {};
+  const factory = readYaml('factory.yaml');
 
   // Every directory under `base` (any depth) that holds a SKILL.md is a skill, sorted by directory.
   const loadSkills = (base: string): Skill[] =>
