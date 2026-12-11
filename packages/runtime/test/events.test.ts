@@ -7,9 +7,13 @@ import { EVENT_KINDS, EventBus, JsonlSink, MemorySink, redact } from '../src/ind
 const base = { run: 'r1', tree: 'acmecorp', treeCommit: 't', runtimeCommit: 'rt', specCommit: 's' };
 
 describe('events', () => {
-  it('has exactly 35 kinds', () => {
-    expect(EVENT_KINDS).toHaveLength(35);
-    expect(new Set(EVENT_KINDS).size).toBe(35);
+  it('has exactly 39 kinds', () => {
+    expect(EVENT_KINDS).toHaveLength(39);
+    expect(new Set(EVENT_KINDS).size).toBe(39);
+  });
+
+  it('has the foreman move kinds added for the foreman tools', () => {
+    for (const k of ['move.rejected', 'scope.entered', 'gate.skipped', 'requester.asked']) expect(EVENT_KINDS).toContain(k);
   });
 
   it('seq starts at 1 per bus; time from clock', () => {

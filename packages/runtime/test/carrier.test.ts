@@ -200,6 +200,26 @@ describe('Carrier.validateGateOpen — gates open in declared order (SPEC.md §5
   });
 });
 
+describe('Carrier.validateGateSkip — only a conditional gate may not open (SPEC.md §5.3)', () => {
+  const { carrier } = carrierFor(local('carrier-paths'));
+
+  it('a gate with `when` may be judged not to open, in order', () => {
+    expect(carrier.validateGateSkip('triage', 'security', ['review'])).toEqual(OK);
+    refused(carrier.validateGateSkip('triage', 'security', []), 'gate.order', S53);
+    refused(carrier.validateGateSkip('triage', 'security', ['review', 'security']), 'gate.order', S53);
+  });
+
+  it('a gate without `when` always opens', () => {
+    expect(refused(carrier.validateGateSkip('triage', 'review', []), 'gate.unconditional', S53)).toMatch(/always opens/);
+  });
+
+  it('an unknown gate, stage or a missing blueprint is refused', () => {
+    refused(carrier.validateGateSkip('triage', 'nope', []), 'gate.unknown', S53);
+    refused(carrier.validateGateSkip('nowhere', 'review', []), 'stage.unknown', S53);
+    refused(carrierFor(pass('tiny')).carrier.validateGateSkip('triage', 'review', []), 'blueprint.absent', S53);
+  });
+});
+
 describe('gate order survives integer-like gate names (SPEC.md §5.3 ordered pause points)', () => {
   const { graph, carrier } = carrierFor(local('carrier-gate-order'));
 

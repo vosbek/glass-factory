@@ -45,7 +45,8 @@ const answerMatches = (answer: string, alt: string): boolean =>
 export class Carrier {
   constructor(
     private readonly tree: Tree,
-    private readonly graph: Graph | null,
+    /** The compiled blueprint, or null without one. Read-only: the carrier never changes it. */
+    readonly graph: Graph | null,
   ) {}
 
   /** Enter a scope by one of its `start.to` edges: the same ordered-edge rule as `validateTransition`. */
@@ -119,6 +120,18 @@ export class Carrier {
       const names = pending.map((g) => `"${g.name}"`).join(', ');
       return refuse('gate.order', S53, `Gate "${gate}" of stage "${stage}" cannot open before ${names}: gates open in declared order.`);
     }
+    return OK;
+  }
+
+  /**
+   * Judge gate `gate` of `stage` not to open: allowed only when the gate has a `when`, since a gate without one opens
+   * unconditionally (SPEC.md §5.3). Order and already-resolved rules are those of `validateGateOpen`.
+   */
+  validateGateSkip(stage: string, gate: string, resolved: string[]): Decision {
+    const d = this.validateGateOpen(stage, gate, resolved);
+    if (!d.ok) return d;
+    const g = this.graph!.stages.get(stage)!.gates.find((x) => x.name === gate)!;
+    if (g.when === null) return refuse('gate.unconditional', S53, `Gate "${gate}" of stage "${stage}" has no \`when\`, so it always opens; it cannot be judged not to open.`);
     return OK;
   }
 

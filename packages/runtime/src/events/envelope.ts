@@ -7,6 +7,7 @@ export const EVENT_KINDS = [
   'spawn.validated', 'spawn.refused', 'cost.reserved', 'cost.settled', 'run.completed',
   'run.stopped', 'scorer.sampled', 'scorer.verdict', 'benchmark.trial',
   'improvement.proposed', 'tree.changed', 'infra.state',
+  'move.rejected', 'scope.entered', 'gate.skipped', 'requester.asked',
 ] as const;
 
 export type EventKind = (typeof EVENT_KINDS)[number];
