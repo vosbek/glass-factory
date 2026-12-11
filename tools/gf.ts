@@ -6,6 +6,7 @@ const commands = new Map<string, CommandRun>();
 
 /** Register a `gf` subcommand. Later tasks call this to add their commands. */
 export function register(name: string, run: CommandRun): void {
+  if (commands.has(name)) throw new Error(`gf command already registered: ${name}`);
   commands.set(name, run);
 }
 
@@ -26,7 +27,7 @@ export async function main(argv: string[]): Promise<number> {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  main(process.argv.slice(2)).then(
+  import('./commands.ts').then(() => main(process.argv.slice(2))).then(
     (code) => { process.exitCode = code; },
     (e: unknown) => { process.stderr.write(`${e instanceof Error ? e.message : String(e)}\n`); process.exitCode = 1; },
   );

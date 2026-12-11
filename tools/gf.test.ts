@@ -24,3 +24,10 @@ describe('gf', () => {
     expect(seen).toEqual(['x', 'y']);
   });
 });
+
+describe('register', () => {
+  it('throws on a duplicate name', () => {
+    register('dup-cmd', async () => 0);
+    expect(() => register('dup-cmd', async () => 0)).toThrow(/already registered/);
+  });
+});
