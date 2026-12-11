@@ -24,16 +24,33 @@ jobs:
 
       - run: npm ci
 
+      # Trees live in a second repo; the watch checks them against the new spec. Use main.
+      - uses: actions/checkout@v4
+        with:
+          repository: vosbek/glass-factory-trees
+          ref: main
+          path: trees
+
+      - name: Find tree roots
+        id: trees
+        run: |
+          roots=$(find trees -name factory.yaml -not -path '*/node_modules/*' -not -path '*/.git/*' -exec dirname {} \; | sort | tr '\n' ' ')
+          if [ -z "$roots" ]; then echo "no tree roots found" >&2; exit 1; fi
+          echo "roots=${roots}" >> "$GITHUB_OUTPUT"
+          echo "tree roots: ${roots}"
+
       - name: Clone upstream
         run: git clone https://github.com/warpdotdev/open-factory-spec.git "$RUNNER_TEMP/upstream"
 
       - name: Run the watch
         id: watch
+        env:
+          ROOTS: ${{ steps.trees.outputs.roots }}
         run: |
           from=$(sed -n 's/^schemaVersion: "\(.*\)"$/\1/p' vendor/open-factory-spec/PINNED.yaml)
           echo "from=${from}" >> "$GITHUB_OUTPUT"
           set +e
-          npm run gf -- spec-watch --upstream "$RUNNER_TEMP/upstream" --write
+          npm run gf -- spec-watch --upstream "$RUNNER_TEMP/upstream" --write --trees $ROOTS
           code=$?
           set -e
           echo "exit code: ${code}"
@@ -47,8 +64,9 @@ jobs:
           BREAKING: ${{ steps.watch.outputs.breaking }}
           BASE: ${{ github.event.repository.default_branch }}
           REPO: ${{ github.repository }}
+          ROOTS: ${{ steps.trees.outputs.roots }}
         run: |
-          if [ -z "$(git status --porcelain)" ]; then
+          if [ -z "$(git status --porcelain -- vendor conformance)" ]; then
             echo "spec is current; nothing to do"
             exit 0
           fi
@@ -89,6 +107,7 @@ jobs:
           run_check spec-integrity npm run gf -- spec-integrity
           run_check statements npm run gf -- statements
           run_check check-tree npm run gf -- check-tree conformance/fixtures/pass/*
+          run_check trees-check-tree npm run gf -- check-tree $ROOTS
 
           title="Spec update available: OFS ${FROM} → ${to} (${short})"
           body="$RUNNER_TEMP/pr-body.md"

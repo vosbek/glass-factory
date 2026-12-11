@@ -57,19 +57,17 @@ jobs:
         id: trees
         run: |
           roots=$(find trees -name factory.yaml -not -path '*/node_modules/*' -not -path '*/.git/*' -exec dirname {} \; | sort | tr '\n' ' ')
+          if [ -z "$roots" ]; then echo "no tree roots found" >&2; exit 1; fi
           echo "roots=${roots}" >> "$GITHUB_OUTPUT"
           echo "tree roots: ${roots:-none}"
 
-      # remove in Task 11
+      # add --strict once every DEVIATIONS.md entry is approved
       - name: deviations against trees
-        continue-on-error: true
         env:
           ROOTS: ${{ steps.trees.outputs.roots }}
         run: npm run gf -- deviations --trees $ROOTS
 
-      # remove in Task 11
       - name: tree-names
-        continue-on-error: true
         env:
           ROOTS: ${{ steps.trees.outputs.roots }}
         run: npm run gf -- tree-names --trees $ROOTS
