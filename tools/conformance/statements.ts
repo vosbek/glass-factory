@@ -42,8 +42,8 @@ const FILE = 'conformance/statements.yaml';
 const SPEC = 'conformance';
 
 // ---- sources -----------------------------------------------------------------------------------------------
-const LINE_SOURCE = /^(SPEC\.md|docs\/[\w.-]+\.md):(\d+)(?:-(\d+))?$/;
-const SCHEMA_SOURCE = /^schemas\/([\w-]+)\.schema\.json#((?:\/[^/]*)*)$/;
+export const LINE_SOURCE = /^(SPEC\.md|docs\/[\w.-]+\.md):(\d+)(?:-(\d+))?$/;
+export const SCHEMA_SOURCE = /^schemas\/([\w-]+)\.schema\.json#((?:\/[^/]*)*)$/;
 
 /** True when `s` has one of the source forms (it may still point at nothing). */
 export function isSourceForm(s: unknown): s is string {

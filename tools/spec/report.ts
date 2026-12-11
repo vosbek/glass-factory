@@ -31,6 +31,10 @@ export function renderReport(change: SpecChange): string {
 
   // What changed
   out.push('## What changed', '');
+  if (change.newUpstreamPaths.length) {
+    const why = change.pinnedFound ? '' : ' (the pin is missing upstream, so every top-level path we do not vendor is listed)';
+    out.push(`New upstream files, not vendored: ${change.newUpstreamPaths.map((p) => `\`${p}\``).join(', ')}${why}.`, '');
+  }
   if (!change.files.length) out.push('No vendored file changed.', '');
   else {
     out.push('| File | Change |', '| --- | --- |', ...change.files.map((f) => `| \`${f.path}\` | ${f.change} |`), '');

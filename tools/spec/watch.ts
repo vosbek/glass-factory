@@ -11,9 +11,9 @@ import { parseArgs } from 'node:util';
 import { loadTree, validateSchemas } from '@glass-factory/tree';
 import type { Finding, Tree } from '@glass-factory/tree';
 import { DEVIATIONS_FILE, loadDeviations } from '../conformance/deviations.ts';
-import { STATEMENTS_FILE, loadStatements, sourceText } from '../conformance/statements.ts';
+import { LINE_SOURCE, SCHEMA_SOURCE, STATEMENTS_FILE, loadStatements, sourceText } from '../conformance/statements.ts';
 import type { Statement } from '../conformance/statements.ts';
-import { PIN_FILE, git, listFiles, parseSchemaVersion, readPin, readUpstreamFiles, resolveCommit, vendorPath, writePin } from './pin.ts';
+import { PIN_FILE, VENDORED, git, listFiles, parseSchemaVersion, readPin, readUpstreamFiles, resolveCommit, vendorPath, writePin } from './pin.ts';
 import { renderReport } from './report.ts';
 
 export type StatementState = 'unchanged' | 'moved' | 'changed' | 'removed';
@@ -37,6 +37,11 @@ export interface SpecChange {
   newNormative: Array<{ source: string; text: string }>;
   treeImpact: Array<{ tree: string; findings: Finding[] }>;
   actions: Array<{ rank: Rank; text: string }>;
+  /**
+   * Top-level upstream paths outside the vendored set (SPEC.md, LICENSE, docs, schemas) that are new since the
+   * pin; every such path when the pinned commit is not in upstream history (there is no way to tell which are new).
+   */
+  newUpstreamPaths: string[];
 }
 
 export interface DiffOptions {
@@ -55,8 +60,6 @@ const SPEC_CHANGES = path.join(REPO, 'conformance', 'spec-changes');
 const RANKS: Rank[] = ['breaking', 'new-feature', 'wording'];
 /** A normative line (brief): MUST, MUST NOT, SHOULD, SHOULD NOT or `required`. */
 const NORMATIVE = /\b(?:MUST|SHOULD)\b|\brequired\b/;
-const LINE_SOURCE = /^(SPEC\.md|docs\/[\w.-]+\.md):(\d+)(?:-(\d+))?$/;
-const SCHEMA_SOURCE = /^(schemas\/[\w-]+\.schema\.json)#((?:\/[^/]*)*)$/;
 
 /** Every pass fixture directory, sorted. */
 export function passFixtures(): string[] {
@@ -155,20 +158,87 @@ function resolvePointer(doc: unknown, pointer: string): unknown {
   return node;
 }
 
-/** Each pointer whose value differs: removed (old JSON) and added (new JSON). Objects and equal-length arrays recurse. */
-function jsonDiff(a: unknown, b: unknown, ptr: string, out: Array<{ pointer: string; removed?: string; added?: string }>): void {
+/** JSON with object keys sorted, so key order never reads as a change. */
+const canon = (v: unknown): string | undefined =>
+  JSON.stringify(v, (_k, x: unknown) => (isObj(x) ? Object.fromEntries(Object.entries(x).sort(([p], [q]) => (p < q ? -1 : p > q ? 1 : 0))) : x));
+
+/** One differing pointer: `before`/`after` are the old and new values; `undefined` means absent. */
+interface JsonChange { pointer: string; before: unknown; after: unknown }
+
+/** Each pointer whose value differs. Objects and equal-length arrays holding objects recurse. */
+function jsonDiff(a: unknown, b: unknown, ptr: string, out: JsonChange[]): void {
   if (isObj(a) && isObj(b)) {
     for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) {
       const p = `${ptr}/${esc(k)}`;
-      if (!Object.hasOwn(b, k)) out.push({ pointer: p, removed: JSON.stringify(a[k]) });
-      else if (!Object.hasOwn(a, k)) out.push({ pointer: p, added: JSON.stringify(b[k]) });
+      if (!Object.hasOwn(b, k)) out.push({ pointer: p, before: a[k], after: undefined });
+      else if (!Object.hasOwn(a, k)) out.push({ pointer: p, before: undefined, after: b[k] });
       else jsonDiff(a[k], b[k], p, out);
     }
   } else if (Array.isArray(a) && Array.isArray(b) && a.length === b.length && a.some((x) => x !== null && typeof x === 'object')) {
     a.forEach((x, k) => jsonDiff(x, b[k], `${ptr}/${k}`, out));
-  } else if (JSON.stringify(a) !== JSON.stringify(b)) {
-    out.push({ pointer: ptr, removed: JSON.stringify(a), added: JSON.stringify(b) });
+  } else if (canon(a) !== canon(b)) {
+    out.push({ pointer: ptr, before: a, after: b });
   }
+}
+
+// ---- schema constraint changes -----------------------------------------------------------------------------
+/** Keywords that only annotate: a change to one is wording, not a constraint change. */
+const ANNOTATIONS = new Set(['description', 'title', 'examples', 'default', '$comment', 'markdownDescription', 'deprecated', 'readOnly', 'writeOnly', '$id', '$schema']);
+/** Keywords whose children are named subschemas (a property, a definition), not keywords. */
+const CONTAINERS = new Set(['properties', 'patternProperties', '$defs', 'definitions', 'dependentSchemas']);
+const MINS = new Set(['minimum', 'exclusiveMinimum', 'minLength', 'minItems', 'minProperties', 'minContains']);
+const MAXES = new Set(['maximum', 'exclusiveMaximum', 'maxLength', 'maxItems', 'maxProperties', 'maxContains']);
+/** Constraint keywords whose removal can only loosen and whose addition can only tighten. */
+const CONSTRAINTS = new Set([
+  'enum', 'const', 'type', 'required', 'pattern', 'format', '$ref', 'items', 'prefixItems', 'contains', 'oneOf', 'anyOf', 'allOf', 'not',
+  'if', 'then', 'else', 'dependentRequired', 'propertyNames', 'uniqueItems', 'multipleOf', ...MINS, ...MAXES,
+]);
+const list = (v: unknown): unknown[] => (Array.isArray(v) ? v : v === undefined ? [] : [v]);
+const shown = (v: unknown[]) => v.map((x) => JSON.stringify(x)).join(', ');
+
+/**
+ * Rank one schema change: `breaking` when it tightens (or when that cannot be told), `new-feature` when it
+ * loosens or adds, `undefined` for annotations and no-op changes. `what` says what happened, in words.
+ */
+export function rankSchemaChange(c: JsonChange): { rank: Rank; what: string } | undefined {
+  const segs = c.pointer.split('/').slice(1).map((x) => x.replace(/~1/g, '/').replace(/~0/g, '~'));
+  const key = segs.at(-1);
+  const parent = segs.at(-2);
+  const { before: a, after: b } = c;
+  if (key === undefined) return a === undefined ? { rank: 'new-feature', what: 'new schema file' } : b === undefined ? { rank: 'breaking', what: 'schema file removed' } : { rank: 'breaking', what: 'schema replaced' };
+  if (parent !== undefined && CONTAINERS.has(parent)) {
+    const noun = parent === 'properties' || parent === 'patternProperties' ? 'property' : 'definition';
+    if (a === undefined) return { rank: 'new-feature', what: `adds ${noun} "${key}"` };
+    if (b === undefined) return { rank: 'breaking', what: `removes ${noun} "${key}"` };
+    return { rank: 'breaking', what: `replaces ${noun} "${key}"` };
+  }
+  if (/^\d+$/.test(key)) return { rank: 'breaking', what: `changes entry ${key} of ${parent ?? 'the schema'}` };
+  if (ANNOTATIONS.has(key)) return undefined;
+  if (key === 'additionalProperties' || key === 'unevaluatedProperties') {
+    const closed = (v: unknown) => v === false;
+    if (!closed(a) && closed(b)) return { rank: 'breaking', what: `${key} ${a === undefined ? 'absent' : JSON.stringify(a)} → false: unknown keys are now rejected` };
+    if (closed(a) && !closed(b)) return { rank: 'new-feature', what: `${key} false → ${b === undefined ? 'absent' : JSON.stringify(b)}: unknown keys are now allowed` };
+    if ((a === undefined || a === true) && (b === undefined || b === true)) return undefined;
+    return { rank: 'breaking', what: `${key} changes` };
+  }
+  if (a === undefined) return { rank: 'breaking', what: CONSTRAINTS.has(key) ? `adds ${key} ${JSON.stringify(b)}` : `adds "${key}"` };
+  if (b === undefined) return CONSTRAINTS.has(key) ? { rank: 'new-feature', what: `drops ${key} ${JSON.stringify(a)}` } : { rank: 'breaking', what: `removes "${key}"` };
+  if (key === 'enum' || key === 'required' || key === 'type') {
+    const lost = list(a).filter((x) => !list(b).some((y) => canon(y) === canon(x)));
+    const gained = list(b).filter((x) => !list(a).some((y) => canon(y) === canon(x)));
+    const verb = key === 'required' ? ['gains', 'drops'] : ['loses', 'gains'];
+    // For required, a gained entry tightens; for enum and type, a lost value tightens.
+    const tight = key === 'required' ? gained : lost;
+    const loose = key === 'required' ? lost : gained;
+    if (tight.length) return { rank: 'breaking', what: `${key} ${verb[0]} ${shown(tight)}${loose.length ? ` (and ${verb[1]} ${shown(loose)})` : ''}` };
+    if (loose.length) return { rank: 'new-feature', what: `${key} ${verb[1]} ${shown(loose)}` };
+    return undefined; // same members, new order
+  }
+  if ((MINS.has(key) || MAXES.has(key)) && typeof a === 'number' && typeof b === 'number') {
+    const tighter = MINS.has(key) ? b > a : b < a;
+    return { rank: tighter ? 'breaking' : 'new-feature', what: `${key} ${a} → ${b}` };
+  }
+  return { rank: 'breaking', what: `${key} ${JSON.stringify(a)} → ${JSON.stringify(b)}` };
 }
 
 /** Every (pointer, value) under `doc` where `pick` returns a value. */
@@ -194,6 +264,13 @@ function inHistory(clone: string, commit: string, head: string): boolean {
   return /^[0-9a-f]{4,64}$/i.test(commit) && gitOk(clone, ['cat-file', '-e', `${commit}^{commit}`]) && gitOk(clone, ['merge-base', '--is-ancestor', commit, head]);
 }
 
+/** Top-level paths at `sha` outside VENDORED, minus those already at `since` (all of them when `since` is unknown). */
+function newTopLevel(clone: string, sha: string, since: string | undefined): string[] {
+  const top = (c: string) => git(clone, ['ls-tree', '-z', '--name-only', c]).toString('utf8').split('\0').filter(Boolean);
+  const old = new Set(since ? top(since) : []);
+  return top(sha).filter((p) => !VENDORED.includes(p) && !old.has(p)).sort();
+}
+
 function commitsBetween(clone: string, from: string, to: string): SpecChange['commits'] {
   const out = git(clone, ['log', '--format=%H%x1f%cI%x1f%s', `${from}..${to}`]).toString('utf8');
   return out.split('\n').filter(Boolean).map((l) => {
@@ -212,32 +289,45 @@ interface Upstream {
   schemas: Map<string, unknown>;
   /** Per old markdown file: old line → new line (0-based). */
   maps: Map<string, Map<number, number>>;
+  /** The vendored copy: markdown trimmed lines and parsed schemas, for counting copies that already existed. */
+  oldLines: Map<string, string[]>;
+  oldSchemas: Map<string, unknown>;
 }
 
-/** Where `text` (lines joined with "\n", each trimmed) sits upstream: same file first, nearest to `near`; then other files. */
-function findLines(up: Upstream, text: string, file: string, near: number): string | undefined {
+/** Start indices (0-based) of every block of `want` in each file's lines. */
+function blockHits(files: Map<string, string[]>, want: string[]): Array<[file: string, start: number]> {
+  const out: Array<[string, number]> = [];
+  for (const [f, lines] of files) {
+    for (let i = 0; i + want.length <= lines.length; i++) if (want.every((w, k) => lines[i + k] === w)) out.push([f, i]);
+  }
+  return out;
+}
+
+const descriptionHits = (schemas: Map<string, unknown>, text: string): Array<[file: string, pointer: string]> =>
+  [...schemas].flatMap(([f, doc]) => walk(doc, (n) => (typeof n.description === 'string' && n.description.trim() === text ? true : undefined)).map(([p]) => [f, p] as [string, string]));
+
+/**
+ * Where `text` (lines joined with "\n", each trimmed), once at `file`:`start` (0-based) in the vendored copy, now
+ * sits upstream. It counts as moved only when upstream holds more copies than the vendored copy held outside that
+ * location; otherwise a copy that was already there would hide a rewording. Same file first, nearest to `start`.
+ */
+function findLines(up: Upstream, text: string, file: string, start: number): string | undefined {
   const want = text.split('\n');
   if (want.every((l) => l === '')) return undefined;
-  const files = [file, ...[...up.lines.keys()].filter((f) => f !== file).sort(byFileOrder)];
-  for (const f of files) {
-    const lines = up.lines.get(f);
-    if (!lines) continue;
-    let best: number | undefined;
-    for (let i = 0; i + want.length <= lines.length; i++) {
-      if (want.every((w, k) => lines[i + k] === w) && (best === undefined || Math.abs(i - near) < Math.abs(best - near))) best = i;
-    }
-    if (best !== undefined) return lineSource(f, best + 1, best + want.length);
-  }
-  return undefined;
+  const now = blockHits(up.lines, want);
+  const before = blockHits(up.oldLines, want).filter(([f, i]) => !(f === file && i === start));
+  if (now.length <= before.length) return undefined;
+  const best = now.sort(([f1, i1], [f2, i2]) => Number(f2 === file) - Number(f1 === file) || byFileOrder(f1, f2) || Math.abs(i1 - start) - Math.abs(i2 - start))[0]!;
+  return lineSource(best[0], best[1] + 1, best[1] + want.length);
 }
 
-/** Where a schema description equal to `text` sits upstream: same file first, then other schemas. */
-function findDescription(up: Upstream, text: string, file: string): string | undefined {
-  for (const f of [file, ...[...up.schemas.keys()].filter((x) => x !== file).sort()]) {
-    const hit = walk(up.schemas.get(f), (n) => (typeof n.description === 'string' && n.description.trim() === text ? true : undefined))[0];
-    if (hit) return `${f}#${hit[0]}`;
-  }
-  return undefined;
+/** Where a schema description equal to `text`, once at `file`#`pointer`, now sits upstream: same count rule as findLines. */
+function findDescription(up: Upstream, text: string, file: string, pointer: string): string | undefined {
+  const now = descriptionHits(up.schemas, text);
+  const before = descriptionHits(up.oldSchemas, text).filter(([f, p]) => !(f === file && p === pointer));
+  if (now.length <= before.length) return undefined;
+  const best = now.sort(([f1], [f2]) => Number(f2 === file) - Number(f1 === file) || (f1 < f2 ? -1 : f1 > f2 ? 1 : 0))[0]!;
+  return `${best[0]}#${best[1]}`;
 }
 
 interface SourceResult { state: StatementState; at?: string; covers: string[] }
@@ -280,16 +370,20 @@ function classifySource(vendorDir: string, up: Upstream, source: string, quotePa
     return { state: 'changed', at, covers: range(at) };
   }
   const schema = SCHEMA_SOURCE.exec(source);
-  if (!schema) return { state: 'removed', covers: [] };
-  const [, file, pointer] = schema;
-  const doc = up.schemas.get(file!);
-  const node = doc === undefined ? undefined : resolvePointer(doc, pointer!);
-  const desc = isObj(node) && typeof node.description === 'string' ? node.description.trim() : undefined;
-  if (desc === old) return { state: 'unchanged', at: source, covers: [source] };
-  const found = findDescription(up, old, file!);
-  if (found) return { state: 'moved', at: found, covers: [found] };
-  if (node === undefined) return { state: 'removed', covers: [] };
-  return { state: 'changed', at: source, covers: [source] };
+  // A source form this watch cannot read: say changed, never quietly unchanged.
+  if (!schema) return { state: 'changed', covers: [] };
+  const file = `schemas/${schema[1]}.schema.json`;
+  const pointer = schema[2]!;
+  // The whole node at the pointer counts, not just its description: a narrowed enum under it is a change.
+  const oldNode = resolvePointer(up.oldSchemas.get(file), pointer);
+  const doc = up.schemas.get(file);
+  const node = doc === undefined ? undefined : resolvePointer(doc, pointer);
+  if (node !== undefined && canon(node) === canon(oldNode)) return { state: 'unchanged', at: source, covers: [source] };
+  if (node !== undefined) return { state: 'changed', at: source, covers: [source] };
+  const found = findDescription(up, old, file, pointer);
+  if (!found) return { state: 'removed', covers: [] };
+  const [f, p] = found.split('#') as [string, string];
+  return { state: canon(resolvePointer(up.schemas.get(f), p)) === canon(oldNode) ? 'moved' : 'changed', at: found, covers: [found] };
 }
 
 function upstreamText(up: Upstream, at: string): string | undefined {
@@ -347,7 +441,7 @@ function treeImpact(trees: string[], oldSchemas: string, newSchemas: string): Sp
 }
 
 // ---- actions -----------------------------------------------------------------------------------------------
-function buildActions(change: Omit<SpecChange, 'actions'>, statements: Statement[], deviationsFile: string): SpecChange['actions'] {
+function buildActions(change: Omit<SpecChange, 'actions'>, statements: Statement[], deviationsFile: string, schemaChanges: Array<JsonChange & { file: string }>): SpecChange['actions'] {
   const actions: SpecChange['actions'] = [];
   const byId = new Map(statements.map((s) => [String(s.id), s]));
   const devs = new Map<string, string[]>();
@@ -370,6 +464,22 @@ function buildActions(change: Omit<SpecChange, 'actions'>, statements: Statement
     } else {
       actions.push({ rank: 'wording', text: `${s.id} (${s.status}) ${where}: update the statement in conformance/statements.yaml.${revisit(s.id)}` });
     }
+  }
+  // Every schema constraint change not already reported through a changed or removed carried statement.
+  const carriedPointers = change.statements
+    .filter((s) => (s.state === 'changed' || s.state === 'removed') && byId.get(s.id)?.status === 'carried')
+    .flatMap((s) => (s.source ?? '').split(', ').filter((x) => x.startsWith('schemas/')));
+  for (const c of schemaChanges) {
+    const at = `${c.file}#${c.pointer}`;
+    if (carriedPointers.some((p) => at === p || at.startsWith(`${p}/`))) continue;
+    const r = rankSchemaChange(c);
+    if (!r) continue;
+    actions.push(r.rank === 'breaking'
+      ? { rank: 'breaking', text: `Schema tightens at ${at}: ${r.what}. Check every tree and the runtime against it before re-pinning.` }
+      : { rank: 'new-feature', text: `Schema loosens or adds at ${at}: ${r.what}. Decide whether the runtime supports it.` });
+  }
+  for (const p of change.newUpstreamPaths) {
+    actions.push({ rank: 'new-feature', text: `Upstream has \`${p}\` at the top level and we do not vendor it. Read it; if it holds normative content, add it to VENDORED in tools/spec/pin.ts.` });
   }
   // Failing trees, grouped by their first error so one upstream change is one action.
   const failing = new Map<string, string[]>();
@@ -423,11 +533,16 @@ export function diffSpec(vendorDir: string, upstreamClone: string, ref = 'HEAD',
     const sections = new Map<string, SpecChange['sections'][number]>();
     const section = (heading: string) => sections.get(heading) ?? sections.set(heading, { heading, added: [], removed: [] }).get(heading)!;
     const addedLines: Array<{ file: string; line: number; text: string }> = [];
-    const up: Upstream = { dir: tmp, files: newFiles, lines: new Map(), schemas: new Map(), maps: new Map() };
+    const up: Upstream = { dir: tmp, files: newFiles, lines: new Map(), schemas: new Map(), maps: new Map(), oldLines: new Map(), oldSchemas: new Map() };
     for (const [name, bytes] of newFiles) {
       if (isMarkdown(name)) up.lines.set(name, linesOf(bytes).map((l) => l.trim()));
       if (isSchema(name)) up.schemas.set(name, parseJson(bytes));
     }
+    for (const [name, bytes] of oldFiles) {
+      if (isMarkdown(name)) up.oldLines.set(name, linesOf(bytes).map((l) => l.trim()));
+      if (isSchema(name)) up.oldSchemas.set(name, parseJson(bytes));
+    }
+    const schemaChanges: Array<JsonChange & { file: string }> = [];
 
     for (const file of all) {
       const a = oldFiles.get(file);
@@ -438,12 +553,13 @@ export function diffSpec(vendorDir: string, upstreamClone: string, ref = 'HEAD',
       const oldJson = isSchema(file) ? parseJson(a) : undefined;
       const newJson = isSchema(file) ? parseJson(b) : undefined;
       if (isSchema(file) && (a === undefined || oldJson !== undefined) && (b === undefined || newJson !== undefined)) {
-        const diffs: Array<{ pointer: string; removed?: string; added?: string }> = [];
+        const diffs: JsonChange[] = [];
         jsonDiff(oldJson, newJson, '', diffs);
         for (const d of diffs) {
           const s = section(`${file}#${d.pointer}`);
-          if (d.removed !== undefined) s.removed.push(d.removed);
-          if (d.added !== undefined) s.added.push(d.added);
+          if (d.before !== undefined) s.removed.push(JSON.stringify(d.before));
+          if (d.after !== undefined) s.added.push(JSON.stringify(d.after));
+          schemaChanges.push({ ...d, file });
         }
         continue;
       }
@@ -520,8 +636,9 @@ export function diffSpec(vendorDir: string, upstreamClone: string, ref = 'HEAD',
       statements: classified.statements,
       newNormative,
       treeImpact: treeImpact(opts.trees ?? passFixtures(), path.join(vendorDir, 'schemas'), path.join(tmp, 'schemas')),
+      newUpstreamPaths: newTopLevel(upstreamClone, upstream, pinnedFound ? pin.commit : undefined),
     };
-    return { ...partial, actions: buildActions(partial, statements, opts.deviationsFile ?? DEVIATIONS_FILE) };
+    return { ...partial, actions: buildActions(partial, statements, opts.deviationsFile ?? DEVIATIONS_FILE, schemaChanges) };
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }
@@ -535,42 +652,74 @@ export interface WatchIo {
   now?: () => Date;
 }
 
-const USAGE = 'usage: gf spec-watch --upstream <clone> [--ref <ref>] [--write] [--trees <dir>...]\n';
+export const SPEC_WATCH_HELP = `usage: gf spec-watch --upstream <clone> [--ref <ref>] [--write [--force]] [--trees <dir>...]
 
-/**
- * `gf spec-watch`: prints "spec is current" when upstream equals the pin; otherwise writes
- * `<outDir>/<YYYY-MM-DD UTC>-<short sha>.md` and, with --write, re-vendors at upstream. Never pushes.
- */
+Compares the vendored spec with <ref> (default HEAD) of an upstream clone. When upstream is at the pin it
+prints "spec is current". Otherwise it writes conformance/spec-changes/<UTC date>-<short sha>.md; --write also
+re-vendors at upstream. --write refuses when the pinned commit is not in upstream history (a stale, shallow or
+rewritten clone could move the pin backwards) unless --force is given. It never pushes.
+
+exit codes:
+  0  spec is current, or a report was written with no breaking action
+  1  error, or --write refused
+  2  usage
+  3  a report was written and at least one action is breaking
+`;
+
+/** `gf spec-watch`. Exit codes as in SPEC_WATCH_HELP. */
 export async function runSpecWatch(args: string[], io: WatchIo = {}): Promise<number> {
-  const { values, positionals } = parseArgs({
-    args,
-    allowPositionals: true,
-    options: { upstream: { type: 'string' }, ref: { type: 'string', default: 'HEAD' }, write: { type: 'boolean', default: false }, trees: { type: 'string', multiple: true } },
-  });
-  if (!values.upstream) {
-    process.stderr.write(USAGE);
+  let values: { upstream?: string; ref?: string; write?: boolean; force?: boolean; trees?: string[]; help?: boolean };
+  let positionals: string[];
+  try {
+    ({ values, positionals } = parseArgs({
+      args,
+      allowPositionals: true,
+      options: {
+        upstream: { type: 'string' }, ref: { type: 'string', default: 'HEAD' }, write: { type: 'boolean', default: false },
+        force: { type: 'boolean', default: false }, trees: { type: 'string', multiple: true }, help: { type: 'boolean', default: false },
+      },
+    }));
+  } catch (e) {
+    process.stderr.write(`${e instanceof Error ? e.message : String(e)}\n${SPEC_WATCH_HELP}`);
     return 2;
   }
-  const vendorDir = io.vendorDir ?? VENDOR_DIR;
-  const outDir = io.outDir ?? SPEC_CHANGES;
-  const pin = readPin(vendorDir);
-  const head = resolveCommit(values.upstream, values.ref!);
-  if (head === pin.commit) {
-    process.stdout.write('spec is current\n');
+  if (values.help) {
+    process.stdout.write(SPEC_WATCH_HELP);
     return 0;
   }
-  const trees = [...passFixtures(), ...(values.trees ?? []), ...positionals];
-  const change = diffSpec(vendorDir, values.upstream, head, { trees });
-  const date = (io.now ?? (() => new Date()))().toISOString().slice(0, 10);
-  const file = path.join(outDir, `${date}-${head.slice(0, 7)}.md`);
-  fs.mkdirSync(outDir, { recursive: true });
-  fs.writeFileSync(file, renderReport(change));
-  const count = (r: Rank) => change.actions.filter((a) => a.rank === r).length;
-  process.stdout.write(`wrote ${treeLabel(file)}: ${count('breaking')} breaking, ${count('new-feature')} new, ${count('wording')} wording\n`);
-  if (!change.pinnedFound) process.stdout.write(`note: the pinned commit ${pin.commit} is not in upstream history\n`);
-  if (values.write) {
-    const next = writePin(vendorDir, values.upstream, head);
-    process.stdout.write(`re-vendored at ${next.commit} (schemaVersion ${next.schemaVersion})\n`);
+  if (!values.upstream) {
+    process.stderr.write(SPEC_WATCH_HELP);
+    return 2;
   }
-  return 0;
+  try {
+    const vendorDir = io.vendorDir ?? VENDOR_DIR;
+    const outDir = io.outDir ?? SPEC_CHANGES;
+    const pin = readPin(vendorDir);
+    const head = resolveCommit(values.upstream, values.ref!);
+    if (head === pin.commit) {
+      process.stdout.write('spec is current\n');
+      return 0;
+    }
+    const trees = [...passFixtures(), ...(values.trees ?? []), ...positionals];
+    const change = diffSpec(vendorDir, values.upstream, head, { trees });
+    const date = (io.now ?? (() => new Date()))().toISOString().slice(0, 10);
+    const file = path.join(outDir, `${date}-${head.slice(0, 7)}.md`);
+    fs.mkdirSync(outDir, { recursive: true });
+    fs.writeFileSync(file, renderReport(change));
+    const count = (r: Rank) => change.actions.filter((a) => a.rank === r).length;
+    process.stdout.write(`wrote ${treeLabel(file)}: ${count('breaking')} breaking, ${count('new-feature')} new, ${count('wording')} wording\n`);
+    if (!change.pinnedFound) process.stdout.write(`note: the pinned commit ${pin.commit} is not in upstream history\n`);
+    if (values.write) {
+      if (!change.pinnedFound && !values.force) {
+        process.stderr.write(`refusing to re-vendor: the pinned commit ${pin.commit} is not in the history of ${head}, so the clone may be stale, shallow or rewritten. Check it, then pass --force to re-vendor anyway.\n`);
+        return 1;
+      }
+      const next = writePin(vendorDir, values.upstream, head);
+      process.stdout.write(`re-vendored at ${next.commit} (schemaVersion ${next.schemaVersion})\n`);
+    }
+    return count('breaking') ? 3 : 0;
+  } catch (e) {
+    process.stderr.write(`${e instanceof Error ? e.message : String(e)}\n`);
+    return 1;
+  }
 }

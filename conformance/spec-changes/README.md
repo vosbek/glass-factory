@@ -13,7 +13,17 @@ spec at upstream `HEAD`, so one pull request carries the report and the new vend
 `--trees <dir>...` to check trees beyond the pass fixtures. The command never pushes or opens pull requests.
 
 If the pinned commit is gone from upstream history (a force push, or a shallow clone), the report says so on
-its first line and compares the vendored files against upstream directly.
+its first line and compares the vendored files against upstream directly. `--write` then refuses to re-vendor
+(the clone may be stale and move the pin backwards) unless `--force` is given.
+
+Exit codes:
+
+| Code | Meaning |
+| --- | --- |
+| 0 | spec is current, or a report was written with no breaking action |
+| 1 | error, or `--write` refused |
+| 2 | usage |
+| 3 | a report was written and at least one action is breaking |
 
 ## What to do with one
 

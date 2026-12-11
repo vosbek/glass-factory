@@ -18,6 +18,7 @@ let root: string;
 let upstream: string; // commit A = the vendored spec; commit B = the "0.2" edit
 let commitA: string;
 let commitB: string;
+let commitWording: string; // from A: one non-normative docs sentence, nothing else
 let vendor: string; // pinned at A
 let n = 0;
 
@@ -62,8 +63,17 @@ beforeAll(() => {
   writeFileSync(join(upstream, 'SPEC.md'), lines.join('\n'));
   const schema = join(upstream, 'schemas', 'factory.schema.json');
   writeFileSync(schema, readFileSync(schema, 'utf8').replace('"const": "0.1"', '"const": "0.2"'));
-  git(upstream, 'commit', '-q', '-am', 'B: v0.2 with webhook timeouts');
+  mkdirSync(join(upstream, 'examples'));
+  writeFileSync(join(upstream, 'examples', 'x.md'), 'an example\n');
+  git(upstream, 'add', '-A');
+  git(upstream, 'commit', '-q', '-m', 'B: v0.2 with webhook timeouts');
   commitB = git(upstream, 'rev-parse', 'HEAD');
+  const branch = git(upstream, 'rev-parse', '--abbrev-ref', 'HEAD');
+  git(upstream, 'checkout', '-q', '-b', 'wording', commitA);
+  writeFileSync(join(upstream, 'docs', 'runners.md'), `${readFileSync(join(upstream, 'docs', 'runners.md'), 'utf8')}\nThis page has one more plain sentence.\n`);
+  git(upstream, 'commit', '-q', '-am', 'wording only');
+  commitWording = git(upstream, 'rev-parse', 'HEAD');
+  git(upstream, 'checkout', '-q', branch);
 
   vendor = pinnedVendor(commitA);
 });
@@ -143,7 +153,15 @@ describe('diffSpec: the 0.1 → 0.2 fixture', () => {
     expect(breaking).toContain('schemaVersion');
     expect(breaking).toContain('S-120');
     expect(breaking).toContain('conformance/fixtures/pass/tiny');
-    expect(change.actions.find((a) => a.rank === 'new-feature')!.text).toContain(NEW_LINE);
+    expect(change.actions.some((a) => a.rank === 'new-feature' && a.text.includes(NEW_LINE))).toBe(true);
+    expect(breaking).toContain('schemas/factory.schema.json#/properties/schemaVersion/const');
+  });
+
+  it('lists a new top-level upstream path that is not vendored, as a new-feature action', () => {
+    expect(change.newUpstreamPaths).toEqual(['examples']);
+    expect(change.files.map((f) => f.path)).not.toContain('examples/x.md');
+    expect(change.actions.filter((a) => a.rank === 'new-feature' && a.text.includes('`examples`'))).toHaveLength(1);
+    expect(renderReport(change)).toContain('New upstream files, not vendored: `examples`');
   });
 
   it('renders the report: five-line summary, then the sections in order', () => {
@@ -189,6 +207,7 @@ describe('diffSpec when the pinned commit is not in upstream history', () => {
     expect(stmt(change, 'S-120').state).toBe('changed');
     expect(change.newNormative.map((x) => x.text)).toContain(NEW_LINE);
     expect(renderReport(change).split('\n')[0]).toBe(NOTICE(commitA));
+    expect(change.newUpstreamPaths).toEqual(['README.md', 'examples']);
   });
 
   it('a force-pushed history: the pin names a commit the clone never had', () => {
@@ -214,6 +233,9 @@ describe('diffSpec on a small spec: moved, changed and removed across lines, ran
   beforeAll(() => {
     small = join(root, 'small');
     mkdirSync(join(small, 'schemas'), { recursive: true });
+    mkdirSync(join(small, 'docs'));
+    // A copy that exists in both versions: a reworded S-003 must not "move" here.
+    writeFileSync(join(small, 'docs', 'notes.md'), '# Notes\n\nThird para MUST stay.\n');
     const spec = (intro: string[], third: string, extra: string[] = []) => [
       '# Spec', '', '## 1. Versioning', '', '- Every Factory tree MUST declare `schemaVersion: "0.1"` in `factory.yaml`.', '',
       '## 2. Things', '', ...intro, 'First line of block.', 'Second line of block.', '', third, '',
@@ -221,7 +243,7 @@ describe('diffSpec on a small spec: moved, changed and removed across lines, ran
     ].join('\n');
     const schema = (props: Record<string, unknown>, required?: string[]) => `${JSON.stringify({ type: 'object', ...(required ? { required } : {}), properties: props }, null, 2)}\n`;
     writeFileSync(join(small, 'SPEC.md'), spec([], 'Third para MUST stay.'));
-    writeFileSync(join(small, 'schemas', 'x.schema.json'), schema({ a: { description: 'A MUST be set.' }, b: { description: 'B is optional.' } }));
+    writeFileSync(join(small, 'schemas', 'x.schema.json'), schema({ a: { description: 'A MUST be set.' }, b: { description: 'B is optional.' }, d: { description: 'D MUST hold.' }, dd: { description: 'D MUST hold.' } }));
     git(small, 'init', '-q');
     git(small, 'add', '-A');
     git(small, 'commit', '-q', '-m', 'A');
@@ -230,7 +252,7 @@ describe('diffSpec on a small spec: moved, changed and removed across lines, ran
     writePin(smallVendor, small, a);
 
     writeFileSync(join(small, 'SPEC.md'), spec(['Intro line.', ''], 'Third para MUST change.', ['Added after the fence.']));
-    writeFileSync(join(small, 'schemas', 'x.schema.json'), schema({ aa: { description: 'A MUST be set.' }, c: { description: 'C, new.' } }, ['c']));
+    writeFileSync(join(small, 'schemas', 'x.schema.json'), schema({ aa: { description: 'A MUST be set.' }, c: { description: 'C, new.' }, d: { description: 'D MUST hold, now stricter.' }, dd: { description: 'D MUST hold.' } }, ['c']));
     git(small, 'commit', '-q', '-am', 'B');
 
     statementsFile = join(root, 'small-statements.yaml');
@@ -243,6 +265,7 @@ describe('diffSpec on a small spec: moved, changed and removed across lines, ran
       s('S-004', ['schemas/x.schema.json#/properties/a'], 'A MUST be set.'),
       s('S-005', ['schemas/x.schema.json#/properties/b'], 'B is optional.'),
       s('S-006', ['SPEC.md:17'], 'Code-fenced tail MUST stay.'),
+      s('S-007', ['schemas/x.schema.json#/properties/d'], 'D MUST hold.'),
     ].join(''));
   });
 
@@ -257,7 +280,15 @@ describe('diffSpec on a small spec: moved, changed and removed across lines, ran
       { id: 'S-004', state: 'moved', newSource: 'schemas/x.schema.json#/properties/aa' },
       { id: 'S-005', state: 'removed' },
       { id: 'S-006', state: 'moved', newSource: 'SPEC.md:19' },
+      { id: 'S-007', state: 'changed' },
     ]);
+  });
+
+  it('a reworded line or description is changed even when an identical copy already existed elsewhere', () => {
+    const c = run();
+    expect(c.statements.find((x) => x.id === 'S-003')).toMatchObject({ state: 'changed', newSource: 'SPEC.md:14' });
+    expect(c.statements.find((x) => x.id === 'S-007')).toMatchObject({ state: 'changed', newSource: 'schemas/x.schema.json#/properties/d' });
+    expect(c.actions.find((a) => a.text.includes('S-007'))!.rank).toBe('breaking');
   });
 
   it('a changed, not-carried statement is wording; its reworded line is not new normative', () => {
@@ -273,6 +304,84 @@ describe('diffSpec on a small spec: moved, changed and removed across lines, ran
     expect(c.sections.map((s) => s.heading).filter((h) => h.startsWith('SPEC.md'))).toEqual(['SPEC.md § 2. Things']);
     expect(c.schemaVersion).toEqual({ from: '0.1', to: '0.1' });
     expect(c.actions.some((a) => a.text.includes('schemaVersion moves'))).toBe(false);
+  });
+});
+
+describe('diffSpec on schema constraint changes', () => {
+  let repo: string;
+  let pinned: string;
+  let statementsFile: string;
+  const FILE = 'schemas/x.schema.json';
+
+  beforeAll(() => {
+    repo = join(root, 'constraints');
+    mkdirSync(join(repo, 'schemas'), { recursive: true });
+    writeFileSync(join(repo, 'SPEC.md'), '# Spec\n\n- Every Factory tree MUST declare `schemaVersion: "0.1"` in `factory.yaml`.\n');
+    const base = {
+      type: 'object',
+      additionalProperties: true,
+      properties: {
+        src: { description: 'The source of the run.', enum: ['a', 'b', 'c'] },
+        n: { type: 'integer', minimum: 1 },
+        old: { type: 'string' },
+      },
+    };
+    const put = (doc: unknown) => writeFileSync(join(repo, FILE), `${JSON.stringify(doc, null, 2)}\n`);
+    put(base);
+    git(repo, 'init', '-q');
+    git(repo, 'add', '-A');
+    git(repo, 'commit', '-q', '-m', 'A');
+    const a = git(repo, 'rev-parse', 'HEAD');
+    pinned = join(root, 'constraints-vendor');
+    writePin(pinned, repo, a);
+
+    // tight: the reviewer's probe. Only constraints change; the description under the statement stays.
+    git(repo, 'checkout', '-q', '-b', 'tight', a);
+    put({ ...base, additionalProperties: false, properties: { ...base.properties, src: { ...base.properties.src, enum: ['a'] } } });
+    git(repo, 'commit', '-q', '-am', 'tighten');
+    // loose: lower a minimum, add a property, drop additionalProperties false? (it was true): add enum value outside statements.
+    git(repo, 'checkout', '-q', '-b', 'loose', a);
+    put({ ...base, properties: { ...base.properties, n: { type: ['integer', 'string'], minimum: 0 }, extra: { type: 'string' } } });
+    git(repo, 'commit', '-q', '-am', 'loosen');
+    // removed: drop a property and add a required entry
+    git(repo, 'checkout', '-q', '-b', 'removed', a);
+    const { old: _old, ...rest } = base.properties;
+    put({ ...base, required: ['n'], properties: rest });
+    git(repo, 'commit', '-q', '-am', 'remove old, require n');
+
+    statementsFile = join(root, 'constraints-statements.yaml');
+    writeFileSync(statementsFile, `- id: S-001\n  section: "1-3"\n  sources: ["${FILE}#/properties/src"]\n  quote: The source of the run.\n  summary: x\n  kind: format\n  status: carried\n  carrier: tree\n`);
+  });
+
+  const run = (ref: string) => diffSpec(pinned, repo, ref, { statementsFile, trees: [], deviationsFile: join(root, 'none.md') });
+  const ranked = (c: SpecChange, rank: string) => c.actions.filter((x) => x.rank === rank).map((x) => x.text);
+
+  it('a narrowed enum under a carried statement and additionalProperties true → false are breaking', () => {
+    const c = run('tight');
+    expect(c.statements).toEqual([expect.objectContaining({ id: 'S-001', state: 'changed', newSource: `${FILE}#/properties/src` })]);
+    const breaking = ranked(c, 'breaking');
+    expect(breaking.some((t) => t.startsWith('S-001 (carried'))).toBe(true);
+    expect(breaking.some((t) => t.includes(`${FILE}#/additionalProperties`))).toBe(true);
+    // the enum change sits under S-001 and is reported once, through the statement
+    expect(breaking.some((t) => t.includes(`${FILE}#/properties/src/enum`))).toBe(false);
+    expect(ranked(c, 'new-feature')).toEqual([]);
+  });
+
+  it('loosening and additions are new-feature, never breaking', () => {
+    const c = run('loose');
+    expect(c.statements[0]!.state).toBe('unchanged');
+    expect(ranked(c, 'breaking')).toEqual([]);
+    const features = ranked(c, 'new-feature').join('\n');
+    expect(features).toContain(`${FILE}#/properties/n/type`);
+    expect(features).toContain(`${FILE}#/properties/n/minimum`);
+    expect(features).toContain(`${FILE}#/properties/extra`);
+  });
+
+  it('a removed property and a new required entry are breaking', () => {
+    const c = run('removed');
+    const breaking = ranked(c, 'breaking').join('\n');
+    expect(breaking).toContain(`${FILE}#/properties/old`);
+    expect(breaking).toContain(`${FILE}#/required`);
   });
 });
 
@@ -304,7 +413,7 @@ describe('gf spec-watch', () => {
     const outDir = join(root, `out-${n++}`);
     quiet();
     try {
-      expect(await runSpecWatch(['--upstream', upstream], io(dir, outDir))).toBe(0);
+      expect(await runSpecWatch(['--upstream', upstream], io(dir, outDir))).toBe(3); // breaking actions
     } finally {
       vi.restoreAllMocks();
     }
@@ -320,13 +429,58 @@ describe('gf spec-watch', () => {
     const outDir = join(root, `out-${n++}`);
     quiet();
     try {
-      expect(await runSpecWatch(['--upstream', upstream, '--write', '--trees', join(__dirname, '..', '..', 'conformance', 'fixtures', 'pass', 'tiny')], io(dir, outDir))).toBe(0);
+      expect(await runSpecWatch(['--upstream', upstream, '--write', '--trees', join(__dirname, '..', '..', 'conformance', 'fixtures', 'pass', 'tiny')], io(dir, outDir))).toBe(3);
     } finally {
       vi.restoreAllMocks();
     }
     expect(readPin(dir)).toMatchObject({ commit: commitB, schemaVersion: '0.2' });
     expect(checkIntegrity(dir)).toEqual([]);
     expect(readdirSync(outDir)).toHaveLength(1);
+  });
+
+  it('exit 0 when a report is written with no breaking action', async () => {
+    const dir = pinnedVendor(commitA);
+    const outDir = join(root, `out-${n++}`);
+    quiet();
+    try {
+      expect(await runSpecWatch(['--upstream', upstream, '--ref', 'wording'], io(dir, outDir))).toBe(0);
+    } finally {
+      vi.restoreAllMocks();
+    }
+    const md = readFileSync(join(outDir, `2026-12-12-${commitWording.slice(0, 7)}.md`), 'utf8');
+    expect(md).toContain('- **Breaking:** 0');
+    expect(md).toContain('This page has one more plain sentence.');
+  });
+
+  it('--write refuses when the pinned commit is not in upstream history, unless --force', async () => {
+    const shallow = join(root, `shallow-${n++}`);
+    git(root, 'clone', '-q', '--depth', '1', pathToFileURL(upstream).href, shallow);
+    const dir = pinnedVendor(commitA);
+    const before = readFileSync(join(dir, 'PINNED.yaml'), 'utf8');
+    const outDir = join(root, `out-${n++}`);
+    const out = quiet();
+    try {
+      expect(await runSpecWatch(['--upstream', shallow, '--write'], io(dir, outDir))).toBe(1);
+      expect(readFileSync(join(dir, 'PINNED.yaml'), 'utf8')).toBe(before);
+      expect(readdirSync(outDir)).toHaveLength(1); // the report is still written
+      expect(out.join('')).toContain('--force');
+      expect(await runSpecWatch(['--upstream', shallow, '--write', '--force'], io(dir, outDir))).toBe(3);
+    } finally {
+      vi.restoreAllMocks();
+    }
+    expect(readPin(dir).commit).toBe(commitB);
+  });
+
+  it('--help documents the exit codes', async () => {
+    const out = quiet();
+    try {
+      expect(await runSpecWatch(['--help'], io(vendor, join(root, 'never')))).toBe(0);
+    } finally {
+      vi.restoreAllMocks();
+    }
+    const text = out.join('');
+    for (const code of ['0 ', '1 ', '2 ', '3 ']) expect(text).toContain(`  ${code}`);
+    expect(text).toContain('breaking');
   });
 
   it('usage error without --upstream', async () => {
