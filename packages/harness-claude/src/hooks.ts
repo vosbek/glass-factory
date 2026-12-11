@@ -151,6 +151,7 @@ export function sessionHooks(bridge: OwnToolBridge, session: string, sandboxHost
     if (runtimeName(i.tool_name) !== null) return {};
     const p = bridge.take(session, i.tool_use_id);
     if (p?.done == null) return {};
+    // Limit (L-17): the SDK offers no rewrite of a failed tool's error, so its text reaches the model unredacted.
     p.output.resolve({ id: i.tool_use_id, ok: false, content: i.error });
     await p.done.catch(() => undefined);
     return {};

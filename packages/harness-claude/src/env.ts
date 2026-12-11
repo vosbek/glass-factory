@@ -67,11 +67,14 @@ function profileArn(route: ModelRoute, what: string): string {
   return route.arn;
 }
 
-/** Claude Code's config directory on this host: settings, transcripts. */
-export const configDir = (workdir: string): string => join(workdir, '.claude-config');
-
 /** A directory name from the session id: what Claude Code stores this session's transcripts under. */
 export const projectDirName = (session: string): string => session.replace(/[^A-Za-z0-9_-]/g, '-');
+
+/**
+ * The session's own Claude Code config directory: the user setting source, the only one a session loads. It holds
+ * nothing of the repo under work; the harness writes only the skills into it, and Claude Code its transcripts.
+ */
+export const configDir = (workdir: string, session: string): string => join(workdir, '.claude-config', projectDirName(session));
 
 /**
  * The session's environment (`options.env` replaces the subprocess environment, so this is all of it): the ambient
@@ -101,7 +104,7 @@ export function sessionEnv(
     ANTHROPIC_DEFAULT_HAIKU_MODEL: tier('haiku'),
     ANTHROPIC_DEFAULT_SONNET_MODEL: tier('sonnet'),
     ANTHROPIC_DEFAULT_OPUS_MODEL: tier('opus'),
-    CLAUDE_CONFIG_DIR: configDir(host.workdir),
+    CLAUDE_CONFIG_DIR: configDir(host.workdir, host.session),
     CLAUDE_CODE_PROJECT_DIR_NAME: projectDirName(host.session),
   };
   if (roleCreds !== undefined) {

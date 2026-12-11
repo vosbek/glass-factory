@@ -33,7 +33,7 @@ describe('sessionEnv', () => {
       ANTHROPIC_DEFAULT_OPUS_MODEL: 'arn:test:profile/opus',
       API_TIMEOUT_MS: '300000',
       CLAUDE_CODE_MAX_RETRIES: '3',
-      CLAUDE_CONFIG_DIR: join('/work', '.claude-config'),
+      CLAUDE_CONFIG_DIR: join('/work', '.claude-config', 'sess-0001'),
       CLAUDE_CODE_PROJECT_DIR_NAME: 'sess-0001',
       NPM_READ_TOKEN: 'tok-1234',
       AWS_ACCESS_KEY_ID: 'AKIDEXAMPLE',

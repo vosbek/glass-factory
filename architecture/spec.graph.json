@@ -5893,7 +5893,7 @@
         "carrier": "harness-claude.skills",
         "tests": [
           "packages/harness-claude/test/skills.test.ts::placeSkills > skills are placed under .claude/skills",
-          "packages/harness-claude/test/driver.test.ts::ClaudeSessionDriver > places the session skills before the first step"
+          "packages/harness-claude/test/driver.test.ts::ClaudeSessionDriver > skills land under the config dir"
         ]
       }
     }

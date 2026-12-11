@@ -9,7 +9,6 @@ import { join } from 'node:path';
 import type { Options, Query, query as sdkQuery, SDKMessage, SDKResultMessage, SDKUserMessage } from '@anthropic-ai/claude-agent-sdk';
 import { PAUSED_SESSION_MS } from '@glass-factory/agent-host';
 import type { LiveSession, SessionDriver, StepInput } from '@glass-factory/agent-host';
-import { DEFAULT_LIMITS } from '@glass-factory/runtime';
 import type { SessionSpec, SessionState, StepResponse, ToolCall, ToolDef, ToolHost, ToolResult, TurnOutcome } from '@glass-factory/runtime';
 import { findTranscript, restoreTranscript } from './archive.ts';
 import type { SessionArchive } from './archive.ts';
@@ -27,7 +26,7 @@ export interface ClaudeSessionDriverOptions {
   query: typeof sdkQuery;
   models: ModelResolver;
   archive: SessionArchive;
-  /** Sessions run in `<workdir>/<session>`; Claude Code's config and transcripts live in `<workdir>/.claude-config`. */
+  /** Sessions run in `<workdir>/<session>`; each has its own Claude Code config dir, `<workdir>/.claude-config/<session>`. */
   workdir: string;
   region: string;
   extraEnv?: Record<string, string>;
@@ -37,8 +36,6 @@ export interface ClaudeSessionDriverOptions {
   secrets?: (names: string[]) => Promise<Record<string, string>>;
   /** The worker's assumed-role credentials, when it has `cloudProviders.aws.roleArn`. Default: none (the ambient role). */
   roleCreds?: (spec: SessionSpec) => Promise<RoleCreds | undefined>;
-  /** The SDK's `maxTurns` per turn, a backstop under the ledger's own count. Default: `DEFAULT_LIMITS.maxTurns`. */
-  maxTurns?: number;
   /** How long a runtime tool call waits for the driver's result. Default: `PAUSED_SESSION_MS`, the worker host's own bound. */
   runtimeToolTimeoutMs?: number;
   /** The ambient environment. Default: `process.env`. */
@@ -96,22 +93,26 @@ export class ClaudeSessionDriver implements SessionDriver {
     });
     const servers = treeMcpServers(spec.mcpServers);
     const cwd = join(this.o.workdir, id);
+    const config = configDir(this.o.workdir, id);
     await mkdir(cwd, { recursive: true });
-    await placeSkills(spec.skills, this.o.treeDir ?? this.o.workdir, cwd);
-    if (saved.archiveKey !== null && saved.transcript !== null) await restoreTranscript(this.o.archive, saved.archiveKey, configDir(this.o.workdir), saved.transcript);
+    await placeSkills(spec.skills, this.o.treeDir ?? this.o.workdir, join(config, 'skills'));
+    if (saved.archiveKey !== null && saved.transcript !== null) await restoreTranscript(this.o.archive, saved.archiveKey, config, saved.transcript);
     const options: Options = {
       cwd,
       systemPrompt: spec.systemPrompt,
       env,
       permissionMode: 'bypassPermissions',
       allowDangerouslySkipPermissions: true,
-      settingSources: ['project'],
-      maxTurns: this.o.maxTurns ?? DEFAULT_LIMITS.maxTurns,
+      // The user source only, from the session's own config dir: the repo under work contributes no settings, hooks,
+      // permission rules or MCP servers, so nothing overrides the guardrails below. No `maxTurns`: the worker host's
+      // ledger counts turns per session, and an SDK cap may count across the whole streaming session.
+      settingSources: ['user'],
+      strictMcpConfig: true,
       ...(effort === undefined ? {} : { effort }),
       ...(saved.sdkSessionId === null ? {} : { resume: saved.sdkSessionId }),
     };
     return new ClaudeLiveSession(id, spec.worker, {
-      query: this.o.query, options, servers, archive: this.o.archive, configDir: configDir(this.o.workdir), saved,
+      query: this.o.query, options, servers, archive: this.o.archive, configDir: config, saved,
       timeoutMs: this.o.runtimeToolTimeoutMs ?? PAUSED_SESSION_MS, bridge: this.bridge, sandboxHost,
     });
   }

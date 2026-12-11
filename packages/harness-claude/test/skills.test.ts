@@ -23,11 +23,12 @@ const refs: SkillRef[] = [
 describe('placeSkills', () => {
   it('skills are placed under .claude/skills', async () => {
     const tree = await treeWithSkills();
-    const cwd = await mkdtemp(join(tmpdir(), 'gf-cwd-'));
-    await placeSkills(refs, tree, cwd);
-    expect(await readFile(join(cwd, '.claude', 'skills', 'release-notes', 'SKILL.md'), 'utf8')).toContain('description: Write release notes.');
-    expect(await readFile(join(cwd, '.claude', 'skills', 'release-notes', 'templates', 'note.md'), 'utf8')).toBe('template\n');
-    expect(await readFile(join(cwd, '.claude', 'skills', 'lint', 'SKILL.md'), 'utf8')).toContain('Run the linter.');
+    // The user-level skills directory: `<CLAUDE_CONFIG_DIR>/skills`, which is `~/.claude/skills` moved.
+    const dir = join(await mkdtemp(join(tmpdir(), 'gf-config-')), 'skills');
+    await placeSkills(refs, tree, dir);
+    expect(await readFile(join(dir, 'release-notes', 'SKILL.md'), 'utf8')).toContain('description: Write release notes.');
+    expect(await readFile(join(dir, 'release-notes', 'templates', 'note.md'), 'utf8')).toBe('template\n');
+    expect(await readFile(join(dir, 'lint', 'SKILL.md'), 'utf8')).toContain('Run the linter.');
   });
 
   it('refuses a skill name or path that would leave its directory', async () => {
