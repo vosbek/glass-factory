@@ -195,6 +195,7 @@ describe('interpret: blueprint moves', () => {
     refused(enter(stateWith()), 'move.not-current', 'move.rejected', 'carrier', S53);
     refused(enter(at({ [ROOT_SCOPE]: { current: 'quick', dispatched: true } })), 'move.not-current', 'move.rejected', 'carrier', S53);
     refused(enter(at({ [ROOT_SCOPE]: { current: 'root' } })), 'enter.not-dispatched', 'move.rejected', 'carrier', S53);
+    refused(enter(at({ [ROOT_SCOPE]: { current: 'root', dispatched: true, done: true } })), 'move.not-current', 'move.rejected', 'carrier', S53);
     refused(enter(at({ [ROOT_SCOPE]: { current: 'root', dispatched: true }, root: { current: 'inner' } })), 'move.not-current', 'move.rejected', 'carrier', S53);
     // A loop revisit: the nested scope finished before, so it may be entered again.
     accepted(enter(at({ [ROOT_SCOPE]: { current: 'root', dispatched: true }, root: { current: 'inner', done: true } })), { kind: 'enter', scope: 'root', stage: 'inner' }, ['scope.entered']);
@@ -229,6 +230,7 @@ describe('interpret: blueprint moves', () => {
     refused(interpret(call('dispatch_stage', { stage: 'inner', reason: 'r' }), carrier, at({ root: { current: 'inner' } }), 'foreman'), 'move.wrong-worker', 'move.rejected', 'carrier', S53);
     refused(interpret(call('transition', { stage: 'triage', verdicts: [v(0, false), v(1, true)], choice: 1, reason: 'r' }), carrier, atTriage(allTriageGates), 'doer'), 'move.wrong-worker', 'transition.rejected', 'carrier', S53);
     refused(interpret(call('open_gate', { stage: 'triage', gate: 'review', reason: 'r' }), carrier, atTriage(), 'doer'), 'move.wrong-worker', 'move.rejected', 'carrier', S53);
+    refused(interpret(call('judge_gate', { stage: 'triage', gate: 'review', opens: true, reason: 'r' }), carrier, atTriage(), 'doer'), 'move.wrong-worker', 'move.rejected', 'carrier', S53);
   });
 
   it('judge_gate / open_gate: opens in order, skips only a conditional gate', () => {
@@ -301,6 +303,19 @@ describe('interpret: blueprint moves', () => {
     refused(leave(at({ [ROOT_SCOPE]: { current: 'quick', dispatched: true, done: true } })), 'move.not-current', 'transition.rejected', 'carrier', S53);
     const d = refused(leave(at({ [ROOT_SCOPE]: { current: 'quick' } })), 'transition.not-dispatched', 'transition.rejected', 'carrier', S53);
     expect(d).toContain('dispatch_stage');
+  });
+
+  it('transition: a stage that opens a nested scope cannot be left before that scope reaches end', () => {
+    const leave = (s: RunState) => interpret(call('transition', { stage: 'root', verdicts: [], choice: 0, reason: 'done' }), carrier, s, 'foreman');
+    const m = refused(leave(at({ [ROOT_SCOPE]: { current: 'root', dispatched: true } })), 'transition.scope-unfinished', 'transition.rejected', 'carrier', S53);
+    expect(m).toContain('"root"');
+    refused(leave(at({ [ROOT_SCOPE]: { current: 'root', dispatched: true }, root: { current: 'inner', dispatched: true } })), 'transition.scope-unfinished', 'transition.rejected', 'carrier', S53);
+    accepted(leave(at({ [ROOT_SCOPE]: { current: 'root', dispatched: true }, root: { current: 'inner', done: true } })), { kind: 'transition', stage: 'root', to: 'end' }, ['transition.judged', 'transition.validated']);
+  });
+
+  it('dispatch_stage: a stage already dispatched is not dispatched again', () => {
+    const m = refused(interpret(call('dispatch_stage', { stage: 'quick', reason: 'retry' }), carrier, at({ [ROOT_SCOPE]: { current: 'quick', dispatched: true } }), 'foreman'), 'dispatch.already-dispatched', 'move.rejected', 'carrier', S53);
+    expect(m).toContain('"quick"');
   });
 
   it('ask_requester is always allowed', () => {

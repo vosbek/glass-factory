@@ -250,6 +250,9 @@ export function interpret(call: ToolCall, carrier: Carrier, state: RunState, cal
         const ss = scopeOf(node.scope);
         if (!ss || ss.current === null)
           return refusedBy(refuse('dispatch.not-entered', S53, `${scopeLabel(node.scope)} has not been entered; enter the scope with enter_scope first.`));
+        // A retry happens inside the worker's session, not by dispatching again.
+        if (ss.current === stage && ss.dispatched && !ss.done)
+          return refusedBy(refuse('dispatch.already-dispatched', S53, `Stage "${stage}" is already dispatched; it cannot be dispatched again before it is left.`));
       }
       const key = node?.scope ?? ROOT_SCOPE;
       const d = carrier.validateDispatch(stage, scopeOf(key) ?? { scope: key, current: null, done: false });
@@ -263,6 +266,9 @@ export function interpret(call: ToolCall, carrier: Carrier, state: RunState, cal
       if (graph!.stages.has(stage)) {
         const g = stageGuard(stage, { atStage: true, dispatched: 'transition.not-dispatched' });
         if (g) return refusedBy(g, 'transition.rejected');
+        // A stage that opens a nested scope completes when that scope reaches end (SPEC.md §5.3).
+        if (graph!.scopes.has(stage) && !scopeOf(stage)?.done)
+          return refusedBy(refuse('transition.scope-unfinished', S53, `Stage "${stage}" cannot be left: ${scopeLabel(stage)} has not reached end.`), 'transition.rejected');
       }
       const mine = state.gates.filter((g) => g.stage === stage);
       const answers = Object.fromEntries(mine.filter((g) => g.status === 'answered' && typeof g.answer === 'string').map((g) => [g.gate, g.answer!]));
@@ -296,7 +302,7 @@ export function interpret(call: ToolCall, carrier: Carrier, state: RunState, cal
         if (key !== ROOT_SCOPE) {
           const parentKey = graph!.stages.get(key)!.scope;
           const parent = scopeOf(parentKey);
-          if (parent?.current !== key)
+          if (!parent || parent.done || parent.current !== key)
             return refusedBy(refuse('move.not-current', S53, `${label} can be entered only while its stage "${key}" is the current stage of ${scopeLabel(parentKey)}.`));
           if (!parent.dispatched)
             return refusedBy(refuse('enter.not-dispatched', S53, `${label} can be entered only after its stage "${key}" is dispatched.`));
