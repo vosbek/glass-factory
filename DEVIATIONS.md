@@ -118,7 +118,7 @@ An entry is approved by a commit, not a review: a commit by a code owner (`CODEO
 
 ## L-5 · Runner instance shape on AgentCore
 - **Class:** limit
-- **What differs:** A runner's `instanceShape` applies to every worker run, the foreman's included. Runs are hosted on AgentCore Runtime, which does not offer the spec's `instanceShape` sizes as such, so a shape it cannot honour is not met; the deploy check says so in plain words.
+- **What differs:** A runner's `instanceShape` applies to every worker run, the foreman's included. Runs are hosted on AgentCore Runtime, which does not offer the spec's `instanceShape` sizes as such: it sizes a run by memory only, so `vcpus` is not applied, and a shape above its largest size is refused at deploy. L-13 gives the sizes and the rule.
 - **Why:** AgentCore Runtime is the only agent host (owner decision), and it does not offer the spec's sizes as such.
 - **Statements:** S-099
 - **Status:** approved
@@ -236,17 +236,9 @@ An entry is approved by a commit, not a review: a commit by a code owner (`CODEO
 - **Status:** approved
 - **Approved by:** owner, 2026-12-11, owner instruction: solo training tool, agents may approve and merge
 
-## D-26 · A webhook trigger's webhook must exist
-- **Class:** gap-fill
-- **What differs:** `check-tree` fails a tree in which an automation's `provider: webhook` trigger has a `filter.webhook` that names no `webhooks/<name>.yaml` (rule `runtime.webhook-missing`). The spec accepts such a tree.
-- **Why:** SPEC.md §5.4 leaves filter keys to the provider, and §5.6 never says how an automation names a webhook. This runtime's vocabulary gives a webhook delivery the field `webhook` (the webhook's name), so a trigger can pick its source with `filter.webhook`. A name that matches no webhook could never fire, so the runtime refuses the tree up front.
-- **Statements:** none
-- **Status:** approved
-- **Approved by:** owner, 2026-12-11, owner instruction: solo training tool, agents may approve and merge
-
 ## D-22 · One runtime per runner and network policy, and the step protocol
 - **Class:** gap-fill
-- **What differs:** In a deployment, a tree's worker sessions run on AgentCore Runtime: one runtime for each distinct pair of runner and resolved network policy, keyed `<tree>-<runner>-<policy hash>` (`default` for workers with no runner, whose runtime uses `node:22-bookworm-slim` pinned by digest, on aarch64). The run itself lives in a separate driver runtime, which holds the engine and reaches a session only through the step protocol: one `session.step` call per step, which starts a turn with a message or answers the runtime tool call the last step paused on, and ends at the next runtime tool call (`tool-call`) or at the end of the turn (`turn-end`, with the session's saved state). Runtime tools (the foreman tools and `finish`) run in the driver; a session's other tools run in its sandbox. The driver refuses a tool call it did not offer (`step.forbidden-tool`), a step that runs past 14 minutes fails (`harness.step-timeout`), and a run whose workers need a runtime the deployment lacks is refused at run start (`run.infra-stale`).
+- **What differs:** In a deployment, a tree's worker sessions run on AgentCore Runtime: one runtime for each distinct pair of runner and resolved network policy, keyed `<tree>-<runner>-<policy hash>` (`default` for workers with no runner, whose runtime uses `node:22-bookworm-slim` pinned by digest, on aarch64). The run itself lives in a separate driver runtime, which holds the engine and reaches a session only through the step protocol: one `session.step` call per step, which starts a turn with a message or answers the runtime tool call the last step paused on, and ends at the next runtime tool call (`tool-call`) or at the end of the turn (`turn-end`, with the session's saved state). Runtime tools (the foreman tools and `finish`) run in the driver; a session's other tools run in its sandbox. The driver refuses a tool call it did not offer (`step.forbidden-tool`), a step is cut off by the runner's harness after 13 minutes (`harness.step-timeout`) and by the driver after 14 (`step.timeout`), and a run whose workers need a runtime the deployment lacks is refused at run start (`run.infra-stale`).
 - **Why:** The spec makes runners the sandboxes of worker runs and gives stages of different workers their own runners, but does not say how runs are hosted or how a run reaches a sandbox. A run may wait days on a gate, and one AgentCore call lasts at most 15 minutes, so the run cannot live inside a sandbox call.
 - **Statements:** S-069, S-093
 - **Status:** approved
@@ -257,6 +249,14 @@ An entry is approved by a commit, not a review: a commit by a code owner (`CODEO
 - **What differs:** `harness.reasoningLevel` takes Claude Code's effort levels as they are: `low`, `medium`, `high`, `xhigh` and `max`. Null or empty leaves the harness's default. Any other value is refused when the session opens (`harness.reasoning-level`), never mapped to a nearby level.
 - **Why:** The spec leaves the values to the harness and model ("supported by the harness/model"). Refusing a value the harness does not know is safer than guessing what it meant.
 - **Statements:** S-029
+- **Status:** approved
+- **Approved by:** owner, 2026-12-11, owner instruction: solo training tool, agents may approve and merge
+
+## D-26 · A webhook trigger's webhook must exist
+- **Class:** gap-fill
+- **What differs:** `check-tree` fails a tree in which an automation's `provider: webhook` trigger has a `filter.webhook` that names no `webhooks/<name>.yaml` (rule `runtime.webhook-missing`). The spec accepts such a tree.
+- **Why:** SPEC.md §5.4 leaves filter keys to the provider, and §5.6 never says how an automation names a webhook. This runtime's vocabulary gives a webhook delivery the field `webhook` (the webhook's name), so a trigger can pick its source with `filter.webhook`. A name that matches no webhook could never fire, so the runtime refuses the tree up front.
+- **Statements:** none
 - **Status:** approved
 - **Approved by:** owner, 2026-12-11, owner instruction: solo training tool, agents may approve and merge
 
@@ -316,14 +316,6 @@ An entry is approved by a commit, not a review: a commit by a code owner (`CODEO
 - **Status:** approved
 - **Approved by:** owner, 2026-12-11, owner instruction: solo training tool, agents may approve and merge
 
-## L-15 · Signed webhooks
-- **Class:** limit
-- **What differs:** A webhook with `authMode: signature` is declared and checked like any other, but a deployment answers each of its deliveries with 501 `webhook.signature-later` and starts nothing. Webhooks with `authMode: token` (a bearer token in `Authorization`) and `url-token` (a `?token=` query value) are accepted, each compared in constant time against the webhook's secret.
-- **Why:** Verifying signatures needs one verifier per scheme; the first, GitHub's `github-sha256`, arrives with plan 6, together with the GitHub App.
-- **Statements:** none
-- **Status:** approved
-- **Approved by:** owner, 2026-12-11, owner instruction: solo training tool, agents may approve and merge
-
 ## L-12 · Egress policies are enforced at DNS, not by address
 - **Class:** limit
 - **What differs:** A runtime with a network policy (`{}`, `allowedHosts` or `deniedHosts`) runs in a VPC of its own, whose Route 53 Resolver DNS Firewall applies the policy to host names. A connection to a literal IP address is not blocked: outbound traffic leaves through the NAT gateway whatever its address, and the VPC's flow logs record it; an address in `allowedHosts` or `deniedHosts` is not enforced in the network. Under every policy, `{}` included, the platform names stay reachable: the regional endpoints of Bedrock, AgentCore, DynamoDB, SSM, Secrets Manager, STS, CloudWatch Logs, S3 and ECR. Names under those services that other accounts control resolve as well, such as another account's AgentCore gateway or another account's S3 bucket name; the DNS Firewall cannot tell them from this deployment's, and those services are reached with whatever credentials the caller holds. Only S3 and DynamoDB are narrowed further: through their gateway endpoints, S3 in the region reaches only this deployment's trees and sessions buckets (and ECR's image layers), and DynamoDB only its runs and ledger tables. The egress hook still applies the policy to each tool call's `url` and `host` arguments (D-2).
@@ -334,7 +326,7 @@ An entry is approved by a commit, not a review: a commit by a code owner (`CODEO
 
 ## L-13 · Runner sizes AgentCore cannot give
 - **Class:** limit
-- **What differs:** A runner's `instanceShape` sets only its runtime's memory: AgentCore sizes a session by memory, so `vcpus` has no setting and is not applied. A shape above 8 vCPU or 32 GB, the largest AgentCore runtime, is refused at deploy (`gf infra-plan`, rule `L-13`), and the message names the largest size.
+- **What differs:** A runner's `instanceShape` sets only its runtime's memory: AgentCore sizes a session by memory, so `vcpus` has no setting and is not applied. A shape above 8 vCPU or 32 GB, the largest AgentCore runtime, is refused at deploy (`gf infra-plan`, rule `L-13`), and the message names the largest size. The shape applies to the foreman's runs as to every other worker's (L-5).
 - **Why:** AgentCore Runtime is the only agent host (owner decision), and its resource configuration takes a memory size only.
 - **Statements:** S-097
 - **Status:** approved
@@ -348,9 +340,17 @@ An entry is approved by a commit, not a review: a commit by a code owner (`CODEO
 - **Status:** approved
 - **Approved by:** owner, 2026-12-11, owner instruction: solo training tool, agents may approve and merge
 
+## L-15 · Signed webhooks
+- **Class:** limit
+- **What differs:** A webhook with `authMode: signature` is declared and checked like any other, but a deployment answers each of its deliveries with 501 `webhook.signature-later` and starts nothing. Webhooks with `authMode: token` (a bearer token in `Authorization`) and `url-token` (a `?token=` query value) are accepted, each compared in constant time against the webhook's secret.
+- **Why:** Verifying signatures needs one verifier per scheme; the first, GitHub's `github-sha256`, arrives with plan 6, together with the GitHub App.
+- **Statements:** none
+- **Status:** approved
+- **Approved by:** owner, 2026-12-11, owner instruction: solo training tool, agents may approve and merge
+
 ## L-16 · Claude Fable 5.2 is not provisioned
 - **Class:** limit
-- **What differs:** `claude-fable-5-2` is in the published vocabulary (`conformance/vocabulary.yaml`), but no deployment provisions it: the deploy config refuses it as a model, `gf infra-plan` refuses a worker that names it (`L-16`), and a worker that names it anyway is refused at run start with `model.unknown`, naming L-16. Claude Code's `fable` alias and its subagents stay on the worker's own model.
+- **What differs:** `claude-fable-5-2` is in the published vocabulary (`conformance/vocabulary.yaml`), but no deployment provisions it: the deploy config refuses it as a model, `gf infra-plan` refuses a worker that names it (`L-16`), and a run is refused at start with `model.unknown`, naming L-16, when any worker of its tree names it: before the run starts, the driver maps every model of the tree through the deployment's model resolver, and refuses the run on any model the deployment does not map, this one included. Claude Code's `fable` alias and its subagents stay on the worker's own model.
 - **Why:** Bedrock serves it only under the account-wide `aws_review` data-retention mode, which the owner declined (2026-12-11).
 - **Statements:** none
 - **Status:** approved
@@ -367,7 +367,7 @@ An entry is approved by a commit, not a review: a commit by a code owner (`CODEO
 ## L-18 · AWS role federation for worker runs
 - **Class:** limit
 - **What differs:** `cloudProviders.aws.roleArn` is valid in a tree but not offered: worker runs get no credentials for that role. A tree that declares it is refused at deploy (`gf infra-plan`, rule `L-18`), because its workers would otherwise run with the runner runtime's own role in its place. The parts that exist wait for it: runner roles may assume only roles tagged `glass-factory:worker-role=true`, and D-27 says how a session receives the credentials.
-- **Why:** The session spec does not carry the role yet, and the runner has no step that assumes it; both arrive with a later plan.
+- **Why:** The session spec does not carry the role yet, and the runner has no step that assumes it. This limit is temporary: the next task of this plan wires S-046 (an STS role adapter, with the driver and runner wiring) and removes L-18.
 - **Statements:** S-046
 - **Status:** approved
 - **Approved by:** owner, 2026-12-11, owner instruction: solo training tool, agents may approve and merge

@@ -432,9 +432,9 @@ describe('anchorsView', () => {
       nodes: [
         ...runtime.nodes,
         { id: 'rt:package:infra', kind: 'package', label: 'infra', source: { file: 'infra/lib' } },
-        { id: 'rt:aws:gf-net/Vpc8378EB38', kind: 'aws', label: 'gf-net/Vpc8378EB38', source: { file: 'infra/cdk.out/gf-net.template.json' }, data: { type: 'AWS::EC2::VPC', anchor: 'S-002 D-1' } },
-        { id: 'rt:aws:gf-net/Bucket83908E77', kind: 'aws', label: 'gf-net/Bucket83908E77', source: { file: 'infra/cdk.out/gf-net.template.json' }, data: { type: 'AWS::S3::Bucket', anchor: 'support' } },
-        { id: 'rt:aws:gf-api/Fn9270CBC0', kind: 'aws', label: 'gf-api/Fn9270CBC0', source: { file: 'infra/cdk.out/gf-api.template.json' }, data: { type: 'AWS::Lambda::Function', anchor: 'support' } },
+        { id: 'rt:aws:gf-net/Vpc8378EB38', kind: 'aws', label: 'gf-net/Vpc8378EB38', source: { file: '.glass/anchors-cdk.out/gf-net.template.json' }, data: { type: 'AWS::EC2::VPC', anchor: 'S-002 D-1' } },
+        { id: 'rt:aws:gf-net/Bucket83908E77', kind: 'aws', label: 'gf-net/Bucket83908E77', source: { file: '.glass/anchors-cdk.out/gf-net.template.json' }, data: { type: 'AWS::S3::Bucket', anchor: 'support' } },
+        { id: 'rt:aws:gf-api/Fn9270CBC0', kind: 'aws', label: 'gf-api/Fn9270CBC0', source: { file: '.glass/anchors-cdk.out/gf-api.template.json' }, data: { type: 'AWS::Lambda::Function', anchor: 'support' } },
       ],
       edges: [
         ...runtime.edges,

@@ -117,12 +117,12 @@ export class AgentsStack extends Stack {
         protocolConfiguration: ProtocolType.HTTP,
         // AgentCore runs x86_64 images on platform V2 only; aarch64 keeps the service default.
         ...(rt.arch === 'x86_64' ? { platformVersion: PlatformVersion.V2 } : {}),
-        // AgentCore sizes a session by memory only (S-097): instanceShape.vcpus has no setting here.
+        // AgentCore sizes a session by memory only (S-097, L-13): instanceShape.vcpus has no setting here.
         ...(rt.shape !== null ? { minimumMemory: Size.gibibytes(rt.shape.memoryGb) } : {}),
         lifecycleConfiguration: { idleRuntimeSessionTimeout: IDLE_TIMEOUT, maxLifetime: MAX_LIFETIME },
         environmentVariables: { ...common, GF_ROLE: 'runner' },
       });
-      anchor(runner, ['S-069', 'S-092', 'S-093', 'S-096', 'S-097', 'S-098', 'D-22', 'L-13']);
+      anchor(runner, ['S-069', 'S-092', 'S-093', 'S-096', 'S-098', 'D-22', 'L-13']);
       anchor(runner.role, ['S-041', 'L-18']);
       this.runnerPolicy(runner, rt, config, data, models);
       this.runners[rt.key] = runner;
@@ -257,10 +257,7 @@ export class AgentsStack extends Stack {
       ],
       conditions: { StringEquals: { 'bedrock:InferenceProfileArn': profiles } },
     }));
-    add(new PolicyStatement({
-      sid: 'ModelParameters', actions: ['ssm:GetParameter'],
-      resources: [...Object.keys(config.models).sort(), 'route'].map((m) => this.formatArn({ service: 'ssm', resource: 'parameter', resourceName: `${config.prefix}/models/${m}` })),
-    }));
+    add(this.modelParameters(config));
     // Worker runs federate only into roles the account marked for it (S-046).
     add(new PolicyStatement({
       sid: 'WorkerRoles', actions: ['sts:AssumeRole'], resources: [`arn:${Aws.PARTITION}:iam::${Aws.ACCOUNT_ID}:role/*`],
@@ -285,6 +282,8 @@ export class AgentsStack extends Stack {
     this.shared(rt, config, data, ['GetItem', 'PutItem'], ['GetObject', 'PutObject', 'DeleteObject'], '');
     const add = (s: PolicyStatement) => rt.addToRolePolicy(s);
     add(new PolicyStatement({ sid: 'Events', actions: ['sqs:SendMessage'], resources: [data.eventsQueue.queueArn] }));
+    // driver.start maps every model of the run's tree before the run starts (L-16).
+    add(this.modelParameters(config));
     const runners = Object.values(this.runners);
     if (runners.length > 0) {
       add(new PolicyStatement({
@@ -301,6 +300,14 @@ export class AgentsStack extends Stack {
         `The driver steps sessions on runner runtime ${r.node.id} through its endpoints, which AgentCore creates (DEFAULT and per version); only that runtime's endpoints are granted.`,
       ]),
     ]);
+  }
+
+  /** The model parameters, each by name: a model the deployment does not provision cannot be read (model.unknown). */
+  private modelParameters(config: DeployConfig): PolicyStatement {
+    return new PolicyStatement({
+      sid: 'ModelParameters', actions: ['ssm:GetParameter'],
+      resources: [...Object.keys(config.models).sort(), 'route'].map((m) => this.formatArn({ service: 'ssm', resource: 'parameter', resourceName: `${config.prefix}/models/${m}` })),
+    });
   }
 
   private acknowledgeRuntimeRole(rt: Runtime, acks: [string, string][]): void {

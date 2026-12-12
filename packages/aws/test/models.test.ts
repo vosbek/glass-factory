@@ -41,6 +41,20 @@ describe('SsmModelResolver', () => {
     for (const m of ['claude-haiku-5-5', 'claude-opus-5-5', 'claude-sonnet-5-5']) await expect(resolver.route(m)).rejects.toThrow(/^model\.not-a-profile: /);
   });
 
+  it('a model whose parameter IAM does not let it read (one the deployment never provisioned) is model.unknown; a denied route is not', async () => {
+    const client = new SSMClient(OFFLINE);
+    const ssm = mockClient(client);
+    const denied = () => Object.assign(new Error('not authorized to perform: ssm:GetParameter'), { name: 'AccessDeniedException' });
+    ssm.on(GetParameterCommand).callsFake(async (i: { Name: string }) => {
+      if (i.Name === '/gf/models/route') return { Parameter: { Name: i.Name, Value: 'direct' } };
+      throw denied();
+    });
+    await expect(new SsmModelResolver('gf', client).route('claude-nonesuch-1-0')).rejects.toThrow(/^model\.unknown: "claude-nonesuch-1-0" has no profile/);
+    const shut = new SSMClient(OFFLINE);
+    mockClient(shut).on(GetParameterCommand).callsFake(async () => { throw denied(); });
+    await expect(new SsmModelResolver('gf', shut).route('claude-sonnet-5-5')).rejects.toThrow(/not authorized/);
+  });
+
   it('refuses a gateway route until it is supported, and a route it does not know', async () => {
     const gw = rig({ '/gf/models/route': 'https://gw.example/inference', '/gf/models/claude-sonnet-5-5': profile('s') });
     await expect(gw.resolver.route('claude-sonnet-5-5')).rejects.toThrow(/^model\.route-unsupported: /);

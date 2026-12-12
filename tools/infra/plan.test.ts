@@ -103,7 +103,7 @@ describe('planInfra', () => {
     expect(byWorker('fence')).toMatchObject({ mode: 'deny-list', allowedHosts: [], deniedHosts: ['tracker.example.io'] });
   });
 
-  it('a macOS runner is refused as L-6 and computerUse as L-8', () => {
+  it('a macOS runner is refused as L-6, computerUse as L-8, an oversized shape as L-13 and Fable as L-16', () => {
     const t = tree('limits', {
       'runners/mac.yaml': 'platform:\n  os: macos\n',
       'runners/win.yaml': 'platform:\n  os: windows\n',

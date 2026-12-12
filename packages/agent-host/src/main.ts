@@ -106,7 +106,9 @@ function driver(cfg: HostConfig, aws: Aws): HostHandlers {
       }),
     };
   };
-  const ops = new DriverOps({ engine, runs: store, tasks: new SfnTaskCallback(new SFNClient({ region: cfg.region })), log });
+  // Every model of a run's tree is mapped before the run starts: one the deployment cannot map refuses it (L-16).
+  const models = new SsmModelResolver(cfg.prefix, new SSMClient({ region: cfg.region }));
+  const ops = new DriverOps({ engine, runs: store, tasks: new SfnTaskCallback(new SFNClient({ region: cfg.region })), log, models });
   // A dying driver (SIGTERM at the session's end of life, or a crash) fails its in-flight tokens with driver.terminated
   // before it goes, so the carrier resumes the run instead of waiting out its heartbeat.
   guardProcess(ops, process, log);

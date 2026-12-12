@@ -1,8 +1,8 @@
 # Glass Factory on AWS
 
 How a deployment is laid out, how one run moves through it, and what it costs. Every name below is the default
-`prefix` (`gf`); a deployment sets its own in `infra/deploy.config.json`. The account and region come from that file
-too, never from the code.
+`prefix` (`gf`); a deployment sets its own in `infra/deploy.config.json`, and its region too. The account is the one
+the deploy credentials belong to. Neither is ever in the code.
 
 ## Topology
 
@@ -30,22 +30,24 @@ gf-data     KMS key; S3 trees, sessions, events (+ access logs); DynamoDB runs, 
 ```
 
 What each resource carries is in the anchors view: every resource has a `glass-factory:anchor` tag, and
-`gf anchors build` reads the synthesized templates into the runtime graph. Run
-`npm run synth -w @glass-factory/infra`, then `npm run gf -- anchors html --out .glass/anchors.html`, and open
-[the page](../.glass/anchors.html): the right column lists the AWS resources by stack, and selecting one shows its
-statements and logged differences. `npm run gf -- anchors show S-042` does the same in the terminal.
+`gf anchors build` synthesizes the example deployment (`infra/deploy.config.example.json`, fixture trees only) into
+`.glass/anchors-cdk.out` and reads its templates into the runtime graph. It never reads `infra/cdk.out`, so a real
+deploy's names stay out of the repo. To see it, run `npm run gf -- anchors html --out .glass/anchors.html` and open
+that file: the right column lists the AWS resources by stack, and selecting one shows its statements and logged
+differences. `npm run gf -- anchors show S-042` does the same in the terminal.
 
 The main ones:
 
 | Resource | Carries |
 |---|---|
-| Runner runtimes | S-069, S-092, S-093, S-096, S-097, S-098; one runtime per runner and policy (D-22); memory only (L-13) |
+| Runner runtimes | S-069, S-092, S-093, S-096, S-098; one runtime per runner and policy (D-22); memory only, up to 8 vCPU and 32 GB (L-13) |
 | Runner roles | S-041 (secrets by name); role federation is not offered yet (L-18) |
 | Egress VPC, DNS Firewall | S-042, S-044; names, not addresses (L-12) |
-| Driver runtime, carrier, ledger table | D-1 (caps and limits), D-22 (the step protocol) |
+| Driver runtime | D-1 (caps and limits), D-22 (the step protocol) |
+| Carrier, ledger table | D-1 (caps and limits) |
 | answer-gate | D-7, D-15, D-29 (IAM principal as approver), D-30 (an answer binds to its gate opening) |
 | webhook, deliveries table | S-110; signed webhooks later (L-15) |
-| Everything else | `support` |
+| Everything else, the entry Lambda included | `support` (the entry's code is tagged D-29, and refuses `run.infra-stale` for D-22) |
 
 ## How a run flows
 
@@ -80,7 +82,7 @@ The main ones:
 |---|---|---|
 | NAT gateway | Hourly, one per distinct enforced network policy (a policy of `{}`, allowed or denied hosts), plus data | At most 4 policies per deployment; `open` policies use none |
 | AgentCore session time | Compute and memory while a session runs, the driver's and every runner's | Idle sessions end after 15 minutes; a session lives 8 hours at most |
-| Bedrock tokens | Every model turn of every session | Per run $20, per UTC day $100, in total $500 (D-1); a deployment may lower them (`caps`), a tree too, never raise them; 50 turns per session; a gate waits 7 days at most |
+| Bedrock tokens | Every model turn of every session | Per run $20, per UTC day $100, in total $500 (D-1); a deployment may lower them (`caps`), a tree too, never raise them; 50 tool calls per session; a gate waits 7 days at most |
 | Everything else | Lambda, Step Functions, DynamoDB on demand, S3, SQS, logs | Small at training scale |
 
 The monthly AWS budget (`budget.monthlyUsd`) emails `budget.email` at 80% and 100% of actual spend. It warns; it
@@ -90,5 +92,5 @@ does not stop anything. The cost caps above do stop runs.
 
 - `npm run gf -- infra-plan --trees <dirs>` lists the runtimes, schedules, webhooks, secrets and models the trees
   need, and refuses what this deployment cannot give, in plain words (L-1, L-6 to L-8, L-13, L-14, L-16, L-18).
-- `npm run synth -w @glass-factory/infra` builds the templates without AWS credentials.
+- `npm run synth -w @glass-factory/infra` builds the templates without AWS credentials, into `infra/cdk.out`.
 - `DEVIATIONS.md` lists every limit and gap-fill above.

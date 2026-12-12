@@ -661,7 +661,7 @@
       "label": "One runtime per runner and network policy, and the step protocol",
       "source": {
         "file": "DEVIATIONS.md",
-        "line": 247
+        "line": 239
       },
       "data": {
         "class": [
@@ -676,7 +676,7 @@
       "label": "`reasoningLevel` takes the harness's effort levels",
       "source": {
         "file": "DEVIATIONS.md",
-        "line": 255
+        "line": 247
       },
       "data": {
         "class": [
@@ -691,7 +691,7 @@
       "label": "A webhook trigger's webhook must exist",
       "source": {
         "file": "DEVIATIONS.md",
-        "line": 239
+        "line": 255
       },
       "data": {
         "class": [
@@ -917,7 +917,7 @@
       "label": "Egress policies are enforced at DNS, not by address",
       "source": {
         "file": "DEVIATIONS.md",
-        "line": 327
+        "line": 319
       },
       "data": {
         "class": [
@@ -932,7 +932,7 @@
       "label": "Runner sizes AgentCore cannot give",
       "source": {
         "file": "DEVIATIONS.md",
-        "line": 335
+        "line": 327
       },
       "data": {
         "class": [
@@ -947,7 +947,7 @@
       "label": "Private registry images for runners",
       "source": {
         "file": "DEVIATIONS.md",
-        "line": 343
+        "line": 335
       },
       "data": {
         "class": [
@@ -962,7 +962,7 @@
       "label": "Signed webhooks",
       "source": {
         "file": "DEVIATIONS.md",
-        "line": 319
+        "line": 343
       },
       "data": {
         "class": [
@@ -5010,7 +5010,7 @@
     {
       "id": "spec:statement:S-042",
       "kind": "statement",
-      "label": "`networkPolicy: {}` denies all non-platform egress.",
+      "label": "`networkPolicy: {}` denies all non-platform egress (by name; addresses: L-12).",
       "data": {
         "status": "carried",
         "kind": "execution",
@@ -5041,7 +5041,7 @@
     {
       "id": "spec:statement:S-044",
       "kind": "statement",
-      "label": "`allowedHosts` and `deniedHosts` are literal hostnames or addresses.",
+      "label": "`allowedHosts` and `deniedHosts` are literal hostnames or addresses (by name; addresses: L-12).",
       "data": {
         "status": "carried",
         "kind": "execution",
@@ -5793,7 +5793,7 @@
         "kind": "execution",
         "milestone": 4,
         "tests": [
-          "tools/infra/plan.test.ts::planInfra > a macOS runner is refused as L-6 and computerUse as L-8",
+          "tools/infra/plan.test.ts::planInfra > a macOS runner is refused as L-6, computerUse as L-8, an oversized shape as L-13 and Fable as L-16",
           "infra/test/agents.test.ts::agents stack > a runner: the generated Dockerfile with the managed settings, and the npm ci lockfile, in its build context; shape sets memory; loadConfig reads its variables"
         ]
       }
@@ -5816,7 +5816,7 @@
     {
       "id": "spec:statement:S-099",
       "kind": "statement",
-      "label": "A runner applies to every worker run, the foreman's included. The foreman runs where `instanceShape` maps only onto coarser sizes, so a shape that cannot be honoured is a limit.",
+      "label": "A runner applies to every worker run, the foreman's included. AgentCore sizes each run by memory only, so `vcpus` is not applied and a shape above its largest size is refused at deploy (L-5, sizes in L-13).",
       "data": {
         "status": "limit",
         "kind": "execution"

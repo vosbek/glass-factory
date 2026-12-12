@@ -1,8 +1,8 @@
 // The driver's ops: the carrier (Step Functions) asks the driver to start, answer, resume or expire a run, with a task
 // token. The op acks at once; the engine call runs in the background (the host is HealthyBusy meanwhile), heartbeats the
 // token, and ends by reporting the run's status to the token, or the engine's error. A dying process fails its tokens.
-// @anchor deviation D-1 D-22 D-30: the driver ops that run the engine for the carrier, including the gate expiry its timer sends and dropping a stale gate answer
-import { answerGate, expireRun, limitsFor, resumeRun, RunConflict, RunRefused, startRun } from '@glass-factory/runtime';
+// @anchor deviation D-1 D-22 D-30 L-16: the driver ops that run the engine for the carrier, including the gate expiry its timer sends, dropping a stale gate answer, and refusing a start whose tree names a model the deployment does not map
+import { answerGate, expireRun, limitsFor, resumeRun, RunConflict, RunRefused, sessionSpecFor, startRun } from '@glass-factory/runtime';
 import type { DriverResult, EngineDeps, Entry, Match, RunState, RunStore, TaskCallback } from '@glass-factory/runtime';
 import { OpRefused } from './server.ts';
 import type { OpHandler } from './server.ts';
@@ -35,6 +35,23 @@ export interface DriverOpsOptions {
   pollMs?: number;
   /** Default `SEND_GRACE_MS`. */
   sendGraceMs?: number;
+  /**
+   * The deployment's model resolver. With one, `driver.start` maps every model of the run's tree through it before the
+   * run starts, and a model it cannot map refuses the run (L-16). Default: none (no check).
+   */
+  models?: { route(logical: string): Promise<unknown> };
+}
+
+/** Every logical model a run of `tree` may use: each worker's own, and each worker's under the run's automation. */
+function treeModels(tree: EngineDeps['tree'], automation: string | undefined): Map<string, string> {
+  const out = new Map<string, string>();
+  for (const w of Object.keys(tree.workers).sort()) {
+    for (const a of automation !== undefined && Object.hasOwn(tree.automations, automation) ? [undefined, automation] : [undefined]) {
+      const m = sessionSpecFor(tree, w, a).harness.model;
+      if (m !== '' && !out.has(m)) out.set(m, w);
+    }
+  }
+  return out;
 }
 
 /** One op in flight: its token is reported once, by whichever of the op's end or `terminate` claims it first. */
@@ -155,7 +172,10 @@ export class DriverOps {
         if (b.entry !== undefined && !isObj(b.entry)) throw new OpRefused('op.bad-body', 'driver.start takes "entry" only as an object');
         const entry = b.entry as Entry | undefined;
         // A start re-sent after the driver died (the carrier replays its last op) meets the saved run as a RunConflict.
-        return this.launch(op, run, token, () => this.o.engine(tree, commit), (d) => startRun(d, match, mode, entry, { id: run }));
+        return this.launch(op, run, token, () => this.o.engine(tree, commit), async (d) => {
+          await this.checkModels(d, match.automation);
+          return startRun(d, match, mode, entry, { id: run });
+        });
       },
       'driver.answer': async (b) => {
         const op = 'driver.answer';
@@ -239,6 +259,24 @@ export class DriverOps {
     if (job.state !== 'running') return false;
     job.state = 'reported';
     return true;
+  }
+
+  /**
+   * Refuses a start whose tree names a model the deployment cannot map, before anything is saved: a worker reached late
+   * in the run (after a gate, say) would otherwise fail only when its session opens. A resolver error with a `model.*`
+   * rule is the refusal (`model.unknown`, naming L-16 for Fable); any other (SSM unreachable) is thrown as it is.
+   */
+  private async checkModels(d: EngineDeps, automation: unknown): Promise<void> {
+    if (this.o.models === undefined) return;
+    for (const [model, worker] of treeModels(d.tree, typeof automation === 'string' ? automation : undefined)) {
+      try {
+        await this.o.models.route(model);
+      } catch (err) {
+        const m = /^(model\.[\w-]+): ([\s\S]*)$/.exec(err instanceof Error ? err.message : '');
+        if (m === null) throw err;
+        throw new RunRefused(m[1]!, `worker "${worker}" uses model ${model}: ${m[2]}`);
+      }
+    }
   }
 
   /** The engine deps of a stored run, on the tree and commit it is pinned to. */

@@ -72,12 +72,17 @@ interface RigOpts {
   sendGraceMs?: number;
   /** The tree's own gate wait (`x-glass-factory.limits.gateWaitDays`). */
   gateWaitDays?: number;
+  /** The deployment's model resolver: driver.start checks every model of the tree through it. */
+  models?: { route(logical: string): Promise<unknown> };
+  /** Sets the doer's own model (worker.md frontmatter). */
+  doerModel?: string;
 }
 
 /** A driver host and a runner host in process: the driver's RemoteHarness reaches the runner's WorkerHost through a LocalInvoker. */
 function rig(opts: RigOpts = {}) {
   const tree = loadTree(GATE);
   if (opts.gateWaitDays !== undefined) (tree.factory as Record<string, unknown>)['x-glass-factory'] = { limits: { gateWaitDays: opts.gateWaitDays } };
+  if (opts.doerModel !== undefined) tree.workers.doer!.meta.model = opts.doerModel;
   let now = T0;
   const clock = () => new Date(now);
   const ledger = new Ledger(new MemoryLedgerStore(), DEFAULT_LIMITS, clock);
@@ -105,6 +110,7 @@ function rig(opts: RigOpts = {}) {
     engine, runs: store, tasks: opts.tasks ? opts.tasks(tasks) : tasks, log: opts.log ?? ((r) => logs.push(r)), pollMs: 2, supersededWaitMs: opts.supersededWaitMs ?? 2000,
     ...(opts.heartbeatMs === undefined ? {} : { heartbeatMs: opts.heartbeatMs }),
     ...(opts.sendGraceMs === undefined ? {} : { sendGraceMs: opts.sendGraceMs }),
+    ...(opts.models === undefined ? {} : { models: opts.models }),
   });
   return { ops, calls, beats, sink, store, ledger, local, engines, logs, worker, advance: (ms: number) => (now += ms) };
 }
@@ -163,6 +169,40 @@ describe('DriverOps', () => {
     // Every step of the foreman's session, before and after the gate, reached the same runtime session.
     expect(new Set(r.local.calls.map((c) => `${c.runtime} ${c.session}`))).toEqual(new Set([`runtime-ref ${st.sessions.foreman!.id}`]));
     expect(r.sink.events.at(-1)!.kind).toBe('run.completed');
+  });
+
+  it('driver.start maps every model of the tree first; one it cannot map (Fable: L-16) refuses the run at start with model.unknown', async () => {
+    const asked: string[] = [];
+    const models = {
+      async route(m: string) {
+        asked.push(m);
+        if (m === 'claude-fable-5-2') throw new Error('model.unknown: "claude-fable-5-2" is not provisioned in this deployment (L-16)');
+        return { mode: 'direct', arn: 'profile' };
+      },
+    };
+    // The doer is reached only after the gate: the refusal comes before the foreman's first turn all the same.
+    const r = rig({ models, doerModel: 'claude-fable-5-2' });
+    await r.ops.ops['driver.start']!(startBody());
+    await r.ops.idle();
+    expect(r.calls).toEqual([{ token: 'token-start', ok: false, error: 'model.unknown', cause: expect.stringContaining('(L-16)') }]);
+    expect(r.calls[0]!.cause).toContain('worker "doer"');
+    expect(asked).toContain('claude-fable-5-2');
+    expect(await r.store.load(RUN)).toBeNull();
+    expect(r.local.calls).toEqual([]);
+    expect(r.sink.events).toEqual([]);
+
+    // A resolver error that names no model rule (SSM unreachable) is not a refusal: the op fails as engine.error.
+    const down = rig({ models: { route: async () => { throw new Error('ThrottlingException: slow down'); } } });
+    await down.ops.ops['driver.start']!(startBody());
+    await down.ops.idle();
+    expect(down.calls).toEqual([{ token: 'token-start', ok: false, error: 'engine.error', cause: expect.stringContaining('ThrottlingException') }]);
+
+    // Every model mapped: the run starts as before.
+    const fine = rig({ models });
+    await fine.ops.ops['driver.start']!(startBody());
+    await fine.ops.idle();
+    expect(fine.calls).toEqual([{ token: 'token-start', ok: true, output: WAITING }]);
+    expect(asked).toContain('claude-haiku-5-5');
   });
 
   it('a RunConflict ends as superseded without events after it', async () => {

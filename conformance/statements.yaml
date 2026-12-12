@@ -525,7 +525,7 @@
   sources:
     - SPEC.md:101
   quote: "- `networkPolicy`: an empty object `{}` denies all non-platform egress; omitting or setting `null` inherits (or allows egress when no policy applies)."
-  summary: "`networkPolicy: {}` denies all non-platform egress."
+  summary: "`networkPolicy: {}` denies all non-platform egress (by name; addresses: L-12)."
   kind: execution
   status: carried
   carrier: infra.plan
@@ -555,7 +555,7 @@
   quote: |-
     Literal hostnames or IP addresses permitted for outbound network egress.
     Literal hostnames or IP addresses denied for outbound network egress.
-  summary: "`allowedHosts` and `deniedHosts` are literal hostnames or addresses."
+  summary: "`allowedHosts` and `deniedHosts` are literal hostnames or addresses (by name; addresses: L-12)."
   kind: execution
   status: carried
   carrier: infra.plan
@@ -1224,7 +1224,7 @@
   status: limit
   deviation: L-13
   tests:
-    - "tools/infra/plan.test.ts::planInfra > a macOS runner is refused as L-6 and computerUse as L-8"
+    - "tools/infra/plan.test.ts::planInfra > a macOS runner is refused as L-6, computerUse as L-8, an oversized shape as L-13 and Fable as L-16"
     - "infra/test/agents.test.ts::agents stack > a runner: the generated Dockerfile with the managed settings, and the npm ci lockfile, in its build context; shape sets memory; loadConfig reads its variables"
   milestone: 4
 - id: S-098
@@ -1245,7 +1245,7 @@
   sources:
     - docs/runners.md:3
   quote: "**Runners** define the cloud sandboxes used by worker and scorer runs, including their operating system, CPU architecture, container image or OS version, compute sizing, setup commands, and optional GUI capabilities."
-  summary: A runner applies to every worker run, the foreman's included. The foreman runs where `instanceShape` maps only onto coarser sizes, so a shape that cannot be honoured is a limit.
+  summary: A runner applies to every worker run, the foreman's included. AgentCore sizes each run by memory only, so `vcpus` is not applied and a shape above its largest size is refused at deploy (L-5, sizes in L-13).
   kind: execution
   status: limit
   deviation: L-5

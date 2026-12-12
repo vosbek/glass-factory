@@ -243,6 +243,8 @@ describe('agents stack', () => {
     for (const p of ['claude-haiku-5-5', 'claude-opus-5-5', 'claude-sonnet-5-5', 'route']) expect(params).toContain(`:parameter/gf/models/${p}"`);
     expect(params).not.toContain('*');
     const dst = statementsOf(b, driver);
+    // The driver maps every model of a tree at run start (L-16): the same parameters, by name.
+    expect(JSON.stringify(dst.find((s) => actionsOf(s).includes('ssm:GetParameter') && JSON.stringify(s.Resource).includes('/models/'))?.Resource)).toBe(params);
     const call = dst.find((s) => actionsOf(s).includes('bedrock-agentcore:InvokeAgentRuntime'))!;
     expect(JSON.stringify(call.Resource)).toContain(runner.id);
     expect(dst.some((s) => actionsOf(s).includes('states:SendTaskSuccess') && actionsOf(s).includes('states:SendTaskFailure') && actionsOf(s).includes('states:SendTaskHeartbeat'))).toBe(true);

@@ -22,7 +22,7 @@ export interface SsmModelResolverOptions {
 /**
  * Reads `/<prefix>/models/route` and `/<prefix>/models/<logical>`, each kept for 5 minutes. The route must be
  * `direct` for now: a gateway URL is refused (`model.route-unsupported`) until Task 13 builds that route. A name it
- * does not map, or that is not a logical name, is refused (`model.unknown`); a value that is not an application
+ * does not map (no parameter, or one the caller's role may not read), or that is not a logical name, is refused (`model.unknown`); a value that is not an application
  * inference profile ARN is refused (`model.not-a-profile`), so a bare model id never reaches Claude Code.
  */
 export class SsmModelResolver implements ModelResolver {
@@ -42,7 +42,9 @@ export class SsmModelResolver implements ModelResolver {
     const limit = UNPROVISIONED[logical];
     if (limit !== undefined) throw new Error(`model.unknown: "${logical}" is not provisioned in this deployment (${limit})`);
     if (!LOGICAL.test(logical) || logical === 'route') throw new Error(`model.unknown: "${logical}" is not a logical model name`);
-    const [route, arn] = await Promise.all([this.param('route'), this.param(logical)]);
+    // A role may read only the parameters of the models the deployment provisions, so a denied model parameter is one it
+    // never mapped; a denied route is a broken deployment and stays an error.
+    const [route, arn] = await Promise.all([this.param('route'), this.param(logical, true)]);
     if (route === null) throw new Error(`model.route-missing: no model route at /${this.prefix}/models/route`);
     if (route !== 'direct') {
       if (/^https:\/\//.test(route)) throw new Error('model.route-unsupported: the model route is a gateway; this runtime reaches models directly only');
@@ -54,14 +56,14 @@ export class SsmModelResolver implements ModelResolver {
   }
 
   /** The value of `/<prefix>/models/<name>`, or null when there is none; cached, failures excepted. */
-  private param(name: string): Promise<string | null> {
+  private param(name: string, deniedIsMissing = false): Promise<string | null> {
     const now = this.clock();
     const hit = this.cache.get(name);
     if (hit !== undefined && now - hit.at < MODEL_CACHE_MS) return hit.value;
     const value = this.client.send(new GetParameterCommand({ Name: `/${this.prefix}/models/${name}` })).then(
       (r) => r.Parameter?.Value ?? null,
       (e: unknown) => {
-        if (e instanceof Error && e.name === 'ParameterNotFound') return null;
+        if (e instanceof Error && (e.name === 'ParameterNotFound' || (deniedIsMissing && e.name === 'AccessDeniedException'))) return null;
         throw e;
       },
     );
