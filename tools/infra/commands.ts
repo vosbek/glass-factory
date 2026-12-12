@@ -1,14 +1,17 @@
 // `gf infra-plan --trees <dirs…> [--json]` prints what a deployment of the trees needs and exits 1 when a tree fails
 // validation or the deployment cannot provide some of it; `gf publish-tree --tree <dir> --out <dir>` writes a tree
-// snapshot to upload. Neither makes an AWS call.
-// @anchor support: the infra-plan and publish-tree commands over the infra plan and tree snapshots
+// snapshot to upload. Neither makes an AWS call. `gf smoke` (smoke.ts) is the one command that calls a deployment:
+// its own signed HTTP API, from the deploy machine.
+// @anchor support: the infra-plan, publish-tree and smoke commands over the infra plan, tree snapshots and a deployed API
 import { parseArgs } from 'node:util';
+import { defaultCredentials } from '@glass-factory/aws/sigv4';
 import { checkTree, loadVocabulary } from '@glass-factory/tree';
 import type { Tree } from '@glass-factory/tree';
 import { register } from '../gf.ts';
 import { planInfra, withRefusals } from './plan.ts';
 import type { InfraPlan } from './plan.ts';
 import { publishTree } from './publish.ts';
+import { runSmoke } from './smoke.ts';
 
 const message = (e: unknown): string => (e instanceof Error ? e.message : String(e));
 
@@ -94,3 +97,13 @@ register('publish-tree', async (args) => {
   );
   return 0;
 });
+
+register('smoke', (args) => runSmoke(args, {
+  fetch: (url, init) => fetch(url, init),
+  credentials: defaultCredentials,
+  sleep: (ms) => new Promise((ok) => setTimeout(ok, ms)),
+  now: Date.now,
+  out: (line) => process.stdout.write(`${line}\n`),
+  err: (line) => process.stderr.write(`${line}\n`),
+  env: process.env,
+}));

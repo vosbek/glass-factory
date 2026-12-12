@@ -146,3 +146,23 @@ does not stop anything. The cost caps above do stop runs.
   need, and refuses what this deployment cannot give, in plain words (L-1, L-3, L-6 to L-8, L-13, L-14, L-16).
 - `npm run synth -w @glass-factory/infra` builds the templates without AWS credentials, into `infra/cdk.out`.
 - `DEVIATIONS.md` lists every limit and gap-fill above.
+
+## After a deploy
+
+- `npm run gf -- smoke --api <ApiUrl> --tree minimal [--profile <name>] [--region <region>]` starts one run through
+  the API, SigV4-signed with the deploy machine's credentials, and follows it: each event's kind, then its status.
+  Exit 0 completed, 1 stopped, 2 a usage error, 3 no end within 15 minutes. `--answer <output>` answers each gate it
+  opens; `--run <id>` follows a run already started; `--conformance` compares `GET /conformance` with this checkout.
+- What can only be proved in AWS is the list in [sandbox verification](sandbox-verification.md); part 2 of the
+  [migration prompt](migration-prompt.md) deploys and runs it.
+
+## Removing a model
+
+Every runner role in `gf-agents` imports each model's profile ARN from `gf-models`. Removing a model from `models`
+in one `cdk deploy --all` fails: `gf-models` is updated first and CloudFormation refuses to delete an export that
+`gf-agents` still imports. Remove it in steps (sandbox check MG-20):
+
+1. Drop the model from every tree that names it, and publish the trees (`gf infra-plan` must no longer list it).
+2. Remove it from `models` in the deploy config and deploy the agents stack alone:
+   `cdk deploy <prefix>-agents --exclusively`. Its runner roles stop importing the profile.
+3. `cdk deploy --all`: `gf-models` deletes the profile and its export.

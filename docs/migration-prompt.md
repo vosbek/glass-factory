@@ -1,17 +1,21 @@
 # Migration prompt: Glass Factory into your work organisation
 
-Written against glass-factory `main` after plan 9a: the runtime code this prompt checks is the code at `main` once plan 9a (architecture anchors) merged.
+Written against glass-factory at the commit that merges plan 4 (PR for branch plan-4-aws): part 1 checks that code
+and part 2 deploys it. Once that pull request is merged, use the HEAD of `main`.
 
 ## For you, before you paste
 
 This page moves the Glass Factory repos from the account they were built under into your work organisation, on your
-work machine, and checks that they run there. Open Claude Code in an empty working folder on the work machine and
-paste everything under "The prompt" below. Claude Code asks you for the values it needs before it changes anything.
+work machine, and checks that they run there (part 1). Then it stands the factory up in the sandbox account and
+checks it there (part 2). Open Claude Code in an empty working folder on the work machine and paste everything under
+"The prompt, part 1" below, down to the part 2 heading. Paste part 2 in the same folder only once part 1 has finished
+and you are satisfied with it.
+Claude Code asks you for the values it needs before it changes anything.
 
 Each repo arrives in the work organisation as one fresh import commit of its current `main`, authored by you, with
 no earlier history, so no personal account name travels with it (design §9.3).
 
-Two things only you do:
+Two things only you do in part 1:
 
 1. When Claude Code asks, write the file `.forbidden-names` in the root of the new `glass-factory` folder: one name
    per line, the names that must never appear in these repos (your employer's name and anything else you choose).
@@ -19,12 +23,11 @@ Two things only you do:
 2. Answer the questions at the start of the prompt: your work organisation, your work GitHub login, the account the
    repos come from, and the visibility of the new repos.
 
-The AWS half of the move arrives with plan 4. It is listed at the end so you can see what is coming; Claude Code
-does not attempt it.
+Part 2 has its own "For you" list: what you confirm, approve and type yourself.
 
 ---
 
-## The prompt
+## The prompt, part 1: move the repos
 
 You are moving Git repositories into the owner's work organisation on GitHub and checking that they build, pass
 their checks and run locally. Work step by step, show the owner each command's result, and stop and ask when a step
@@ -45,7 +48,7 @@ blocks, put the same `WORK=` line from step 3 first in each block. A block that 
 - Never write the name of any company or employer anywhere: not in files, commits, branch names, pull requests,
   issues or secrets' names. Call it "your work organisation" or `<work-org>`.
 - Do not write personal paths, email addresses or account ids into any file or commit.
-- Do not call AWS. The AWS sandbox steps are not available yet (see the last section).
+- Do not call AWS in part 1. Part 2 is the AWS half, pasted separately.
 - Commit with the owner's work Git identity. Do not change `git config` without asking.
 
 ### 0. Ask first
@@ -77,7 +80,7 @@ Check each and stop, saying what is missing, if one fails:
 - `node --version` is 22 or newer; `npm` and `git` are on the path.
 - `git var GIT_AUTHOR_IDENT` shows the owner's work identity, and the owner confirms its email is a verified email
   of the `<owner-login>` GitHub account. Step 7 depends on it. If it is not, ask the owner how to set it.
-- The AWS CLI with the sandbox profile is installed. It is used only from plan 4 on; do not run it now.
+- The AWS CLI with the sandbox profile is installed. It is used only in part 2; do not run it now.
 
 ### 3. Layout
 
@@ -465,20 +468,391 @@ setting; the CI status on `main` of each repo, and the `deviations-approvals` re
 with their exit codes; and anything you skipped or could not do, with the reason. The `$WORK/source/` clones and the
 `$WORK/protection-*.json` files can be deleted once the owner is satisfied.
 
-### AWS sandbox: arrives with plan 4
+---
 
-Not yet available. Do not attempt any of these steps; they are listed so the owner knows what the next version of
-this prompt adds (design §9.3):
+## Part 2: Stand up the AWS sandbox
 
-1. Identity and region check: the sandbox profile's account and region are the ones the owner expects.
-2. The sandbox checks of design §11: the harness accepts an inference-profile ARN; AgentCore Runtime availability in
-   the region, one runtime per custom image, VPC mode with restricted egress, session resume after long waits;
-   AgentCore Gateway auth from the harness's MCP client; the background model set to a profile ARN; session start
-   time per child run; a real-harness run under the per-run cap; `reasoningLevel` mapped to an effort setting;
-   skill scripts honouring the egress proxy.
-3. Bedrock application inference profiles created, and their ARNs written to SSM Parameter Store under the logical
-   model names in `conformance/vocabulary.yaml` (`models`).
-4. CDK bootstrap and deploy of the stack.
-5. The factory's GitHub App created and its private key stored.
-6. A smoke run on the deployed stack.
-7. The owner's first invite.
+### For you, before you paste part 2
+
+Part 2 deploys the factory into the sandbox account, from the `glass-factory` folder part 1 made, runs one smoke run
+on it, and then the sandbox checks of [docs/sandbox-verification.md](sandbox-verification.md). It deploys the
+defaults: model calls go through the model gateway (`modelRoute: gateway`), with no gateway interceptor. Have ready:
+
+- an AWS CLI profile for the sandbox account, logged in on the work machine, and the region to use;
+- Docker running, able to build `linux/arm64` images;
+- the values step 4 asks for: a short prefix for every resource name, the email for the budget alarm, a monthly
+  budget, and the cost caps (each at most the defaults: $20 a run, $100 a day, $500 in total).
+
+Four things only you do:
+
+1. Confirm that the account step 2 shows is the sandbox account.
+2. Read and approve the IAM changes the deploy lists, in your own terminal (step 5).
+3. Type each secret value yourself, in your own terminal (step 6). Claude Code never sees, prints or stores one.
+4. Bring the report block of step 11 back to the build.
+
+The prompt for part 2 starts below.
+
+### The prompt, part 2: stand up the AWS sandbox
+
+You are deploying Glass Factory into the owner's AWS sandbox account from the `glass-factory` folder made in part 1,
+then checking it. Work step by step, show the owner each command's result, and stop and ask when a step fails. Never
+weaken, skip or disable a check, a policy or a setting to get past a failure; find the cause and tell the owner.
+
+Run every block as in part 1: a POSIX shell (Git Bash on Windows), each block whole, `set -euo pipefail` first.
+
+#### Rules for part 2
+
+- Everything from part 1's rules still holds. Call the employer "your work organisation" and the account "the
+  sandbox account"; never write a company name anywhere.
+- **Secrets.** The owner types every secret value in their own terminal (`read -s`); it goes to Secrets Manager from
+  a temporary file only the owner can read (mode 0600), with `--secret-string file://…`, and the file is deleted at
+  once. Never put a value on a command line, in a variable you print, in a file you keep, or in a message. Never read
+  a secret back.
+- **Account ids and ARNs** may appear on screen when the owner must confirm them. Never write one into a repo file,
+  a commit, or the report: the report shows `<acct>` for an account id and `<arn>` for an ARN.
+- `infra/deploy.config.json` holds the deployment's values, the budget email among them. It is git-ignored; never
+  commit it or copy it into a repo.
+- Change nothing in the account outside the deployment, except what a step says (the optional worker role).
+- Model ids: use the logical names (`claude-haiku-5-5`, `claude-sonnet-5-5`, `claude-opus-5-5`) everywhere you
+  write; the Bedrock profile ids come from the account in step 3 and go only into `infra/deploy.config.json`.
+
+#### 1. Prerequisites
+
+```
+set -euo pipefail
+docker info --format '{{.ServerVersion}}' >/dev/null || { echo "STOP: Docker is not running" >&2; exit 1; }
+docker buildx version
+docker buildx ls | grep -q 'linux/arm64' || { echo "STOP: buildx cannot build linux/arm64 (add QEMU emulation or an arm64 builder)" >&2; exit 1; }
+aws --version 2>&1 | grep -q '^aws-cli/2\.' || { echo "STOP: the AWS CLI v2 is needed" >&2; exit 1; }
+node -e 'process.exit(Number(process.versions.node.split(".")[0]) >= 22 ? 0 : 1)' || { echo "STOP: Node 22 or newer is needed" >&2; exit 1; }
+```
+
+#### 2. Identity and region
+
+Ask the owner for the sandbox profile's name and the region, and define them with `WORK` (the folder of part 1).
+If your shell keeps no variables between blocks, put these lines, and `P=` from step 4, first in every block:
+
+```
+set -euo pipefail
+WORK="<the working folder of part 1>"
+export AWS_PROFILE="<the sandbox profile>"
+export AWS_REGION="<the region>"
+export AWS_PAGER=""
+aws sts get-caller-identity --query '[Account, Arn]' --output text
+echo "region: $AWS_REGION"
+```
+
+Show the owner the account and the identity, and ask them to confirm that this is the sandbox account and the region
+they want. Stop if they say no. If the call fails with an expired token, ask the owner to log in again
+(`aws sso login --profile "$AWS_PROFILE"` for an SSO profile).
+
+#### 3. Bedrock model access
+
+For each logical model, find its system-defined inference profile in the region (a `global.` one when there is one),
+check that it is `ACTIVE`, and call it once:
+
+```
+set -euo pipefail
+: "${AWS_PROFILE:?}" "${AWS_REGION:?}"
+export AWS_PAGER=""
+for m in claude-haiku-5-5 claude-sonnet-5-5 claude-opus-5-5; do
+  ids=$(aws bedrock list-inference-profiles --type-of-inference-profile SYSTEM_DEFINED \
+    --query "inferenceProfileSummaries[?contains(inferenceProfileId, '$m')].inferenceProfileId" --output text)
+  id=$(printf '%s\n' $ids | grep '^global\.' | head -n 1 || true)
+  [ -n "$id" ] || id=$(printf '%s\n' $ids | head -n 1)
+  [ -n "$id" ] || { echo "STOP: no system inference profile for $m in $AWS_REGION" >&2; exit 1; }
+  status=$(aws bedrock get-inference-profile --inference-profile-identifier "$id" --query status --output text)
+  [ "$status" = ACTIVE ] || { echo "STOP: the profile for $m is $status" >&2; exit 1; }
+  reply=$(aws bedrock-runtime converse --model-id "$id" \
+    --messages '[{"role":"user","content":[{"text":"Reply with the word ok."}]}]' \
+    --query 'output.message.content[0].text' --output text)
+  echo "$m  $id  $status  replied: $reply"
+done
+```
+
+Note the three profile ids for step 4. If a call fails (no model access, a setting the account lacks), stop, show
+the owner the exact error, and let them decide; do not change an account setting yourself.
+
+#### 4. The deploy config
+
+Ask the owner for: the prefix (lowercase letters, digits and hyphens, at most 16 characters; `gf` if they have no
+preference), the budget email, the monthly budget in USD, and the three caps (at most 20, 100 and 500). Then write
+`infra/deploy.config.json` from the example, check it, and synthesize it once without deploying:
+
+```
+set -euo pipefail
+: "${WORK:?}" "${AWS_REGION:?}"
+P="<prefix>"
+cd "$WORK/glass-factory"
+git check-ignore -q infra/deploy.config.json || { echo "STOP: infra/deploy.config.json is not git-ignored" >&2; exit 1; }
+GF_P="$P" GF_EMAIL="<budget email>" GF_BUDGET="<monthly USD>" GF_RUN="<run cap>" GF_DAY="<day cap>" GF_TOTAL="<total cap>" \
+GF_HAIKU="<haiku profile id>" GF_SONNET="<sonnet profile id>" GF_OPUS="<opus profile id>" GF_ORG="<work-org>" \
+node -e '
+const fs = require("fs");
+const e = process.env;
+const c = JSON.parse(fs.readFileSync("infra/deploy.config.example.json", "utf8"));
+delete c["$comment"];
+Object.assign(c, {
+  prefix: e.GF_P, region: e.AWS_REGION, trees: { dir: "../../glass-factory-trees", names: ["minimal"] },
+  caps: { runUsd: Number(e.GF_RUN), dayUsd: Number(e.GF_DAY), totalUsd: Number(e.GF_TOTAL) },
+  budget: { monthlyUsd: Number(e.GF_BUDGET), email: e.GF_EMAIL },
+  models: { "claude-haiku-5-5": { copyFrom: e.GF_HAIKU }, "claude-sonnet-5-5": { copyFrom: e.GF_SONNET }, "claude-opus-5-5": { copyFrom: e.GF_OPUS } },
+  modelRoute: "gateway", github: { ...c.github, owner: e.GF_ORG },
+});
+fs.writeFileSync("infra/deploy.config.json", JSON.stringify(c, null, 2) + "\n");
+'
+npm run build -w @glass-factory/agent-host
+(cd infra && npx tsx bin/app.ts --config deploy.config.json --out "$WORK/cdk-check.out")
+npm run gf -- infra-plan --trees "$WORK/glass-factory-trees/minimal"
+git status --porcelain
+```
+
+The synth must print the five stacks (`<prefix>-data`, `-models`, `-agents`, `-carrier`, `-api`); `infra-plan` must
+end with `refusals (0)`; `git status` must show nothing. `modelGateway` is left out, so the gateway interceptor is
+off (the default). The network zones default to `use1-az1` and `use1-az2` in us-east-1; another region needs
+`network.azIds` (ask the owner which two zone ids AgentCore Runtime supports there).
+
+#### 5. Bootstrap and deploy
+
+Bootstrap CDK in the account and region (once per account and region), with the pinned CDK CLI:
+
+```
+set -euo pipefail
+: "${WORK:?}" "${AWS_PROFILE:?}" "${AWS_REGION:?}"
+export AWS_PAGER=""
+cd "$WORK/glass-factory/infra"
+npx --yes aws-cdk@2.1150.0 bootstrap "aws://$(aws sts get-caller-identity --query Account --output text)/$AWS_REGION"
+```
+
+The deploy asks the owner to approve every IAM change, and that prompt needs a keyboard. Ask the owner to run this
+block in their own terminal, with the variable lines of step 2 first, to read the changes it lists before answering
+`y`, and to tell you how it ended. It builds the driver and runner images with Docker on this machine, so the first
+deploy takes a while. If Docker Hub refuses a base image pull (a rate limit), the owner runs `docker login` and runs
+the block again.
+
+```
+set -euo pipefail
+: "${WORK:?}" "${AWS_PROFILE:?}" "${AWS_REGION:?}"
+cd "$WORK/glass-factory"
+npm run build -w @glass-factory/agent-host
+cd infra
+npx --yes aws-cdk@2.1150.0 deploy --all --require-approval broadening
+```
+
+Then check the stacks:
+
+```
+set -euo pipefail
+: "${AWS_PROFILE:?}" "${AWS_REGION:?}" "${P:?}"
+export AWS_PAGER=""
+for s in data models agents carrier api; do
+  st=$(aws cloudformation describe-stacks --stack-name "$P-$s" --query 'Stacks[0].StackStatus' --output text)
+  echo "$P-$s $st"
+  case "$st" in CREATE_COMPLETE|UPDATE_COMPLETE) ;; *) echo "STOP: $P-$s is $st" >&2; exit 1 ;; esac
+done
+```
+
+If a stack failed, show the owner its first failed event
+(`aws cloudformation describe-stack-events --stack-name <stack> --query "StackEvents[?contains(ResourceStatus, 'FAILED')]|[-1].[LogicalResourceId,ResourceStatusReason]" --output text`)
+and look it up in `docs/sandbox-verification.md`: several checks name a deploy failure and its fix (zones: RN-2;
+the budget: DK-3). Make a fix there only when the owner agrees.
+
+#### 6. Secrets
+
+List the secrets the trees need. Each is held as `<prefix>/<tree>/<name>`:
+
+```
+set -euo pipefail
+: "${WORK:?}"
+cd "$WORK/glass-factory"
+npm run --silent gf -- infra-plan --trees "$WORK/glass-factory-trees/minimal" --json \
+  | node -e 'let s = ""; process.stdin.on("data", (d) => (s += d)).on("end", () => { for (const x of JSON.parse(s).secrets) console.log(`${x.tree}/${x.name}`); })'
+```
+
+If it lists none (as for `minimal`), go on to step 7. For each one, ask the owner to run this block in their own
+terminal, with the variable lines of step 2 and `P=` first and the name filled in, and to tell you the name it printed.
+It prompts for the value without showing it, writes it to a file only the owner can read, sends the file and
+deletes it:
+
+```
+set -euo pipefail
+: "${WORK:?}" "${P:?}" "${AWS_PROFILE:?}" "${AWS_REGION:?}"
+export AWS_PAGER=""
+name="$P/<tree>/<name>"
+cd "$WORK"
+umask 077
+tmp=$(mktemp ./gf-secret.XXXXXX)
+trap 'rm -f "$tmp"' EXIT
+IFS= read -r -s -p "Value for $name (not shown): " value
+echo
+[ -n "$value" ] || { echo "STOP: the value is empty" >&2; exit 1; }
+printf '%s' "$value" > "$tmp"
+unset value
+if aws secretsmanager describe-secret --secret-id "$name" >/dev/null 2>&1; then
+  aws secretsmanager put-secret-value --secret-id "$name" --secret-string "file://$tmp" --query Name --output text
+else
+  aws secretsmanager create-secret --name "$name" --secret-string "file://$tmp" --query Name --output text
+fi
+```
+
+#### 7. Publish the trees
+
+Write each tree's snapshot, upload them to the trees bucket, then point `/<prefix>/trees/<tree>/commit` at each:
+
+```
+set -euo pipefail
+: "${WORK:?}" "${P:?}" "${AWS_PROFILE:?}" "${AWS_REGION:?}"
+export AWS_PAGER=""
+cd "$WORK/glass-factory"
+out() { aws cloudformation describe-stacks --stack-name "$1" --query "Stacks[0].Outputs[?OutputKey=='$2'].OutputValue" --output text; }
+bucket=$(out "$P-data" TreesBucketName)
+pub="$WORK/published"
+rm -rf "$pub"
+trees="minimal"
+for tree in $trees; do
+  npm run gf -- publish-tree --tree "$WORK/glass-factory-trees/$tree" --out "$pub"
+  [ "$(ls "$pub/$tree" | wc -l)" -eq 1 ] || { echo "STOP: expected one snapshot of $tree" >&2; exit 1; }
+done
+aws s3 sync "$pub" "s3://$bucket/" --only-show-errors
+for tree in $trees; do
+  aws ssm put-parameter --name "/$P/trees/$tree/commit" --type String --value "$(ls "$pub/$tree")" --overwrite --query Version --output text
+done
+```
+
+The commit a tree is published under is its git commit when the tree folder is clean (part 1 left it so).
+
+#### 8. Smoke run
+
+`gf smoke` starts the `minimal` tree's `ask` automation through the API, signed with the profile's credentials, and
+follows the run: it prints each event's kind as it arrives, and ends with the run's status. Exit 0 completed, 1
+stopped (or the API refused the run), 2 a usage error, 3 no end within 15 minutes. It prints no credential.
+
+```
+set -euo pipefail
+: "${WORK:?}" "${P:?}" "${AWS_PROFILE:?}" "${AWS_REGION:?}"
+export AWS_PAGER=""
+cd "$WORK/glass-factory"
+API=$(aws cloudformation describe-stacks --stack-name "$P-api" --query "Stacks[0].Outputs[?OutputKey=='ApiUrl'].OutputValue" --output text)
+code=0
+npm run --silent gf -- smoke --api "$API" --tree minimal || code=$?
+echo "exit $code (expected 0)"
+[ "$code" -eq 0 ]
+```
+
+On exit 1, the last line names the stop reason or the API's error rule; on exit 3, the last event. Show it to the
+owner, then look for the cause in the function and runtime logs (the `logs` helper in
+`docs/sandbox-verification.md`, "Setup for every block", with the pattern `ERROR` or `AccessDenied`).
+
+#### 9. Conformance self-description
+
+`GET /conformance` must describe this checkout: the same spec pin and the same approved deviations as
+`gf deviations` reads here:
+
+```
+set -euo pipefail
+: "${WORK:?}" "${P:?}" "${AWS_PROFILE:?}" "${AWS_REGION:?}"
+export AWS_PAGER=""
+cd "$WORK/glass-factory"
+API=$(aws cloudformation describe-stacks --stack-name "$P-api" --query "Stacks[0].Outputs[?OutputKey=='ApiUrl'].OutputValue" --output text)
+npm run --silent gf -- smoke --api "$API" --conformance
+npm run gf -- deviations --strict
+```
+
+The first must print `conformance matches`; the second must end with `0 errors`. A note that the runtime commit
+differs is not a failure (a commit made after the deploy moves HEAD); a different spec commit or deviation list is.
+
+#### 10. Drift check
+
+Nothing may have changed the stacks outside CloudFormation:
+
+```
+set -euo pipefail
+: "${P:?}" "${AWS_PROFILE:?}" "${AWS_REGION:?}"
+export AWS_PAGER=""
+fail=0
+for s in data models agents carrier api; do
+  id=$(aws cloudformation detect-stack-drift --stack-name "$P-$s" --query StackDriftDetectionId --output text)
+  while [ "$(aws cloudformation describe-stack-drift-detection-status --stack-drift-detection-id "$id" --query DetectionStatus --output text)" = DETECTION_IN_PROGRESS ]; do
+    sleep 10
+  done
+  drift=$(aws cloudformation describe-stack-drift-detection-status --stack-drift-detection-id "$id" --query StackDriftStatus --output text)
+  echo "$P-$s $drift"
+  [ "$drift" = IN_SYNC ] || fail=1
+done
+[ "$fail" -eq 0 ]
+```
+
+Every stack must be `IN_SYNC`. For one that is not, list what drifted
+(`aws cloudformation describe-stack-resource-drifts --stack-name <stack> --stack-resource-drift-status-filters MODIFIED DELETED --query 'StackResourceDrifts[].[LogicalResourceId,StackResourceDriftStatus]' --output text`)
+and tell the owner; do not change the resource back by hand.
+
+#### 10a. Optional: a worker role
+
+Only if the owner wants the worker-role checks (IAM-5 to IAM-13 in `docs/sandbox-verification.md`). This makes one
+role, tagged `glass-factory:worker-role=true`, whose trust policy lets this deployment's runner roles assume it, and
+tag the session, only as the tree `checks` (`docs/aws-worker-roles.md`). It gets no permissions; the checks need
+none. The trust policy is written to a file only the owner can read and deleted after:
+
+```
+set -euo pipefail
+: "${WORK:?}" "${P:?}" "${AWS_PROFILE:?}" "${AWS_REGION:?}"
+export AWS_PAGER=""
+role="$P-sandbox-worker"
+tree="checks"
+acct=$(aws sts get-caller-identity --query Account --output text)
+cd "$WORK"
+umask 077
+trust=worker-trust.json
+trap 'rm -f "$trust"' EXIT
+cat > "$trust" <<JSON
+{
+  "Version": "2012-10-17",
+  "Statement": [{
+    "Effect": "Allow",
+    "Principal": { "AWS": "arn:aws:iam::$acct:root" },
+    "Action": ["sts:AssumeRole", "sts:TagSession"],
+    "Condition": {
+      "ArnLike": { "aws:PrincipalArn": "arn:aws:iam::$acct:role/$P-agents-Runner*" },
+      "StringEquals": { "aws:RequestTag/gf-tree": "$tree" }
+    }
+  }]
+}
+JSON
+aws iam create-role --role-name "$role" --assume-role-policy-document "file://$trust" \
+  --tags Key=glass-factory:worker-role,Value=true --query Role.RoleName --output text
+```
+
+The `checks` tree that names this role (`cloudProviders.aws.roleArn`) is made as `docs/sandbox-verification.md`
+("Check trees") says: outside every repo, never committed, because it holds the account id. Delete the role when the
+owner is done with the checks: `aws iam delete-role --role-name "$P-sandbox-worker"`.
+
+#### 10b. The sandbox checks
+
+Open `docs/sandbox-verification.md`. Run its setup block, then every **core** check in order. Show the owner the list
+of **optional** checks and run only the ones they pick; several need a check tree, a redeploy or a long wait, and the
+document says which. Record each check's id as `pass`, `fail` or `skipped`, with the error text of a failure. A check
+that ends with a redeploy or a console change must end with step 10's drift check passing again.
+
+#### 11. Report back
+
+Give the owner this block, filled in, as your last message, for them to paste back to the build. Before you write
+it, redact: every account id becomes `<acct>`, every ARN `<arn>`, every email `<email>`; no secret value, no
+company name, no personal path. Keep run ids, check ids, error rules and stack names.
+
+```text
+GF-SANDBOX REPORT
+commit: <first 12 characters of git rev-parse HEAD in glass-factory>
+region: <region>   route: <gateway | direct>   interceptor: <on | off>
+steps: 1=<pass|fail> 2= 3= 4= 5= 6=<pass|fail|none needed> 7= 8= 9= 10= 10a=<pass|fail|skipped>
+models (step 3): haiku=<ok | error>  sonnet=  opus=
+smoke (step 8): exit <code>; run <run id>; last event <kind>; stop reason <reason or none>
+conformance (step 9): <matches | differs: what differs>
+drift (step 10): <all IN_SYNC | stack: status>
+checks:
+<check id> <pass|fail|skipped>[: <the error text, redacted>]
+...
+anything surprising:
+```
+
+Once the owner has the block, `$WORK/published` and `$WORK/cdk-check.out` can be deleted. Leave the deployment
+running unless the owner asks to remove it.

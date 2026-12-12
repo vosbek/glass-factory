@@ -2249,6 +2249,14 @@
       }
     },
     {
+      "id": "rt:module:packages/aws/src/sigv4.ts",
+      "kind": "module",
+      "label": "packages/aws/src/sigv4.ts",
+      "source": {
+        "file": "packages/aws/src/sigv4.ts"
+      }
+    },
+    {
       "id": "rt:module:packages/aws/src/sinks.ts",
       "kind": "module",
       "label": "packages/aws/src/sinks.ts",
@@ -2742,6 +2750,14 @@
       "label": "tools/infra/publish.ts",
       "source": {
         "file": "tools/infra/publish.ts"
+      }
+    },
+    {
+      "id": "rt:module:tools/infra/smoke.ts",
+      "kind": "module",
+      "label": "tools/infra/smoke.ts",
+      "source": {
+        "file": "tools/infra/smoke.ts"
       }
     },
     {
@@ -4902,6 +4918,70 @@
       "label": "SecretsManagerSecrets",
       "source": {
         "file": "packages/aws/src/secrets.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/aws/src/sigv4.ts#Credentials",
+      "kind": "symbol",
+      "label": "Credentials",
+      "source": {
+        "file": "packages/aws/src/sigv4.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/aws/src/sigv4.ts#CredentialsProvider",
+      "kind": "symbol",
+      "label": "CredentialsProvider",
+      "source": {
+        "file": "packages/aws/src/sigv4.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/aws/src/sigv4.ts#Fetch",
+      "kind": "symbol",
+      "label": "Fetch",
+      "source": {
+        "file": "packages/aws/src/sigv4.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/aws/src/sigv4.ts#FetchAnswer",
+      "kind": "symbol",
+      "label": "FetchAnswer",
+      "source": {
+        "file": "packages/aws/src/sigv4.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/aws/src/sigv4.ts#FetchInit",
+      "kind": "symbol",
+      "label": "FetchInit",
+      "source": {
+        "file": "packages/aws/src/sigv4.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/aws/src/sigv4.ts#defaultCredentials",
+      "kind": "symbol",
+      "label": "defaultCredentials",
+      "source": {
+        "file": "packages/aws/src/sigv4.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/aws/src/sigv4.ts#regionOfApi",
+      "kind": "symbol",
+      "label": "regionOfApi",
+      "source": {
+        "file": "packages/aws/src/sigv4.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/aws/src/sigv4.ts#signedFetch",
+      "kind": "symbol",
+      "label": "signedFetch",
+      "source": {
+        "file": "packages/aws/src/sigv4.ts"
       }
     },
     {
@@ -7502,6 +7582,86 @@
       "label": "publishTree",
       "source": {
         "file": "tools/infra/publish.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/infra/smoke.ts#EXIT_COMPLETED",
+      "kind": "symbol",
+      "label": "EXIT_COMPLETED",
+      "source": {
+        "file": "tools/infra/smoke.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/infra/smoke.ts#EXIT_STOPPED",
+      "kind": "symbol",
+      "label": "EXIT_STOPPED",
+      "source": {
+        "file": "tools/infra/smoke.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/infra/smoke.ts#EXIT_TIMEOUT",
+      "kind": "symbol",
+      "label": "EXIT_TIMEOUT",
+      "source": {
+        "file": "tools/infra/smoke.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/infra/smoke.ts#EXIT_USAGE",
+      "kind": "symbol",
+      "label": "EXIT_USAGE",
+      "source": {
+        "file": "tools/infra/smoke.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/infra/smoke.ts#LocalConformance",
+      "kind": "symbol",
+      "label": "LocalConformance",
+      "source": {
+        "file": "tools/infra/smoke.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/infra/smoke.ts#POLL_MS",
+      "kind": "symbol",
+      "label": "POLL_MS",
+      "source": {
+        "file": "tools/infra/smoke.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/infra/smoke.ts#SmokeDeps",
+      "kind": "symbol",
+      "label": "SmokeDeps",
+      "source": {
+        "file": "tools/infra/smoke.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/infra/smoke.ts#TIMEOUT_MS",
+      "kind": "symbol",
+      "label": "TIMEOUT_MS",
+      "source": {
+        "file": "tools/infra/smoke.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/infra/smoke.ts#localConformance",
+      "kind": "symbol",
+      "label": "localConformance",
+      "source": {
+        "file": "tools/infra/smoke.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/infra/smoke.ts#runSmoke",
+      "kind": "symbol",
+      "label": "runSmoke",
+      "source": {
+        "file": "tools/infra/smoke.ts"
       }
     },
     {
@@ -11181,6 +11341,46 @@
       "kind": "imports"
     },
     {
+      "from": "rt:module:packages/aws/src/sigv4.ts",
+      "to": "rt:symbol:packages/aws/src/sigv4.ts#Credentials",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/aws/src/sigv4.ts",
+      "to": "rt:symbol:packages/aws/src/sigv4.ts#CredentialsProvider",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/aws/src/sigv4.ts",
+      "to": "rt:symbol:packages/aws/src/sigv4.ts#Fetch",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/aws/src/sigv4.ts",
+      "to": "rt:symbol:packages/aws/src/sigv4.ts#FetchAnswer",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/aws/src/sigv4.ts",
+      "to": "rt:symbol:packages/aws/src/sigv4.ts#FetchInit",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/aws/src/sigv4.ts",
+      "to": "rt:symbol:packages/aws/src/sigv4.ts#defaultCredentials",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/aws/src/sigv4.ts",
+      "to": "rt:symbol:packages/aws/src/sigv4.ts#regionOfApi",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/aws/src/sigv4.ts",
+      "to": "rt:symbol:packages/aws/src/sigv4.ts#signedFetch",
+      "kind": "contains"
+    },
+    {
       "from": "rt:module:packages/aws/src/sinks.ts",
       "to": "rt:symbol:packages/aws/src/sinks.ts#SqsFifoSink",
       "kind": "contains"
@@ -14007,6 +14207,16 @@
     },
     {
       "from": "rt:module:tools/infra/commands.ts",
+      "to": "rt:module:tools/infra/smoke.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:tools/infra/commands.ts",
+      "to": "rt:package:aws",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:tools/infra/commands.ts",
       "to": "rt:package:tree",
       "kind": "imports"
     },
@@ -14148,6 +14358,66 @@
     {
       "from": "rt:module:tools/infra/publish.ts",
       "to": "rt:package:tree",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:tools/infra/smoke.ts",
+      "to": "rt:symbol:tools/infra/smoke.ts#EXIT_COMPLETED",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/infra/smoke.ts",
+      "to": "rt:symbol:tools/infra/smoke.ts#EXIT_STOPPED",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/infra/smoke.ts",
+      "to": "rt:symbol:tools/infra/smoke.ts#EXIT_TIMEOUT",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/infra/smoke.ts",
+      "to": "rt:symbol:tools/infra/smoke.ts#EXIT_USAGE",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/infra/smoke.ts",
+      "to": "rt:symbol:tools/infra/smoke.ts#LocalConformance",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/infra/smoke.ts",
+      "to": "rt:symbol:tools/infra/smoke.ts#POLL_MS",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/infra/smoke.ts",
+      "to": "rt:symbol:tools/infra/smoke.ts#SmokeDeps",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/infra/smoke.ts",
+      "to": "rt:symbol:tools/infra/smoke.ts#TIMEOUT_MS",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/infra/smoke.ts",
+      "to": "rt:symbol:tools/infra/smoke.ts#localConformance",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/infra/smoke.ts",
+      "to": "rt:symbol:tools/infra/smoke.ts#runSmoke",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/infra/smoke.ts",
+      "to": "rt:module:tools/conformance/deviations.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:tools/infra/smoke.ts",
+      "to": "rt:package:aws",
       "kind": "imports"
     },
     {
@@ -14688,6 +14958,11 @@
     {
       "from": "rt:package:aws",
       "to": "rt:module:packages/aws/src/secrets.ts",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:aws",
+      "to": "rt:module:packages/aws/src/sigv4.ts",
       "kind": "contains"
     },
     {
@@ -15698,6 +15973,11 @@
     {
       "from": "rt:package:tools",
       "to": "rt:module:tools/infra/publish.ts",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:tools",
+      "to": "rt:module:tools/infra/smoke.ts",
       "kind": "contains"
     },
     {
