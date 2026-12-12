@@ -656,6 +656,21 @@
       }
     },
     {
+      "id": "spec:deviation:D-25",
+      "kind": "deviation",
+      "label": "A webhook trigger's webhook must exist",
+      "source": {
+        "file": "DEVIATIONS.md",
+        "line": 239
+      },
+      "data": {
+        "class": [
+          "gap-fill"
+        ],
+        "status": "approved"
+      }
+    },
+    {
       "id": "spec:deviation:D-3",
       "kind": "deviation",
       "label": "Benchmarks compare two tree versions",
@@ -782,7 +797,7 @@
       "label": "No reply to `ask_requester` in local runs",
       "source": {
         "file": "DEVIATIONS.md",
-        "line": 247
+        "line": 255
       },
       "data": {
         "class": [
@@ -797,7 +812,7 @@
       "label": "No lock on a run",
       "source": {
         "file": "DEVIATIONS.md",
-        "line": 255
+        "line": 263
       },
       "data": {
         "class": [
@@ -812,7 +827,7 @@
       "label": "Signed webhooks",
       "source": {
         "file": "DEVIATIONS.md",
-        "line": 263
+        "line": 271
       },
       "data": {
         "class": [
@@ -932,7 +947,7 @@
       "label": "Local runs use a scripted harness, not a model",
       "source": {
         "file": "DEVIATIONS.md",
-        "line": 239
+        "line": 247
       },
       "data": {
         "class": [

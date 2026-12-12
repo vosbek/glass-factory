@@ -3,7 +3,7 @@
 // stamps each result with the rule id, its spec section and level 'error' (no §5 rule is a SHOULD).
 // Several rules restate something a schema also enforces. That is deliberate: each rule has a conformance
 // case named after it, and checkTree reports both findings.
-// @anchor deviation D-11 D-12 D-14: the runtime's own cross-file rules: a scorer's runner and a benchmark suite's target must exist, and deliveryIdHeader must not name a credential-bearing header
+// @anchor deviation D-11 D-12 D-14 D-25: the runtime's own cross-file rules: a scorer's runner, a benchmark suite's target and a webhook trigger's webhook must exist, and deliveryIdHeader must not name a credential-bearing header
 import path from 'node:path';
 import { endReachable, hasNested, targets, walkBlueprint } from './blueprint.ts';
 import type { Scope, Stage } from './blueprint.ts';
@@ -352,6 +352,16 @@ const RULES: Rule[] = [
     if (s.stage === undefined || s.worker !== undefined || !str(s.stage) || !c.bp) return [];
     return c.stageNames.has(s.stage) ? [] : [at(file, 'stage', `benchmark suite ${q(n)} targets stage ${q(s.stage)}, which is not a stage of the blueprint${note}`)];
   })],
+  // A webhook delivery's entry carries the webhook's name as field `webhook` (conformance/vocabulary.yaml), so a
+  // `filter.webhook` naming no webhook of the tree could never match: the automation would stay silent while the
+  // webhook answers every delivery with no runs.
+  ['runtime.webhook-missing', 'runtime', (c) => !c.vocabulary ? [] : c.automations.flatMap(([n, m, file]) => arr(m.triggers).flatMap((t, i) => {
+    const tr = obj(t);
+    if (tr.provider !== 'webhook' || !isObj(tr.filter) || tr.filter.webhook === undefined) return [];
+    const want = tr.filter.webhook;
+    return (Array.isArray(want) ? want : [want]).map(String).filter((w) => !Object.hasOwn(c.tree.webhooks, w))
+      .map((w) => at(file, `triggers[${i}].filter.webhook`, `automation ${q(n)} listens to webhook ${q(w)}, but webhooks/${w}.yaml does not exist (this is the runtime's rule, not the spec's: the trigger could never match)`));
+  }))],
 ];
 
 export const RULE_IDS: string[] = RULES.map(([id]) => id);

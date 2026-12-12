@@ -168,9 +168,14 @@ export function boot<T>(make: () => T): () => T {
 
 /**
  * An HTTP handler over `boot`: a configuration error answers every request 500 with its rule (`config.missing`, …) and
- * is logged once, at the first request (not at import: importing a handler module logs nothing).
+ * is logged once, at the first request (not at import: importing a handler module logs nothing). With `hideConfig`
+ * (a route open to unauthenticated callers), the answer is the generic 500 `internal.error` and only the log has the rule.
  */
-export function bootHttp(make: () => (e: HttpEvent) => Promise<HttpResult>, log: Log = consoleLog): (e: HttpEvent) => Promise<HttpResult> {
+export function bootHttp(
+  make: () => (e: HttpEvent) => Promise<HttpResult>,
+  log: Log = consoleLog,
+  opts: { hideConfig?: boolean } = {},
+): (e: HttpEvent) => Promise<HttpResult> {
   const get = boot(make);
   let logged = false;
   return async (e) => {
@@ -184,7 +189,7 @@ export function bootHttp(make: () => (e: HttpEvent) => Promise<HttpResult>, log:
         logged = true;
         note(log, { config: 'failed', error: rule, message: message.slice(0, 300) });
       }
-      return refuse(500, rule, message);
+      return opts.hideConfig === true ? refuse(500, 'internal.error', 'the request failed; see the function log') : refuse(500, rule, message);
     }
     return h(e);
   };

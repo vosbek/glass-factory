@@ -15,7 +15,7 @@ describe('RULE_IDS', () => {
     for (const id of [
       'factory.codeforge-required', 'workers.one-foreman', 'blueprint.end-reachable', 'automations.schedule-cron',
       'runners.platform-mix', 'webhooks.delivery-header', 'scorers.labels', 'benchmarks.repo-ref-sha',
-      'runtime.harness-unsupported', 'runtime.runner-missing', 'runtime.benchmark-target-missing',
+      'runtime.harness-unsupported', 'runtime.runner-missing', 'runtime.benchmark-target-missing', 'runtime.webhook-missing',
     ]) expect(RULE_IDS, id).toContain(id);
     expect(new Set(RULE_IDS).size).toBe(RULE_IDS.length);
   });
@@ -220,6 +220,37 @@ workerDefaults: {harness: {type: codex, model: ""}}
     const f = checkCrossFile(loadTree(root), VOCAB);
     expect(rules(f)).toEqual(['runtime.benchmark-target-missing']);
     expect(f[0]!.spec).toBe('runtime');
+  });
+});
+
+describe('webhook triggers (runtime.webhook-missing)', () => {
+  const hook = (filter: string) => ({
+    'webhooks/alerts.yaml': 'secretName: ALERTS_TOKEN\n',
+    'automations/a/automation.md': `---\ntriggers:\n  - provider: webhook\n    event: delivery\n${filter}---\nAct.\n`,
+  });
+
+  it('a filter.webhook that names no webhook of the tree is runtime.webhook-missing, at the trigger\'s filter', () => {
+    const f = checkCrossFile(loadTree(tiny(hook('    filter:\n      webhook: alert\n'))), VOCAB);
+    expect(rules(f)).toEqual(['runtime.webhook-missing']);
+    expect([f[0]!.file, f[0]!.path, f[0]!.spec, f[0]!.level]).toEqual(['automations/a/automation.md', 'triggers[0].filter.webhook', 'runtime', 'error']);
+    expect(f[0]!.message).toContain('"alert"');
+    expect(f[0]!.message).toContain('webhooks/alert.yaml');
+  });
+
+  it('checks each name of a list, and a name like an object property', () => {
+    const f = checkCrossFile(loadTree(tiny(hook('    filter:\n      webhook: [alerts, constructor]\n'))), VOCAB);
+    expect(f.map((x) => x.message.match(/webhook "(\w+)"/)?.[1])).toEqual(['constructor']);
+  });
+
+  it('a filter.webhook naming a webhook of the tree, or no filter at all, is fine; other providers are not checked', () => {
+    expect(checkCrossFile(loadTree(tiny(hook('    filter:\n      webhook: alerts\n'))), VOCAB)).toEqual([]);
+    expect(checkCrossFile(loadTree(tiny(hook(''))), VOCAB)).toEqual([]);
+    const chat = { 'automations/c/automation.md': '---\ntriggers:\n  - provider: chat\n    event: command\n    filter:\n      webhook: ghost\n---\nAct.\n' };
+    expect(rules(checkCrossFile(loadTree(tiny(chat)), VOCAB))).toEqual([]);
+  });
+
+  it('is a runtime rule: skipped without a vocabulary', () => {
+    expect(checkCrossFile(loadTree(tiny(hook('    filter:\n      webhook: alert\n'))))).toEqual([]);
   });
 });
 

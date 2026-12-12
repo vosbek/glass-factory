@@ -236,6 +236,14 @@ An entry is approved by a commit, not a review: a commit by a code owner (`CODEO
 - **Status:** approved
 - **Approved by:** owner, 2026-12-11, owner instruction: solo training tool, agents may approve and merge
 
+## D-25 · A webhook trigger's webhook must exist
+- **Class:** gap-fill
+- **What differs:** `check-tree` fails a tree in which an automation's `provider: webhook` trigger has a `filter.webhook` that names no `webhooks/<name>.yaml` (rule `runtime.webhook-missing`). The spec accepts such a tree.
+- **Why:** SPEC.md §5.4 leaves filter keys to the provider, and §5.6 never says how an automation names a webhook. This runtime's vocabulary gives a webhook delivery the field `webhook` (the webhook's name), so a trigger can pick its source with `filter.webhook`. A name that matches no webhook could never fire, so the runtime refuses the tree up front.
+- **Statements:** none
+- **Status:** approved
+- **Approved by:** owner, 2026-12-11, owner instruction: solo training tool, agents may approve and merge
+
 ## L-9 · Local runs use a scripted harness, not a model
 - **Class:** limit
 - **What differs:** Local runs (`gf run`, `gf answer`, `gf resume`) use a scripted harness: a YAML script says what each worker does, turn by turn, in place of a model. Every event it produces carries `source: scripted`, and the CLI prints "(not spec semantics)" beside it. The runtime checks each scripted move against the tree exactly as it would a model's, but the judgements the spec leaves to a worker, such as whether a `when` holds or which skill fits a task, come from the script. Real model sessions arrive with plan 4. A local run is pinned to the tree it started on: for a tree in git, the git tree object of its folder at HEAD, with `-dirty-` and a hash of its files added when it has uncommitted changes; for a tree outside git, `local-` and that hash. Only the files of the SPEC.md §2 layout count, so a commit elsewhere in the repository or a state directory inside the tree folder does not move the pin. `gf answer` and `gf resume` refuse a run whose tree has changed since (`run.tree-changed`). Until the Room brings identities (plan 3), `gf answer` records its `--by` value as both the approver's id and name (D-7).

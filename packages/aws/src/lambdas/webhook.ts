@@ -25,6 +25,12 @@ export const MAX_WEBHOOK_BODY = 100 * 1024;
 /** A delivery's record expires (DynamoDB TTL on `ttl`) seven days after it was first received. */
 export const DELIVERY_TTL_SECONDS = 7 * 86_400;
 
+/** How long a container keeps a webhook's secret: a rotated token is taken within five minutes. */
+export const SECRET_CACHE_SECONDS = 300;
+
+/** Secrets read by this container: `<tree>/<secretName>` to the value and when it goes stale (epoch ms). */
+type SecretCache = Map<string, { value: string; until: number }>;
+
 export interface WebhookDeps {
   /** How runs start (the entry Lambda's deps). */
   entry: EntryDeps;
@@ -113,8 +119,31 @@ function presentedToken(e: HttpEvent, authMode: string): string | undefined {
   return e.queryStringParameters?.token;
 }
 
+/**
+ * The webhook's secret, from this container's cache while fresh (`SECRET_CACHE_SECONDS`), else read and cached. A
+ * secret that cannot be read, or is empty, is not cached and fails closed with 500 `webhook.secret-unavailable`.
+ */
+async function secretOf(deps: WebhookDeps, cache: SecretCache, tree: string, secretName: string, now: number): Promise<string> {
+  const key = `${tree}/${secretName}`;
+  const hit = cache.get(key);
+  if (hit !== undefined && hit.until > now) return hit.value;
+  let secret: string | undefined;
+  try {
+    secret = (await deps.secrets(tree).values([secretName]))[secretName];
+  } catch (err) {
+    note(deps.log, { lambda: 'webhook', tree, secret: 'unreadable', error: ruleOf(err) });
+    throw new Refusal(500, 'webhook.secret-unavailable', 'the webhook\'s secret cannot be read; see the function log');
+  }
+  if (secret === undefined || secret === '') {
+    note(deps.log, { lambda: 'webhook', tree, secret: 'empty' });
+    throw new Refusal(500, 'webhook.secret-unavailable', 'the webhook\'s secret cannot be read; see the function log');
+  }
+  cache.set(key, { value: secret, until: now + SECRET_CACHE_SECONDS * 1000 });
+  return secret;
+}
+
 /** Authenticates the delivery (S-104, S-105): reads the webhook's secret only now, and fails closed if it cannot. */
-async function authenticate(deps: WebhookDeps, e: HttpEvent, tree: string, w: Webhook): Promise<void> {
+async function authenticate(deps: WebhookDeps, cache: SecretCache, now: number, e: HttpEvent, tree: string, w: Webhook): Promise<void> {
   if (w.authMode === 'signature') {
     throw new Refusal(
       501, 'webhook.signature-later',
@@ -124,17 +153,7 @@ async function authenticate(deps: WebhookDeps, e: HttpEvent, tree: string, w: We
   if (w.authMode !== 'token' && w.authMode !== 'url-token') {
     throw new Refusal(501, 'webhook.auth-mode-unsupported', 'this webhook\'s authMode is not one this deployment supports (token, url-token)');
   }
-  let secret: string | undefined;
-  try {
-    secret = (await deps.secrets(tree).values([w.secretName]))[w.secretName];
-  } catch (err) {
-    note(deps.log, { lambda: 'webhook', tree, secret: 'unreadable', error: ruleOf(err) });
-    throw new Refusal(500, 'webhook.secret-unavailable', 'the webhook\'s secret cannot be read; see the function log');
-  }
-  if (secret === undefined || secret === '') {
-    note(deps.log, { lambda: 'webhook', tree, secret: 'empty' });
-    throw new Refusal(500, 'webhook.secret-unavailable', 'the webhook\'s secret cannot be read; see the function log');
-  }
+  const secret = await secretOf(deps, cache, tree, w.secretName, now);
   const given = presentedToken(e, w.authMode);
   // Always compare, also when no token was presented, so a missing token costs what a wrong one does.
   const ok = tokensMatch(given ?? '', secret);
@@ -169,6 +188,13 @@ function deliveryState(item: Record<string, unknown> | undefined): { status: str
   return { status: String(plain.status), runs };
 }
 
+/** The runs of a delivery already recorded as started, read consistently; undefined otherwise. */
+async function startedRuns(deps: WebhookDeps, pk: string): Promise<string[] | undefined> {
+  const { Item } = await deps.deliveries.send(new GetCommand({ TableName: deps.deliveriesTable, Key: { pk }, ConsistentRead: true }));
+  const was = deliveryState(Item);
+  return was?.status === 'started' ? was.runs : undefined;
+}
+
 /**
  * Records the delivery as pending unless it already is recorded. Answers the runs of a delivery already started (a
  * duplicate), or undefined when this delivery should start: a new one, or one an earlier attempt left pending (that
@@ -186,12 +212,9 @@ async function recordPending(deps: WebhookDeps, pk: string, tree: string, webhoo
     return undefined;
   } catch (err) {
     if ((err as { name?: unknown } | null)?.name !== 'ConditionalCheckFailedException') throw err;
-    let was = deliveryState((err as { Item?: Record<string, unknown> }).Item);
-    if (was === undefined) {
-      const { Item } = await deps.deliveries.send(new GetCommand({ TableName: deps.deliveriesTable, Key: { pk }, ConsistentRead: true }));
-      was = deliveryState(Item);
-    }
-    return was?.status === 'started' ? was.runs : undefined;
+    const was = deliveryState((err as { Item?: Record<string, unknown> }).Item);
+    if (was === undefined) return startedRuns(deps, pk);
+    return was.status === 'started' ? was.runs : undefined;
   }
 }
 
@@ -213,20 +236,27 @@ async function recordStarted(deps: WebhookDeps, pk: string, tree: string, webhoo
  * for a delivery id already started; otherwise `{ error, message }` with 400, 401, 404, 413, 500 or 501, or a start's
  * refusal (`startRunFromEntry`). The automations of a webhook are those with a trigger `provider: webhook`,
  * `event: delivery` whose `filter.webhook` is its name (or that has no filter: an absent key is a wildcard, §5.4).
+ * A repeat of a started delivery answers `duplicate` even when no automation listens any more.
  */
 export function makeWebhook(deps: WebhookDeps): (e: HttpEvent) => Promise<HttpResult> {
   const now = deps.now ?? (() => new Date());
+  const secrets: SecretCache = new Map();
   return guarded('webhook', deps.log, async (ev) => {
     const treeName = segmentParam(ev, 'tree');
     const name = segmentParam(ev, 'webhook');
     const bytes = bodyBytes(ev);
     const pinned = await loadPublishedTree(deps.entry, treeName);
     const w = webhookOf(pinned.tree.webhooks, treeName, name);
-    await authenticate(deps, ev, treeName, w);
+    await authenticate(deps, secrets, now().getTime(), ev, treeName, w);
     const text = bodyText(bytes);
     const deliveryId = deliveryIdOf(ev, w);
     const entry: Entry = { provider: 'webhook', event: 'delivery', fields: { webhook: name }, text };
     if (matchEntry(pinned.tree, entry).length === 0) {
+      const done = deliveryId === undefined ? undefined : await startedRuns(deps, deliveryKey(treeName, name, deliveryId));
+      if (done !== undefined) {
+        note(deps.log, { lambda: 'webhook', tree: treeName, webhook: name, delivery: 'duplicate', runs: done });
+        return reply(200, { status: 'duplicate', runs: done });
+      }
       note(deps.log, { lambda: 'webhook', tree: treeName, webhook: name, treeCommit: pinned.commit, runs: 0 });
       return reply(202, { runs: [], note: `no automation of tree "${treeName}" listens to webhook "${name}"; nothing started` });
     }
@@ -271,4 +301,5 @@ export function webhookDepsFromEnv(env: Record<string, string | undefined>): Web
   };
 }
 
-export const handler = bootHttp(() => makeWebhook(webhookDepsFromEnv(process.env)));
+// The route is open to unauthenticated callers: a configuration error answers a generic 500; the log has its rule.
+export const handler = bootHttp(() => makeWebhook(webhookDepsFromEnv(process.env)), consoleLog, { hideConfig: true });

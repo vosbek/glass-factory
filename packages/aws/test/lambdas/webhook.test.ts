@@ -2,12 +2,12 @@ import * as crypto from 'node:crypto';
 import { GetSecretValueCommand, ResourceNotFoundException, SecretsManagerClient } from '@aws-sdk/client-secrets-manager';
 import { ExecutionAlreadyExists, SFNClient, StartExecutionCommand } from '@aws-sdk/client-sfn';
 import { GetParameterCommand, ParameterNotFound, SSMClient } from '@aws-sdk/client-ssm';
-import { PutCommand } from '@aws-sdk/lib-dynamodb';
+import { GetCommand, PutCommand } from '@aws-sdk/lib-dynamodb';
 import { mockClient } from 'aws-sdk-client-mock';
 import { describe, expect, it, vi } from 'vitest';
 import { runtimeKey, SecretsManagerSecrets } from '../../src/index.ts';
 import type { EntryDeps } from '../../src/lambdas/start-run.ts';
-import { DELIVERY_TTL_SECONDS, deliveryIdempotencyKey, deliveryKey, makeWebhook, MAX_WEBHOOK_BODY, tokensMatch } from '../../src/lambdas/webhook.ts';
+import { DELIVERY_TTL_SECONDS, deliveryIdempotencyKey, deliveryKey, handler, makeWebhook, MAX_WEBHOOK_BODY, SECRET_CACHE_SECONDS, tokensMatch } from '../../src/lambdas/webhook.ts';
 import type { WebhookDeps } from '../../src/lambdas/webhook.ts';
 import { fakeTable, OFFLINE } from '../fakes.ts';
 import { httpEvent, logs, writeTree } from './support.ts';
@@ -74,12 +74,14 @@ function rig() {
   });
   const table = fakeTable('gf-deliveries');
   const loaded: string[] = [];
+  let current = tree;
+  let clock = Date.parse('2026-12-11T12:00:00.000Z');
   const l = logs();
   const entry: EntryDeps = {
     prefix: 'gf', ssm, sfn, stateMachineArn: 'arn:example:carrier', runtimes: { [LEAD]: `arn:example:runtime/${LEAD}` },
     trees: async (name, commit) => {
       loaded.push(`${name}@${commit}`);
-      return tree;
+      return current;
     },
     newId: () => 'random-run',
     log: l.log,
@@ -87,12 +89,15 @@ function rig() {
   const deps: WebhookDeps = {
     entry, deliveries: table.client, deliveriesTable: 'gf-deliveries',
     secrets: (t) => new SecretsManagerSecrets('gf', t, sm),
-    now: () => new Date('2026-12-11T12:00:00.000Z'),
+    now: () => new Date(clock),
     log: l.log,
   };
   const secretReads = () => smMock.commandCalls(GetSecretValueCommand).length;
   const starts = () => sfnMock.commandCalls(StartExecutionCommand).map((c) => c.args[0].input);
-  return { deps, table, loaded, l, executions, secretReads, starts, failNext: (n: number) => void (failures = n), sfnMock };
+  return {
+    deps, table, loaded, l, executions, secretReads, starts, failNext: (n: number) => void (failures = n), sfnMock,
+    useTree: (t: typeof tree) => void (current = t), advance: (seconds: number) => void (clock += seconds * 1000),
+  };
 }
 
 const hook = (webhook: string, o: { headers?: Record<string, string>; query?: Record<string, string>; body?: string; tree?: string } = {}) =>
@@ -382,7 +387,7 @@ describe('webhook', () => {
     expect(secretReads()).toBe(0);
   });
 
-  it('records the delivery as pending before the start, with the TTL', async () => {
+  it('records the delivery as pending before the start, with the TTL, and reads it consistently when a condition failure returns no item', async () => {
     const { deps, table } = rig();
     const puts: unknown[] = [];
     table.mock.on(PutCommand).callsFake(async (i) => {
@@ -394,8 +399,83 @@ describe('webhook', () => {
       table.items.set(i.Item.pk, structuredClone(i.Item));
       return {};
     });
-    expect((await makeWebhook(deps)(alerts('d-5'))).statusCode).toBe(202);
-    expect(puts[0]).toMatchObject({ TableName: 'gf-deliveries', ConditionExpression: 'attribute_not_exists(pk)', Item: { pk: deliveryKey('hook-tree', 'alerts', 'd-5'), status: 'pending' } });
-    expect(puts[1]).toMatchObject({ Item: { status: 'started' } });
+    const h = makeWebhook(deps);
+    const first = await h(alerts('d-5'));
+    expect(first.statusCode).toBe(202);
+    const ttl = Date.parse('2026-12-11T12:00:00.000Z') / 1000 + DELIVERY_TTL_SECONDS;
+    expect(puts[0]).toEqual({
+      TableName: 'gf-deliveries', ConditionExpression: 'attribute_not_exists(pk)', ReturnValuesOnConditionCheckFailure: 'ALL_OLD',
+      Item: { pk: deliveryKey('hook-tree', 'alerts', 'd-5'), tree: 'hook-tree', webhook: 'alerts', status: 'pending', receivedAt: '2026-12-11T12:00:00.000Z', ttl },
+    });
+    expect(puts[1]).toMatchObject({ Item: { status: 'started', runs: JSON.parse(first.body).runs, ttl } });
+    // The repeat's condition failure carries no item: the record is read, consistently, and the repeat is a duplicate.
+    const again = await h(alerts('d-5'));
+    expect(again.statusCode).toBe(200);
+    const gets = table.mock.commandCalls(GetCommand).map((c) => c.args[0].input);
+    expect(gets).toEqual([{ TableName: 'gf-deliveries', Key: { pk: deliveryKey('hook-tree', 'alerts', 'd-5') }, ConsistentRead: true }]);
+  });
+
+  it('a request with no token still reaches the constant-time compare', async () => {
+    const { deps } = rig();
+    const spy = vi.mocked(crypto.timingSafeEqual);
+    spy.mockClear();
+    expect((await makeWebhook(deps)(hook('alerts', { headers: { 'x-delivery-id': 'd-1' } }))).statusCode).toBe(401);
+    expect(spy).toHaveBeenCalledTimes(1);
+  });
+
+  it('caches a webhook secret per container for five minutes', async () => {
+    const { deps, secretReads, advance } = rig();
+    const h = makeWebhook(deps);
+    expect(SECRET_CACHE_SECONDS).toBe(300);
+    expect((await h(alerts('c-1'))).statusCode).toBe(202);
+    expect((await h(alerts('c-2', 'wrong-token-wrong-token'))).statusCode).toBe(401);
+    expect(secretReads()).toBe(1);
+    advance(SECRET_CACHE_SECONDS - 1);
+    expect((await h(alerts('c-3'))).statusCode).toBe(202);
+    expect(secretReads()).toBe(1);
+    advance(2);
+    expect((await h(alerts('c-4'))).statusCode).toBe(202);
+    expect(secretReads()).toBe(2);
+  });
+
+  it('does not cache a secret that could not be read', async () => {
+    const { deps, secretReads } = rig();
+    const h = makeWebhook(deps);
+    expect((await h(hook('lost', { headers: bearer('x') }))).statusCode).toBe(500);
+    expect((await h(hook('lost', { headers: bearer('x') }))).statusCode).toBe(500);
+    expect(secretReads()).toBe(2);
+  });
+
+  it('a repeat of a started delivery stays a duplicate after its automation stops listening', async () => {
+    const { deps, starts, useTree } = rig();
+    const h = makeWebhook(deps);
+    const first = await h(alerts('d-30'));
+    const runs = JSON.parse(first.body).runs;
+    useTree(writeTree({
+      'factory.yaml': 'schemaVersion: "0.1"\nname: hook-tree\nrepositories:\n  - owner: example\n    name: hooks\nworkerDefaults:\n  model: claude-haiku-5-5\n',
+      'workers/lead/worker.md': '---\ndescription: Leads.\nworkerRole: foreman\n---\nYou lead.\n',
+      'webhooks/alerts.yaml': 'secretName: ALERTS_TOKEN\ndeliveryIdHeader: X-Delivery-Id\n',
+    }));
+    const again = await h(alerts('d-30'));
+    expect(again.statusCode).toBe(200);
+    expect(JSON.parse(again.body)).toEqual({ status: 'duplicate', runs });
+    const fresh = await h(alerts('d-31'));
+    expect(fresh.statusCode).toBe(202);
+    expect(JSON.parse(fresh.body).runs).toEqual([]);
+    expect(starts()).toHaveLength(1);
+  });
+
+  it('a configuration error answers a generic 500 with no detail, and logs its rule', async () => {
+    const lines: string[] = [];
+    const spy = vi.spyOn(console, 'log').mockImplementation((x: unknown) => void lines.push(String(x)));
+    try {
+      const res = await handler(hook('alerts', { headers: bearer('x') }));
+      expect(res.statusCode).toBe(500);
+      expect(JSON.parse(res.body)).toEqual({ error: 'internal.error', message: 'the request failed; see the function log' });
+      expect(res.body).not.toContain('GF_');
+      expect(lines.join('\n')).toContain('config.missing');
+    } finally {
+      spy.mockRestore();
+    }
   });
 });
