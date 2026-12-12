@@ -29,6 +29,7 @@ interface RigOpts {
   stepTimeoutMs?: number;
   /** Runs inside the driver's host before it answers a runtime tool call. */
   onCall?: (c: ToolCall) => void;
+  runtimeFor?: (s: SessionSpec) => string;
 }
 
 function rig(responses: Array<StepResponse | Error | 'hang'>, opts: RigOpts = {}) {
@@ -138,6 +139,23 @@ describe('RemoteHarness', () => {
       expect(timers.every((t) => !t.hasRef())).toBe(true);
     } finally {
       spy.mockRestore();
+    }
+  });
+
+  it('a step whose runtime lookup throws leaves no timer behind: no late rejection crashes the driver', async () => {
+    vi.useFakeTimers();
+    try {
+      const r = rig([], {
+        runtimeFor: () => {
+          throw new Error('run.infra-stale: worker "foreman" needs runtime "k" and this deployment has none');
+        },
+      });
+      const s = await r.h.start(spec('foreman'), 's-1');
+      await expect(s.send('Go.', [])).rejects.toThrow(/run\.infra-stale/);
+      expect(vi.getTimerCount()).toBe(0);
+      expect(r.sent).toEqual([]);
+    } finally {
+      vi.useRealTimers();
     }
   });
 

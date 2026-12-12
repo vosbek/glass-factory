@@ -14,11 +14,11 @@ import { STEP_TIMEOUT_MS } from '@glass-factory/runtime';
 import type { SessionSpec, SessionState, StepResponse, ToolCall, ToolDef, ToolHost, ToolResult, TurnOutcome } from '@glass-factory/runtime';
 import { findTranscript, restoreTranscript } from './archive.ts';
 import type { SessionArchive } from './archive.ts';
-import { awsFiles, configDir, effortFor, projectDirName, sessionEnv, TIER_MODELS, workerProfileFiles } from './env.ts';
+import { awsFiles, configDir, effortFor, pluginDir, projectDirName, sessionEnv, TIER_MODELS, workerProfileFiles } from './env.ts';
 import type { ModelResolver, ModelRoute, RoleCreds, Tier } from './env.ts';
 import { configDirFence, OwnToolBridge, sessionHooks } from './hooks.ts';
 import type { SessionHooks } from './hooks.ts';
-import { placeSkills } from './skills.ts';
+import { placeSkillsPlugin } from './skills.ts';
 import { RT, runtimeName, runtimeServer, treeMcpServers } from './tools.ts';
 
 export const HARNESS_TYPE = 'claude-code';
@@ -76,8 +76,8 @@ function dataOf(state: SessionState): ClaudeSessionData {
 
 /**
  * Empties the session's config dir but for its transcripts (`projects/`): what an agent may have written there (a
- * settings file, agents, hooks) never reaches the next run of the session. The driver then writes only the skills and
- * the worker profile.
+ * settings file, agents, hooks) never reaches the next run of the session. The driver then writes only the worker
+ * profile there; the skills go to the session's plugin dir.
  */
 async function resetConfigDir(config: string): Promise<void> {
   await mkdir(config, { recursive: true });
@@ -118,9 +118,10 @@ export class ClaudeSessionDriver implements SessionDriver {
     const servers = treeMcpServers(spec.mcpServers);
     const cwd = join(this.o.workdir, projectDirName(id));
     const config = configDir(this.o.workdir, id);
+    const plugin = pluginDir(this.o.workdir, id);
     await mkdir(cwd, { recursive: true });
     await resetConfigDir(config);
-    await placeSkills(spec.skills, this.o.treeDir ?? this.o.workdir, join(config, 'skills'));
+    const skills = await placeSkillsPlugin(spec.skills, this.o.treeDir ?? this.o.workdir, plugin);
     try {
       if (creds !== undefined) {
         const files = awsFiles(config);
@@ -141,18 +142,22 @@ export class ClaudeSessionDriver implements SessionDriver {
       env,
       permissionMode: 'bypassPermissions',
       allowDangerouslySkipPermissions: true,
-      // The user source only, from the session's own config dir: the repo under work contributes no settings, hooks,
-      // permission rules or MCP servers, so nothing overrides the guardrails below. No `maxTurns`: the worker host's
-      // ledger counts turns per session, and an SDK cap may count across the whole streaming session.
-      settingSources: ['user'],
+      // No filesystem setting source (SDK isolation mode): neither the repo under work nor a settings file the agent
+      // plants in its config dir contributes settings, env, model, credential helpers, hooks, permission rules or MCP
+      // servers. The image's managed settings are still read. No `maxTurns`: the worker host's ledger counts turns per
+      // session, and an SDK cap may count across the whole streaming session.
+      settingSources: [],
       strictMcpConfig: true,
+      // The skills come only from the session's own plugin, and only they are enabled; its MCP config is not read.
+      plugins: [{ type: 'local', path: plugin, skipMcpDiscovery: true }],
+      skills,
       ...(effort === undefined ? {} : { effort }),
       ...(saved.sdkSessionId === null ? {} : { resume: saved.sdkSessionId }),
     };
     return new ClaudeLiveSession(id, spec.worker, {
       query: this.o.query, options, servers, archive: this.o.archive, configDir: config, saved,
       timeoutMs: this.o.runtimeToolTimeoutMs ?? PAUSED_SESSION_MS, stepTimeoutMs: this.o.stepTimeoutMs ?? STEP_TIMEOUT_MS - 60_000,
-      bridge: this.bridge, sandboxHost, fence: configDirFence(config, cwd),
+      bridge: this.bridge, sandboxHost, fence: configDirFence(config, cwd, [plugin]),
       // What the session's tools can read in their environment: the host redacts these too.
       injected: [...spec.secrets.map((n) => env[n]!), ...(creds ? [creds.accessKeyId, creds.secretAccessKey, creds.sessionToken] : [])],
     });

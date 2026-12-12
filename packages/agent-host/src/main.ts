@@ -23,7 +23,7 @@ import { loadTree } from '@glass-factory/tree';
 import type { Tree } from '@glass-factory/tree';
 import { loadConfig, runtimeArnFor } from './config.ts';
 import type { HostConfig } from './config.ts';
-import { DriverOps } from './driver-ops.ts';
+import { DriverOps, guardProcess } from './driver-ops.ts';
 import { runnerOps } from './runner-ops.ts';
 import { createServer, HOST, PORT } from './server.ts';
 import type { HostHandlers } from './server.ts';
@@ -107,6 +107,9 @@ function driver(cfg: HostConfig, aws: Aws): HostHandlers {
     };
   };
   const ops = new DriverOps({ engine, runs: store, tasks: new SfnTaskCallback(new SFNClient({ region: cfg.region })), log });
+  // A dying driver (SIGTERM at the session's end of life, or a crash) fails its in-flight tokens with driver.terminated
+  // before it goes, so the carrier resumes the run instead of waiting out its heartbeat.
+  guardProcess(ops, process, log);
   return { busy: () => ops.busy, ops: ops.ops };
 }
 

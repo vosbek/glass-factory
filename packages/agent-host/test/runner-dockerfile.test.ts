@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { AGENT_UID, MANAGED_SETTINGS, MANAGED_SETTINGS_PATH, NODE_SHA256, NODE_VERSION, renderRunnerDockerfile } from '../src/index.ts';
+import { AGENT_UID, BUILDER_IMAGE, BUNDLE_EXTERNALS, MANAGED_SETTINGS, MANAGED_SETTINGS_PATH, NODE_SHA256, NODE_VERSION, renderRunnerDockerfile } from '../src/index.ts';
 
 const here = fileURLToPath(new URL('.', import.meta.url));
 
@@ -17,27 +17,30 @@ describe('renderRunnerDockerfile', () => {
 # Build context: the agent-host bundle as dist/ (npm run build -w @glass-factory/agent-host). No secret is baked in.
 
 # The pinned Node ${NODE_VERSION} binary, checked against its sha256, and the packages the bundle keeps external.
-FROM --platform=linux/amd64 debian:bookworm-slim AS gf
+FROM --platform=linux/amd64 ${BUILDER_IMAGE} AS gf
 ADD --checksum=sha256:${NODE_SHA256.x86_64} https://nodejs.org/dist/v${NODE_VERSION}/node-v${NODE_VERSION}-linux-x64.tar.gz /tmp/node.tar.gz
 RUN mkdir -p /opt/node && tar -xzf /tmp/node.tar.gz -C /opt/node --strip-components=1 --no-same-owner && rm /tmp/node.tar.gz
+COPY dist/package.json dist/package-lock.json /opt/gf/
+RUN cd /opt/gf && PATH=/opt/node/bin:$PATH npm ci --omit=dev --ignore-scripts --no-audit --no-fund
 COPY dist/ /opt/gf/
-RUN cd /opt/gf && PATH=/opt/node/bin:$PATH npm install --omit=dev --ignore-scripts --no-audit --no-fund
 
-# The runner's image and platform (S-092, S-098), then its setup commands, one RUN each, in order (S-096).
+# The runner's image and platform (S-092, S-098), then its setup commands, one RUN each, in order (S-096), as root.
 FROM --platform=linux/amd64 node:22-bookworm-slim
+USER root
 RUN ["/bin/sh", "-c", "apt-get update"]
 RUN ["/bin/sh", "-c", "apt-get install -y git"]
 RUN ["/bin/sh", "-c", "echo \\"two\\nlines\\" > /etc/motd"]
 COPY --from=gf /opt/node /opt/node
 COPY --from=gf /opt/gf /opt/gf
 # Claude Code's managed settings, root-owned and read-only to the agent: settings an agent plants cannot add hooks or MCP servers.
-RUN mkdir -p /etc/claude-code && printf '%s\\n' '{"allowManagedHooksOnly":true,"enableAllProjectMcpServers":false}' > /etc/claude-code/managed-settings.json && chown -R root:root /etc/claude-code && chmod 0755 /etc/claude-code && chmod 0644 /etc/claude-code/managed-settings.json
+RUN mkdir -p /etc/claude-code && printf '%s\\n' '{"allowManagedHooksOnly":true,"enableAllProjectMcpServers":false,"strictPluginOnlyCustomization":["skills","agents"]}' > /etc/claude-code/managed-settings.json && chown -R root:root /etc/claude-code && chmod 0755 /etc/claude-code && chmod 0644 /etc/claude-code/managed-settings.json
 # The agent runs as a user of its own: Claude Code refuses bypassPermissions as root.
 RUN if command -v useradd >/dev/null 2>&1; then useradd --uid 10001 --user-group --create-home --home-dir /home/agent --shell /bin/sh agent; else addgroup -g 10001 agent && adduser -D -u 10001 -G agent -h /home/agent -s /bin/sh agent; fi && mkdir -p /work && chown agent:agent /work
 ENV PATH=/opt/node/bin:$PATH NODE_ENV=production HOME=/home/agent GF_WORKDIR=/work
 USER agent
 WORKDIR /work
 EXPOSE 8080
+ENTRYPOINT []
 CMD ["node","/opt/gf/main.js"]
 `);
   });
@@ -58,7 +61,8 @@ CMD ["node","/opt/gf/main.js"]
 
   it('the managed settings block user and project hooks and project MCP servers, and keep the SDK\'s own', () => {
     expect(MANAGED_SETTINGS_PATH).toBe('/etc/claude-code/managed-settings.json');
-    expect(MANAGED_SETTINGS).toEqual({ allowManagedHooksOnly: true, enableAllProjectMcpServers: false });
+    // Skills and agents come only from plugins (the session's own), never from a config dir or a repo's .claude/.
+    expect(MANAGED_SETTINGS).toEqual({ allowManagedHooksOnly: true, enableAllProjectMcpServers: false, strictPluginOnlyCustomization: ['skills', 'agents'] });
     // Keys that could also stop the SDK's callback hooks or its in-process rt server are left out (sandbox check).
     for (const k of ['disableAllHooks', 'allowedMcpServers', 'allowManagedMcpServersOnly', 'deniedMcpServers']) expect(MANAGED_SETTINGS).not.toHaveProperty(k);
   });
@@ -67,10 +71,38 @@ CMD ["node","/opt/gf/main.js"]
     expect(AGENT_UID).toBe(10001);
     const out = renderRunnerDockerfile({ dockerImage: 'node:22-bookworm-slim', arch: 'aarch64', setupCommands: ['true'] });
     const users = out.match(/^USER .*$/gm)!;
-    expect(users).toEqual(['USER agent']);
+    // Root for the setup commands whatever user the runner's image ends on, then the agent's user for good.
+    expect(users).toEqual(['USER root', 'USER agent']);
     expect(out.indexOf('USER agent')).toBeGreaterThan(out.lastIndexOf('RUN '));
     const instructions = out.split('\n').filter((l) => !l.startsWith('#')).join('\n');
     expect(instructions).not.toMatch(/AWS_|SECRET|TOKEN|PASSWORD|API_KEY|CREDENTIAL/i);
+  });
+
+  it('installs the external packages from the committed lockfile with npm ci, on a builder pinned by digest', () => {
+    const out = renderRunnerDockerfile({ dockerImage: 'ubuntu:24.04', arch: 'aarch64', setupCommands: [] });
+    expect(BUILDER_IMAGE).toMatch(/^debian:bookworm-slim@sha256:[0-9a-f]{64}$/);
+    const copyLock = out.indexOf('COPY dist/package.json dist/package-lock.json /opt/gf/\n');
+    const ci = out.indexOf('npm ci --omit=dev --ignore-scripts');
+    expect(copyLock).toBeGreaterThan(0);
+    expect(ci).toBeGreaterThan(copyLock);
+    expect(out).not.toMatch(/npm install/);
+  });
+
+  it('the image lockfile pins the bundle\'s external packages at the versions this checkout uses', () => {
+    const image = join(here, '..', 'image');
+    const pkg = JSON.parse(readFileSync(join(image, 'package.json'), 'utf8')) as { dependencies: Record<string, string> };
+    const lock = JSON.parse(readFileSync(join(image, 'package-lock.json'), 'utf8')) as {
+      lockfileVersion: number; packages: Record<string, { version?: string; dependencies?: Record<string, string> }>;
+    };
+    const used = (name: string) => (JSON.parse(readFileSync(join(here, '..', '..', '..', 'node_modules', ...name.split('/'), 'package.json'), 'utf8')) as { version: string }).version;
+    expect(Object.keys(pkg.dependencies).sort()).toEqual([...BUNDLE_EXTERNALS].sort());
+    for (const name of BUNDLE_EXTERNALS) {
+      // Exact versions, no range, and the same in the lock as in the manifest.
+      expect(pkg.dependencies[name], name).toBe(used(name));
+      expect(lock.packages[`node_modules/${name}`]?.version, name).toBe(used(name));
+    }
+    expect(lock.lockfileVersion).toBe(3);
+    expect(lock.packages['']!.dependencies).toEqual(pkg.dependencies);
   });
 
   it('refuses an image name that would break the Dockerfile, and an unknown arch', () => {

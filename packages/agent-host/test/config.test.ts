@@ -31,7 +31,7 @@ describe('loadConfig', () => {
 
   it('refuses an unknown role and a runtime map that is not a JSON object of strings', () => {
     expect(() => loadConfig({ ...RUNNER_ENV, GF_ROLE: 'boss' })).toThrow(/^config\.bad-role: GF_ROLE is "boss"/);
-    for (const map of ['nope', '[]', '{"a":1}', 'null']) {
+    for (const map of ['nope', '[]', '{"a":1}', 'null', '{}']) {
       expect(() => loadConfig({ ...DRIVER_ENV, GF_RUNTIME_MAP: map }), map).toThrow(/^config\.bad-runtime-map: GF_RUNTIME_MAP/);
     }
   });

@@ -8,6 +8,7 @@ export { DynamoRunStore, SPILL_BYTES } from './run-store.ts';
 export type { RunSpill } from './run-store.ts';
 export { SecretsManagerSecrets } from './secrets.ts';
 export { SqsFifoSink } from './sinks.ts';
-export { SfnTaskCallback } from './tasks.ts';
+export { CALLBACK_RETRY_MS, SfnTaskCallback } from './tasks.ts';
+export type { SfnTaskCallbackOptions } from './tasks.ts';
 export { manifestHash, S3TreeSource, snapshotPrefix } from './trees.ts';
 export type { TreeManifest } from './trees.ts';

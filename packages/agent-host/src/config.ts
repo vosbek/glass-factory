@@ -60,8 +60,8 @@ function parseRuntimeMap(text: string): Record<string, string> {
   } catch {
     v = undefined;
   }
-  if (v === null || typeof v !== 'object' || Array.isArray(v) || Object.values(v).some((x) => typeof x !== 'string' || x === '')) {
-    throw new Error('config.bad-runtime-map: GF_RUNTIME_MAP is not a JSON object of runtime key to runtime ARN');
+  if (v === null || typeof v !== 'object' || Array.isArray(v) || Object.keys(v).length === 0 || Object.values(v).some((x) => typeof x !== 'string' || x === '')) {
+    throw new Error('config.bad-runtime-map: GF_RUNTIME_MAP is not a non-empty JSON object of runtime key to runtime ARN');
   }
   return { ...(v as Record<string, string>) };
 }

@@ -1009,9 +1009,65 @@
       }
     },
     {
+      "id": "rt:symbol:packages/agent-host/src/driver-ops.ts#HEARTBEAT_MS",
+      "kind": "symbol",
+      "label": "HEARTBEAT_MS",
+      "source": {
+        "file": "packages/agent-host/src/driver-ops.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/agent-host/src/driver-ops.ts#POLL_FIRST_MS",
+      "kind": "symbol",
+      "label": "POLL_FIRST_MS",
+      "source": {
+        "file": "packages/agent-host/src/driver-ops.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/agent-host/src/driver-ops.ts#POLL_MAX_MS",
+      "kind": "symbol",
+      "label": "POLL_MAX_MS",
+      "source": {
+        "file": "packages/agent-host/src/driver-ops.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/agent-host/src/driver-ops.ts#ProcessLike",
+      "kind": "symbol",
+      "label": "ProcessLike",
+      "source": {
+        "file": "packages/agent-host/src/driver-ops.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/agent-host/src/driver-ops.ts#SUPERSEDED_WAIT_MS",
+      "kind": "symbol",
+      "label": "SUPERSEDED_WAIT_MS",
+      "source": {
+        "file": "packages/agent-host/src/driver-ops.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/agent-host/src/driver-ops.ts#TERMINATE_GRACE_MS",
+      "kind": "symbol",
+      "label": "TERMINATE_GRACE_MS",
+      "source": {
+        "file": "packages/agent-host/src/driver-ops.ts"
+      }
+    },
+    {
       "id": "rt:symbol:packages/agent-host/src/driver-ops.ts#TaskCallback",
       "kind": "port",
       "label": "TaskCallback",
+      "source": {
+        "file": "packages/agent-host/src/driver-ops.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/agent-host/src/driver-ops.ts#guardProcess",
+      "kind": "symbol",
+      "label": "guardProcess",
       "source": {
         "file": "packages/agent-host/src/driver-ops.ts"
       }
@@ -1028,6 +1084,22 @@
       "id": "rt:symbol:packages/agent-host/src/runner-dockerfile.ts#AGENT_USER",
       "kind": "symbol",
       "label": "AGENT_USER",
+      "source": {
+        "file": "packages/agent-host/src/runner-dockerfile.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/agent-host/src/runner-dockerfile.ts#BUILDER_IMAGE",
+      "kind": "symbol",
+      "label": "BUILDER_IMAGE",
+      "source": {
+        "file": "packages/agent-host/src/runner-dockerfile.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/agent-host/src/runner-dockerfile.ts#BUNDLE_EXTERNALS",
+      "kind": "symbol",
+      "label": "BUNDLE_EXTERNALS",
       "source": {
         "file": "packages/agent-host/src/runner-dockerfile.ts"
       }
@@ -1305,9 +1377,25 @@
       }
     },
     {
+      "id": "rt:symbol:packages/aws/src/tasks.ts#CALLBACK_RETRY_MS",
+      "kind": "symbol",
+      "label": "CALLBACK_RETRY_MS",
+      "source": {
+        "file": "packages/aws/src/tasks.ts"
+      }
+    },
+    {
       "id": "rt:symbol:packages/aws/src/tasks.ts#SfnTaskCallback",
       "kind": "adapter",
       "label": "SfnTaskCallback",
+      "source": {
+        "file": "packages/aws/src/tasks.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/aws/src/tasks.ts#SfnTaskCallbackOptions",
+      "kind": "symbol",
+      "label": "SfnTaskCallbackOptions",
       "source": {
         "file": "packages/aws/src/tasks.ts"
       }
@@ -1497,6 +1585,14 @@
       }
     },
     {
+      "id": "rt:symbol:packages/harness-claude/src/env.ts#pluginDir",
+      "kind": "symbol",
+      "label": "pluginDir",
+      "source": {
+        "file": "packages/harness-claude/src/env.ts"
+      }
+    },
+    {
       "id": "rt:symbol:packages/harness-claude/src/env.ts#projectDirName",
       "kind": "symbol",
       "label": "projectDirName",
@@ -1577,9 +1673,25 @@
       }
     },
     {
+      "id": "rt:symbol:packages/harness-claude/src/skills.ts#SKILLS_PLUGIN",
+      "kind": "symbol",
+      "label": "SKILLS_PLUGIN",
+      "source": {
+        "file": "packages/harness-claude/src/skills.ts"
+      }
+    },
+    {
       "id": "rt:symbol:packages/harness-claude/src/skills.ts#placeSkills",
       "kind": "symbol",
       "label": "placeSkills",
+      "source": {
+        "file": "packages/harness-claude/src/skills.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/harness-claude/src/skills.ts#placeSkillsPlugin",
+      "kind": "symbol",
+      "label": "placeSkillsPlugin",
       "source": {
         "file": "packages/harness-claude/src/skills.ts"
       }
@@ -4275,7 +4387,42 @@
     },
     {
       "from": "rt:module:packages/agent-host/src/driver-ops.ts",
+      "to": "rt:symbol:packages/agent-host/src/driver-ops.ts#HEARTBEAT_MS",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/agent-host/src/driver-ops.ts",
+      "to": "rt:symbol:packages/agent-host/src/driver-ops.ts#POLL_FIRST_MS",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/agent-host/src/driver-ops.ts",
+      "to": "rt:symbol:packages/agent-host/src/driver-ops.ts#POLL_MAX_MS",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/agent-host/src/driver-ops.ts",
+      "to": "rt:symbol:packages/agent-host/src/driver-ops.ts#ProcessLike",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/agent-host/src/driver-ops.ts",
+      "to": "rt:symbol:packages/agent-host/src/driver-ops.ts#SUPERSEDED_WAIT_MS",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/agent-host/src/driver-ops.ts",
+      "to": "rt:symbol:packages/agent-host/src/driver-ops.ts#TERMINATE_GRACE_MS",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/agent-host/src/driver-ops.ts",
       "to": "rt:symbol:packages/agent-host/src/driver-ops.ts#TaskCallback",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/agent-host/src/driver-ops.ts",
+      "to": "rt:symbol:packages/agent-host/src/driver-ops.ts#guardProcess",
       "kind": "contains"
     },
     {
@@ -4396,6 +4543,16 @@
     {
       "from": "rt:module:packages/agent-host/src/runner-dockerfile.ts",
       "to": "rt:symbol:packages/agent-host/src/runner-dockerfile.ts#AGENT_USER",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/agent-host/src/runner-dockerfile.ts",
+      "to": "rt:symbol:packages/agent-host/src/runner-dockerfile.ts#BUILDER_IMAGE",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/agent-host/src/runner-dockerfile.ts",
+      "to": "rt:symbol:packages/agent-host/src/runner-dockerfile.ts#BUNDLE_EXTERNALS",
       "kind": "contains"
     },
     {
@@ -4710,7 +4867,17 @@
     },
     {
       "from": "rt:module:packages/aws/src/tasks.ts",
+      "to": "rt:symbol:packages/aws/src/tasks.ts#CALLBACK_RETRY_MS",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/aws/src/tasks.ts",
       "to": "rt:symbol:packages/aws/src/tasks.ts#SfnTaskCallback",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/aws/src/tasks.ts",
+      "to": "rt:symbol:packages/aws/src/tasks.ts#SfnTaskCallbackOptions",
       "kind": "contains"
     },
     {
@@ -4885,6 +5052,11 @@
     },
     {
       "from": "rt:module:packages/harness-claude/src/env.ts",
+      "to": "rt:symbol:packages/harness-claude/src/env.ts#pluginDir",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/harness-claude/src/env.ts",
       "to": "rt:symbol:packages/harness-claude/src/env.ts#projectDirName",
       "kind": "contains"
     },
@@ -4990,7 +5162,17 @@
     },
     {
       "from": "rt:module:packages/harness-claude/src/skills.ts",
+      "to": "rt:symbol:packages/harness-claude/src/skills.ts#SKILLS_PLUGIN",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/harness-claude/src/skills.ts",
       "to": "rt:symbol:packages/harness-claude/src/skills.ts#placeSkills",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/harness-claude/src/skills.ts",
+      "to": "rt:symbol:packages/harness-claude/src/skills.ts#placeSkillsPlugin",
       "kind": "contains"
     },
     {

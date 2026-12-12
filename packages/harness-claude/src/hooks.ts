@@ -188,7 +188,7 @@ const FILE_WRITERS: Record<string, string> = { Write: 'file_path', Edit: 'file_p
 const SHELLS = new Set(['Bash', 'PowerShell']);
 /** A shell command that may write: a redirection, or a command that creates, changes or removes files. */
 const SHELL_WRITES = /[>]|\b(tee|cp|mv|rm|rmdir|ln|install|mkdir|touch|chmod|chown|truncate|dd|rsync|unzip|tar|patch|sed\s+(-[A-Za-z]*\s+)*-i)\b|\b(Set-Content|Add-Content|Out-File|New-Item|Copy-Item|Move-Item|Remove-Item)\b/i;
-const FENCED = "The session's Claude Code config directory holds its settings and skills; the agent may not change it.";
+const FENCED = "The session's Claude Code config and plugin directories hold its settings and skills; the agent may not change them.";
 
 const within = (parent: string, child: string): boolean => {
   const r = relative(parent, child);
@@ -196,14 +196,15 @@ const within = (parent: string, child: string): boolean => {
 };
 
 /**
- * The session's own fence (D-2): the agent may not write its Claude Code config directory, where its user settings,
- * skills and transcripts live, so it cannot give itself hooks or settings. A file tool whose path resolves there is
- * refused; so is a shell command that names the directory (its path, `CLAUDE_CONFIG_DIR` or `.claude-config`) and may
- * write (a redirection, or a command that changes files). Reading stays allowed. Best-effort over arguments, like the
- * egress hook: the runner's file permissions are the hard limit.
+ * The session's own fence (D-2): the agent may not write its Claude Code config directory (transcripts, the worker
+ * profile) or its plugin directories (`also`: its skills), so it cannot give itself hooks, skills or settings. A file
+ * tool whose path resolves there is refused; so is a shell command that names a directory (its path,
+ * `CLAUDE_CONFIG_DIR`, `.claude-config` or `.gf-plugins`) and may write (a redirection, or a command that changes files).
+ * Reading stays allowed. Best-effort over arguments, like the egress hook: the runner's file permissions are the hard
+ * limit.
  */
-export function configDirFence(configDir: string, cwd: string): Hook {
-  const root = resolve(configDir);
+export function configDirFence(configDir: string, cwd: string, also: string[] = []): Hook {
+  const roots = [configDir, ...also].map((d) => resolve(d));
   return {
     name: 'config-fence',
     async pre(_ctx, c) {
@@ -211,11 +212,11 @@ export function configDirFence(configDir: string, cwd: string): Hook {
       const arg = FILE_WRITERS[c.name];
       if (arg !== undefined) {
         const p = c.args[arg];
-        return typeof p === 'string' && within(root, resolve(cwd, p)) ? deny : { allow: true };
+        return typeof p === 'string' && roots.some((root) => within(root, resolve(cwd, p))) ? deny : { allow: true };
       }
       if (SHELLS.has(c.name)) {
         const cmd = typeof c.args.command === 'string' ? c.args.command : JSON.stringify(c.args);
-        const names = cmd.includes(root) || cmd.includes(root.split(sep).join('/')) || /CLAUDE_CONFIG_DIR|\.claude-config/.test(cmd);
+        const names = roots.some((root) => cmd.includes(root) || cmd.includes(root.split(sep).join('/'))) || /CLAUDE_CONFIG_DIR|\.claude-config|\.gf-plugins/.test(cmd);
         return names && SHELL_WRITES.test(cmd) ? deny : { allow: true };
       }
       return { allow: true };

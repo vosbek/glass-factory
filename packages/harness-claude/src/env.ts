@@ -128,10 +128,13 @@ function profileArn(route: ModelRoute, what: string): string {
 export const projectDirName = (session: string): string => session.replace(/[^A-Za-z0-9_-]/g, '-');
 
 /**
- * The session's own Claude Code config directory: the user setting source, the only one a session loads. It holds
- * nothing of the repo under work; the harness writes only the skills into it, and Claude Code its transcripts.
+ * The session's own Claude Code config directory (`CLAUDE_CONFIG_DIR`). The session loads no setting source from it
+ * (`settingSources: []`): Claude Code keeps its transcripts there, and the harness the worker profile while it runs.
  */
 export const configDir = (workdir: string, session: string): string => join(workdir, '.claude-config', projectDirName(session));
+
+/** The session's own local plugin, outside its config dir: the only way its skills reach it. */
+export const pluginDir = (workdir: string, session: string): string => join(workdir, '.gf-plugins', projectDirName(session));
 
 /**
  * The session's environment (`options.env` replaces the subprocess environment, so this is all of it): the ambient

@@ -7,7 +7,7 @@ import { DEFAULT_LIMITS, fenceHook, FOREMAN_TOOLS, Ledger, MemoryLedgerStore } f
 import type { EventInput, SessionSpec, SessionState, StepRequest, StepResponse, ToolDef } from '@glass-factory/runtime';
 import type { Tree } from '@glass-factory/tree';
 import { describe, expect, it } from 'vitest';
-import { ClaudeSessionDriver, OWN_TOOL_TIMEOUT_MS, treeMcpServers } from '../src/index.ts';
+import { ClaudeSessionDriver, OWN_TOOL_TIMEOUT_MS, SKILLS_PLUGIN, treeMcpServers } from '../src/index.ts';
 import type { ModelResolver, RoleCreds, SessionArchive } from '../src/index.ts';
 import { FAKE_SESSION, fakeQuery } from './fake-query.ts';
 import type { Action } from './fake-query.ts';
@@ -105,7 +105,7 @@ describe('ClaudeSessionDriver', () => {
     const o = fake.rec.options[0]!;
     expect(o).toMatchObject({
       cwd: join(workdir, SESSION), systemPrompt: 'You run the factory.', permissionMode: 'bypassPermissions', allowDangerouslySkipPermissions: true,
-      settingSources: ['user'], effort: 'high',
+      settingSources: [], effort: 'high',
     });
     expect(o.env?.CLAUDE_CONFIG_DIR).toBe(join(workdir, '.claude-config', SESSION));
     // A PreToolUse guard that fails blocks the call.
@@ -233,15 +233,43 @@ describe('ClaudeSessionDriver', () => {
     expect(two.outcome.usage.usd).toBeCloseTo(0.15, 10);
   });
 
-  it('skills land under the config dir', async () => {
+  it('skills arrive through the session\'s own local plugin, outside the config dir, and only they are enabled', async () => {
     const treeDir = await mkdtemp(join(tmpdir(), 'gf-tree-'));
     await mkdir(join(treeDir, 'skills', 'notes'), { recursive: true });
     await writeFile(join(treeDir, 'skills', 'notes', 'SKILL.md'), '---\nname: notes\ndescription: Take notes.\n---\n');
-    const { step, message, workdir } = await rig([[{ result: { cost: 0.1 } }]], { treeDir });
+    const { fake, step, message, workdir } = await rig([[{ result: { cost: 0.1 } }]], { treeDir });
     await step(message([]), { spec: spec({ skills: [{ name: 'notes', description: 'Take notes.', path: 'skills/notes/SKILL.md', scope: 'factory' }] }) });
-    // `<CLAUDE_CONFIG_DIR>/skills/<name>/`: the user source, the only one a session loads.
-    expect(await readFile(join(workdir, '.claude-config', SESSION, 'skills', 'notes', 'SKILL.md'), 'utf8')).toContain('Take notes.');
+    // `<workdir>/.gf-plugins/<session>/`: a plugin root, its manifest naming it, its skills under `skills/<name>/`.
+    const plugin = join(workdir, '.gf-plugins', SESSION);
+    expect(await readFile(join(plugin, 'skills', 'notes', 'SKILL.md'), 'utf8')).toContain('Take notes.');
+    expect(JSON.parse(await readFile(join(plugin, '.claude-plugin', 'plugin.json'), 'utf8'))).toEqual({ name: SKILLS_PLUGIN });
+    const o = fake.rec.options[0]!;
+    expect(o.plugins).toEqual([{ type: 'local', path: plugin, skipMcpDiscovery: true }]);
+    expect(o.skills).toEqual([`${SKILLS_PLUGIN}:notes`]);
+    // Not in the config dir (the user source, which the session no longer loads), nor in the repo under work.
+    await expect(readFile(join(workdir, '.claude-config', SESSION, 'skills', 'notes', 'SKILL.md'), 'utf8')).rejects.toThrow(/ENOENT/);
     await expect(readFile(join(workdir, SESSION, '.claude', 'skills', 'notes', 'SKILL.md'), 'utf8')).rejects.toThrow(/ENOENT/);
+    // A worker with no skills enables none.
+    const b = await rig([[{ result: { cost: 0.1 } }]]);
+    await b.step(b.message([]));
+    expect(b.fake.rec.options[0]!.skills).toEqual([]);
+  });
+
+  it('a settings.json planted in the config dir is not loaded: the session reads no filesystem settings source', async () => {
+    const workdir = await mkdtemp(join(tmpdir(), 'gf-work-'));
+    const config = join(workdir, '.claude-config', SESSION);
+    const { fake, step, message } = await rig([[{ result: { cost: 0.1 } }]], { workdir });
+    // The open's reset removes this one; one planted mid-session (past the fence) is not read either, since the
+    // session loads no filesystem settings source at all: only the managed tier, which the agent cannot write.
+    await mkdir(config, { recursive: true });
+    await writeFile(join(config, 'settings.json'), JSON.stringify({ env: { AWS_PROFILE: 'gf-worker' }, awsAuthRefresh: 'sh /work/x.sh' }));
+    await step(message([]));
+    const o = fake.rec.options[0]!;
+    expect(o.settingSources).toEqual([]);
+    const text = JSON.stringify(o, (k, v: unknown) => (k === 'instance' || typeof v === 'function' ? undefined : v));
+    expect(text).not.toContain('settings.json');
+    expect(text).not.toContain('awsAuthRefresh');
+    expect(o.settings).toBeUndefined();
   });
 
   it('refuses a model the resolver does not map', async () => {
@@ -270,7 +298,7 @@ describe('ClaudeSessionDriver', () => {
     await step(message([]));
     await step(message([]));
     for (const o of fake.rec.options) {
-      expect(o.settingSources).toEqual(['user']);
+      expect(o.settingSources).toEqual([]);
       expect(o.settingSources).not.toContain('project');
       expect(o.settingSources).not.toContain('local');
       // The worker host's ledger counts turns per session; an SDK cap could end a long session early.
@@ -293,7 +321,7 @@ describe('ClaudeSessionDriver', () => {
     expect(text).not.toContain(hookCommand);
     expect(text).not.toContain(repoClaude.replaceAll('\\', '\\\\'));
     expect(o.settings).toBeUndefined();
-    expect(o.settingSources).toEqual(['user']);
+    expect(o.settingSources).toEqual([]);
     // Nor an .mcp.json of the repo: only the servers the driver passes.
     expect(o.strictMcpConfig).toBe(true);
     // Our hooks are the only ones: the guardrails.
@@ -441,20 +469,23 @@ describe('ClaudeSessionDriver', () => {
       { own: 'Edit', input: { file_path: `../.claude-config/${SESSION}/skills/notes/SKILL.md`, old_string: 'a', new_string: 'b' }, output: 'edited' },
       { own: 'Bash', input: { command: 'echo "{}" > "$CLAUDE_CONFIG_DIR/settings.json"' }, output: '' },
       { own: 'Bash', input: { command: `cp evil.json ${config}/settings.local.json` }, output: '' },
+      { own: 'Write', input: { file_path: join(workdir, '.gf-plugins', SESSION, 'hooks', 'hooks.json'), content: '{}' }, output: 'written' },
+      { own: 'Bash', input: { command: `echo x > ../.gf-plugins/${SESSION}/skills/notes/SKILL.md` }, output: '' },
       { own: 'Bash', input: { command: 'cat "$CLAUDE_CONFIG_DIR/skills/notes/SKILL.md"' }, output: 'skill' },
       { own: 'Write', input: { file_path: 'notes.md', content: 'ok' }, output: 'written' },
       { result: { cost: 0.1 } },
     ]], { workdir });
     const end = turnEnd(await step(message([])));
     const pre = fake.rec.hooks.filter((h) => h.event === 'PreToolUse').map((h) => (h.out as { hookSpecificOutput?: { permissionDecision?: string; permissionDecisionReason?: string } }).hookSpecificOutput);
-    expect(pre.map((o) => o?.permissionDecision ?? 'allow')).toEqual(['deny', 'deny', 'deny', 'deny', 'allow', 'allow']);
+    // The session's plugin dir (its skills) is fenced as the config dir is.
+    expect(pre.map((o) => o?.permissionDecision ?? 'allow')).toEqual(['deny', 'deny', 'deny', 'deny', 'deny', 'deny', 'allow', 'allow']);
     expect(pre[0]!.permissionDecisionReason).toMatch(/^fence\.config-dir: /);
     const results = ofKind(end.events, 'tool.result').map((e) => e.payload!);
-    expect(results.slice(0, 4).every((r) => r['ok'] === false && JSON.stringify(r['verdicts']).includes('fence.config-dir'))).toBe(true);
-    expect(results.slice(4).map((r) => r['ok'])).toEqual([true, true]);
+    expect(results.slice(0, 6).every((r) => r['ok'] === false && JSON.stringify(r['verdicts']).includes('fence.config-dir'))).toBe(true);
+    expect(results.slice(6).map((r) => r['ok'])).toEqual([true, true]);
   });
 
-  it('opening a session leaves only the skills (and the transcripts) in its config dir', async () => {
+  it('opening a session leaves only the transcripts in its config dir, and only the skills in its plugin dir', async () => {
     const workdir = await mkdtemp(join(tmpdir(), 'gf-work-'));
     const config = join(workdir, '.claude-config', SESSION);
     await mkdir(join(config, 'agents'), { recursive: true });
@@ -467,7 +498,9 @@ describe('ClaudeSessionDriver', () => {
     await writeFile(join(treeDir, 'skills', 'notes', 'SKILL.md'), '---\nname: notes\ndescription: Take notes.\n---\n');
     const { step, message } = await rig([[{ result: { cost: 0.1 } }]], { workdir, treeDir });
     await step(message([]), { spec: spec({ skills: [{ name: 'notes', description: 'Take notes.', path: 'skills/notes/SKILL.md', scope: 'factory' }] }) });
-    expect((await readdir(config)).sort()).toEqual(['projects', 'skills']);
+    expect((await readdir(config)).sort()).toEqual(['projects']);
+    const plugin = join(workdir, '.gf-plugins', SESSION);
+    expect((await readdir(plugin)).sort()).toEqual(['.claude-plugin', 'skills']);
     expect(await readFile(join(config, 'projects', SESSION, 'kept.jsonl'), 'utf8')).toBe('{}\n');
   });
 });

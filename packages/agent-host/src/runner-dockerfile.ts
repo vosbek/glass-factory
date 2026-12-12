@@ -8,8 +8,14 @@ export const NODE_SHA256: Readonly<Record<'aarch64' | 'x86_64', string>> = {
   aarch64: 'c43161714546e5d65752727747aa2cec49248b03429bc26d406a8c1b097cee85',
   x86_64: '041b90ba23e6cdf953295aa9eb437e4eba1e161eb492d52b63c1860ae428a463',
 };
-/** The image of the stage that unpacks Node and installs the bundle's external packages. */
-const BUILDER_IMAGE = 'debian:bookworm-slim';
+/** The image of the stage that unpacks Node and installs the bundle's external packages, pinned by its index digest. */
+export const BUILDER_IMAGE = 'debian:bookworm-slim@sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e';
+
+/**
+ * The packages the bundle keeps external, installed in the image from `packages/agent-host/image/package-lock.json`
+ * (committed; `build.mjs` copies it and its manifest into `dist/`, and refuses one that drifted from this checkout).
+ */
+export const BUNDLE_EXTERNALS: readonly string[] = ['@anthropic-ai/claude-agent-sdk', 'zod', '@anthropic-ai/sdk', '@modelcontextprotocol/sdk'];
 
 /** The agent's user: Claude Code refuses `bypassPermissions` as root. */
 export const AGENT_USER = 'agent';
@@ -24,12 +30,18 @@ export const AGENT_UID = 10001;
  *   agent plants in its config dir or repo adds no hook, while the harness's callback hooks still run.
  * - `enableAllProjectMcpServers: false`: a planted settings file cannot approve a repo's `.mcp.json` servers (the
  *   harness already runs with `strictMcpConfig`).
+ * - `strictPluginOnlyCustomization: ['skills', 'agents']`: skills and agents come only from plugins, so neither the
+ *   config dir's `skills/` and `agents/` nor a repo's `.claude/` adds any. The setting does not block "plugin-provided
+ *   customizations" (its docs), which is how the harness delivers a session's skills. Hooks and MCP stay off the list:
+ *   `allowManagedHooksOnly` and `strictMcpConfig` already cover them, and locking them may also stop the SDK's own.
  * Left out on purpose, as they may also stop the SDK's own servers or hooks (sandbox check): `allowedMcpServers` and
  * `allowManagedMcpServersOnly` (they govern `--mcp-config` servers, which is how the SDK passes the tree's servers),
  * `disableAllHooks`, and a `managed-mcp.json` (exclusive control of MCP servers).
  */
 export const MANAGED_SETTINGS_PATH = '/etc/claude-code/managed-settings.json';
-export const MANAGED_SETTINGS: Readonly<Record<string, unknown>> = { allowManagedHooksOnly: true, enableAllProjectMcpServers: false };
+export const MANAGED_SETTINGS: Readonly<Record<string, unknown>> = {
+  allowManagedHooksOnly: true, enableAllProjectMcpServers: false, strictPluginOnlyCustomization: ['skills', 'agents'],
+};
 
 export interface RunnerImage {
   dockerImage: string;
@@ -41,11 +53,12 @@ const PLATFORM = { aarch64: { docker: 'linux/arm64', node: 'arm64' }, x86_64: { 
 
 /**
  * The runner's Dockerfile. Its build context holds the agent-host bundle as `dist/` (`npm run build -w
- * @glass-factory/agent-host`): `main.js`, its chunks, and a `package.json` naming the packages the bundle keeps external
- * (the Claude Agent SDK, which runs its own Claude Code binary, and its peers), installed in the builder stage for the
- * runner's platform. Each setup command is one `RUN`, in order, in exec form through `/bin/sh -c`, so any character in
- * a command (a quote, a newline) reaches the shell as written. Setup commands run as root, before the agent's user
- * exists; the image runs as that user. Nothing secret is written into the image.
+ * @glass-factory/agent-host`): `main.js`, its chunks, and the `package.json` and `package-lock.json` of the packages the
+ * bundle keeps external (the Claude Agent SDK, which runs its own Claude Code binary, and its peers), installed with
+ * `npm ci` in the builder stage for the runner's platform. Each setup command is one `RUN`, in order, in exec form
+ * through `/bin/sh -c`, so any character in a command (a quote, a newline) reaches the shell as written. Setup commands
+ * run as root (whatever user the runner's image ends on), before the agent's user exists; the image runs as that user,
+ * with the image's own entrypoint cleared. Nothing secret is written into the image.
  */
 export function renderRunnerDockerfile(runner: RunnerImage): string {
   const p = (PLATFORM as Record<string, (typeof PLATFORM)[keyof typeof PLATFORM]>)[runner.arch];
@@ -64,11 +77,13 @@ export function renderRunnerDockerfile(runner: RunnerImage): string {
     `FROM --platform=${p.docker} ${BUILDER_IMAGE} AS gf`,
     `ADD --checksum=sha256:${NODE_SHA256[runner.arch]} https://nodejs.org/dist/v${NODE_VERSION}/${node} /tmp/node.tar.gz`,
     'RUN mkdir -p /opt/node && tar -xzf /tmp/node.tar.gz -C /opt/node --strip-components=1 --no-same-owner && rm /tmp/node.tar.gz',
+    'COPY dist/package.json dist/package-lock.json /opt/gf/',
+    'RUN cd /opt/gf && PATH=/opt/node/bin:$PATH npm ci --omit=dev --ignore-scripts --no-audit --no-fund',
     'COPY dist/ /opt/gf/',
-    'RUN cd /opt/gf && PATH=/opt/node/bin:$PATH npm install --omit=dev --ignore-scripts --no-audit --no-fund',
     '',
-    "# The runner's image and platform (S-092, S-098), then its setup commands, one RUN each, in order (S-096).",
+    "# The runner's image and platform (S-092, S-098), then its setup commands, one RUN each, in order (S-096), as root.",
     `FROM --platform=${p.docker} ${runner.dockerImage}`,
+    'USER root',
     ...runner.setupCommands.map((c) => `RUN ["/bin/sh", "-c", ${JSON.stringify(c)}]`),
     'COPY --from=gf /opt/node /opt/node',
     'COPY --from=gf /opt/gf /opt/gf',
@@ -82,6 +97,7 @@ export function renderRunnerDockerfile(runner: RunnerImage): string {
     `USER ${AGENT_USER}`,
     'WORKDIR /work',
     'EXPOSE 8080',
+    'ENTRYPOINT []',
     'CMD ["node","/opt/gf/main.js"]',
     '',
   ].join('\n');

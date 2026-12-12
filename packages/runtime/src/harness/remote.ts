@@ -167,6 +167,8 @@ class RemoteSession implements Session {
   private async step(input: StepRequest['input'], first: boolean): Promise<StepResponse> {
     const body: StepRequest = { op: 'session.step', run: this.o.run, worker: this.worker, session: this.id, spec: this.spec, input };
     if (first && this.state !== null) body.state = this.state;
+    // The runtime lookup can throw (`run.infra-stale`): it runs before the timer exists, so no timer outlives it.
+    const runtime = this.o.runtimeFor(this.spec);
     const abort = new AbortController();
     const ms = this.o.stepTimeoutMs ?? STEP_TIMEOUT_MS;
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -178,10 +180,11 @@ class RemoteSession implements Session {
       // An abandoned invoke must not keep the process alive for the timer's sake.
       timer.unref?.();
     });
-    const call = this.o.invoker.invoke({ runtime: this.o.runtimeFor(this.spec), session: this.id }, body, abort.signal);
-    // The race below may settle on the timer first: the invoke's own later rejection (its abort) is handled here.
-    call.catch(() => undefined);
     try {
+      // Inside the try: an invoker that throws at once still reaches the `finally` that clears the timer.
+      const call = this.o.invoker.invoke({ runtime, session: this.id }, body, abort.signal);
+      // The race below may settle on the timer first: the invoke's own later rejection (its abort) is handled here.
+      call.catch(() => undefined);
       return await Promise.race([call, late]);
     } catch (err) {
       if (err instanceof StepFailed) this.emitAll(err.events);

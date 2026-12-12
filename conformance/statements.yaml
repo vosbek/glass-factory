@@ -1528,6 +1528,6 @@
   carrier: harness-claude.skills
   tests:
     - "packages/harness-claude/test/skills.test.ts::placeSkills > skills are placed under .claude/skills"
-    - "packages/harness-claude/test/driver.test.ts::ClaudeSessionDriver > skills land under the config dir"
+    - "packages/harness-claude/test/driver.test.ts::ClaudeSessionDriver > skills arrive through the session's own local plugin, outside the config dir, and only they are enabled"
   milestone: 4
   # Not plan 2: choosing a skill from its description is the model harness's job; the scripted harness only shows the index (S-034).

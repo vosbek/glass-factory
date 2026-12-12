@@ -8,7 +8,7 @@ import {
 } from '@glass-factory/runtime';
 import type { AgentInvoker, EngineDeps, Match, RunState, RunStore } from '@glass-factory/runtime';
 import { afterEach, describe, expect, it } from 'vitest';
-import { createServer, DriverOps, OpRefused, ScriptedSessionDriver, WorkerHost } from '../src/index.ts';
+import { createServer, DriverOps, guardProcess, OpRefused, ScriptedSessionDriver, WorkerHost } from '../src/index.ts';
 import type { DriverResult, TaskCallback } from '../src/index.ts';
 
 const here = fileURLToPath(new URL('.', import.meta.url));
@@ -28,8 +28,9 @@ const TREE = loadTree(GATE).name;
 
 interface Callback { token: string; ok: boolean; output?: DriverResult; error?: string; cause?: string }
 
-function recordingTasks(opts: { refuse?: boolean } = {}) {
+function recordingTasks(opts: { refuse?: boolean; beat?: (token: string) => Promise<boolean> } = {}) {
   const calls: Callback[] = [];
+  const beats: string[] = [];
   const tasks: TaskCallback = {
     async success(token, output) {
       if (opts.refuse) throw new Error('tasks.callback: InvalidToken');
@@ -38,15 +39,32 @@ function recordingTasks(opts: { refuse?: boolean } = {}) {
     async failure(token, error, cause) {
       calls.push({ token, ok: false, error, cause });
     },
+    async heartbeat(token) {
+      beats.push(token);
+      return opts.beat ? opts.beat(token) : true;
+    },
   };
-  return { calls, tasks };
+  return { calls, beats, tasks };
 }
+
+/** An invoker held at its first step until `release()`: the driver op stays in flight meanwhile. */
+function holding() {
+  let release!: () => void;
+  const held = new Promise<void>((r) => (release = r));
+  return { release, invoker: (inner: AgentInvoker): AgentInvoker => ({ invoke: async (t, b) => (await held, inner.invoke(t, b)) }) };
+}
+
+const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 interface RigOpts {
   invoker?: (inner: AgentInvoker) => AgentInvoker;
   store?: RunStore;
   stepTimeoutMs?: number;
   refuse?: boolean;
+  beat?: (token: string) => Promise<boolean>;
+  heartbeatMs?: number;
+  supersededWaitMs?: number;
+  log?: (r: Record<string, unknown>) => void;
 }
 
 /** A driver host and a runner host in process: the driver's RemoteHarness reaches the runner's WorkerHost through a LocalInvoker. */
@@ -62,7 +80,7 @@ function rig(opts: RigOpts = {}) {
   const invoker = opts.invoker ? opts.invoker(local) : local;
   let n = 0;
   const engines: Array<{ tree: string; commit: string }> = [];
-  const { calls, tasks } = recordingTasks({ refuse: opts.refuse === true });
+  const { calls, beats, tasks } = recordingTasks({ refuse: opts.refuse === true, ...(opts.beat ? { beat: opts.beat } : {}) });
   const logs: Array<Record<string, unknown>> = [];
   const engine = async (treeName: string, commit: string): Promise<EngineDeps> => {
     engines.push({ tree: treeName, commit });
@@ -75,8 +93,11 @@ function rig(opts: RigOpts = {}) {
       }),
     };
   };
-  const ops = new DriverOps({ engine, runs: store, tasks, log: (r) => logs.push(r) });
-  return { ops, calls, sink, store, ledger, local, engines, logs, worker, advance: (ms: number) => (now += ms) };
+  const ops = new DriverOps({
+    engine, runs: store, tasks, log: opts.log ?? ((r) => logs.push(r)), pollMs: 2, supersededWaitMs: opts.supersededWaitMs ?? 2000,
+    ...(opts.heartbeatMs === undefined ? {} : { heartbeatMs: opts.heartbeatMs }),
+  });
+  return { ops, calls, beats, sink, store, ledger, local, engines, logs, worker, advance: (ms: number) => (now += ms) };
 }
 
 const startBody = (token = 'token-start') => ({ op: 'driver.start', run: RUN, taskToken: token, tree: TREE, treeCommit: 'tc', match });
@@ -147,7 +168,8 @@ describe('DriverOps', () => {
         await inner.save(s);
       },
     };
-    const r = rig({ store });
+    // Nobody else ends the run here: the loser waits SUPERSEDED_WAIT_MS for a real status, then reports superseded.
+    const r = rig({ store, supersededWaitMs: 20 });
     await r.ops.ops['driver.start']!(startBody());
     await r.ops.idle();
     expect(r.calls).toEqual([{ token: 'token-start', ok: true, output: { status: 'superseded' } }]);
@@ -157,16 +179,97 @@ describe('DriverOps', () => {
     expect(r.sink.events.map((e) => e.kind)).not.toContain('run.stopped');
   });
 
-  it('two starts of one run (a retried carrier task): one drives it, the other is superseded and writes nothing', async () => {
+  it('two starts of one run (a retried carrier task): one drives it, the loser writes nothing and reports the winner\'s status', async () => {
     const r = rig();
     await r.ops.ops['driver.start']!(startBody('token-a'));
     await r.ops.ops['driver.start']!(startBody('token-b'));
     await r.ops.idle();
-    const outputs = r.calls.map((c) => c.output?.status).sort();
-    expect(outputs).toEqual(['superseded', 'waiting']);
+    // Whichever token the carrier still holds learns the run waits at its gate: neither is told "superseded".
+    expect(r.calls.map((c) => [c.token, c.output?.status]).sort()).toEqual([['token-a', 'waiting'], ['token-b', 'waiting']]);
+    expect(r.engines).toHaveLength(2);
     expect(r.sink.events.filter((e) => e.kind === 'run.started')).toHaveLength(1);
     const seqs = r.sink.events.map((e) => e.seq);
     expect(new Set(seqs).size).toBe(seqs.length);
+  });
+
+  it('the same token delivered twice starts the run once', async () => {
+    const h = holding();
+    const r = rig({ invoker: h.invoker });
+    expect(await r.ops.ops['driver.start']!(startBody())).toEqual({ accepted: true });
+    expect(await r.ops.ops['driver.start']!(startBody())).toEqual({ accepted: true });
+    h.release();
+    await r.ops.idle();
+    // A delivery after the op ended is acked too, and starts nothing.
+    expect(await r.ops.ops['driver.start']!(startBody())).toEqual({ accepted: true });
+    await r.ops.idle();
+    expect(r.engines).toHaveLength(1);
+    expect(r.calls).toEqual([{ token: 'token-start', ok: true, output: { status: 'waiting' } }]);
+  });
+
+  it('heartbeats the task while the op runs, and stops once it reported', async () => {
+    const h = holding();
+    const r = rig({ invoker: h.invoker, heartbeatMs: 5 });
+    await r.ops.ops['driver.start']!(startBody());
+    await pause(40);
+    expect(r.beats.length).toBeGreaterThanOrEqual(2);
+    expect(new Set(r.beats)).toEqual(new Set(['token-start']));
+    h.release();
+    await r.ops.idle();
+    const n = r.beats.length;
+    await pause(30);
+    expect(r.beats).toHaveLength(n);
+  });
+
+  it('a task the heartbeat finds gone (TaskTimedOut) gets no report: the op ends quietly', async () => {
+    const h = holding();
+    const r = rig({ invoker: h.invoker, heartbeatMs: 5, beat: async () => false });
+    await r.ops.ops['driver.start']!(startBody());
+    await pause(30);
+    const n = r.beats.length;
+    expect(n).toBe(1);
+    h.release();
+    await r.ops.idle();
+    expect(r.calls).toEqual([]);
+    expect(r.logs.at(-1)).toMatchObject({ op: 'driver.start', run: RUN, status: 'waiting', callback: 'abandoned' });
+  });
+
+  it('terminate fails every in-flight token with driver.terminated; the engine\'s later result is not sent', async () => {
+    const h = holding();
+    const r = rig({ invoker: h.invoker });
+    await r.ops.ops['driver.start']!(startBody());
+    await r.ops.terminate('the driver got SIGTERM');
+    expect(r.calls).toEqual([{ token: 'token-start', ok: false, error: 'driver.terminated', cause: 'the driver got SIGTERM' }]);
+    h.release();
+    await r.ops.idle();
+    expect(r.calls).toHaveLength(1);
+  });
+
+  it('guardProcess: SIGTERM and a crash fail the in-flight tokens before the process exits', async () => {
+    for (const [event, arg, code] of [['SIGTERM', undefined, 0], ['uncaughtException', new Error('boom'), 1], ['unhandledRejection', new Error('lost'), 1]] as const) {
+      const h = holding();
+      const r = rig({ invoker: h.invoker });
+      const handlers = new Map<string, (a?: unknown) => void>();
+      const exits: number[] = [];
+      let exited!: () => void;
+      const gone = new Promise<void>((ok) => (exited = ok));
+      guardProcess(r.ops, { on: (e, fn) => void handlers.set(e, fn), exit: (c) => (exits.push(c), exited()) }, () => undefined);
+      await r.ops.ops['driver.start']!(startBody());
+      handlers.get(event)!(arg);
+      await gone;
+      expect(exits, event).toEqual([code]);
+      expect(r.calls, event).toHaveLength(1);
+      expect(r.calls[0], event).toMatchObject({ token: 'token-start', ok: false, error: 'driver.terminated' });
+      h.release();
+      await r.ops.idle();
+    }
+  });
+
+  it('a log that throws does not take the job down', async () => {
+    const r = rig({ log: () => { throw new Error('stderr is gone'); } });
+    await r.ops.ops['driver.start']!(startBody());
+    await r.ops.idle();
+    expect(r.ops.busy).toBe(false);
+    expect(r.calls).toEqual([{ token: 'token-start', ok: true, output: { status: 'waiting' } }]);
   });
 
   it('a lost step ends the run with harness.error', async () => {

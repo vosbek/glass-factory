@@ -1,12 +1,15 @@
-// Skills (S-127): each skill a worker can see is copied into its session's user-level skills directory,
-// `<CLAUDE_CONFIG_DIR>/skills/<name>/` (the documented `~/.claude/skills/`, moved by CLAUDE_CONFIG_DIR), where Claude
-// Code lists it by its description and loads its body on demand, when the task matches.
+// Skills (S-127): each skill a worker can see is copied into its session's own local plugin,
+// `<workdir>/.gf-plugins/<session>/skills/<name>/`, which the session loads with `plugins` (no filesystem setting source
+// is read). Claude Code lists each by its description and loads its body on demand, when the task matches.
 // @anchor support: places a worker's skills where Claude Code loads them on demand by description
-import { cp } from 'node:fs/promises';
+import { cp, mkdir, rm, writeFile } from 'node:fs/promises';
 import { dirname, isAbsolute, join, posix, relative, resolve, sep } from 'node:path';
 import type { SkillRef } from '@glass-factory/runtime';
 
 const NAME = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
+
+/** The name of the session's skills plugin (its manifest's `name`): each skill is enabled as `<SKILLS_PLUGIN>:<name>`. */
+export const SKILLS_PLUGIN = 'gf-skills';
 
 /** True when `child` is `parent` or inside it. */
 const inside = (parent: string, child: string): boolean => {
@@ -28,4 +31,18 @@ export async function placeSkills(skills: SkillRef[], treeDir: string, skillsDir
     }
     await cp(dirname(file), join(skillsDir, s.name), { recursive: true });
   }
+}
+
+/**
+ * Rebuilds `pluginDir` as a local plugin holding exactly these skills: `.claude-plugin/plugin.json` naming it
+ * `SKILLS_PLUGIN`, and `skills/<name>/` for each. Whatever was there before (an earlier run's, or an agent's) is removed.
+ * Returns the names to enable (`<SKILLS_PLUGIN>:<name>`).
+ */
+export async function placeSkillsPlugin(skills: SkillRef[], treeDir: string, pluginDir: string): Promise<string[]> {
+  await rm(pluginDir, { recursive: true, force: true });
+  await mkdir(join(pluginDir, '.claude-plugin'), { recursive: true });
+  await writeFile(join(pluginDir, '.claude-plugin', 'plugin.json'), JSON.stringify({ name: SKILLS_PLUGIN }));
+  await mkdir(join(pluginDir, 'skills'), { recursive: true });
+  await placeSkills(skills, treeDir, join(pluginDir, 'skills'));
+  return skills.map((s) => `${SKILLS_PLUGIN}:${s.name}`);
 }
