@@ -1,7 +1,7 @@
 // Run states in DynamoDB, with the version check as the run lease (Review Focus 1): a save is a conditional put on the
 // run's item, so a second engine instance acting on a stale copy fails with run.conflict and stores nothing.
 // @anchor support: run states in DynamoDB behind a conditional put, gzipped, spilled to S3 when large
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { gunzipSync, gzipSync } from 'node:zlib';
 import { DeleteObjectCommand, GetObjectCommand, PutObjectCommand, type S3Client } from '@aws-sdk/client-s3';
 import { GetCommand, PutCommand, QueryCommand, type DynamoDBDocumentClient } from '@aws-sdk/lib-dynamodb';
@@ -39,14 +39,15 @@ function checkId(id: string): string {
 }
 
 /**
- * One item per run in `table`: `{ pk: 'RUN#<id>', version, status, tree, startedAt, gsi1pk: 'RUN', gsi1sk:
+ * One item per run in `table`: `{ pk: 'RUN#<id>', version, writer, status, tree, startedAt, gsi1pk: 'RUN', gsi1sk:
  * '<startedAt>#<id>' }` plus the state as gzipped JSON, either inline (`state`, binary) or, when the gzipped state is
  * over `SPILL_BYTES`, in S3 at `runs/<id>/v<version>-<sha256>.json.gz` (`stateRef`, with `stateSha256`).
  *
  * `save` is one conditional put: version 1 only where no item exists, any later version only over the version before
  * it. A put has no idempotency token, so the SDK may retry one DynamoDB already applied (a lost response) and meet
- * its own write: a failed condition whose returned item is this version with this same state (same bytes, or same
- * spilled hash) is the save having won. Any other failed condition is a `RunConflict`. The S3 object is written first under a key of its own (the version and the content's hash), so a writer that
+ * its own write. Each `save` call writes a random `writer` token, kept across the SDK's retries of its put: a failed
+ * condition whose returned item is this version with this call's token (and this state) is the save having won; two
+ * engines saving byte-identical states still tell their writes apart. Any other failed condition is a `RunConflict`. The S3 object is written first under a key of its own (the version and the content's hash), so a writer that
  * then loses the put leaves the stored run and the winner's object as they were; its object is left behind. After a
  * winning put, the object of the version it replaced is deleted (not after a lost response: that item is unknown
  * then); a reader that loses that race reads the item again.
@@ -65,8 +66,10 @@ export class DynamoRunStore implements RunStore {
     const v = s.version;
     if (!Number.isInteger(v) || v < 1) throw new Error(`run store: run "${id}" has bad version ${String(v)}; a version is a whole number from 1`);
     const body = gzipSync(JSON.stringify(s));
+    // This call's own token: the SDK's retries of the put resend it, another engine's save never has it.
+    const writer = randomUUID();
     const item: Record<string, unknown> = {
-      pk: `RUN#${id}`, version: v, status: s.status, tree: s.tree, startedAt: s.startedAt, gsi1pk: 'RUN', gsi1sk: `${s.startedAt}#${id}`,
+      pk: `RUN#${id}`, version: v, writer, status: s.status, tree: s.tree, startedAt: s.startedAt, gsi1pk: 'RUN', gsi1sk: `${s.startedAt}#${id}`,
     };
     if (body.length > SPILL_BYTES) {
       const hash = sha256(body);
@@ -94,7 +97,8 @@ export class DynamoRunStore implements RunStore {
     } catch (e) {
       if (!isNamed(e, 'ConditionalCheckFailedException')) throw e;
       const now = returnedItem(e);
-      const ours = now !== undefined && now.version === v
+      // Ours only if the item carries this call's token; equal content from another engine is still its write.
+      const ours = now !== undefined && now.version === v && now.writer === writer
         && (item.stateRef !== undefined ? now.stateRef === item.stateRef && now.stateSha256 === item.stateSha256 : sameBytes(now.state, body));
       if (!ours) {
         throw new RunConflict(

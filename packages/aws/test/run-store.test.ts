@@ -118,6 +118,20 @@ describe('DynamoRunStore', () => {
     await expect(other.save(run('r1', 4, big()))).rejects.toBeInstanceOf(RunConflict);
   });
 
+  it('two engines saving byte-identical states at one version: the second is a RunConflict, inline and spilled', async () => {
+    const { table, store, other } = rig();
+    for (let v = 1; v <= 7; v++) await store.save(run('r1', v));
+    // The other engine computed the very same version 7: the item it meets is equal in content but not its own write.
+    await expect(other.save(run('r1', 7))).rejects.toBeInstanceOf(RunConflict);
+    const same = run('r1', 1, big());
+    await store.save({ ...same, id: 'r2' });
+    await expect(other.save({ ...same, id: 'r2' })).rejects.toBeInstanceOf(RunConflict);
+    // Each save writes its own token: one per call.
+    const writers = table.mock.commandCalls(PutCommand).map((c) => c.args[0].input.Item!.writer);
+    expect(writers.every((w) => typeof w === 'string' && /^[0-9a-f-]{36}$/.test(w))).toBe(true);
+    expect(new Set(writers).size).toBe(writers.length);
+  });
+
   it('reads the run again when its spilled object is replaced between the two reads, and names the run when it is gone', async () => {
     const { table, bucket, store } = rig();
     await store.save(run('r1', 1, big()));
