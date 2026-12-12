@@ -1,9 +1,11 @@
 // The surface's records (people, invites, sessions, and later the room): a small Collection port with an in-memory
 // adapter for tests and a JSON-file adapter for local runs. The file adapter writes one JSON array per collection,
-// to a temp file renamed over the committed one, behind an in-process lock, so concurrent updates in one process
-// all apply and a crash mid-write leaves the last committed file whole.
+// to a synced temp file renamed over the committed one, behind an in-process lock and a lock file, so concurrent
+// updates from one process or several (a CLI command beside a running server) all apply, and a crash or power loss
+// mid-write leaves the last committed file whole.
 // @anchor support: stores for the surface's people, invites and sessions, in memory or in JSON files
-import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
+import { randomUUID } from 'node:crypto';
+import { mkdir, open, readFile, rename, rm, stat } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 
 /**
@@ -70,20 +72,68 @@ export class MemoryCollection<T extends { id: string }> implements Collection<T>
   }
 }
 
-// One lock per absolute file path, so two FileCollections on one file in one process never interleave a write.
+// One in-process lock per file. The key is the absolute path, lowercased on Windows, whose paths ignore case.
 const locks = new Map<string, Mutex>();
 const lockFor = (file: string) => {
-  let m = locks.get(file);
-  if (!m) locks.set(file, (m = new Mutex()));
+  const key = process.platform === 'win32' ? file.toLowerCase() : file;
+  let m = locks.get(key);
+  if (!m) locks.set(key, (m = new Mutex()));
   return m;
 };
 
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const codeOf = (e: unknown) => (e as NodeJS.ErrnoException).code;
+
+/** A lock file older than this is left by a process that died holding it, and is removed. */
+export const LOCK_STALE_MS = 10_000;
+/** How long to wait for a lock file before giving up with an error. */
+const LOCK_WAIT_MS = 60_000;
+
 /**
- * One JSON array in `file`. Each change reads the committed file, changes it and writes `<file>.tmp` then renames it
- * over `file`, all under the file's lock (reads take it too, so a read never meets a half-done rename). Nothing is cached, so a second process (a CLI command beside a running
- * server) sees and keeps what the first wrote between its changes; two processes writing at the same instant are
- * not guarded against. A stale `<file>.tmp` left by a crash is never read and is overwritten by the next write: the
- * committed file is the truth. A missing file is an empty collection; a file that is not a JSON array throws.
+ * Takes the cross-process lock `lock` by creating it exclusively, retrying with a small growing backoff. A lock file
+ * older than LOCK_STALE_MS is removed as stale. Windows reports a file being deleted as EPERM, so that counts as busy.
+ */
+async function takeLockFile(lock: string): Promise<void> {
+  const start = Date.now();
+  for (let i = 0; ; i++) {
+    try {
+      const fh = await open(lock, 'wx');
+      try {
+        await fh.writeFile(`${process.pid}\n`);
+      } finally {
+        await fh.close();
+      }
+      return;
+    } catch (e) {
+      const code = codeOf(e);
+      if (code !== 'EEXIST' && code !== 'EPERM' && code !== 'EACCES' && code !== 'EBUSY') throw e;
+    }
+    try {
+      if (Date.now() - (await stat(lock)).mtimeMs > LOCK_STALE_MS) {
+        await rm(lock, { force: true });
+        continue;
+      }
+    } catch (e) {
+      if (codeOf(e) === 'ENOENT') continue; // released between the create and the stat
+      throw e;
+    }
+    if (Date.now() - start > LOCK_WAIT_MS) throw new Error(`could not take the lock ${lock} within ${LOCK_WAIT_MS / 1000} s`);
+    await sleep(Math.min(5 * (i + 1), 50) + Math.random() * 5);
+  }
+}
+
+/**
+ * One JSON array in `file`. Nothing is cached: every call reads the committed file.
+ *
+ * A change (`put`, `update`, `delete`) runs under two locks: the file's in-process mutex, then the lock file
+ * `<file>.lock`, taken by exclusive create, so a second process (a `gf surface` command beside a running server)
+ * waits its turn too. A lock file older than LOCK_STALE_MS is taken to be left by a crashed process and removed.
+ * Under both locks it reads the file, changes the array, and writes it to a temp file of its own,
+ * `<file>.<pid>.<uuid>.tmp`, synced to disk, then renamed over `file` (the temp file is removed if that fails).
+ * Reads take only the in-process mutex: the rename is atomic, so a reader sees the old file or the new one whole.
+ *
+ * A stale temp file left by a crash is never read and never renamed: the committed file is the truth. A missing
+ * file is an empty collection; a file that is not a JSON array throws.
  */
 export class FileCollection<T extends { id: string }> implements Collection<T> {
   private readonly file: string;
@@ -99,7 +149,7 @@ export class FileCollection<T extends { id: string }> implements Collection<T> {
     try {
       text = await readFile(this.file, 'utf8');
     } catch (e) {
-      if ((e as NodeJS.ErrnoException).code === 'ENOENT') return [];
+      if (codeOf(e) === 'ENOENT') return [];
       throw e;
     }
     const recs: unknown = JSON.parse(text);
@@ -108,29 +158,46 @@ export class FileCollection<T extends { id: string }> implements Collection<T> {
   }
 
   private async write(recs: T[]): Promise<void> {
-    await mkdir(dirname(this.file), { recursive: true });
-    const tmp = `${this.file}.tmp`;
-    await writeFile(tmp, `${JSON.stringify(recs, null, 2)}\n`);
-    // Windows may refuse a rename for a moment while another reader (an indexer, a virus scan) holds the target.
-    for (let i = 0; ; i++) {
+    const tmp = `${this.file}.${process.pid}.${randomUUID()}.tmp`;
+    try {
+      const fh = await open(tmp, 'w');
       try {
-        await rename(tmp, this.file);
-        return;
-      } catch (e) {
-        const code = (e as NodeJS.ErrnoException).code;
-        if (i >= 9 || (code !== 'EPERM' && code !== 'EBUSY' && code !== 'EACCES')) throw e;
-        await new Promise((r) => setTimeout(r, 10 * (i + 1)));
+        await fh.writeFile(`${JSON.stringify(recs, null, 2)}\n`);
+        await fh.datasync();
+      } finally {
+        await fh.close();
       }
+      // Windows may refuse a rename for a moment while another reader (an indexer, a virus scan) holds the target.
+      for (let i = 0; ; i++) {
+        try {
+          await rename(tmp, this.file);
+          return;
+        } catch (e) {
+          const code = codeOf(e);
+          if (i >= 9 || (code !== 'EPERM' && code !== 'EBUSY' && code !== 'EACCES')) throw e;
+          await sleep(10 * (i + 1));
+        }
+      }
+    } catch (e) {
+      await rm(tmp, { force: true }).catch(() => undefined);
+      throw e;
     }
   }
 
-  /** Reads the file, lets `fn` change the array, and writes it back when `fn` says it changed. Under the lock. */
+  /** Reads the file, lets `fn` change the array, and writes it back when `fn` says it changed. Under both locks. */
   private change<R>(fn: (recs: T[]) => { changed: boolean; result: R }): Promise<R> {
     return this.lock.run(async () => {
-      const recs = await this.read();
-      const { changed, result } = fn(recs);
-      if (changed) await this.write(recs);
-      return result;
+      await mkdir(dirname(this.file), { recursive: true });
+      const lockFile = `${this.file}.lock`;
+      await takeLockFile(lockFile);
+      try {
+        const recs = await this.read();
+        const { changed, result } = fn(recs);
+        if (changed) await this.write(recs);
+        return result;
+      } finally {
+        await rm(lockFile, { force: true });
+      }
     });
   }
 

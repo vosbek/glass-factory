@@ -3,8 +3,8 @@ import { mkdtempSync, readdirSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { COOKIE, fileStores, INVITE_DAYS, makeAuth, memoryStores, REFUSALS, SESSION_DAYS } from '../src/index.ts';
-import type { Person, Refusal, SurfaceStores } from '../src/index.ts';
+import { activePeople, COOKIE, excerptFor, fileStores, INVITE_DAYS, makeAuth, memoryStores, REFUSALS, SESSION_DAYS, toHandles } from '../src/index.ts';
+import type { Person, Refusal, Role, SurfaceStores } from '../src/index.ts';
 
 const DAY = 24 * 3600 * 1000;
 const START = Date.parse('2026-12-12T10:00:00.000Z');
@@ -21,7 +21,7 @@ const tokenOf = (link: string) => link.slice(link.lastIndexOf('/') + 1);
 async function setup(stores: SurfaceStores = memoryStores()) {
   const clock = { t: START };
   const auth = makeAuth({ stores, now: () => clock.t, publicUrl: 'http://127.0.0.1:4317/' });
-  const boot = ok(await auth.createInvite(null, 'owner'));
+  const boot = ok(await auth.createFirstOwnerInvite());
   const { person: owner, sessionId: ownerSession } = ok(await auth.redeemInvite(tokenOf(boot.link), 'Demo owner'));
   const join = async (name: string, by: Person = owner) => ok(await auth.redeemInvite(tokenOf(ok(await auth.createInvite(by, 'member')).link), name));
   return { stores, clock, auth, owner, ownerSession, join };
@@ -99,8 +99,10 @@ describe('invite sign-in', () => {
     const sam = await join('Sam Ortiz');
     expectRefusal(await auth.createInvite(sam.person, 'member'), 403, 'ownerOnly');
     expectRefusal(await auth.createInvite({ ...sam.person, role: 'owner' }, 'member'), 403, 'ownerOnly');
-    // no caller once an owner exists
-    expectRefusal(await auth.createInvite(null, 'owner'), 403, 'ownerOnly');
+    // a first-owner link once an owner exists
+    expectRefusal(await auth.createFirstOwnerInvite(), 403, 'ownerOnly');
+    // a role that is neither owner nor member (from an untyped request body)
+    expectRefusal(await auth.createInvite(owner, 'admin' as Role), 400, 'role');
     // a caller who is not (or no longer) here
     expectRefusal(await auth.createInvite({ ...owner, id: 'p-nobody' }, 'member'), 401, 'signIn');
 
@@ -140,8 +142,8 @@ describe('invite sign-in', () => {
   it('a first-run link left over once an owner exists cannot make a second owner', async () => {
     const stores = memoryStores();
     const auth = makeAuth({ stores, now: () => START, publicUrl: 'http://127.0.0.1:4317' });
-    const first = tokenOf(ok(await auth.createInvite(null, 'owner')).link);
-    const second = tokenOf(ok(await auth.createInvite(null, 'owner')).link);
+    const first = tokenOf(ok(await auth.createFirstOwnerInvite()).link);
+    const second = tokenOf(ok(await auth.createFirstOwnerInvite()).link);
     ok(await auth.redeemInvite(first, 'Demo owner'));
     expect(await auth.redeemInvite(second, 'Ana Lima')).toEqual({ status: 410, message: REFUSALS.used });
     expect(await stores.people.list()).toHaveLength(1);
@@ -199,9 +201,113 @@ describe('invite sign-in', () => {
     expect(await auth.sessionFrom(ana.sessionId)).toBeNull();
     expect(await auth.sessionFrom(other)).toBeNull();
     expect((await stores.sessions.list()).filter((s) => s.personId === ana.person.id)).toEqual([]);
-    expect(await stores.people.get(ana.person.id)).toBeNull();
+    expect((await stores.people.get(ana.person.id))?.revokedAt).toBe(new Date(START).toISOString());
     expect(await auth.revokePerson(ana.person.id)).toBe(false);
     expect((await auth.sessionFrom(ownerSession))?.name).toBe('Demo owner');
+  });
+
+  it('a revoked person never gets a session again, and their name is free for someone new', async () => {
+    const { auth, join, stores } = await setup();
+    const ana = await join('Ana Lima');
+    const rec = (await stores.sessions.get(sha(ana.sessionId)))!;
+    await auth.revokePerson(ana.person.id);
+    // even a session record that survived (another process, a restore) signs nobody in, and is deleted
+    await stores.sessions.put(rec);
+    expect(await auth.sessionFrom(ana.sessionId)).toBeNull();
+    expect(await stores.sessions.get(rec.id)).toBeNull();
+    expect(await auth.createInvite(ana.person, 'member')).toEqual({ status: 401, message: REFUSALS.signIn });
+    const again = await join('Ana Lima');
+    expect(again.person.handle).not.toBe(ana.person.handle);
+    expect(activePeople(await stores.people.list()).map((p) => p.name).sort()).toEqual(['Ana Lima', 'Demo owner']);
+    expect(await stores.people.list()).toHaveLength(3);
+  });
+
+  it('excerpt after revoke still replaces the revoked name', async () => {
+    const { auth, join, stores } = await setup();
+    const ana = await join('Ana Lima');
+    const sam = await join('Sam Ortiz');
+    await auth.revokePerson(ana.person.id);
+    const everyone = await stores.people.list();
+    const messages = [
+      { author: ana.person.id, text: 'I found the bug in the export' },
+      { author: sam.person.id, text: 'Ana Lima found the bug in the export' },
+    ];
+    const x = excerptFor(messages, everyone);
+    expect(x).not.toContain('Ana Lima');
+    expect(x).not.toContain(ana.person.id);
+    expect(x.split('\n').slice(1)).toEqual([
+      `${ana.person.handle}: I found the bug in the export`,
+      `${sam.person.handle}: ${ana.person.handle} found the bug in the export`,
+    ]);
+    expect(toHandles('fix what ana lima found', everyone)).toBe(`fix what ${ana.person.handle} found`);
+  });
+
+  it('revokePerson deletes the revoked owner\'s unused invites', async () => {
+    const { auth, owner, stores } = await setup();
+    const second = ok(await auth.redeemInvite(tokenOf(ok(await auth.createInvite(owner, 'owner')).link), 'Ana Lima')).person;
+    const usedLink = ok(await auth.createInvite(second, 'member'));
+    ok(await auth.redeemInvite(tokenOf(usedLink.link), 'Sam Ortiz'));
+    const pending = tokenOf(ok(await auth.createInvite(second, 'member')).link);
+    const ownersOwn = tokenOf(ok(await auth.createInvite(owner, 'member')).link);
+    expect(await auth.revokePerson(second.id)).toBe(true);
+    expect(await auth.redeemInvite(pending, 'Pat One')).toEqual({ status: 400, message: REFUSALS.invalid });
+    expect((await stores.invites.list()).filter((i) => i.createdBy === second.id).map((i) => !!i.usedAt)).toEqual([true]);
+    expect(ok(await auth.redeemInvite(ownersOwn, 'Pat Two')).person.name).toBe('Pat Two');
+  });
+
+  it('revokePerson racing createInvite never leaves a live invite from the revoked owner', async () => {
+    for (let i = 0; i < 10; i++) {
+      const { auth, owner, stores } = await setup();
+      const ana = ok(await auth.redeemInvite(tokenOf(ok(await auth.createInvite(owner, 'owner')).link), 'Ana Lima')).person;
+      const [made] = await Promise.all([auth.createInvite(ana, 'member'), auth.revokePerson(ana.id)]);
+      expect((await stores.invites.list()).filter((r) => r.createdBy === ana.id && !r.usedAt)).toEqual([]);
+      if (!isRefusal(made)) expect(await auth.redeemInvite(tokenOf(made.link), 'Pat One')).toEqual({ status: 400, message: REFUSALS.invalid });
+    }
+  });
+
+  it('createFirstOwnerInvite works only while no active owner exists', async () => {
+    const stores = memoryStores();
+    const auth = makeAuth({ stores, now: () => START, publicUrl: 'http://127.0.0.1:4317' });
+    const r = ok(await auth.redeemInvite(tokenOf(ok(await auth.createFirstOwnerInvite()).link), 'Demo owner'));
+    expect(r.person.role).toBe('owner');
+    expect(await auth.createFirstOwnerInvite()).toEqual({ status: 403, message: REFUSALS.ownerOnly });
+    await auth.revokePerson(r.person.id);
+    expect(ok(await auth.createFirstOwnerInvite()).link).toMatch(/\/join\/[A-Za-z0-9_-]{43}$/);
+  });
+
+  it('look-alike names are refused or taken', async () => {
+    const { auth, owner, join } = await setup();
+    await join('Ana Lima');
+    const fresh = async () => tokenOf(ok(await auth.createInvite(owner, 'member')).link);
+    const taken = { status: 409, message: REFUSALS.taken };
+    const name = { status: 400, message: REFUSALS.name };
+    expect(await auth.redeemInvite(await fresh(), '\uff21\uff4e\uff41 \uff2c\uff49\uff4d\uff41')).toEqual(taken); // fullwidth
+    expect(await auth.redeemInvite(await fresh(), '\u0391na Lima')).toEqual(name); // Greek capital alpha
+    expect(await auth.redeemInvite(await fresh(), 'ANA L\u0130MA')).toEqual(taken); // Turkish dotted capital I
+    expect(await auth.redeemInvite(await fresh(), '\u00c1na Lima')).toEqual(taken); // an accent
+    expect(await auth.redeemInvite(await fresh(), 'Sam \u041ertiz')).toEqual(name); // Cyrillic O in a Latin name
+  });
+
+  it('a name may use one script, or the scripts Japanese, Korean and Chinese mix', async () => {
+    const { join } = await setup();
+    for (const n of ['\u5c71\u7530 \u306f\u306a\u3053', '\u5c71\u7530 \u30cf\u30ca\u30b3', '\uae40 \ubbfc\uc900', '\u0410\u043d\u043d\u0430 \u041f\u0435\u0442\u0440\u043e\u0432\u0430', '\u0391\u03bd\u03bd\u03b1']) {
+      expect((await join(n)).person.name).toBe(n);
+    }
+  });
+
+  it('a failed write after the invite is marked used rolls the invite back', async () => {
+    const { auth, owner, stores } = await setup();
+    const token = tokenOf(ok(await auth.createInvite(owner, 'member')).link);
+    const put = stores.sessions.put.bind(stores.sessions);
+    stores.sessions.put = async () => {
+      throw new Error('disk full');
+    };
+    await expect(auth.redeemInvite(token, 'Ana Lima')).rejects.toThrow('disk full');
+    stores.sessions.put = put;
+    expect((await stores.people.list()).map((p) => p.name)).toEqual(['Demo owner']);
+    const inv = (await stores.invites.get(sha(token)))!;
+    expect([inv.usedAt, inv.usedBy]).toEqual([undefined, undefined]);
+    expect(ok(await auth.redeemInvite(token, 'Ana Lima')).person.name).toBe('Ana Lima');
   });
 
   it('stores only hashes', async () => {

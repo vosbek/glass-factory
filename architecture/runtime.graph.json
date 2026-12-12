@@ -6861,6 +6861,14 @@
       }
     },
     {
+      "id": "rt:symbol:packages/surface/src/auth.ts#activePeople",
+      "kind": "symbol",
+      "label": "activePeople",
+      "source": {
+        "file": "packages/surface/src/auth.ts"
+      }
+    },
+    {
       "id": "rt:symbol:packages/surface/src/auth.ts#checkName",
       "kind": "symbol",
       "label": "checkName",
@@ -6888,6 +6896,14 @@
       "id": "rt:symbol:packages/surface/src/auth.ts#memoryStores",
       "kind": "symbol",
       "label": "memoryStores",
+      "source": {
+        "file": "packages/surface/src/auth.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface/src/auth.ts#nameKey",
+      "kind": "symbol",
+      "label": "nameKey",
       "source": {
         "file": "packages/surface/src/auth.ts"
       }
@@ -6952,6 +6968,14 @@
       "id": "rt:symbol:packages/surface/src/store.ts#FileCollection",
       "kind": "adapter",
       "label": "FileCollection",
+      "source": {
+        "file": "packages/surface/src/store.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface/src/store.ts#LOCK_STALE_MS",
+      "kind": "symbol",
+      "label": "LOCK_STALE_MS",
       "source": {
         "file": "packages/surface/src/store.ts"
       }
@@ -13854,6 +13878,11 @@
     },
     {
       "from": "rt:module:packages/surface/src/auth.ts",
+      "to": "rt:symbol:packages/surface/src/auth.ts#activePeople",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface/src/auth.ts",
       "to": "rt:symbol:packages/surface/src/auth.ts#checkName",
       "kind": "contains"
     },
@@ -13870,6 +13899,11 @@
     {
       "from": "rt:module:packages/surface/src/auth.ts",
       "to": "rt:symbol:packages/surface/src/auth.ts#memoryStores",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface/src/auth.ts",
+      "to": "rt:symbol:packages/surface/src/auth.ts#nameKey",
       "kind": "contains"
     },
     {
@@ -13940,6 +13974,11 @@
     {
       "from": "rt:module:packages/surface/src/store.ts",
       "to": "rt:symbol:packages/surface/src/store.ts#FileCollection",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface/src/store.ts",
+      "to": "rt:symbol:packages/surface/src/store.ts#LOCK_STALE_MS",
       "kind": "contains"
     },
     {

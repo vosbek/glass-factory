@@ -7,7 +7,9 @@
 //             The token is 32 random bytes in base64url, sent once, in the link <publicUrl>/join/<token>.
 //   sessions  { id: sha256hex(sessionId), personId, createdAt, expiresAt, lastSeenAt }. The session id is 32 random
 //             bytes in base64url and lives only in the person's `gf_session` cookie.
-//   people    Person, keyed by id; the handle is unique too.
+//   people    Person, keyed by id; the handle is unique too. A revoked person is kept, marked `revokedAt`, so their
+//             name can still be swapped for their handle in old messages; they never get a session again, and
+//             their name is free for someone new.
 // A lookup is by hash, so no constant-time compare is needed: finding a hash's preimage is the only way in.
 // @anchor support: invite links, display names, handles and revocable sessions for the surface
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
@@ -32,6 +34,7 @@ export const REFUSALS = {
   expired: 'This invite link is more than 7 days old. Ask whoever sent it for a new one.',
   ownerOnly: 'Only the owner can invite new people. Ask the owner for an invite link.',
   signIn: 'Sign in first. Open the invite link you were sent.',
+  role: 'An invite is for an owner or a member.',
 } as const;
 
 export type Role = 'owner' | 'member';
@@ -44,6 +47,13 @@ export interface Person {
   role: Role;
   joinedAt: string;
   lastSeenAt: string;
+  /** Set by revokePerson. A revoked person never signs in again, but stays for `toHandles` and `excerptFor`. */
+  revokedAt?: string;
+}
+
+/** The people who are still here (not revoked): the list for the UI, `taken` and owner checks. */
+export function activePeople(people: Person[]): Person[] {
+  return people.filter((p) => !p.revokedAt);
 }
 
 export interface InviteRecord {
@@ -94,18 +104,41 @@ const NAME = /^[\p{L}\p{N} ]{1,40}$/u;
 /** 32 bytes in base64url without padding: the shape of every token and session id. */
 const SECRET = /^[A-Za-z0-9_-]{43}$/;
 
+// Scripts that may share one name: Japanese mixes Han with kana, Korean Han with Hangul, Chinese Han with Bopomofo.
+const SCRIPTS = ['Latin', 'Greek', 'Cyrillic', 'Armenian', 'Georgian', 'Hebrew', 'Arabic', 'Syriac', 'Thaana', 'Devanagari',
+  'Bengali', 'Gurmukhi', 'Gujarati', 'Oriya', 'Tamil', 'Telugu', 'Kannada', 'Malayalam', 'Sinhala', 'Thai', 'Lao',
+  'Tibetan', 'Myanmar', 'Khmer', 'Ethiopic', 'Cherokee', 'Mongolian', 'Han', 'Hiragana', 'Katakana', 'Hangul', 'Bopomofo']
+  .map((sc) => ({ sc, re: new RegExp(`^\\p{Script=${sc}}$`, 'u') }));
+const MIXES = [new Set(['Han', 'Hiragana', 'Katakana']), new Set(['Han', 'Hangul']), new Set(['Han', 'Bopomofo'])];
+
+/** True when the letters of `name` come from scripts that do not belong together (Latin with Greek, and so on). */
+function mixesScripts(name: string): boolean {
+  const seen = new Set<string>();
+  for (const ch of name) {
+    if (!/\p{L}/u.test(ch)) continue;
+    seen.add(SCRIPTS.find((s) => s.re.test(ch))?.sc ?? 'Other');
+  }
+  return seen.size > 1 && !MIXES.some((mix) => [...seen].every((sc) => mix.has(sc)));
+}
+
 /**
  * A display name in its stored form (NFC, trimmed, inner runs of spaces made one), or null when it breaks the rule:
- * 1 to 40 letters, numbers or spaces, and not only spaces.
+ * 1 to 40 letters, numbers or spaces, not only spaces, and letters from one script (a name mixing Latin with Greek
+ * or Cyrillic is how one person poses as another).
  */
 export function checkName(raw: unknown): string | null {
   if (typeof raw !== 'string') return null;
   const name = raw.normalize('NFC').trim().replace(/ {2,}/gu, ' ');
-  return NAME.test(name) ? name : null;
+  return NAME.test(name) && !mixesScripts(name) ? name : null;
 }
 
-/** Two names are the same when they match ignoring case, edge whitespace and the length of inner whitespace runs. */
-const nameKey = (n: string) => n.normalize('NFC').trim().replace(/\s+/gu, ' ').toLowerCase();
+/**
+ * The key two names are compared by: compatibility-normalised (NFKC, so fullwidth letters are plain ones), fully
+ * case-folded (upper then lower, so "İ" and "ß" fold too), with accents dropped (as `toHandles` matches without them,
+ * two names it cannot tell apart must not both be taken), and whitespace trimmed and collapsed.
+ */
+export const nameKey = (n: string) =>
+  n.normalize('NFKC').toUpperCase().toLowerCase().normalize('NFKD').replace(/\p{M}/gu, '').trim().replace(/\s+/gu, ' ');
 
 const sha = (s: string) => createHash('sha256').update(s).digest('hex');
 const secret = () => randomBytes(32).toString('base64url');
@@ -115,36 +148,58 @@ export function makeAuth({ stores, now = () => Date.now(), publicUrl }: { stores
   const { people, invites, sessions } = stores;
   const iso = (ms: number) => new Date(ms).toISOString();
   const base = publicUrl.replace(/\/+$/u, '');
-  // Redeems run one at a time in this process, so two can never take one name, one handle, or the first owner's place.
-  const redeeming = new Mutex();
+  // Everything that changes who is here runs one at a time in this process: redeems (so two can never take one
+  // name, one handle, or the first owner's place), invites and revokes (so a revoked owner leaves no live invite).
+  const serial = new Mutex();
+  const hasOwner = async () => activePeople(await people.list()).some((p) => p.role === 'owner');
 
-  /**
-   * A one-time link for a new person with `role`. `by` is the owner asking; it is looked up again, so a role is never
-   * taken from the caller's word. `by === null` (the command line on a first run) is allowed only while no owner
-   * exists.
-   */
-  async function createInvite(by: Person | null, role: Role): Promise<{ link: string; expiresAt: string } | Refusal> {
-    if (role !== 'owner' && role !== 'member') return refuse(400, 'An invite is for an owner or a member.');
-    let createdBy: string | null = null;
-    if (by === null) {
-      if ((await people.list()).some((p) => p.role === 'owner')) return refuse(403, REFUSALS.ownerOnly);
-    } else {
-      const who = typeof by?.id === 'string' ? await people.get(by.id) : null;
-      if (!who) return refuse(401, REFUSALS.signIn);
-      if (who.role !== 'owner') return refuse(403, REFUSALS.ownerOnly);
-      createdBy = who.id;
-    }
+  async function issue(role: Role, createdBy: string | null) {
     const token = secret();
     const t = now();
+    const id = sha(token);
     const expiresAt = iso(t + INVITE_DAYS * DAY);
-    await invites.put({ id: sha(token), role, createdBy, createdAt: iso(t), expiresAt });
-    return { link: `${base}/join/${token}`, expiresAt };
+    await invites.put({ id, role, createdBy, createdAt: iso(t), expiresAt });
+    return { id, link: `${base}/join/${token}`, expiresAt };
   }
 
   /**
-   * Uses an invite: checks the link, then the name, then (one redeem at a time) that the name is free, marks the
-   * invite used in one update, and makes the person and a session. A refusal changes nothing. A first-run link
-   * redeemed after an owner exists is refused as used, so a stale one can never make a second owner.
+   * A one-time link for a new person with `role`, asked for by `by`. `by` is looked up again, so a role is never
+   * taken from the caller's word: a person who is not here (or revoked) is refused `signIn`, a member `ownerOnly`.
+   * After the invite is stored the owner is checked again, and the invite is withdrawn if they were revoked meanwhile.
+   */
+  function createInvite(by: Person, role: Role): Promise<{ link: string; expiresAt: string } | Refusal> {
+    return serial.run(async () => {
+      const active = async () => {
+        const who = typeof by?.id === 'string' ? await people.get(by.id) : null;
+        return who && !who.revokedAt ? who : null;
+      };
+      const who = await active();
+      if (!who) return refuse(401, REFUSALS.signIn);
+      if (who.role !== 'owner') return refuse(403, REFUSALS.ownerOnly);
+      if (role !== 'owner' && role !== 'member') return refuse(400, REFUSALS.role);
+      const inv = await issue(role, who.id);
+      if ((await active())?.role !== 'owner') {
+        await invites.delete(inv.id);
+        return refuse(401, REFUSALS.signIn);
+      }
+      return { link: inv.link, expiresAt: inv.expiresAt };
+    });
+  }
+
+  /** The first owner's link, for the command line on a first run: refused `ownerOnly` once an (active) owner exists. */
+  function createFirstOwnerInvite(): Promise<{ link: string; expiresAt: string } | Refusal> {
+    return serial.run(async () => {
+      if (await hasOwner()) return refuse(403, REFUSALS.ownerOnly);
+      const inv = await issue('owner', null);
+      return { link: inv.link, expiresAt: inv.expiresAt };
+    });
+  }
+
+  /**
+   * Uses an invite: checks the link, then the name, then (one at a time) that the name is free among active people,
+   * marks the invite used in one update, and makes the person and a session. A refusal changes nothing, and a failed
+   * write after the invite is marked used rolls it back. A first-owner link redeemed after an owner exists is refused
+   * as used, so a stale one can never make a second owner.
    */
   async function redeemInvite(token: string, rawName: string): Promise<{ person: Person; sessionId: string } | Refusal> {
     if (typeof token !== 'string' || !SECRET.test(token)) return refuse(400, REFUSALS.invalid);
@@ -157,13 +212,15 @@ export function makeAuth({ stores, now = () => Date.now(), publicUrl }: { stores
     const name = checkName(rawName);
     if (!name) return refuse(400, REFUSALS.name);
 
-    return redeeming.run(async () => {
+    return serial.run(async () => {
       const everyone = await people.list();
-      if (inv.createdBy === null && everyone.some((p) => p.role === 'owner')) return refuse(410, REFUSALS.used);
-      if (everyone.some((p) => nameKey(p.name) === nameKey(name))) return refuse(409, REFUSALS.taken);
+      const here = activePeople(everyone);
+      if (inv.createdBy === null && here.some((p) => p.role === 'owner')) return refuse(410, REFUSALS.used);
+      if (here.some((p) => nameKey(p.name) === nameKey(name))) return refuse(409, REFUSALS.taken);
 
       const person: Person = {
         id: `p-${randomUUID()}`,
+        // handles are never reused, revoked people's included: old records still name them
         handle: newHandle(new Set(everyone.map((p) => p.handle))),
         name,
         role: inv.role,
@@ -180,17 +237,34 @@ export function makeAuth({ stores, now = () => Date.now(), publicUrl }: { stores
       });
       if (!won) return refuse(410, REFUSALS.used);
 
-      if (!(await people.put(person, { ifAbsent: true }))) throw new Error(`person id ${person.id} already exists`);
       const sessionId = secret();
-      await sessions.put({ id: sha(sessionId), personId: person.id, createdAt: iso(t), expiresAt: iso(t + SESSION_DAYS * DAY), lastSeenAt: iso(t) });
+      let personStored = false;
+      try {
+        if (!(await people.put(person, { ifAbsent: true }))) throw new Error(`person id ${person.id} already exists`);
+        personStored = true;
+        await sessions.put({ id: sha(sessionId), personId: person.id, createdAt: iso(t), expiresAt: iso(t + SESSION_DAYS * DAY), lastSeenAt: iso(t) });
+      } catch (e) {
+        // give the invite back, so a failed write does not spend the link
+        if (personStored) await people.delete(person.id).catch(() => undefined);
+        await invites
+          .update(id, (rec) => {
+            if (rec.usedBy !== person.id) return rec;
+            const back = { ...rec };
+            delete back.usedAt;
+            delete back.usedBy;
+            return back;
+          })
+          .catch(() => undefined);
+        throw e;
+      }
       return { person, sessionId };
     });
   }
 
   /**
    * The person a session id (the cookie's value) belongs to, or null. Reads the stores every time, so a revoked
-   * session or person is signed out on their next request; an expired session, or one whose person is gone, is
-   * deleted. Stores `lastSeenAt` at most once every 5 minutes.
+   * session or person is signed out on their next request; an expired session, or one whose person is gone or
+   * revoked, is deleted. Stores `lastSeenAt` at most once every 5 minutes.
    */
   async function sessionFrom(sessionId: string): Promise<Person | null> {
     if (typeof sessionId !== 'string' || !SECRET.test(sessionId)) return null;
@@ -203,7 +277,7 @@ export function makeAuth({ stores, now = () => Date.now(), publicUrl }: { stores
       return null;
     }
     const p = await people.get(s.personId);
-    if (!p) {
+    if (!p || p.revokedAt) {
       await sessions.delete(sid);
       return null;
     }
@@ -225,18 +299,22 @@ export function makeAuth({ stores, now = () => Date.now(), publicUrl }: { stores
   }
 
   /**
-   * Removes a person: every session of theirs, every invite of theirs not yet used, then the person. Their name and
-   * handle are free again afterwards. → true when there was such a person.
+   * Revokes a person: marks them `revokedAt` (the record stays, so their name is still swapped for their handle in
+   * old messages), and deletes every session of theirs and every invite of theirs not yet used. Their name is free
+   * for someone new; their handle is never reused. → true when there was an active person with that id.
    */
-  async function revokePerson(id: string): Promise<boolean> {
-    if (typeof id !== 'string' || !(await people.get(id))) return false;
-    for (const s of await sessions.list()) if (s.personId === id) await sessions.delete(s.id);
-    for (const i of await invites.list()) if (i.createdBy === id && !i.usedAt) await invites.delete(i.id);
-    await people.delete(id);
-    return true;
+  function revokePerson(id: string): Promise<boolean> {
+    return serial.run(async () => {
+      const p = typeof id === 'string' ? await people.get(id) : null;
+      if (!p || p.revokedAt) return false;
+      await people.update(id, (cur) => ({ ...cur, revokedAt: iso(now()) }));
+      for (const s of await sessions.list()) if (s.personId === id) await sessions.delete(s.id);
+      for (const i of await invites.list()) if (i.createdBy === id && !i.usedAt) await invites.delete(i.id);
+      return true;
+    });
   }
 
-  return { createInvite, redeemInvite, sessionFrom, revokeSession, revokePerson };
+  return { createInvite, createFirstOwnerInvite, redeemInvite, sessionFrom, revokeSession, revokePerson };
 }
 
 /** What `makeAuth` returns. */
