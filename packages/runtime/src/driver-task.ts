@@ -5,7 +5,10 @@ import type { RunState } from './run-state.ts';
 
 /**
  * What a driver op reports: the run's status after the engine call, or `superseded` when another engine won the run and
- * did not leave it within the driver's bound (agent-host `SUPERSEDED_WAIT_MS`) (the carrier resumes the run then; it never fails or ends it for this).
+ * did not leave it within the driver's bound (agent-host `SUPERSEDED_WAIT_MS`), with no engine of the run running in
+ * the driver (an op waits for one that is). The carrier resumes the run then; it never fails or ends it for this. The
+ * resume is safe while an engine of the run still lives elsewhere: it claims the run first, and its steps take the
+ * run's sessions over by their epoch (`StepRequest.epoch`).
  */
 export interface DriverResult {
   status: RunState['status'] | 'superseded';

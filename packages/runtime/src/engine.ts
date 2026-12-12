@@ -157,7 +157,8 @@ class Run {
         return r;
       },
     };
-    this.harness = deps.harness(this.host, { run: state.id, emit: (e) => this.harnessEvent(e), held: () => this.held() });
+    // The version this engine call loaded is its epoch: a later engine loads a higher one (I-1, StepRequest.epoch).
+    this.harness = deps.harness(this.host, { run: state.id, emit: (e) => this.harnessEvent(e), held: () => this.held(), epoch: state.version });
     for (const [worker, saved] of Object.entries(state.sessions)) this.byId.set(saved.id, worker);
   }
 
@@ -322,10 +323,17 @@ class Run {
     return true;
   }
 
-  /** Reservations left open by an engine call that died mid-turn: settled at $0 so they do not count against the caps. */
+  /**
+   * Reservations left open by an engine call that died mid-turn: settled at $0 so they do not count against the caps.
+   * The run is claimed first (a save, with nothing new in it): an engine that loaded the run before another one saved
+   * it loses here, with `RunConflict`, before it settles anything, so a live engine's reservation is never zeroed by a
+   * newcomer that then loses the run (task 5 M-2). Once the claim wins, an engine still holding a reservation has lost
+   * the run: it writes nothing more, and its own settle books what its turn cost.
+   */
   async settleStale(): Promise<void> {
     const open = (await this.deps.ledger.snapshot({ runs: [this.state.id] })).open[this.state.id] ?? [];
     if (open.length === 0) return;
+    await this.save();
     await this.deps.ledger.settleStale(this.state.id);
     for (const r of open) this.note('cost.settled', null, { reservedUsd: r.usd, actualUsd: 0, stale: true }, { spec: [D1] });
   }

@@ -377,6 +377,30 @@ describe('gates: pause, restart, answer', () => {
     expect(await b.deps.ledger.openReservations(st.id)).toEqual([]);
   });
 
+  it('a newcomer that loaded the run before a live engine saved it never settles that engine\'s reservation at $0: it loses the run first (task 5 M-2)', async () => {
+    for (const late of ['expire', 'resume'] as const) {
+      const real = new MemoryRunStore();
+      const ledgerStore = new MemoryLedgerStore();
+      const a = rig(pass('gate'), 'gate', { store: real, ledgerStore });
+      const st = await startRun(a.deps, matchFor());
+      expect(st.status).toBe('waiting');
+      // The newcomer's copy: loaded while the run still waited at its gate.
+      const stale = (await real.load(st.id))!;
+      // Meanwhile a live engine (the answer) saved the run as running and reserved its next turn.
+      const live = (await real.load(st.id))!;
+      await real.save({ ...live, status: 'running', version: live.version + 1 });
+      await a.deps.ledger.reserve(st.id, 1);
+      const store: RunStore = { load: async () => structuredClone(stale), list: () => real.list(), save: (x) => real.save(x) };
+      const b = rig(pass('gate'), 'gate', { store, ledgerStore, clock: () => new Date(clock().getTime() + 8 * 24 * 60 * 60 * 1000) });
+      const call = late === 'expire' ? expireRun(b.deps, st.id) : resumeRun(b.deps, st.id);
+      await expect(call, late).rejects.toBeInstanceOf(RunConflict);
+      // The live engine's reservation is still open: the caps still count it, and its own settle books the turn.
+      expect(await a.deps.ledger.openReservations(st.id), late).toEqual([1]);
+      expect(b.sink.events, late).toEqual([]);
+      expect((await real.load(st.id))!.status, late).toBe('running');
+    }
+  });
+
   it('throws for a gate that is not open', async () => {
     const r = rig(pass('gate'), 'gate');
     const st = await startRun(r.deps, matchFor());

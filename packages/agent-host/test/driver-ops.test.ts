@@ -275,6 +275,24 @@ describe('DriverOps', () => {
     expect(new Set(seqs).size).toBe(seqs.length);
   });
 
+  it('a retried driver.start (a new token) while the run\'s first engine still runs in this driver waits for that engine and reports the run\'s status: never superseded, never a second engine on the run at once', async () => {
+    const h = holding();
+    // A bound far shorter than the first engine's call: the retried start must not give up and report superseded.
+    const r = rig({ invoker: h.invoker, supersededWaitMs: 20 });
+    await r.ops.ops['driver.start']!(startBody('token-a'));
+    await pause(5);
+    await r.ops.ops['driver.start']!(startBody('token-b'));
+    await pause(60);
+    // The retried start waits: it has not built an engine, and nothing is reported yet.
+    expect(r.engines).toHaveLength(1);
+    expect(r.calls).toEqual([]);
+    expect(r.logs).toContainEqual(expect.objectContaining({ op: 'driver.start', run: RUN, waits: 'engine' }));
+    h.release();
+    await r.ops.idle();
+    expect(r.calls.map((c) => [c.token, c.output?.status]).sort()).toEqual([['token-a', 'waiting'], ['token-b', 'waiting']]);
+    expect(r.sink.events.filter((e) => e.kind === 'run.started')).toHaveLength(1);
+  });
+
   it('the same token delivered twice starts the run once', async () => {
     const h = holding();
     const r = rig({ invoker: h.invoker });

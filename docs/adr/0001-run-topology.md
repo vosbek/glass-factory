@@ -52,8 +52,19 @@ Rows not listed (tree store, entry, dispatch, scorers, benchmarks, surface, tele
 - **A failed step** (an invoker error; no response within `stepTimeoutMs`, 14 minutes by default; `step.busy`; a tool
   call for a tool that is not a runtime tool of the turn, `step.forbidden-tool`). The turn fails, nothing more runs on
   the driver, the reservation settles at $0 and the run stops with `harness.error`.
-- **One step per session at a time.** A second step, or a message to a session paused on a runtime call, gets
-  `step.busy`: a paused turn is never dropped or replayed. The run's version check settles which driver wins.
+- **One step per session at a time, and one engine per session.** Every step carries the epoch of the engine that
+  sends it: the run version it loaded (0 for the start). An engine that loads the run later loads a higher version,
+  because the engine before it saved before its first step. A step with a lower epoch than the session's is refused
+  (`step.stale-epoch`). A step with a higher one closes the session the runner holds, whether it waits, is paused on a
+  runtime call or is in a step, and reopens it from `req.state`: a resumed engine takes its sessions over (I-1 of the
+  plan 4 review). With the same epoch, a second step, or a message to a session paused on a runtime call, gets
+  `step.busy`: a paused turn is never dropped or replayed for its own engine. The run's version check still settles
+  which engine wins the run.
+- **One engine per run per driver.** Every op of a run reaches the run's one driver session, and the driver runs one
+  engine call per run at a time: an op that arrives while an engine of its run is running there (a retried Drive
+  task) waits for it and reports the status it leaves. A resumed engine claims the run (a save) before it settles
+  reservations left open, so an engine that loaded the run before another saved it loses before it zeroes a live
+  engine's reservation.
 - **The runner keeps live sessions in memory.** One waiting for its next turn goes after 15 idle minutes, one paused on
   a runtime call after `PAUSED_SESSION_MS`. A session it does not hold is resumed from `req.state`.
 - **Keep-alive.** While it holds a paused session (the driver may be in a long child run), the runner keeps its AgentCore

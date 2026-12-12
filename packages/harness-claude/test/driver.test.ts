@@ -75,7 +75,7 @@ async function rig(turns: Action[][], o: RigOpts = {}) {
     driver, hooks: () => [fenceHook(tree)], ledger: new Ledger(new MemoryLedgerStore(), DEFAULT_LIMITS, clock), secrets: async () => o.hostSecrets ?? [SECRET], clock,
   });
   const step = (input: StepRequest['input'], extra: { spec?: SessionSpec; state?: SessionState } = {}): Promise<StepResponse> =>
-    host.handle({ op: 'session.step', run: 'run-1', worker: 'foreman', session: SESSION, spec: extra.spec ?? spec(), ...(extra.state ? { state: extra.state } : {}), input });
+    host.handle({ op: 'session.step', run: 'run-1', worker: 'foreman', session: SESSION, epoch: 0, spec: extra.spec ?? spec(), ...(extra.state ? { state: extra.state } : {}), input });
   const message = (tools: ToolDef[] = [tool('dispatch_stage')], text = 'Run the build.') => ({ kind: 'message' as const, text, tools });
   return { fake, host, archive, workdir, step, message };
 }

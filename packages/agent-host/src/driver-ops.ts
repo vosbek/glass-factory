@@ -1,7 +1,7 @@
 // The driver's ops: the carrier (Step Functions) asks the driver to start, answer, resume or expire a run, with a task
 // token. The op acks at once; the engine call runs in the background (the host is HealthyBusy meanwhile), heartbeats the
 // token, and ends by reporting the run's status to the token, or the engine's error. A dying process fails its tokens.
-// @anchor deviation D-1 D-22 D-30 L-16: the driver ops that run the engine for the carrier, including the gate expiry its timer sends, dropping a stale gate answer, and refusing a start whose tree names a model the deployment does not map
+// @anchor deviation D-1 D-22 D-30 L-16 L-19: the driver ops that run the engine for the carrier, one engine call per run at a time, including the gate expiry its timer sends, dropping a stale gate answer, and refusing a start whose tree names a model the deployment does not map
 import { answerGate, expireRun, limitsFor, resumeRun, RunConflict, RunRefused, sessionSpecFor, startRun } from '@glass-factory/runtime';
 import type { DriverResult, EngineDeps, Entry, Match, RunState, RunStore, TaskCallback } from '@glass-factory/runtime';
 import { OpRefused } from './server.ts';
@@ -52,6 +52,12 @@ function treeModels(tree: EngineDeps['tree'], automation: string | undefined): M
     }
   }
   return out;
+}
+
+/** What an op's engine call ended with: the report to send its token, and the log line's fields. */
+interface Ended {
+  report: () => Promise<void>;
+  outcome: Record<string, unknown>;
 }
 
 /** One op in flight: its token is reported once, by whichever of the op's end or `terminate` claims it first. */
@@ -148,6 +154,7 @@ async function within<T>(p: Promise<T>, ms: number): Promise<T | typeof LATE> {
  * `superseded` past `supersededWaitMs`); a `RunRefused` ends with `failure(token, rule, message)`; any other failure with
  * `failure(token, 'engine.error', …)`. A callback the carrier refuses is logged: the carrier no longer waits for it.
  *
+ * One engine call per run at a time: an op whose run has an engine call running in this driver waits for it (`serial`).
  * A token already in flight, or lately finished, is acked and starts nothing. While an op runs its token is heartbeaten
  * every `heartbeatMs`; a heartbeat that finds the task gone ends the op's reporting. `terminate` fails every token in
  * flight with `driver.terminated`: the carrier re-sends the op that was in flight. A re-sent start meets the saved run as a
@@ -157,6 +164,8 @@ async function within<T>(p: Promise<T>, ms: number): Promise<T | typeof LATE> {
 export class DriverOps {
   private readonly jobs = new Map<string, Job>();
   private readonly done = new Set<string>();
+  /** The engine calls of each run in this driver, chained: one at a time per run (`settle`). */
+  private readonly engines = new Map<string, Promise<void>>();
   readonly ops: Record<string, OpHandler>;
 
   constructor(private readonly o: DriverOpsOptions) {
@@ -344,36 +353,45 @@ export class DriverOps {
     }
   }
 
+  /**
+   * Runs `fn` once every earlier engine call of `run` in this driver has ended: one engine call per run at a time. Every
+   * op of a run reaches the run's one AgentCore session (`agentcoreSessionId(run)`), so an op that arrives while an
+   * engine of its run is still running here (a Drive retry under a new token after a slow invoke, or an op re-sent after
+   * a heartbeat timeout) waits for that engine, which is alive, rather than racing it: the waiting op then meets the run
+   * as that engine left it. Its token is heartbeaten meanwhile. An engine of the run in another process (a session of the
+   * driver that ended) is not seen here: the run's version check and the step epochs (`StepRequest.epoch`) cover it.
+   */
+  private async serial<T>(job: Job, fn: () => Promise<T>): Promise<T> {
+    const before = this.engines.get(job.run);
+    let free!: () => void;
+    const mine = new Promise<void>((r) => (free = r));
+    const tail = (before ?? Promise.resolve()).then(() => mine);
+    this.engines.set(job.run, tail);
+    try {
+      if (before !== undefined) {
+        this.note({ op: job.op, run: job.run, waits: 'engine' });
+        await before;
+      }
+      return await fn();
+    } finally {
+      free();
+      if (this.engines.get(job.run) === tail) this.engines.delete(job.run);
+    }
+  }
+
   private async settle(job: Job, deps: () => Promise<EngineDeps>, work: (deps: EngineDeps) => Promise<RunState>): Promise<void> {
-    const { op, run, token } = job;
+    const { op, run } = job;
     // Let the ack go out before the engine call starts its work.
     await Promise.resolve();
     const stop = this.beat(job);
-    let report: () => Promise<void>;
-    let outcome: Record<string, unknown>;
-    let d: EngineDeps | undefined;
+    let ended: Ended;
     try {
-      try {
-        d = await deps();
-        const out = resultOf(await work(d), d);
-        report = () => this.o.tasks.success(token, out);
-        outcome = { ...out };
-      } catch (err) {
-        if (err instanceof RunConflict) {
-          const out = await this.afterConflict(job, d);
-          report = () => this.o.tasks.success(token, out);
-          outcome = { ...out, conflict: true };
-        } else if (err instanceof RunRefused) {
-          report = () => this.o.tasks.failure(token, err.rule, err.message);
-          outcome = { error: err.rule, message: err.message };
-        } else {
-          report = () => this.o.tasks.failure(token, 'engine.error', describe(err));
-          outcome = { error: 'engine.error', message: describe(err).slice(0, 300) };
-        }
-      }
+      // A task that went while its op waited for the run's earlier engine has nobody to report to: it runs nothing.
+      ended = await this.serial(job, () => (gone(job) ? Promise.resolve({ report: async () => undefined, outcome: { skipped: 'task gone' } }) : this.engineCall(job, deps, work)));
     } finally {
       stop();
     }
+    const { report, outcome } = ended;
     // The token was failed by `terminate`, or its task is gone: nobody waits for this report.
     if (!this.claim(job)) {
       this.note({ op, run, ...outcome, callback: job.state === 'gone' ? 'abandoned' : 'terminated' });
@@ -385,6 +403,24 @@ export class DriverOps {
       (err: unknown) => this.note({ op, run, ...outcome, callback: 'failed', message: describe(err).slice(0, 300) }),
     );
     await job.sending;
+  }
+
+  /** One op's engine call, and what it reports: the run's status, the winner's (or `superseded`) after a conflict, or the error's rule. */
+  private async engineCall(job: Job, deps: () => Promise<EngineDeps>, work: (deps: EngineDeps) => Promise<RunState>): Promise<Ended> {
+    const { token } = job;
+    let d: EngineDeps | undefined;
+    try {
+      d = await deps();
+      const out = resultOf(await work(d), d);
+      return { report: () => this.o.tasks.success(token, out), outcome: { ...out } };
+    } catch (err) {
+      if (err instanceof RunConflict) {
+        const out = await this.afterConflict(job, d);
+        return { report: () => this.o.tasks.success(token, out), outcome: { ...out, conflict: true } };
+      }
+      if (err instanceof RunRefused) return { report: () => this.o.tasks.failure(token, err.rule, err.message), outcome: { error: err.rule, message: err.message } };
+      return { report: () => this.o.tasks.failure(token, 'engine.error', describe(err)), outcome: { error: 'engine.error', message: describe(err).slice(0, 300) } };
+    }
   }
 }
 

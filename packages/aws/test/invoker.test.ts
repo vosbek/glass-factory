@@ -8,7 +8,7 @@ import { OFFLINE } from './fakes.ts';
 
 const SECRET_TEXT = 'payload-marker-do-not-leak';
 const body: StepRequest = {
-  op: 'session.step', run: 'run-1', worker: 'boss', session: 'sess-1',
+  op: 'session.step', run: 'run-1', worker: 'boss', session: 'sess-1', epoch: 0,
   spec: { worker: 'boss' } as StepRequest['spec'],
   input: { kind: 'message', text: SECRET_TEXT, tools: [] },
 };

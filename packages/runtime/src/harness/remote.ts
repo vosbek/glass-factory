@@ -8,6 +8,7 @@ import type { Harness, Session, SessionState, ToolCall, ToolDef, ToolHost, ToolR
 export interface StepRequest {
   op: 'session.step';
   run: string; worker: string; session: string;            // session = engine session id (also the AgentCore runtimeSessionId, ≥33 chars)
+  epoch: number;                                           // the run version the stepping engine loaded (0 for a start): a newer engine takes the session over
   spec: SessionSpec;                                       // first step of a session, and every resume
   state?: SessionState;                                    // when resuming from a saved session
   input:
@@ -21,6 +22,12 @@ export interface AgentInvoker { invoke(target: { runtime: string; session: strin
 
 // `signal` (an addition to the plan's types): aborts the call in flight, so a step the driver gave up on (its timeout)
 // stops waiting on the transport too.
+
+// `epoch` (an addition to the plan's types, I-1 of the plan 4 review): the run version the engine that sends the step
+// loaded (0 for the engine that started the run). An engine that loads the run later loads a higher version, because the
+// engine before it saved before its first step. The worker host keeps the epoch of each session it holds: a step with
+// a higher epoch closes the session it holds (stepping or paused) and reopens it from `state`; a step with a lower one is
+// refused with `step.stale-epoch`. The run's own version check still decides which engine wins the run at its next save.
 
 /**
  * A step that failed on the worker, with the events its hooks wrote before it failed (an own tool that ran, then a
@@ -69,6 +76,8 @@ export interface HarnessContext {
   emit: (e: EventInput) => void;
   /** Null while the run runs; else the message every further tool call gets. */
   held: () => string | null;
+  /** The run version this engine call loaded (0 for a start): every step it sends carries it (`StepRequest.epoch`). */
+  epoch: number;
 }
 
 export interface RemoteHarnessOptions {
@@ -82,6 +91,8 @@ export interface RemoteHarnessOptions {
   type: string;
   run: string;
   held?: () => string | null;
+  /** The engine call's epoch (`HarnessContext.epoch`), sent with every step. Default: 0. */
+  epoch?: number;
   /** A step with no response after this long fails the turn (`step.timeout`). Default: `STEP_TIMEOUT_MS`. */
   stepTimeoutMs?: number;
 }
@@ -165,7 +176,7 @@ class RemoteSession implements Session {
    * that failed on the worker (`StepFailed`) has its events put into the run before its error goes on.
    */
   private async step(input: StepRequest['input'], first: boolean): Promise<StepResponse> {
-    const body: StepRequest = { op: 'session.step', run: this.o.run, worker: this.worker, session: this.id, spec: this.spec, input };
+    const body: StepRequest = { op: 'session.step', run: this.o.run, worker: this.worker, session: this.id, epoch: this.o.epoch ?? 0, spec: this.spec, input };
     if (first && this.state !== null) body.state = this.state;
     // The runtime lookup can throw (`run.infra-stale`): it runs before the timer exists, so no timer outlives it.
     const runtime = this.o.runtimeFor(this.spec);

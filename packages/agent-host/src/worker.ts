@@ -1,6 +1,6 @@
 // The worker host: the runner side of the step protocol. It holds live sessions in memory, steps them on each request,
 // and runs their own tools behind the hooks; the events of those hooks go back to the driver in the step's response.
-// @anchor deviation D-2 D-1: a session's own tool calls on its worker host pass the leak, fence and egress hooks (D-2) and the ledger's per-session turn count (D-1)
+// @anchor deviation D-2 D-1 L-19: a session's own tool calls on its worker host pass the leak, fence and egress hooks (D-2) and the ledger's per-session turn count (D-1); a newer engine's step takes a session over by its epoch (L-19)
 import { leakHook, ledgerHook, redact, STEP_TIMEOUT_MS, StepFailed, tapHook, wrapHost } from '@glass-factory/runtime';
 import type { EventInput, Hook, HookContext, LedgerPort, SessionSpec, StepRequest, StepResponse, ToolCall, ToolHost, ToolResult } from '@glass-factory/runtime';
 import type { LiveSession, SessionDriver } from './session-driver.ts';
@@ -40,6 +40,8 @@ export interface WorkerHostOptions {
 
 interface Slot {
   live: LiveSession | null;
+  /** The epoch of the engine that opened it (`StepRequest.epoch`): a step with a higher one takes the session over. */
+  epoch: number;
   run: string;
   worker: string;
   spec: SessionSpec;
@@ -63,6 +65,14 @@ interface Slot {
 
 const messageOf = (err: unknown): string => (err instanceof Error ? err.message : String(err));
 
+/** The lock of a session's step in progress: the epoch of the engine whose step holds it. */
+interface Lock {
+  epoch: number;
+}
+
+const stale = (session: string, epoch: number, current: number): StepFailed =>
+  new StepFailed(`step.stale-epoch: session "${session}" belongs to a newer engine of its run (epoch ${current}); this step's engine (epoch ${epoch}) has lost the run`, []);
+
 /** Adds the values the session injected that the slot's redaction list lacks, in place: the hooks read this same array. */
 function syncSecrets(slot: Slot): void {
   for (const v of slot.live?.secretValues?.() ?? []) if (!slot.secrets.includes(v)) slot.secrets.push(v);
@@ -70,8 +80,8 @@ function syncSecrets(slot: Slot): void {
 
 export class WorkerHost {
   private readonly sessions = new Map<string, Slot>();
-  /** Sessions with a step in progress: one request at a time per session. */
-  private readonly stepping = new Set<string>();
+  /** Sessions with a step in progress, and whose step holds each: one request at a time per session. */
+  private readonly stepping = new Map<string, Lock>();
   /** The close of a dropped session, by id: a new open of the same session waits for it (it resets the session's files). */
   private readonly closing = new Map<string, Promise<void>>();
   private readonly sandbox: ToolHost;
@@ -98,9 +108,16 @@ export class WorkerHost {
   }
 
   /**
-   * One step. A step for a session that is handling another request is refused with `step.busy`, and so is a message to
-   * a session paused on a runtime tool call: that pause belongs to the driver that will send its result (a second driver
-   * for the run loses at the run's version check anyway). The paused turn is never dropped or replayed here.
+   * One step, by the epoch of the engine that sends it (`StepRequest.epoch`, the run version it loaded):
+   * - a lower epoch than the session's (the epoch of its slot, or of the step in progress) is an engine that has lost
+   *   the run: refused with `step.stale-epoch`, and the session is kept;
+   * - a higher one is a newer engine of the run (the carrier resumed it after its driver died): the session held here is
+   *   closed, whether it waits for a message, is paused on a runtime tool call, or is in a step (that step then ends
+   *   with `step.stale-epoch`), and the step reopens it from `req.state`. The run's version check still decides which
+   *   engine wins the run at its next save; this only lets the newer one reach its sessions;
+   * - the same epoch is the same engine: a step for a session that is handling another request is refused with
+   *   `step.busy`, and so is a message to a session paused on a runtime tool call (that pause waits for this engine's
+   *   result). The paused turn is never dropped or replayed for it.
    *
    * Every failure is a `StepFailed`: a step that failed after own tools ran carries their hook events, redacted, so the
    * driver records what ran; a refused step carries none.
@@ -108,24 +125,40 @@ export class WorkerHost {
   async handle(req: StepRequest): Promise<StepResponse> {
     // Sweep before taking the lock, so this session's own expired pause is dropped too (a retry after a lost response).
     this.sweep();
-    if (this.stepping.has(req.session)) throw new StepFailed(`step.busy: session "${req.session}" is handling another step`, []);
-    this.stepping.add(req.session);
+    const epoch = req.epoch;
+    if (typeof epoch !== 'number' || !Number.isSafeInteger(epoch) || epoch < 0) {
+      throw new StepFailed(`step.bad-request: the step for session "${req.session}" has no epoch (a whole number from 0)`, []);
+    }
+    const held = this.stepping.get(req.session);
+    const slot = this.sessions.get(req.session);
+    const current = Math.max(held?.epoch ?? -1, slot?.epoch ?? -1);
+    if (epoch < current) throw stale(req.session, epoch, current);
+    if (epoch === current && held !== undefined) throw new StepFailed(`step.busy: session "${req.session}" is handling another step`, []);
+    // A newer engine: the session's slot is closed here, and a step still running on it loses its lock below.
+    if (slot !== undefined && epoch > slot.epoch) this.drop(req.session, slot);
+    const lock: Lock = { epoch };
+    this.stepping.set(req.session, lock);
     try {
-      return await this.locked(req);
+      return await this.locked(req, lock);
     } catch (err) {
       throw err instanceof StepFailed ? err : new StepFailed(messageOf(err), []);
     } finally {
-      this.stepping.delete(req.session);
+      if (this.stepping.get(req.session) === lock) this.stepping.delete(req.session);
     }
   }
 
-  private async locked(req: StepRequest): Promise<StepResponse> {
+  /** False once a newer engine took the session over while this step ran. */
+  private holds(session: string, lock: Lock): boolean {
+    return this.stepping.get(session) === lock;
+  }
+
+  private async locked(req: StepRequest, lock: Lock): Promise<StepResponse> {
     let slot = this.sessions.get(req.session);
     if (req.input.kind === 'message') {
       if (slot?.paused) throw new Error(`step.busy: session "${req.session}" is paused on a runtime tool call and waits for its result`);
       if (slot === undefined) {
         await this.closing.get(req.session);
-        slot = await this.open(req);
+        slot = await this.open(req, lock);
       }
       slot.hold = null;
       slot.steps = 0;
@@ -164,11 +197,15 @@ export class WorkerHost {
         res = await slot.live!.step({ kind: 'tool-result', result: { id: res.call.id, ok: false, content: answer.content } });
       }
     } catch (err) {
-      // Only the request holding the session's lock gets here: it drops the slot it stepped, never a newer one.
+      // It drops the slot it stepped, never a newer one.
       if (this.sessions.get(req.session) === slot) this.drop(req.session, slot);
       // A driver's own events on a failed step (the model calls before it) go out with the error, redacted like any.
-      throw new StepFailed(redact(messageOf(err), slot.secrets).value as string, this.take(slot, err instanceof StepFailed ? err.events : []));
+      const events = this.take(slot, err instanceof StepFailed ? err.events : []);
+      if (!this.holds(req.session, lock)) throw new StepFailed(stale(req.session, lock.epoch, this.stepping.get(req.session)?.epoch ?? lock.epoch + 1).message, events);
+      throw new StepFailed(redact(messageOf(err), slot.secrets).value as string, events);
     }
+    // A newer engine took the session over during this step: the step's result is not this engine's to act on.
+    if (!this.holds(req.session, lock)) throw new StepFailed(stale(req.session, lock.epoch, this.stepping.get(req.session)?.epoch ?? lock.epoch + 1).message, this.take(slot, res.events));
     slot.paused = res.kind === 'tool-call';
     slot.lastUsed = this.o.clock().getTime();
     return { ...this.scrub(slot, res), events: this.take(slot, res.events) };
@@ -192,11 +229,14 @@ export class WorkerHost {
     return events;
   }
 
-  /** Starts the session, or resumes it from `req.state`, with its own tools behind the hooks. */
-  private async open(req: StepRequest): Promise<Slot> {
+  /**
+   * Starts the session, or resumes it from `req.state`, with its own tools behind the hooks. A newer engine that took
+   * the session over while it opened gets it: this open closes what it opened and fails with `step.stale-epoch`.
+   */
+  private async open(req: StepRequest, lock: Lock): Promise<Slot> {
     const secrets = [...(await this.o.secrets())];
     const slot: Slot = {
-      live: null, run: req.run, worker: req.worker, spec: req.spec, secrets, events: [], paused: false, hold: null,
+      live: null, epoch: lock.epoch, run: req.run, worker: req.worker, spec: req.spec, secrets, events: [], paused: false, hold: null,
       lastUsed: this.o.clock().getTime(), steps: 0, refuse: null,
     };
     const bus = { emit: (e: EventInput) => void slot.events.push(e) };
@@ -213,6 +253,10 @@ export class WorkerHost {
     syncSecrets(slot);
     // The same array the wrapped host reads at each call.
     hooks.push(...(slot.live.policyHooks?.() ?? []));
+    if (!this.holds(req.session, lock)) {
+      await slot.live.close?.().catch(() => undefined);
+      throw stale(req.session, lock.epoch, this.stepping.get(req.session)?.epoch ?? lock.epoch + 1);
+    }
     this.sessions.set(req.session, slot);
     return slot;
   }

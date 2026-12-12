@@ -74,10 +74,16 @@ The main ones:
      An answer (`POST /runs/{run}/gates/{stage}/{gate}`) becomes the next op, `driver.answer`, back to Drive. If the
      timer runs out, **Expire** sends `driver.expire`. No open gate → **Resume**, at most twice in a row.
    - `completed` or `stopped` → **PublishEnd** (`run.completed` / `run.stopped` on EventBridge) → **Done**.
-   - `superseded` → **Resume**, at most 3 times in a row, then the run stops.
+   - `superseded` → **Resume**, at most 3 times in a row, then the run stops. The driver reports `superseded` only
+     when another engine won the run and no engine of the run is running in the driver (an op that arrives while one
+     is, waits for it and reports the status it leaves), and the run stayed `running` for 10 minutes: its engine has
+     died, or runs in a driver session that ended. The resume is safe either way: it claims the run by its version
+     before it settles anything, and its steps carry a newer epoch, so a runner closes the sessions an older engine
+     held and reopens them from the run's saved state (I-1, L-19).
    - anything else → **UnknownStatus** → the run stops.
 5. **Failures.** A driver that is terminated or goes silent (no heartbeat for 20 minutes) gets the same op again,
-   twice in all (**Terminated**); a third time, or any other error, goes to **PublishStopped** (`run.stopped` with
+   twice in all (**Terminated**); the new engine takes over the run's sessions on the runners (their steps carry its
+   epoch, the run version it loaded); a third time, or any other error, goes to **PublishStopped** (`run.stopped` with
    the error) → **RunFailed**. An answer for a gate opening that has since closed is dropped and the run resumes
    (`gate.answer-stale`, D-30).
 6. **Events.** Every event goes through the SQS queue to the events table and the events bucket; `GET /runs/{run}/events`

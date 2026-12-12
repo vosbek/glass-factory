@@ -10030,6 +10030,11 @@
       "kind": "realizes"
     },
     {
+      "from": "rt:module:packages/agent-host/src/driver-ops.ts",
+      "to": "spec:deviation:L-19",
+      "kind": "realizes"
+    },
+    {
       "from": "rt:module:packages/agent-host/src/index.ts",
       "to": "rt:module:packages/agent-host/src/config.ts",
       "kind": "imports"
@@ -10357,6 +10362,11 @@
     {
       "from": "rt:module:packages/agent-host/src/worker.ts",
       "to": "spec:deviation:D-2",
+      "kind": "realizes"
+    },
+    {
+      "from": "rt:module:packages/agent-host/src/worker.ts",
+      "to": "spec:deviation:L-19",
       "kind": "realizes"
     },
     {

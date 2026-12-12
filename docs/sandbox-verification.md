@@ -580,12 +580,14 @@ From: task 12 brief, design §11.2.
 - **Expect:** a `session.resumed` event, then `run.completed`.
 - **If not:** report the resume's error.
 
-### RN-22 · The driver sees SIGTERM (optional)
-From: task 5 check 13.
+### RN-22 · The driver sees SIGTERM, and the next engine takes the run over (optional)
+From: task 5 check 13, final review I-1.
 - **Do:** during a long smoke (RN-18's), stop the driver's session:
   `aws bedrock-agentcore stop-runtime-session --agent-runtime-arn <driver> --runtime-session-id <id from the driver log>`.
-- **Expect:** the carrier's history shows a `driver.terminated` failure and Drive again; the run still ends.
-- **If not:** report what the history shows.
+- **Expect:** the carrier's history shows a `driver.terminated` failure and Drive again; the new driver's steps carry
+  a higher `epoch` than the first's (driver log); the runner closes the session the first engine held and reopens it
+  (no `step.busy`, no `step.stale-epoch` for the new engine); the smoke exits 0 and the run ends `completed`.
+- **If not:** report what the history shows, the run's `stopReason`, and the runner's `step.*` errors.
 
 ### RN-23 · A policy change redeploys cleanly (optional, redeploy)
 From: task 9 (list 2, M-13), progress (policy edit redeploys cleanly).
@@ -814,9 +816,10 @@ From: task 10 check 4.
 
 ### CG-12 · A repeated start and a retried token (optional, observe)
 From: task 5 check 8 (second half), task 10 check 17.
-- **Do:** only if a Drive retry happens (RN-22 can cause one).
-- **Expect:** a repeated `driver.start` ends `superseded` or reports the winner's status; a report on an old token
-  is refused and logged.
+- **Do:** only if a Drive retry happens (RN-22 or CG-14 can cause one).
+- **Expect:** the repeated `driver.start` logs `waits: engine` while the first engine runs, then reports the status
+  the first engine left (never `superseded` while it ran); the run ends `completed`; a report on an old token is
+  refused and logged.
 - **If not:** report the history and the driver's log lines.
 
 ### CG-13 · A 240 KB entry fits the carrier (optional)
@@ -824,6 +827,27 @@ From: task 10 check 16.
 - **Do:** `head -c 240000 /dev/zero | tr '\0' a > "$WORK/big.txt"`, `smoke --tree minimal --text-file "$WORK/big.txt"`, then delete the file.
 - **Expect:** the run starts and Drive's input stays under 256 KiB (`States.DataLimitExceeded` must not appear).
 - **If not:** report the state that failed.
+
+### CG-14 · A forced Drive retry ends `completed` (optional, hand change)
+From: final review I-1 (fix 3).
+- **Do:** make invoke-driver's own timeout shorter than a cold driver start, so the first `driver.start` of a run is
+  invoked, reaches the driver, and times out in the Lambda (`Sandbox.Timedout`); Drive retries it under a new token.
+
+  ```
+  cd "$WORK"
+  f=$(fn "$P-carrier-InvokeDriver")
+  aws lambda get-function-configuration --function-name "$f" --query Timeout --output text > timeout-saved.txt
+  aws lambda update-function-configuration --function-name "$f" --timeout 3 --query LastUpdateStatus --output text
+  aws lambda wait function-updated --function-name "$f"
+  ```
+
+  Then `smoke --tree minimal` (in the background). **Undo**, as soon as the smoke has started:
+  `aws lambda update-function-configuration --function-name "$f" --timeout "$(cat timeout-saved.txt)" --query LastUpdateStatus --output text && aws lambda wait function-updated --function-name "$f"`,
+  delete `timeout-saved.txt`, and run the drift check.
+- **Expect:** Drive's history shows `Sandbox.Timedout` and a retry; the driver log shows two `driver.start` ops for the
+  run, the second with `waits: engine`; no `superseded`, no `step.busy`; the smoke exits 0 and the run ends
+  `completed`. If the first invoke acked within 3 seconds (a warm driver), there was no retry: report `skipped` and why.
+- **If not:** report the history, the driver's log lines for the run, and the run's `stopReason`.
 
 ## Webhooks and schedules
 

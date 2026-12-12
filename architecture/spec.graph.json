@@ -1017,6 +1017,21 @@
       }
     },
     {
+      "id": "spec:deviation:L-19",
+      "kind": "deviation",
+      "label": "A driver or runner session lives at most 8 hours",
+      "source": {
+        "file": "DEVIATIONS.md",
+        "line": 375
+      },
+      "data": {
+        "class": [
+          "limit"
+        ],
+        "status": "approved"
+      }
+    },
+    {
       "id": "spec:deviation:L-2",
       "kind": "deviation",
       "label": "Code forges other than GitHub",

@@ -70,7 +70,7 @@ describe('RemoteHarness', () => {
     expect(r.sent.map((x) => x.body.input.kind)).toEqual(['message', 'tool-result', 'tool-result']);
     expect({ target: r.sent[0]!.target, body: r.sent[0]!.body }).toEqual({
       target: { runtime: 'rt-base', session: 's-1' },
-      body: { op: 'session.step', run: 'run-1', worker: 'foreman', session: 's-1', spec: spec('foreman'), input: { kind: 'message', text: 'Go.', tools } },
+      body: { op: 'session.step', run: 'run-1', worker: 'foreman', session: 's-1', epoch: 0, spec: spec('foreman'), input: { kind: 'message', text: 'Go.', tools } },
     });
     expect(r.sent[1]!.body.input).toEqual({ kind: 'tool-result', result: { id: 'c-dispatch_stage', ok: true, content: 'ran dispatch_stage' } });
     // The worker never names the session or worker of an event: the driver sets both.
@@ -234,7 +234,7 @@ describe('LocalInvoker', () => {
   it('passes a failed step on with its events copied as plain data', async () => {
     const events: EventInput[] = [tap('tool.result', 'bash')];
     const inv = new LocalInvoker({ handle: async () => { throw new StepFailed('step.cap: too many steps', events); } });
-    const body: StepRequest = { op: 'session.step', run: 'r', worker: 'w', session: 's', spec: spec('w'), input: { kind: 'message', text: 'hi', tools: [] } };
+    const body: StepRequest = { op: 'session.step', run: 'r', worker: 'w', session: 's', epoch: 0, spec: spec('w'), input: { kind: 'message', text: 'hi', tools: [] } };
     const err = await inv.invoke({ runtime: 'rt', session: 's' }, body).catch((e: unknown) => e);
     expect(err).toBeInstanceOf(StepFailed);
     expect((err as StepFailed).message).toBe('step.cap: too many steps');
@@ -246,7 +246,7 @@ describe('LocalInvoker', () => {
     const seen: StepRequest[] = [];
     const reply: StepResponse = { kind: 'turn-end', outcome: OUTCOME, state: state({ at: new Date(0) }), events: [] };
     const inv = new LocalInvoker({ handle: async (req) => (seen.push(req), reply) });
-    const body: StepRequest = { op: 'session.step', run: 'r', worker: 'w', session: 's', spec: spec('w'), input: { kind: 'message', text: 'hi', tools: [] } };
+    const body: StepRequest = { op: 'session.step', run: 'r', worker: 'w', session: 's', epoch: 0, spec: spec('w'), input: { kind: 'message', text: 'hi', tools: [] } };
     const out = await inv.invoke({ runtime: 'rt', session: 's' }, body);
     expect(seen[0]).toEqual(body);
     expect(seen[0]).not.toBe(body);

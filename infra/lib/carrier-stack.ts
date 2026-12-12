@@ -25,7 +25,13 @@ import type { DataStack } from './data-stack.ts';
 export const DRIVE_HEARTBEAT_SECONDS = 1200;
 /** How many times in all the op in flight is sent again after its driver was terminated (or went silent); the next one stops the run. */
 export const TERMINATED_RESUMES = 2;
-/** How many `superseded` reports in a row are resumed; the next one stops the run (a loop the driver's bound missed). */
+/**
+ * How many `superseded` reports in a row are resumed; the next one stops the run (a loop the driver's bound missed).
+ * `superseded` means no engine of the run runs in the driver and the run stayed `running` past the driver's bound (an op
+ * that finds an engine of its run running waits for it there), so the resume replaces a dead engine. It is safe even if
+ * one still lives in an ended driver session: the resume claims the run by its version first, and its steps' newer
+ * epoch takes the run's sessions over on the runners (I-1).
+ */
 export const SUPERSEDED_RESUMES = 3;
 /** How many `gate.none-open` in a row are resumed; the next one stops the run (a driver that says waiting with no gate). */
 export const NO_GATE_RESUMES = 2;
@@ -137,7 +143,8 @@ export class CarrierStack extends Stack {
       .when(Condition.jsonata(`{% $terminated <= ${TERMINATED_RESUMES} %}`), drive)
       .otherwise(publishStopped);
     // An invoke past invoke-driver's timeout (a slow cold start) is retried too (M-9): a token the driver has is deduped, and an
-    // op under a new one meets the first as a RunConflict (superseded, resumed) or, for an answer, a gate no longer open.
+    // op under a new one waits in the driver for the first op's engine (one engine per run there), then meets the run as
+    // that engine left it: a start sees a RunConflict and reports the run's status, an answer a gate no longer open.
     drive.addRetry({ errors: ['DriverInvokeError', 'Sandbox.Timedout', 'Lambda.Unknown', ...LAMBDA_TRANSIENT], maxAttempts: 2, interval: Duration.seconds(2), backoffRate: 2 });
     drive.addCatch(terminated, {
       errors: ['driver.terminated', 'States.HeartbeatTimeout', 'States.Timeout'], assign: { terminated: '{% $terminated + 1 %}', ...keepFailure },
