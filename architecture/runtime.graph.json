@@ -401,11 +401,27 @@
       }
     },
     {
+      "id": "rt:module:packages/aws/src/lambdas/schedule.ts",
+      "kind": "module",
+      "label": "packages/aws/src/lambdas/schedule.ts",
+      "source": {
+        "file": "packages/aws/src/lambdas/schedule.ts"
+      }
+    },
+    {
       "id": "rt:module:packages/aws/src/lambdas/start-run.ts",
       "kind": "module",
       "label": "packages/aws/src/lambdas/start-run.ts",
       "source": {
         "file": "packages/aws/src/lambdas/start-run.ts"
+      }
+    },
+    {
+      "id": "rt:module:packages/aws/src/lambdas/webhook.ts",
+      "kind": "module",
+      "label": "packages/aws/src/lambdas/webhook.ts",
+      "source": {
+        "file": "packages/aws/src/lambdas/webhook.ts"
       }
     },
     {
@@ -1865,6 +1881,38 @@
       }
     },
     {
+      "id": "rt:symbol:packages/aws/src/lambdas/schedule.ts#ScheduleResult",
+      "kind": "symbol",
+      "label": "ScheduleResult",
+      "source": {
+        "file": "packages/aws/src/lambdas/schedule.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/aws/src/lambdas/schedule.ts#firingIdempotencyKey",
+      "kind": "symbol",
+      "label": "firingIdempotencyKey",
+      "source": {
+        "file": "packages/aws/src/lambdas/schedule.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/aws/src/lambdas/schedule.ts#handler",
+      "kind": "symbol",
+      "label": "handler",
+      "source": {
+        "file": "packages/aws/src/lambdas/schedule.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/aws/src/lambdas/schedule.ts#makeSchedule",
+      "kind": "symbol",
+      "label": "makeSchedule",
+      "source": {
+        "file": "packages/aws/src/lambdas/schedule.ts"
+      }
+    },
+    {
       "id": "rt:symbol:packages/aws/src/lambdas/start-run.ts#EntryDeps",
       "kind": "symbol",
       "label": "EntryDeps",
@@ -1884,6 +1932,14 @@
       "id": "rt:symbol:packages/aws/src/lambdas/start-run.ts#MAX_START_INPUT",
       "kind": "symbol",
       "label": "MAX_START_INPUT",
+      "source": {
+        "file": "packages/aws/src/lambdas/start-run.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/aws/src/lambdas/start-run.ts#PublishedTree",
+      "kind": "symbol",
+      "label": "PublishedTree",
       "source": {
         "file": "packages/aws/src/lambdas/start-run.ts"
       }
@@ -1929,6 +1985,22 @@
       }
     },
     {
+      "id": "rt:symbol:packages/aws/src/lambdas/start-run.ts#isTreeName",
+      "kind": "symbol",
+      "label": "isTreeName",
+      "source": {
+        "file": "packages/aws/src/lambdas/start-run.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/aws/src/lambdas/start-run.ts#loadPublishedTree",
+      "kind": "symbol",
+      "label": "loadPublishedTree",
+      "source": {
+        "file": "packages/aws/src/lambdas/start-run.ts"
+      }
+    },
+    {
       "id": "rt:symbol:packages/aws/src/lambdas/start-run.ts#parseEntry",
       "kind": "symbol",
       "label": "parseEntry",
@@ -1950,6 +2022,78 @@
       "label": "uuidV5",
       "source": {
         "file": "packages/aws/src/lambdas/start-run.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/aws/src/lambdas/webhook.ts#DELIVERY_TTL_SECONDS",
+      "kind": "symbol",
+      "label": "DELIVERY_TTL_SECONDS",
+      "source": {
+        "file": "packages/aws/src/lambdas/webhook.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/aws/src/lambdas/webhook.ts#MAX_WEBHOOK_BODY",
+      "kind": "symbol",
+      "label": "MAX_WEBHOOK_BODY",
+      "source": {
+        "file": "packages/aws/src/lambdas/webhook.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/aws/src/lambdas/webhook.ts#WebhookDeps",
+      "kind": "symbol",
+      "label": "WebhookDeps",
+      "source": {
+        "file": "packages/aws/src/lambdas/webhook.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/aws/src/lambdas/webhook.ts#deliveryIdempotencyKey",
+      "kind": "symbol",
+      "label": "deliveryIdempotencyKey",
+      "source": {
+        "file": "packages/aws/src/lambdas/webhook.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/aws/src/lambdas/webhook.ts#deliveryKey",
+      "kind": "symbol",
+      "label": "deliveryKey",
+      "source": {
+        "file": "packages/aws/src/lambdas/webhook.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/aws/src/lambdas/webhook.ts#handler",
+      "kind": "symbol",
+      "label": "handler",
+      "source": {
+        "file": "packages/aws/src/lambdas/webhook.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/aws/src/lambdas/webhook.ts#makeWebhook",
+      "kind": "symbol",
+      "label": "makeWebhook",
+      "source": {
+        "file": "packages/aws/src/lambdas/webhook.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/aws/src/lambdas/webhook.ts#tokensMatch",
+      "kind": "symbol",
+      "label": "tokensMatch",
+      "source": {
+        "file": "packages/aws/src/lambdas/webhook.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/aws/src/lambdas/webhook.ts#webhookDepsFromEnv",
+      "kind": "symbol",
+      "label": "webhookDepsFromEnv",
+      "source": {
+        "file": "packages/aws/src/lambdas/webhook.ts"
       }
     },
     {
@@ -4625,6 +4769,14 @@
       }
     },
     {
+      "id": "rt:test:packages/aws/test/lambdas/webhook.test.ts",
+      "kind": "test",
+      "label": "packages/aws/test/lambdas/webhook.test.ts",
+      "source": {
+        "file": "packages/aws/test/lambdas/webhook.test.ts"
+      }
+    },
+    {
       "id": "rt:test:packages/aws/test/secrets.test.ts",
       "kind": "test",
       "label": "packages/aws/test/secrets.test.ts",
@@ -5905,6 +6057,41 @@
       "kind": "imports"
     },
     {
+      "from": "rt:module:packages/aws/src/lambdas/schedule.ts",
+      "to": "rt:symbol:packages/aws/src/lambdas/schedule.ts#ScheduleResult",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/aws/src/lambdas/schedule.ts",
+      "to": "rt:symbol:packages/aws/src/lambdas/schedule.ts#firingIdempotencyKey",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/aws/src/lambdas/schedule.ts",
+      "to": "rt:symbol:packages/aws/src/lambdas/schedule.ts#handler",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/aws/src/lambdas/schedule.ts",
+      "to": "rt:symbol:packages/aws/src/lambdas/schedule.ts#makeSchedule",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/aws/src/lambdas/schedule.ts",
+      "to": "rt:module:packages/aws/src/lambdas/common.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/aws/src/lambdas/schedule.ts",
+      "to": "rt:module:packages/aws/src/lambdas/start-run.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/aws/src/lambdas/schedule.ts",
+      "to": "rt:package:runtime",
+      "kind": "imports"
+    },
+    {
       "from": "rt:module:packages/aws/src/lambdas/start-run.ts",
       "to": "rt:symbol:packages/aws/src/lambdas/start-run.ts#EntryDeps",
       "kind": "contains"
@@ -5917,6 +6104,11 @@
     {
       "from": "rt:module:packages/aws/src/lambdas/start-run.ts",
       "to": "rt:symbol:packages/aws/src/lambdas/start-run.ts#MAX_START_INPUT",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/aws/src/lambdas/start-run.ts",
+      "to": "rt:symbol:packages/aws/src/lambdas/start-run.ts#PublishedTree",
       "kind": "contains"
     },
     {
@@ -5942,6 +6134,16 @@
     {
       "from": "rt:module:packages/aws/src/lambdas/start-run.ts",
       "to": "rt:symbol:packages/aws/src/lambdas/start-run.ts#isIdempotencyKey",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/aws/src/lambdas/start-run.ts",
+      "to": "rt:symbol:packages/aws/src/lambdas/start-run.ts#isTreeName",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/aws/src/lambdas/start-run.ts",
+      "to": "rt:symbol:packages/aws/src/lambdas/start-run.ts#loadPublishedTree",
       "kind": "contains"
     },
     {
@@ -5978,6 +6180,96 @@
       "from": "rt:module:packages/aws/src/lambdas/start-run.ts",
       "to": "rt:package:tree",
       "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/aws/src/lambdas/webhook.ts",
+      "to": "spec:statement:S-104",
+      "kind": "carries"
+    },
+    {
+      "from": "rt:module:packages/aws/src/lambdas/webhook.ts",
+      "to": "spec:statement:S-105",
+      "kind": "carries"
+    },
+    {
+      "from": "rt:module:packages/aws/src/lambdas/webhook.ts",
+      "to": "spec:statement:S-109",
+      "kind": "carries"
+    },
+    {
+      "from": "rt:module:packages/aws/src/lambdas/webhook.ts",
+      "to": "spec:statement:S-110",
+      "kind": "carries"
+    },
+    {
+      "from": "rt:module:packages/aws/src/lambdas/webhook.ts",
+      "to": "rt:symbol:packages/aws/src/lambdas/webhook.ts#DELIVERY_TTL_SECONDS",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/aws/src/lambdas/webhook.ts",
+      "to": "rt:symbol:packages/aws/src/lambdas/webhook.ts#MAX_WEBHOOK_BODY",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/aws/src/lambdas/webhook.ts",
+      "to": "rt:symbol:packages/aws/src/lambdas/webhook.ts#WebhookDeps",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/aws/src/lambdas/webhook.ts",
+      "to": "rt:symbol:packages/aws/src/lambdas/webhook.ts#deliveryIdempotencyKey",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/aws/src/lambdas/webhook.ts",
+      "to": "rt:symbol:packages/aws/src/lambdas/webhook.ts#deliveryKey",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/aws/src/lambdas/webhook.ts",
+      "to": "rt:symbol:packages/aws/src/lambdas/webhook.ts#handler",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/aws/src/lambdas/webhook.ts",
+      "to": "rt:symbol:packages/aws/src/lambdas/webhook.ts#makeWebhook",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/aws/src/lambdas/webhook.ts",
+      "to": "rt:symbol:packages/aws/src/lambdas/webhook.ts#tokensMatch",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/aws/src/lambdas/webhook.ts",
+      "to": "rt:symbol:packages/aws/src/lambdas/webhook.ts#webhookDepsFromEnv",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/aws/src/lambdas/webhook.ts",
+      "to": "rt:module:packages/aws/src/lambdas/common.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/aws/src/lambdas/webhook.ts",
+      "to": "rt:module:packages/aws/src/lambdas/start-run.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/aws/src/lambdas/webhook.ts",
+      "to": "rt:module:packages/aws/src/secrets.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/aws/src/lambdas/webhook.ts",
+      "to": "rt:package:runtime",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/aws/src/lambdas/webhook.ts",
+      "to": "spec:deviation:L-15",
+      "kind": "realizes"
     },
     {
       "from": "rt:module:packages/aws/src/ledger-store.ts",
@@ -9036,7 +9328,17 @@
     },
     {
       "from": "rt:package:aws",
+      "to": "rt:module:packages/aws/src/lambdas/schedule.ts",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:aws",
       "to": "rt:module:packages/aws/src/lambdas/start-run.ts",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:aws",
+      "to": "rt:module:packages/aws/src/lambdas/webhook.ts",
       "kind": "contains"
     },
     {
@@ -9762,6 +10064,26 @@
     {
       "from": "rt:test:packages/agent-host/test/runner-dockerfile.test.ts",
       "to": "spec:statement:S-098",
+      "kind": "proves"
+    },
+    {
+      "from": "rt:test:packages/aws/test/lambdas/webhook.test.ts",
+      "to": "spec:statement:S-104",
+      "kind": "proves"
+    },
+    {
+      "from": "rt:test:packages/aws/test/lambdas/webhook.test.ts",
+      "to": "spec:statement:S-105",
+      "kind": "proves"
+    },
+    {
+      "from": "rt:test:packages/aws/test/lambdas/webhook.test.ts",
+      "to": "spec:statement:S-109",
+      "kind": "proves"
+    },
+    {
+      "from": "rt:test:packages/aws/test/lambdas/webhook.test.ts",
+      "to": "spec:statement:S-110",
       "kind": "proves"
     },
     {

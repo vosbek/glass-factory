@@ -52,15 +52,20 @@ blueprint:
   'automations/tally/automation.md': '---\ntriggers:\n  - provider: chat\n    event: mention\n---\nTally the work.\n',
 };
 
-/** The invented tree `acme-tree`: a foreman `boss` (no runner) and `builder` on runner `big`; automation `build` moves it to `gpu`. */
-export function acmeTree(): Tree {
+/** A tree of these files (path to text), written to a temporary folder and loaded. */
+export function writeTree(files: Record<string, string>): Tree {
   const dir = mkdtempSync(join(tmpdir(), 'gf-lambda-tree-'));
-  for (const [path, text] of Object.entries(FILES)) {
+  for (const [path, text] of Object.entries(files)) {
     const file = join(dir, ...path.split('/'));
     mkdirSync(dirname(file), { recursive: true });
     writeFileSync(file, text);
   }
   return loadTree(dir);
+}
+
+/** The invented tree `acme-tree`: a foreman `boss` (no runner) and `builder` on runner `big`; automation `build` moves it to `gpu`. */
+export function acmeTree(): Tree {
+  return writeTree(FILES);
 }
 
 /** A run of `acme-tree` waiting on the given open gates. */

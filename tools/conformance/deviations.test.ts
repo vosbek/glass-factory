@@ -348,11 +348,12 @@ describe('the repository', () => {
     expect(lintDeviations(devs, statements, [], loadVocabulary(), { strict: true })).toEqual([]);
   });
 
-  it('logs D-1 to D-21 and L-1 to L-11, one L- entry per limit statement, every entry approved under the owner\'s delegation', () => {
+  it('logs D-1 to D-21, L-1 to L-11 and L-15, one L- entry per limit statement, every entry approved under the owner\'s delegation', () => {
     const byId = new Map(devs.map((d) => [d.id, d]));
     for (let n = 1; n <= 21; n++) expect(byId.get(`D-${n}`)?.status, `D-${n}`).toBe('approved');
     for (let n = 1; n <= 11; n++) expect(byId.get(`L-${n}`)?.status, `L-${n}`).toBe('approved');
-    expect(devs).toHaveLength(32);
+    expect(byId.get('L-15')?.status, 'L-15').toBe('approved');
+    expect(devs).toHaveLength(33);
     for (const d of devs) {
       expect(d.status, d.id).toBe('approved');
       expect(d.approvedBy, d.id).toBe('owner, 2026-12-11, owner instruction: solo training tool, agents may approve and merge');
@@ -361,8 +362,8 @@ describe('the repository', () => {
     const isLimit = (id: string) => limits.some((s) => s.id === id);
     // Each limit statement has its own L- entry, listing that statement alone.
     expect(devs.filter((d) => d.id.startsWith('L-') && d.statements.some(isLimit)).map((d) => d.statements)).toEqual(limits.map((s) => [s.id]));
-    // The runtime's own limits (plan 2) are logged without marking any statement as a limit.
-    expect(['L-9', 'L-10', 'L-11'].flatMap((id) => byId.get(id)!.statements).filter(isLimit)).toEqual([]);
+    // The runtime's own limits (plans 2 and 4) are logged without marking any statement as a limit.
+    expect(['L-9', 'L-10', 'L-11', 'L-15'].flatMap((id) => byId.get(id)!.statements).filter(isLimit)).toEqual([]);
   });
 
   it('no tracked file outside vendor/ holds a literal U+FEFF (write \\uFEFF instead; an editor can strip the literal)', () => {

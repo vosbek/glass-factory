@@ -106,7 +106,7 @@ describe('loadVocabulary', () => {
         chat: { events: ['command', 'mention'], filterKeys: ['command', 'mode'] },
         schedule: { events: ['cron_fired'], filterKeys: [] },
         github: { events: ['issues_opened', 'issue_comment_created', 'pull_request_opened', 'pull_request_review_submitted'], filterKeys: ['repository', 'label'] },
-        webhook: { events: ['delivery'], filterKeys: [] },
+        webhook: { events: ['delivery'], filterKeys: ['webhook'] },
       },
       signatureSchemes: ['github-sha256'],
       models: ['claude-haiku-5-5', 'claude-sonnet-5-5', 'claude-opus-5-5', 'claude-fable-5-2'],

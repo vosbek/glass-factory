@@ -259,3 +259,11 @@ An entry is approved by a commit, not a review: a commit by a code owner (`CODEO
 - **Statements:** none
 - **Status:** approved
 - **Approved by:** owner, 2026-12-11, owner instruction: solo training tool, agents may approve and merge
+
+## L-15 · Signed webhooks
+- **Class:** limit
+- **What differs:** A webhook with `authMode: signature` is declared and checked like any other, but a deployment answers each of its deliveries with 501 `webhook.signature-later` and starts nothing. Webhooks with `authMode: token` (a bearer token in `Authorization`) and `url-token` (a `?token=` query value) are accepted, each compared in constant time against the webhook's secret.
+- **Why:** Verifying signatures needs one verifier per scheme; the first, GitHub's `github-sha256`, arrives with plan 6, together with the GitHub App.
+- **Statements:** none
+- **Status:** approved
+- **Approved by:** owner, 2026-12-11, owner instruction: solo training tool, agents may approve and merge

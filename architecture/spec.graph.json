@@ -807,6 +807,21 @@
       }
     },
     {
+      "id": "spec:deviation:L-15",
+      "kind": "deviation",
+      "label": "Signed webhooks",
+      "source": {
+        "file": "DEVIATIONS.md",
+        "line": 263
+      },
+      "data": {
+        "class": [
+          "limit"
+        ],
+        "status": "approved"
+      }
+    },
+    {
       "id": "spec:deviation:L-2",
       "kind": "deviation",
       "label": "Code forges other than GitHub",
@@ -5631,9 +5646,15 @@
       "kind": "statement",
       "label": "A webhook is a custom inbound source; `token` is the default auth mode.",
       "data": {
-        "status": "planned",
+        "status": "carried",
         "kind": "execution",
-        "milestone": 4
+        "milestone": 4,
+        "carrier": "aws.webhook",
+        "tests": [
+          "packages/aws/test/lambdas/webhook.test.ts::webhook > token mode: a right bearer token starts the automations of this webhook with the body as the entry text",
+          "packages/aws/test/lambdas/webhook.test.ts::webhook > wrong token → 401, and so do a missing header, another scheme and a token of another length; nothing starts",
+          "packages/aws/test/lambdas/webhook.test.ts::webhook > compares every token in constant time, also when the lengths differ"
+        ]
       }
     },
     {
@@ -5641,9 +5662,14 @@
       "kind": "statement",
       "label": "`url-token` auth.",
       "data": {
-        "status": "planned",
+        "status": "carried",
         "kind": "execution",
-        "milestone": 4
+        "milestone": 4,
+        "carrier": "aws.webhook",
+        "tests": [
+          "packages/aws/test/lambdas/webhook.test.ts::webhook > url-token accepted",
+          "packages/aws/test/lambdas/webhook.test.ts::webhook > url-token refuses a wrong or missing query token, and does not take a bearer header in its place"
+        ]
       }
     },
     {
@@ -5691,9 +5717,14 @@
       "kind": "statement",
       "label": "`enabled: false` stops deliveries from being accepted.",
       "data": {
-        "status": "planned",
+        "status": "carried",
         "kind": "execution",
-        "milestone": 4
+        "milestone": 4,
+        "carrier": "aws.webhook",
+        "tests": [
+          "packages/aws/test/lambdas/webhook.test.ts::webhook > disabled webhook → 404 and no secret read",
+          "packages/aws/test/lambdas/webhook.test.ts::webhook > a missing webhook (and one named like an object property) → 404, the same answer as disabled, and no secret read"
+        ]
       }
     },
     {
@@ -5701,9 +5732,16 @@
       "kind": "statement",
       "label": "Untrusted traffic is rejected before it reaches any worker.",
       "data": {
-        "status": "planned",
+        "status": "carried",
         "kind": "execution",
-        "milestone": 4
+        "milestone": 4,
+        "carrier": "aws.webhook",
+        "tests": [
+          "packages/aws/test/lambdas/webhook.test.ts::webhook > a refused request's body is not logged",
+          "packages/aws/test/lambdas/webhook.test.ts::webhook > wrong token → 401, and so do a missing header, another scheme and a token of another length; nothing starts",
+          "packages/aws/test/lambdas/webhook.test.ts::webhook > duplicate delivery id → 200 duplicate and no run",
+          "packages/aws/test/lambdas/webhook.test.ts::webhook > signature → 501"
+        ]
       }
     },
     {

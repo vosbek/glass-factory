@@ -68,7 +68,7 @@ export class EntryRefused extends Refusal {
 
 /** A tree name is one plain path segment (it names an SSM parameter and a snapshot prefix). */
 const TREE_NAME = /^[A-Za-z0-9._-]+$/;
-const isTreeName = (s: string): boolean => TREE_NAME.test(s) && s !== '.' && s !== '..';
+export const isTreeName = (s: string): boolean => TREE_NAME.test(s) && s !== '.' && s !== '..';
 
 const strs = (v: unknown): v is string[] => Array.isArray(v) && v.every((x) => typeof x === 'string');
 const person = (v: unknown): v is { id: string; name: string } => isObj(v) && typeof v.id === 'string' && typeof v.name === 'string';
@@ -134,6 +134,23 @@ async function publishedCommit(deps: EntryDeps, tree: string): Promise<string> {
   }
 }
 
+/** A tree as published: the commit SSM names for it, and the tree loaded at that commit. */
+export interface PublishedTree {
+  commit: string;
+  tree: Tree;
+}
+
+/**
+ * The tree `tree` at its published commit (SSM `/<prefix>/trees/<tree>/commit`): 400 for a name that is not one plain
+ * segment, 404 `tree.unpublished` when the deployment has none. A caller that must read the tree before starting (the
+ * webhook) passes the result to `startRunFromEntry` as `pinned`, so the start uses the very same commit.
+ */
+export async function loadPublishedTree(deps: EntryDeps, tree: string): Promise<PublishedTree> {
+  if (!isTreeName(tree)) throw bad(`"${tree}" is not a tree name`);
+  const commit = await publishedCommit(deps, tree);
+  return { commit, tree: await deps.trees(tree, commit) };
+}
+
 /** Options of a start. */
 export interface StartOptions {
   /**
@@ -143,6 +160,10 @@ export interface StartOptions {
    * as the start it already made.
    */
   idempotencyKey?: string;
+  /** The tree as already loaded at its published commit (`loadPublishedTree`): not read again. */
+  pinned?: PublishedTree;
+  /** Start only this automation's run, even when the entry matches others too (a schedule names its automation). */
+  only?: string;
 }
 
 const nameOf = (e: unknown): string => {
@@ -176,9 +197,8 @@ export async function startRunFromEntry(
     throw new EntryRefused(400, 'request.bad-idempotency-key', 'an idempotency key is 1 to 200 visible ASCII characters');
   }
   const e: Entry = requester === undefined ? entry : { ...entry, requester };
-  const commit = await publishedCommit(deps, tree);
-  const t = await deps.trees(tree, commit);
-  const matches = matchEntry(t, e);
+  const { commit, tree: t } = opts.pinned ?? (await loadPublishedTree(deps, tree));
+  const matches = matchEntry(t, e).filter((m) => opts.only === undefined || m.automation === opts.only);
   if (matches.length === 0) {
     const explain = explainMatch(t, e);
     const lines = explain.map((x) => `${x.automation}: ${x.reason}`).join('\n');
