@@ -5,7 +5,7 @@
 // @anchor support: the Claude Agent SDK session driver behind the step protocol
 import { randomUUID } from 'node:crypto';
 import { mkdir, readdir, rm, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import type { Options, Query, query as sdkQuery, SDKMessage, SDKResultMessage, SDKUserMessage } from '@anthropic-ai/claude-agent-sdk';
 import { PAUSED_SESSION_MS } from '@glass-factory/agent-host';
 import type { LiveSession, SessionDriver, StepInput } from '@glass-factory/agent-host';
@@ -84,6 +84,11 @@ async function resetConfigDir(config: string): Promise<void> {
   for (const name of await readdir(config)) if (name !== 'projects') await rm(join(config, name), { recursive: true, force: true });
 }
 
+/** Deletes the session's gf-worker profile files (its role credentials): on close, and when an open fails. */
+async function removeWorkerProfile(config: string): Promise<void> {
+  await rm(dirname(awsFiles(config).credentials), { recursive: true, force: true });
+}
+
 export class ClaudeSessionDriver implements SessionDriver {
   readonly type = HARNESS_TYPE;
   private readonly bridge = new OwnToolBridge();
@@ -116,14 +121,20 @@ export class ClaudeSessionDriver implements SessionDriver {
     await mkdir(cwd, { recursive: true });
     await resetConfigDir(config);
     await placeSkills(spec.skills, this.o.treeDir ?? this.o.workdir, join(config, 'skills'));
-    if (creds !== undefined) {
-      const files = awsFiles(config);
-      const body = workerProfileFiles(creds, this.o.region);
-      await mkdir(join(config, 'aws'), { recursive: true });
-      await writeFile(files.credentials, body.credentials, { mode: 0o600 });
-      await writeFile(files.config, body.config, { mode: 0o600 });
+    try {
+      if (creds !== undefined) {
+        const files = awsFiles(config);
+        const body = workerProfileFiles(creds, this.o.region);
+        await mkdir(join(config, 'aws'), { recursive: true });
+        await writeFile(files.credentials, body.credentials, { mode: 0o600 });
+        await writeFile(files.config, body.config, { mode: 0o600 });
+      }
+      if (saved.archiveKey !== null && saved.transcript !== null) await restoreTranscript(this.o.archive, saved.archiveKey, config, saved.transcript);
+    } catch (err) {
+      // A session that never opened leaves no role credentials behind.
+      await removeWorkerProfile(config);
+      throw err;
     }
-    if (saved.archiveKey !== null && saved.transcript !== null) await restoreTranscript(this.o.archive, saved.archiveKey, config, saved.transcript);
     const options: Options = {
       cwd,
       systemPrompt: spec.systemPrompt,
@@ -312,7 +323,11 @@ class ClaudeLiveSession implements LiveSession {
     for (const ev of this.events.drain()) if (ev.kind === 'runtime-call') ev.answer({ id: ev.call.id, ok: false, content: 'The session was closed.' });
     this.input.end();
     this.q?.close();
-    await this.hooks.settle();
+    try {
+      await this.hooks.settle();
+    } finally {
+      await removeWorkerProfile(this.d.configDir);
+    }
   }
 
   /**

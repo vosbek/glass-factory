@@ -233,6 +233,22 @@
       "label": "schema:webhook"
     },
     {
+      "id": "rt:module:packages/agent-host/src/config.ts",
+      "kind": "module",
+      "label": "packages/agent-host/src/config.ts",
+      "source": {
+        "file": "packages/agent-host/src/config.ts"
+      }
+    },
+    {
+      "id": "rt:module:packages/agent-host/src/driver-ops.ts",
+      "kind": "module",
+      "label": "packages/agent-host/src/driver-ops.ts",
+      "source": {
+        "file": "packages/agent-host/src/driver-ops.ts"
+      }
+    },
+    {
       "id": "rt:module:packages/agent-host/src/index.ts",
       "kind": "module",
       "label": "packages/agent-host/src/index.ts",
@@ -241,11 +257,43 @@
       }
     },
     {
+      "id": "rt:module:packages/agent-host/src/main.ts",
+      "kind": "module",
+      "label": "packages/agent-host/src/main.ts",
+      "source": {
+        "file": "packages/agent-host/src/main.ts"
+      }
+    },
+    {
+      "id": "rt:module:packages/agent-host/src/runner-dockerfile.ts",
+      "kind": "module",
+      "label": "packages/agent-host/src/runner-dockerfile.ts",
+      "source": {
+        "file": "packages/agent-host/src/runner-dockerfile.ts"
+      }
+    },
+    {
+      "id": "rt:module:packages/agent-host/src/runner-ops.ts",
+      "kind": "module",
+      "label": "packages/agent-host/src/runner-ops.ts",
+      "source": {
+        "file": "packages/agent-host/src/runner-ops.ts"
+      }
+    },
+    {
       "id": "rt:module:packages/agent-host/src/scripted-driver.ts",
       "kind": "module",
       "label": "packages/agent-host/src/scripted-driver.ts",
       "source": {
         "file": "packages/agent-host/src/scripted-driver.ts"
+      }
+    },
+    {
+      "id": "rt:module:packages/agent-host/src/server.ts",
+      "kind": "module",
+      "label": "packages/agent-host/src/server.ts",
+      "source": {
+        "file": "packages/agent-host/src/server.ts"
       }
     },
     {
@@ -326,6 +374,14 @@
       "label": "packages/aws/src/sinks.ts",
       "source": {
         "file": "packages/aws/src/sinks.ts"
+      }
+    },
+    {
+      "id": "rt:module:packages/aws/src/tasks.ts",
+      "kind": "module",
+      "label": "packages/aws/src/tasks.ts",
+      "source": {
+        "file": "packages/aws/src/tasks.ts"
       }
     },
     {
@@ -881,11 +937,219 @@
       }
     },
     {
+      "id": "rt:symbol:packages/agent-host/src/config.ts#HostConfig",
+      "kind": "symbol",
+      "label": "HostConfig",
+      "source": {
+        "file": "packages/agent-host/src/config.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/agent-host/src/config.ts#HostRole",
+      "kind": "symbol",
+      "label": "HostRole",
+      "source": {
+        "file": "packages/agent-host/src/config.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/agent-host/src/config.ts#loadConfig",
+      "kind": "symbol",
+      "label": "loadConfig",
+      "source": {
+        "file": "packages/agent-host/src/config.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/agent-host/src/config.ts#policyKey",
+      "kind": "symbol",
+      "label": "policyKey",
+      "source": {
+        "file": "packages/agent-host/src/config.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/agent-host/src/config.ts#runtimeArnFor",
+      "kind": "symbol",
+      "label": "runtimeArnFor",
+      "source": {
+        "file": "packages/agent-host/src/config.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/agent-host/src/config.ts#runtimeKey",
+      "kind": "symbol",
+      "label": "runtimeKey",
+      "source": {
+        "file": "packages/agent-host/src/config.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/agent-host/src/driver-ops.ts#DriverOps",
+      "kind": "symbol",
+      "label": "DriverOps",
+      "source": {
+        "file": "packages/agent-host/src/driver-ops.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/agent-host/src/driver-ops.ts#DriverOpsOptions",
+      "kind": "symbol",
+      "label": "DriverOpsOptions",
+      "source": {
+        "file": "packages/agent-host/src/driver-ops.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/agent-host/src/driver-ops.ts#DriverResult",
+      "kind": "symbol",
+      "label": "DriverResult",
+      "source": {
+        "file": "packages/agent-host/src/driver-ops.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/agent-host/src/driver-ops.ts#TaskCallback",
+      "kind": "port",
+      "label": "TaskCallback",
+      "source": {
+        "file": "packages/agent-host/src/driver-ops.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/agent-host/src/runner-dockerfile.ts#AGENT_UID",
+      "kind": "symbol",
+      "label": "AGENT_UID",
+      "source": {
+        "file": "packages/agent-host/src/runner-dockerfile.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/agent-host/src/runner-dockerfile.ts#AGENT_USER",
+      "kind": "symbol",
+      "label": "AGENT_USER",
+      "source": {
+        "file": "packages/agent-host/src/runner-dockerfile.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/agent-host/src/runner-dockerfile.ts#MANAGED_SETTINGS",
+      "kind": "symbol",
+      "label": "MANAGED_SETTINGS",
+      "source": {
+        "file": "packages/agent-host/src/runner-dockerfile.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/agent-host/src/runner-dockerfile.ts#MANAGED_SETTINGS_PATH",
+      "kind": "symbol",
+      "label": "MANAGED_SETTINGS_PATH",
+      "source": {
+        "file": "packages/agent-host/src/runner-dockerfile.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/agent-host/src/runner-dockerfile.ts#NODE_SHA256",
+      "kind": "symbol",
+      "label": "NODE_SHA256",
+      "source": {
+        "file": "packages/agent-host/src/runner-dockerfile.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/agent-host/src/runner-dockerfile.ts#NODE_VERSION",
+      "kind": "symbol",
+      "label": "NODE_VERSION",
+      "source": {
+        "file": "packages/agent-host/src/runner-dockerfile.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/agent-host/src/runner-dockerfile.ts#RunnerImage",
+      "kind": "symbol",
+      "label": "RunnerImage",
+      "source": {
+        "file": "packages/agent-host/src/runner-dockerfile.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/agent-host/src/runner-dockerfile.ts#renderRunnerDockerfile",
+      "kind": "symbol",
+      "label": "renderRunnerDockerfile",
+      "source": {
+        "file": "packages/agent-host/src/runner-dockerfile.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/agent-host/src/runner-ops.ts#runnerOps",
+      "kind": "symbol",
+      "label": "runnerOps",
+      "source": {
+        "file": "packages/agent-host/src/runner-ops.ts"
+      }
+    },
+    {
       "id": "rt:symbol:packages/agent-host/src/scripted-driver.ts#ScriptedSessionDriver",
       "kind": "adapter",
       "label": "ScriptedSessionDriver",
       "source": {
         "file": "packages/agent-host/src/scripted-driver.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/agent-host/src/server.ts#HOST",
+      "kind": "symbol",
+      "label": "HOST",
+      "source": {
+        "file": "packages/agent-host/src/server.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/agent-host/src/server.ts#HostHandlers",
+      "kind": "symbol",
+      "label": "HostHandlers",
+      "source": {
+        "file": "packages/agent-host/src/server.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/agent-host/src/server.ts#MAX_BODY_BYTES",
+      "kind": "symbol",
+      "label": "MAX_BODY_BYTES",
+      "source": {
+        "file": "packages/agent-host/src/server.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/agent-host/src/server.ts#OpHandler",
+      "kind": "symbol",
+      "label": "OpHandler",
+      "source": {
+        "file": "packages/agent-host/src/server.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/agent-host/src/server.ts#OpRefused",
+      "kind": "symbol",
+      "label": "OpRefused",
+      "source": {
+        "file": "packages/agent-host/src/server.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/agent-host/src/server.ts#PORT",
+      "kind": "symbol",
+      "label": "PORT",
+      "source": {
+        "file": "packages/agent-host/src/server.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/agent-host/src/server.ts#createServer",
+      "kind": "symbol",
+      "label": "createServer",
+      "source": {
+        "file": "packages/agent-host/src/server.ts"
       }
     },
     {
@@ -916,6 +1180,14 @@
       "id": "rt:symbol:packages/agent-host/src/worker.ts#PAUSED_SESSION_MS",
       "kind": "symbol",
       "label": "PAUSED_SESSION_MS",
+      "source": {
+        "file": "packages/agent-host/src/worker.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/agent-host/src/worker.ts#TURN_STEP_CAP",
+      "kind": "symbol",
+      "label": "TURN_STEP_CAP",
       "source": {
         "file": "packages/agent-host/src/worker.ts"
       }
@@ -1030,6 +1302,14 @@
       "label": "SqsFifoSink",
       "source": {
         "file": "packages/aws/src/sinks.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/aws/src/tasks.ts#SfnTaskCallback",
+      "kind": "adapter",
+      "label": "SfnTaskCallback",
+      "source": {
+        "file": "packages/aws/src/tasks.ts"
       }
     },
     {
@@ -1561,6 +1841,14 @@
       }
     },
     {
+      "id": "rt:symbol:packages/runtime/src/engine.ts#expireRun",
+      "kind": "symbol",
+      "label": "expireRun",
+      "source": {
+        "file": "packages/runtime/src/engine.ts"
+      }
+    },
+    {
       "id": "rt:symbol:packages/runtime/src/engine.ts#resumeRun",
       "kind": "symbol",
       "label": "resumeRun",
@@ -1812,6 +2100,22 @@
       "id": "rt:symbol:packages/runtime/src/harness/remote.ts#STEP_TIMEOUT_MS",
       "kind": "symbol",
       "label": "STEP_TIMEOUT_MS",
+      "source": {
+        "file": "packages/runtime/src/harness/remote.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/runtime/src/harness/remote.ts#StepErrorBody",
+      "kind": "symbol",
+      "label": "StepErrorBody",
+      "source": {
+        "file": "packages/runtime/src/harness/remote.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/runtime/src/harness/remote.ts#StepFailed",
+      "kind": "symbol",
+      "label": "StepFailed",
       "source": {
         "file": "packages/runtime/src/harness/remote.ts"
       }
@@ -3497,6 +3801,14 @@
       }
     },
     {
+      "id": "rt:test:packages/agent-host/test/runner-dockerfile.test.ts",
+      "kind": "test",
+      "label": "packages/agent-host/test/runner-dockerfile.test.ts",
+      "source": {
+        "file": "packages/agent-host/test/runner-dockerfile.test.ts"
+      }
+    },
+    {
       "id": "rt:test:packages/aws/test/secrets.test.ts",
       "kind": "test",
       "label": "packages/aws/test/secrets.test.ts",
@@ -3917,8 +4229,98 @@
       "kind": "proves"
     },
     {
+      "from": "rt:module:packages/agent-host/src/config.ts",
+      "to": "rt:symbol:packages/agent-host/src/config.ts#HostConfig",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/agent-host/src/config.ts",
+      "to": "rt:symbol:packages/agent-host/src/config.ts#HostRole",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/agent-host/src/config.ts",
+      "to": "rt:symbol:packages/agent-host/src/config.ts#loadConfig",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/agent-host/src/config.ts",
+      "to": "rt:symbol:packages/agent-host/src/config.ts#policyKey",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/agent-host/src/config.ts",
+      "to": "rt:symbol:packages/agent-host/src/config.ts#runtimeArnFor",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/agent-host/src/config.ts",
+      "to": "rt:symbol:packages/agent-host/src/config.ts#runtimeKey",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/agent-host/src/driver-ops.ts",
+      "to": "rt:symbol:packages/agent-host/src/driver-ops.ts#DriverOps",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/agent-host/src/driver-ops.ts",
+      "to": "rt:symbol:packages/agent-host/src/driver-ops.ts#DriverOpsOptions",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/agent-host/src/driver-ops.ts",
+      "to": "rt:symbol:packages/agent-host/src/driver-ops.ts#DriverResult",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/agent-host/src/driver-ops.ts",
+      "to": "rt:symbol:packages/agent-host/src/driver-ops.ts#TaskCallback",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/agent-host/src/driver-ops.ts",
+      "to": "rt:module:packages/agent-host/src/server.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/agent-host/src/driver-ops.ts",
+      "to": "rt:package:runtime",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/agent-host/src/driver-ops.ts",
+      "to": "spec:deviation:D-1",
+      "kind": "realizes"
+    },
+    {
+      "from": "rt:module:packages/agent-host/src/index.ts",
+      "to": "rt:module:packages/agent-host/src/config.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/agent-host/src/index.ts",
+      "to": "rt:module:packages/agent-host/src/driver-ops.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/agent-host/src/index.ts",
+      "to": "rt:module:packages/agent-host/src/runner-dockerfile.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/agent-host/src/index.ts",
+      "to": "rt:module:packages/agent-host/src/runner-ops.ts",
+      "kind": "imports"
+    },
+    {
       "from": "rt:module:packages/agent-host/src/index.ts",
       "to": "rt:module:packages/agent-host/src/scripted-driver.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/agent-host/src/index.ts",
+      "to": "rt:module:packages/agent-host/src/server.ts",
       "kind": "imports"
     },
     {
@@ -3929,6 +4331,116 @@
     {
       "from": "rt:module:packages/agent-host/src/index.ts",
       "to": "rt:module:packages/agent-host/src/worker.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/agent-host/src/main.ts",
+      "to": "rt:module:packages/agent-host/src/config.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/agent-host/src/main.ts",
+      "to": "rt:module:packages/agent-host/src/driver-ops.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/agent-host/src/main.ts",
+      "to": "rt:module:packages/agent-host/src/runner-ops.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/agent-host/src/main.ts",
+      "to": "rt:module:packages/agent-host/src/server.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/agent-host/src/main.ts",
+      "to": "rt:module:packages/agent-host/src/worker.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/agent-host/src/main.ts",
+      "to": "rt:package:aws",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/agent-host/src/main.ts",
+      "to": "rt:package:runtime",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/agent-host/src/main.ts",
+      "to": "rt:package:tree",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/agent-host/src/runner-dockerfile.ts",
+      "to": "spec:statement:S-092",
+      "kind": "carries"
+    },
+    {
+      "from": "rt:module:packages/agent-host/src/runner-dockerfile.ts",
+      "to": "spec:statement:S-096",
+      "kind": "carries"
+    },
+    {
+      "from": "rt:module:packages/agent-host/src/runner-dockerfile.ts",
+      "to": "spec:statement:S-098",
+      "kind": "carries"
+    },
+    {
+      "from": "rt:module:packages/agent-host/src/runner-dockerfile.ts",
+      "to": "rt:symbol:packages/agent-host/src/runner-dockerfile.ts#AGENT_UID",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/agent-host/src/runner-dockerfile.ts",
+      "to": "rt:symbol:packages/agent-host/src/runner-dockerfile.ts#AGENT_USER",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/agent-host/src/runner-dockerfile.ts",
+      "to": "rt:symbol:packages/agent-host/src/runner-dockerfile.ts#MANAGED_SETTINGS",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/agent-host/src/runner-dockerfile.ts",
+      "to": "rt:symbol:packages/agent-host/src/runner-dockerfile.ts#MANAGED_SETTINGS_PATH",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/agent-host/src/runner-dockerfile.ts",
+      "to": "rt:symbol:packages/agent-host/src/runner-dockerfile.ts#NODE_SHA256",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/agent-host/src/runner-dockerfile.ts",
+      "to": "rt:symbol:packages/agent-host/src/runner-dockerfile.ts#NODE_VERSION",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/agent-host/src/runner-dockerfile.ts",
+      "to": "rt:symbol:packages/agent-host/src/runner-dockerfile.ts#RunnerImage",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/agent-host/src/runner-dockerfile.ts",
+      "to": "rt:symbol:packages/agent-host/src/runner-dockerfile.ts#renderRunnerDockerfile",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/agent-host/src/runner-ops.ts",
+      "to": "rt:symbol:packages/agent-host/src/runner-ops.ts#runnerOps",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/agent-host/src/runner-ops.ts",
+      "to": "rt:module:packages/agent-host/src/server.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/agent-host/src/runner-ops.ts",
+      "to": "rt:package:runtime",
       "kind": "imports"
     },
     {
@@ -3950,6 +4462,41 @@
       "from": "rt:module:packages/agent-host/src/scripted-driver.ts",
       "to": "spec:deviation:L-9",
       "kind": "realizes"
+    },
+    {
+      "from": "rt:module:packages/agent-host/src/server.ts",
+      "to": "rt:symbol:packages/agent-host/src/server.ts#HOST",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/agent-host/src/server.ts",
+      "to": "rt:symbol:packages/agent-host/src/server.ts#HostHandlers",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/agent-host/src/server.ts",
+      "to": "rt:symbol:packages/agent-host/src/server.ts#MAX_BODY_BYTES",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/agent-host/src/server.ts",
+      "to": "rt:symbol:packages/agent-host/src/server.ts#OpHandler",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/agent-host/src/server.ts",
+      "to": "rt:symbol:packages/agent-host/src/server.ts#OpRefused",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/agent-host/src/server.ts",
+      "to": "rt:symbol:packages/agent-host/src/server.ts#PORT",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/agent-host/src/server.ts",
+      "to": "rt:symbol:packages/agent-host/src/server.ts#createServer",
+      "kind": "contains"
     },
     {
       "from": "rt:module:packages/agent-host/src/session-driver.ts",
@@ -3974,6 +4521,11 @@
     {
       "from": "rt:module:packages/agent-host/src/worker.ts",
       "to": "rt:symbol:packages/agent-host/src/worker.ts#PAUSED_SESSION_MS",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/agent-host/src/worker.ts",
+      "to": "rt:symbol:packages/agent-host/src/worker.ts#TURN_STEP_CAP",
       "kind": "contains"
     },
     {
@@ -4049,6 +4601,11 @@
     {
       "from": "rt:module:packages/aws/src/index.ts",
       "to": "rt:module:packages/aws/src/sinks.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/aws/src/index.ts",
+      "to": "rt:module:packages/aws/src/tasks.ts",
       "kind": "imports"
     },
     {
@@ -4149,6 +4706,16 @@
     {
       "from": "rt:module:packages/aws/src/sinks.ts",
       "to": "rt:package:runtime",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/aws/src/tasks.ts",
+      "to": "rt:symbol:packages/aws/src/tasks.ts#SfnTaskCallback",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/aws/src/tasks.ts",
+      "to": "rt:package:agent-host",
       "kind": "imports"
     },
     {
@@ -4723,6 +5290,11 @@
     },
     {
       "from": "rt:module:packages/runtime/src/engine.ts",
+      "to": "rt:symbol:packages/runtime/src/engine.ts#expireRun",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/engine.ts",
       "to": "rt:symbol:packages/runtime/src/engine.ts#resumeRun",
       "kind": "contains"
     },
@@ -5074,6 +5646,16 @@
     {
       "from": "rt:module:packages/runtime/src/harness/remote.ts",
       "to": "rt:symbol:packages/runtime/src/harness/remote.ts#STEP_TIMEOUT_MS",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/harness/remote.ts",
+      "to": "rt:symbol:packages/runtime/src/harness/remote.ts#StepErrorBody",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/harness/remote.ts",
+      "to": "rt:symbol:packages/runtime/src/harness/remote.ts#StepFailed",
       "kind": "contains"
     },
     {
@@ -6928,12 +7510,42 @@
     },
     {
       "from": "rt:package:agent-host",
+      "to": "rt:module:packages/agent-host/src/config.ts",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:agent-host",
+      "to": "rt:module:packages/agent-host/src/driver-ops.ts",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:agent-host",
       "to": "rt:module:packages/agent-host/src/index.ts",
       "kind": "contains"
     },
     {
       "from": "rt:package:agent-host",
+      "to": "rt:module:packages/agent-host/src/main.ts",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:agent-host",
+      "to": "rt:module:packages/agent-host/src/runner-dockerfile.ts",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:agent-host",
+      "to": "rt:module:packages/agent-host/src/runner-ops.ts",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:agent-host",
       "to": "rt:module:packages/agent-host/src/scripted-driver.ts",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:agent-host",
+      "to": "rt:module:packages/agent-host/src/server.ts",
       "kind": "contains"
     },
     {
@@ -6984,6 +7596,11 @@
     {
       "from": "rt:package:aws",
       "to": "rt:module:packages/aws/src/sinks.ts",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:aws",
+      "to": "rt:module:packages/aws/src/tasks.ts",
       "kind": "contains"
     },
     {
@@ -7592,6 +8209,11 @@
       "kind": "implements"
     },
     {
+      "from": "rt:symbol:packages/aws/src/tasks.ts#SfnTaskCallback",
+      "to": "rt:symbol:packages/agent-host/src/driver-ops.ts#TaskCallback",
+      "kind": "implements"
+    },
+    {
       "from": "rt:symbol:packages/harness-claude/src/driver.ts#ClaudeSessionDriver",
       "to": "rt:symbol:packages/agent-host/src/session-driver.ts#SessionDriver",
       "kind": "implements"
@@ -7650,6 +8272,21 @@
       "from": "rt:symbol:packages/runtime/src/store.ts#MemoryRunStore",
       "to": "rt:symbol:packages/runtime/src/store.ts#RunStore",
       "kind": "implements"
+    },
+    {
+      "from": "rt:test:packages/agent-host/test/runner-dockerfile.test.ts",
+      "to": "spec:statement:S-092",
+      "kind": "proves"
+    },
+    {
+      "from": "rt:test:packages/agent-host/test/runner-dockerfile.test.ts",
+      "to": "spec:statement:S-096",
+      "kind": "proves"
+    },
+    {
+      "from": "rt:test:packages/agent-host/test/runner-dockerfile.test.ts",
+      "to": "spec:statement:S-098",
+      "kind": "proves"
     },
     {
       "from": "rt:test:packages/aws/test/secrets.test.ts",

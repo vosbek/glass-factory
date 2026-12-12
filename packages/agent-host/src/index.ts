@@ -1,5 +1,14 @@
-// @anchor support: the agent-host package entry: the worker host and its session drivers
-export { PAUSED_SESSION_MS, WorkerHost } from './worker.ts';
+// @anchor support: the agent-host package entry: the worker host, its session drivers, and the container parts
+export { PAUSED_SESSION_MS, TURN_STEP_CAP, WorkerHost } from './worker.ts';
 export type { WorkerHostOptions } from './worker.ts';
 export type { LiveSession, SessionDriver, StepInput } from './session-driver.ts';
 export { ScriptedSessionDriver } from './scripted-driver.ts';
+export { createServer, HOST, MAX_BODY_BYTES, OpRefused, PORT } from './server.ts';
+export type { HostHandlers, OpHandler } from './server.ts';
+export { runnerOps } from './runner-ops.ts';
+export { DriverOps } from './driver-ops.ts';
+export type { DriverOpsOptions, DriverResult, TaskCallback } from './driver-ops.ts';
+export { loadConfig, policyKey, runtimeArnFor, runtimeKey } from './config.ts';
+export type { HostConfig, HostRole } from './config.ts';
+export { AGENT_UID, AGENT_USER, MANAGED_SETTINGS, MANAGED_SETTINGS_PATH, NODE_SHA256, NODE_VERSION, renderRunnerDockerfile } from './runner-dockerfile.ts';
+export type { RunnerImage } from './runner-dockerfile.ts';

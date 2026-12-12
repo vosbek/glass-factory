@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { LocalInvoker, RemoteHarness, WORKER_EVENT_KINDS } from '../src/index.ts';
+import { LocalInvoker, RemoteHarness, StepFailed, WORKER_EVENT_KINDS } from '../src/index.ts';
 import type { AgentInvoker, EventInput, SessionSpec, StepRequest, StepResponse, ToolCall, ToolHost } from '../src/index.ts';
 
 const spec = (worker: string, runner: string | null = 'base'): SessionSpec =>
@@ -10,10 +10,10 @@ const tap = (kind: 'tool.call' | 'tool.result', name: string): EventInput => ({ 
 
 /** An invoker that answers each step from a list and records what it was sent. */
 function scripted(responses: Array<StepResponse | Error | 'hang'>) {
-  const sent: Array<{ target: { runtime: string; session: string }; body: StepRequest }> = [];
+  const sent: Array<{ target: { runtime: string; session: string }; body: StepRequest; signal?: AbortSignal }> = [];
   const invoker: AgentInvoker = {
-    async invoke(target, body) {
-      sent.push({ target, body: structuredClone(body) });
+    async invoke(target, body, signal) {
+      sent.push({ target, body: structuredClone(body), ...(signal ? { signal } : {}) });
       const r = responses.shift();
       if (r === undefined) throw new Error('no more responses');
       if (r === 'hang') return new Promise<StepResponse>(() => undefined);
@@ -67,7 +67,7 @@ describe('RemoteHarness', () => {
     expect(out).toEqual(OUTCOME);
     expect(r.calls.map((c) => c.name)).toEqual(['dispatch_stage', 'transition']);
     expect(r.sent.map((x) => x.body.input.kind)).toEqual(['message', 'tool-result', 'tool-result']);
-    expect(r.sent[0]).toEqual({
+    expect({ target: r.sent[0]!.target, body: r.sent[0]!.body }).toEqual({
       target: { runtime: 'rt-base', session: 's-1' },
       body: { op: 'session.step', run: 'run-1', worker: 'foreman', session: 's-1', spec: spec('foreman'), input: { kind: 'message', text: 'Go.', tools } },
     });
@@ -147,6 +147,33 @@ describe('RemoteHarness', () => {
     await expect(s.send('Go.', [])).rejects.toThrow(/step\.timeout/);
   });
 
+  it('a step that times out aborts its invoke: the transport stops waiting too', async () => {
+    const r = rig([{ kind: 'tool-call', call: call('dispatch_stage'), events: [] }, 'hang'], { stepTimeoutMs: 20 });
+    const s = await r.h.start(spec('foreman'), 's-1');
+    await expect(s.send('Go.', defs('dispatch_stage'))).rejects.toThrow(/step\.timeout/);
+    expect(r.sent.map((x) => x.signal?.aborted)).toEqual([false, true]);
+    // Each step has its own signal: the first step's, already answered, is never aborted.
+    expect(r.sent[0]!.signal).not.toBe(r.sent[1]!.signal);
+  });
+
+  it('a failed step\'s events go into the run before its error: the own tools that ran are not lost', async () => {
+    const failed = new StepFailed('harness.step-timeout: session "s-1" made no runtime tool call', [tap('tool.call', 'bash'), tap('tool.result', 'bash')]);
+    const r = rig([failed]);
+    const s = await r.h.start(spec('foreman'), 's-1');
+    await expect(s.send('Go.', [])).rejects.toThrow(/^harness\.step-timeout/);
+    expect(r.emitted.map((e) => [e.kind, e.payload!.name, e.session, e.worker, e.source])).toEqual([
+      ['tool.call', 'bash', 's-1', 'foreman', 'runtime'], ['tool.result', 'bash', 's-1', 'foreman', 'runtime'],
+    ]);
+  });
+
+  it('a failed step that carries an event only the runtime writes is refused as a whole', async () => {
+    const forged: EventInput = { kind: 'run.completed', source: 'runtime', component: 'engine', payload: {} };
+    const r = rig([new StepFailed('boom', [tap('tool.call', 'bash'), forged])]);
+    const s = await r.h.start(spec('foreman'), 's-1');
+    await expect(s.send('Go.', [])).rejects.toThrow(/step\.event-refused/);
+    expect(r.emitted).toEqual([]);
+  });
+
   it('an invoker error ends the send with that error', async () => {
     const r = rig([{ kind: 'tool-call', call: call('dispatch_stage'), events: [] }, new Error('424 session gone')]);
     const s = await r.h.start(spec('foreman'), 's-1');
@@ -184,6 +211,17 @@ describe('RemoteHarness', () => {
 });
 
 describe('LocalInvoker', () => {
+  it('passes a failed step on with its events copied as plain data', async () => {
+    const events: EventInput[] = [tap('tool.result', 'bash')];
+    const inv = new LocalInvoker({ handle: async () => { throw new StepFailed('step.cap: too many steps', events); } });
+    const body: StepRequest = { op: 'session.step', run: 'r', worker: 'w', session: 's', spec: spec('w'), input: { kind: 'message', text: 'hi', tools: [] } };
+    const err = await inv.invoke({ runtime: 'rt', session: 's' }, body).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(StepFailed);
+    expect((err as StepFailed).message).toBe('step.cap: too many steps');
+    expect((err as StepFailed).events).toEqual(events);
+    expect((err as StepFailed).events).not.toBe(events);
+  });
+
   it('hands each step to the handler as plain data, as a network hop would', async () => {
     const seen: StepRequest[] = [];
     const reply: StepResponse = { kind: 'turn-end', outcome: OUTCOME, state: state({ at: new Date(0) }), events: [] };

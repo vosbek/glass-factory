@@ -302,8 +302,11 @@ class Run {
     this.emitCompleted({ recovered: true });
   }
 
-  /** A gate open longer than `gateWaitDays` stops the run with `gate.wait-expired` (D-1). True when it did. */
-  async expireGates(): Promise<boolean> {
+  /**
+   * A gate open longer than `gateWaitDays` stops the run (D-1): with `gate.wait-expired` when an answer or a resume finds
+   * it, with `gate.expired` when the carrier's gate timer ran out (`expireRun`). True when it did.
+   */
+  async expireGates(rule: 'gate.wait-expired' | 'gate.expired' = 'gate.wait-expired'): Promise<boolean> {
     const now = this.deps.clock().getTime();
     const g = this.state.gates.find((x: GateRecord) => {
       const since = x.openedAt ?? x.at;
@@ -311,7 +314,7 @@ class Run {
     });
     if (!g) return false;
     await this.stop(
-      'gate.wait-expired',
+      rule,
       `Gate "${g.gate}" of stage "${g.stage}" has been open since ${g.openedAt ?? g.at}, longer than the gate wait limit of ${this.limits.gateWaitDays} day(s).`,
       D1,
       this.where(g.stage),
@@ -772,14 +775,18 @@ async function loadRun(deps: EngineDeps, runId: string): Promise<{ state: RunSta
   return { state, staleWritten };
 }
 
-/** Start a run for a match. Returns when it completes, stops, or waits at a gate. */
-export async function startRun(deps: EngineDeps, match: Match, mode: string | null = null, entry?: Entry): Promise<RunState> {
+/**
+ * Start a run for a match. Returns when it completes, stops, or waits at a gate. `opts.id` is a run id the caller
+ * assigned (in AWS the carrier's execution is named after it); default `deps.newId()`. A second start under an id
+ * already saved loses at its first save (`RunConflict`) and writes nothing.
+ */
+export async function startRun(deps: EngineDeps, match: Match, mode: string | null = null, entry?: Entry, opts: { id?: string } = {}): Promise<RunState> {
   const { tree } = deps;
   const graph = compileGraph(tree);
   const foreman = Object.keys(tree.workers).sort().find((w) => tree.workers[w]!.meta.workerRole === 'foreman') ?? '';
   const t = match.target;
   const state: RunState = {
-    id: deps.newId(), tree: tree.name, treeCommit: deps.treeCommit, automation: match.automation, mode,
+    id: opts.id ?? deps.newId(), tree: tree.name, treeCommit: deps.treeCommit, automation: match.automation, mode,
     status: 'running', scopes: {}, gates: [], sessions: {}, outputs: {},
     // A target worker that drives no scope of the blueprint gets a single-session run (driver.scope null).
     driver: t.kind === 'worker'
@@ -890,6 +897,24 @@ export async function resumeRun(deps: EngineDeps, runId: string): Promise<RunSta
     }
     await run.continueFrom(`${CONTINUE} It resumed after a restart.`);
     await run.save();
+    return state;
+  });
+}
+
+/**
+ * The carrier's gate timer ran out (D-1): a waiting run whose open gate has waited longer than `gateWaitDays` stops with
+ * `gate.expired`. A run that is not waiting, or whose gate is still within its wait (a timer that fired early), is
+ * returned as it is, so a repeated expiry writes nothing more; the carrier waits again on a run still waiting. An open
+ * reservation left by a crash is settled at $0 first, as `resumeRun` does.
+ */
+export async function expireRun(deps: EngineDeps, runId: string): Promise<RunState> {
+  const { state, staleWritten } = await loadRun(deps, runId);
+  const run = await Run.open(deps, state, staleWritten);
+  return run.guard(async () => {
+    if (state.status !== 'waiting') return state;
+    const seq = state.seq;
+    await run.settleStale();
+    if (!(await run.expireGates('gate.expired')) && state.seq !== seq) await run.save();
     return state;
   });
 }

@@ -1,5 +1,6 @@
 import { BedrockAgentCoreClient, InvokeAgentRuntimeCommand, RuntimeClientError } from '@aws-sdk/client-bedrock-agentcore';
-import type { StepRequest, StepResponse } from '@glass-factory/runtime';
+import { StepFailed } from '@glass-factory/runtime';
+import type { EventInput, StepRequest, StepResponse } from '@glass-factory/runtime';
 import { mockClient } from 'aws-sdk-client-mock';
 import { describe, expect, it } from 'vitest';
 import { AgentCoreInvoker, agentcoreSessionId } from '../src/index.ts';
@@ -75,5 +76,22 @@ describe('AgentCoreInvoker', () => {
     const abort = Object.assign(new Error('Request aborted'), { name: 'AbortError' });
     ac.on(InvokeAgentRuntimeCommand).rejects(abort);
     await expect(invoker.invoke(target, body, AbortSignal.abort())).rejects.toThrow(/^harness\.remote: .*AbortError/);
+  });
+
+  it('a failed step on the worker comes back as StepFailed with its events', async () => {
+    const { ac, invoker } = rig();
+    const events: EventInput[] = [{ kind: 'tool.result', source: 'runtime', component: 'hooks.tap', payload: { name: 'bash' } }];
+    const failed = { kind: 'step-error', message: 'harness.step-timeout: session "sess-1" went quiet', events };
+    ac.on(InvokeAgentRuntimeCommand).resolves({ contentType: 'application/json', statusCode: 200, response: stream(JSON.stringify(failed)) });
+    const e = await invoker.invoke(target, body).catch((x: unknown) => x);
+    expect(e).toBeInstanceOf(StepFailed);
+    expect((e as StepFailed).message).toBe('harness.remote: step of session "sess-1" failed on its worker: harness.step-timeout: session "sess-1" went quiet');
+    expect((e as StepFailed).events).toEqual(events);
+    // A step-error body that is not well formed is a bad response, not a failure with events.
+    ac.reset();
+    ac.on(InvokeAgentRuntimeCommand).resolves({ contentType: 'application/json', statusCode: 200, response: stream(JSON.stringify({ kind: 'step-error', message: 7 })) });
+    const bad = await invoker.invoke(target, body).catch((x: unknown) => x);
+    expect(bad).not.toBeInstanceOf(StepFailed);
+    expect((bad as Error).message).toMatch(/^harness\.remote: .*not a step response/);
   });
 });

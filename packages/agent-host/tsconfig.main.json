@@ -1,0 +1,7 @@
+{
+  "//": "The container entry alone: it wires harness-claude and aws, which themselves build on this package, so it is a project of its own.",
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": { "emitDeclarationOnly": true, "outDir": "../../.tsbuild/agent-host", "rootDir": ".", "allowImportingTsExtensions": true, "rewriteRelativeImportExtensions": true },
+  "files": ["src/main.ts"],
+  "references": [{ "path": "./tsconfig.json" }, { "path": "../tree" }, { "path": "../runtime" }, { "path": "../harness-claude" }, { "path": "../aws" }]
+}

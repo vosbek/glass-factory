@@ -22,6 +22,28 @@ export interface AgentInvoker { invoke(target: { runtime: string; session: strin
 // `signal` (an addition to the plan's types): aborts the call in flight, so a step the driver gave up on (its timeout)
 // stops waiting on the transport too.
 
+/**
+ * A step that failed on the worker, with the events its hooks wrote before it failed (an own tool that ran, then a
+ * timeout or the turn's step cap): the driver puts them into the run, then fails the turn with the message. On the wire
+ * it is a `StepErrorBody`; an invoker turns that back into this error.
+ */
+export class StepFailed extends Error {
+  constructor(
+    message: string,
+    readonly events: EventInput[],
+  ) {
+    super(message);
+    this.name = 'StepFailed';
+  }
+}
+
+/** The response body of a failed step (an addition to the plan's types, D-22 in Task 11). */
+export interface StepErrorBody {
+  kind: 'step-error';
+  message: string;
+  events: EventInput[];
+}
+
 // `hold` (an addition to the plan's types): the run stopped running during the runtime tool call this result answers
 // (a gate opened, a cap or a finish). The worker refuses every further tool call of the turn with that message, as the
 // engine refuses every tool while a run is not running.
@@ -138,18 +160,35 @@ class RemoteSession implements Session {
     }
   }
 
-  private step(input: StepRequest['input'], first: boolean): Promise<StepResponse> {
+  /**
+   * One step, bounded by `stepTimeoutMs`: past it the step fails with `step.timeout` and its invoke is aborted. A step
+   * that failed on the worker (`StepFailed`) has its events put into the run before its error goes on.
+   */
+  private async step(input: StepRequest['input'], first: boolean): Promise<StepResponse> {
     const body: StepRequest = { op: 'session.step', run: this.o.run, worker: this.worker, session: this.id, spec: this.spec, input };
     if (first && this.state !== null) body.state = this.state;
-    const call = this.o.invoker.invoke({ runtime: this.o.runtimeFor(this.spec), session: this.id }, body);
+    const abort = new AbortController();
     const ms = this.o.stepTimeoutMs ?? STEP_TIMEOUT_MS;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const late = new Promise<never>((_, reject) => {
-      timer = setTimeout(() => reject(new Error(`step.timeout: no response from session "${this.id}" within ${ms} ms`)), ms);
+      timer = setTimeout(() => {
+        reject(new Error(`step.timeout: no response from session "${this.id}" within ${ms} ms`));
+        abort.abort();
+      }, ms);
       // An abandoned invoke must not keep the process alive for the timer's sake.
       timer.unref?.();
     });
-    return Promise.race([call, late]).finally(() => clearTimeout(timer));
+    const call = this.o.invoker.invoke({ runtime: this.o.runtimeFor(this.spec), session: this.id }, body, abort.signal);
+    // The race below may settle on the timer first: the invoke's own later rejection (its abort) is handled here.
+    call.catch(() => undefined);
+    try {
+      return await Promise.race([call, late]);
+    } catch (err) {
+      if (err instanceof StepFailed) this.emitAll(err.events);
+      throw err;
+    } finally {
+      clearTimeout(timer);
+    }
   }
 }
 
@@ -169,7 +208,13 @@ export class LocalInvoker implements AgentInvoker {
 
   async invoke(target: { runtime: string; session: string }, body: StepRequest): Promise<StepResponse> {
     this.calls.push({ ...target });
-    const res = await this.handler.handle(JSON.parse(JSON.stringify(body)) as StepRequest);
+    let res: StepResponse;
+    try {
+      res = await this.handler.handle(JSON.parse(JSON.stringify(body)) as StepRequest);
+    } catch (err) {
+      if (err instanceof StepFailed) throw new StepFailed(err.message, JSON.parse(JSON.stringify(err.events)) as EventInput[]);
+      throw err;
+    }
     return JSON.parse(JSON.stringify(res)) as StepResponse;
   }
 }

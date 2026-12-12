@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs';
 import { mkdir, mkdtemp, readdir, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -387,6 +388,28 @@ describe('ClaudeSessionDriver', () => {
     await expect(step(message([]))).rejects.toThrow(/^harness\.step-timeout/);
     expect(fake.rec.closed).toBe(1);
     expect(host.size).toBe(0);
+  });
+
+  it('the gf-worker credentials file is deleted when the session closes', async () => {
+    const creds: RoleCreds = { accessKeyId: 'AKIDEXAMPLE0003', secretAccessKey: 'role-secret-key-0003', sessionToken: 'role-session-token-0003' };
+    const { step, message, workdir, host } = await rig([[{ hang: true }]], { roleCreds: creds, stepTimeoutMs: 1000 });
+    const aws = join(workdir, '.claude-config', SESSION, 'aws');
+    const stepping = step(message([])).then(() => null, (e: unknown) => e as Error);
+    for (let i = 0; i < 180 && !existsSync(join(aws, 'credentials')); i++) await new Promise((r) => setTimeout(r, 5));
+    expect(existsSync(join(aws, 'credentials'))).toBe(true);
+    expect((await stepping)?.message).toMatch(/^harness\.step-timeout/);
+    expect(host.size).toBe(0);
+    expect(existsSync(join(aws, 'credentials'))).toBe(false);
+    expect(existsSync(join(aws, 'config'))).toBe(false);
+  });
+
+  it('an open that fails after the credentials were written deletes them', async () => {
+    const creds: RoleCreds = { accessKeyId: 'AKIDEXAMPLE0004', secretAccessKey: 'role-secret-key-0004', sessionToken: 'role-session-token-0004' };
+    const { step, message, workdir } = await rig([[{ result: { cost: 0.1 } }]], { roleCreds: creds });
+    // A saved state whose transcript is not in the archive: the open fails while it restores it.
+    const state: SessionState = { id: SESSION, worker: 'foreman', harnessType: 'claude-code', data: { sdkSessionId: 'sdk-1', archiveKey: 'transcripts/missing', transcript: 'projects/p/sdk-1.jsonl', usd: 0 } };
+    await expect(step(message([]), { state })).rejects.toThrow(/no blob/);
+    expect(existsSync(join(workdir, '.claude-config', SESSION, 'aws', 'credentials'))).toBe(false);
   });
 
   it('a message is sent as a text block, never as a prompt string a slash command could start', async () => {

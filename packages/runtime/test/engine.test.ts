@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { loadTree } from '@glass-factory/tree';
 import { describe, expect, it } from 'vitest';
 import {
-  answerGate, compileGraph, DEFAULT_LIMITS, DEFAULT_PRICING, EventBus, FileRunStore, Ledger, loadScript, matchEntry, MemoryLedgerStore,
+  answerGate, compileGraph, DEFAULT_LIMITS, DEFAULT_PRICING, EventBus, expireRun, FileRunStore, Ledger, loadScript, matchEntry, MemoryLedgerStore,
   MemoryRunStore, MemorySink, MOVES_NOTE, NUDGE, REQUESTER_END, REQUESTER_HEADER, resumeRun, RunConflict, ScriptedHarness, startRun, toolsFor,
 } from '../src/index.ts';
 import type {
@@ -278,6 +278,55 @@ describe('gates: pause, restart, answer', () => {
     const ok = await answerGate(inTime.deps, st3.id, 'draft', 'approval', { text: 'approve', approver, reason: 'Fine.' });
     expect(ok.status).toBe('completed');
     expect(ok.gates[0]).toMatchObject({ openedAt: '2026-12-11T10:00:00.000Z', at: at(6)().toISOString() });
+  });
+
+  it('expireRun stops a waiting run with gate.expired and emits run.stopped once', async () => {
+    const store = new MemoryRunStore();
+    const ledgerStore = new MemoryLedgerStore();
+    const a = rig(pass('gate'), 'gate', { store, ledgerStore });
+    const st = await startRun(a.deps, matchFor());
+    expect(st.status).toBe('waiting');
+    const day = 24 * 60 * 60 * 1000;
+    const at = (days: number) => () => new Date(clock().getTime() + days * day);
+
+    // The carrier's timer fired early (or the tree lowered nothing): within the wait, nothing changes and nothing is written.
+    const early = rig(pass('gate'), 'gate', { store, ledgerStore, clock: at(3) });
+    const still = await expireRun(early.deps, st.id);
+    expect(still.status).toBe('waiting');
+    expect(early.sink.events).toEqual([]);
+
+    const late = rig(pass('gate'), 'gate', { store, ledgerStore, clock: at(8) });
+    const stopped = await expireRun(late.deps, st.id);
+    expect(stopped.status).toBe('stopped');
+    expect(stopped.stopReason).toBe('gate.expired');
+    expect(kinds(late.sink.events)).toEqual(['run.stopped']);
+    expect(late.sink.events[0]).toMatchObject({ spec: ['DEVIATIONS.md D-1'], stage: 'draft', payload: { rule: 'gate.expired' } });
+    expect((await store.load(st.id))!.status).toBe('stopped');
+
+    // A repeat (the carrier retried the op) finds the run stopped: no second run.stopped.
+    const again = rig(pass('gate'), 'gate', { store, ledgerStore, clock: at(9) });
+    expect((await expireRun(again.deps, st.id)).status).toBe('stopped');
+    expect(again.sink.events).toEqual([]);
+    expect(kinds([...late.sink.events, ...again.sink.events]).filter((k) => k === 'run.stopped')).toHaveLength(1);
+  });
+
+  it('expireRun leaves a run that is not waiting as it is', async () => {
+    const r = rig(pass('gate'), 'gate');
+    const st = await startRun(r.deps, matchFor());
+    await answerGate(r.deps, st.id, 'draft', 'approval', { text: 'approve', approver, reason: 'Fine.' });
+    const n = r.sink.events.length;
+    const later = rig(pass('gate'), 'gate', { store: r.deps.store, clock: () => new Date(clock().getTime() + 30 * 24 * 60 * 60 * 1000) });
+    expect((await expireRun(later.deps, st.id)).status).toBe('completed');
+    expect(later.sink.events).toEqual([]);
+    expect(r.sink.events).toHaveLength(n);
+  });
+
+  it('startRun takes the run id the caller assigned (the carrier execution is named after it)', async () => {
+    const r = rig(pass('gate'), 'gate');
+    const st = await startRun(r.deps, matchFor(), null, undefined, { id: 'run-assigned-0001' });
+    expect(st.id).toBe('run-assigned-0001');
+    expect(r.sink.events.every((e) => e.run === 'run-assigned-0001')).toBe(true);
+    expect(await r.deps.store.load('run-assigned-0001')).not.toBeNull();
   });
 
   it('refuses an answer without an approver id or name (D-7)', async () => {

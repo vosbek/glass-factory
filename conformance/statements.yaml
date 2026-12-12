@@ -1143,7 +1143,11 @@
   quote: "- Defines sandbox OS, architecture, container image / OS version, compute shape (`instanceShape`), setup commands, and optional capabilities (`computerUse`)."
   summary: A runner defines OS, architecture, image, compute shape, setup commands and capabilities.
   kind: execution
-  status: planned
+  status: carried
+  carrier: agent-host.runner-dockerfile
+  tests:
+    - "packages/agent-host/test/runner-dockerfile.test.ts::renderRunnerDockerfile > renderRunnerDockerfile renders setup commands in order, a non-root user and the arch platform"
+    - "packages/agent-host/test/runner-dockerfile.test.ts::renderRunnerDockerfile > aarch64 builds for linux/arm64 with the arm64 Node binary"
   milestone: 4
 - id: S-093
   section: "5.5"
@@ -1185,7 +1189,10 @@
   quote: Shell commands run while preparing the execution sandbox.
   summary: "`setupCommands` run while the sandbox is prepared."
   kind: execution
-  status: planned
+  status: carried
+  carrier: agent-host.runner-dockerfile
+  tests:
+    - "packages/agent-host/test/runner-dockerfile.test.ts::renderRunnerDockerfile > renderRunnerDockerfile renders setup commands in order, a non-root user and the arch platform"
   milestone: 4
 - id: S-097
   section: "5.5"
@@ -1203,7 +1210,11 @@
   quote: Target CPU architecture. Defaults to the runtime's default architecture for the chosen OS.
   summary: "`platform.arch` is `x86_64` or `aarch64`."
   kind: execution
-  status: planned
+  status: carried
+  carrier: agent-host.runner-dockerfile
+  tests:
+    - "packages/agent-host/test/runner-dockerfile.test.ts::renderRunnerDockerfile > renderRunnerDockerfile renders setup commands in order, a non-root user and the arch platform"
+    - "packages/agent-host/test/runner-dockerfile.test.ts::renderRunnerDockerfile > aarch64 builds for linux/arm64 with the arm64 Node binary"
   milestone: 4
 - id: S-099
   section: "5.5"

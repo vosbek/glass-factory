@@ -4,13 +4,13 @@ import { loadTree } from '@glass-factory/tree';
 import type { Tree } from '@glass-factory/tree';
 import {
   answerGate, DEFAULT_LIMITS, egressHook, STEP_TIMEOUT_MS, fenceHook, Ledger, loadScript, LocalInvoker, MemoryLedgerStore, MemoryRunStore, MemorySink,
-  RemoteHarness, ScriptedHarness, sessionSpecFor, startRun,
+  RemoteHarness, ScriptedHarness, sessionSpecFor, startRun, StepFailed,
 } from '@glass-factory/runtime';
 import type {
   AgentInvoker, EngineDeps, Hook, Limits, Match, RunEvent, Script, SessionSpec, StepRequest, StepResponse, ToolCall, ToolHost,
 } from '@glass-factory/runtime';
 import { describe, expect, it } from 'vitest';
-import { PAUSED_SESSION_MS, ScriptedSessionDriver, WorkerHost } from '../src/index.ts';
+import { PAUSED_SESSION_MS, ScriptedSessionDriver, TURN_STEP_CAP, WorkerHost } from '../src/index.ts';
 import type { LiveSession, SessionDriver } from '../src/index.ts';
 
 const here = fileURLToPath(new URL('.', import.meta.url));
@@ -423,5 +423,112 @@ describe('WorkerHost', () => {
     expect(results[0]).toMatchObject({ ok: false, content: 'Not there.' });
     expect((results[0]!.verdicts as Array<{ hook: string }>).map((v) => v.hook)).toEqual(['ledger', 'fence', 'session-guard']);
     expect(results[1]).toMatchObject({ ok: true });
+  });
+
+  /** A session that calls a runtime tool on every step, forever; it may run an own tool first. */
+  function looping(opts: { own?: boolean; fail?: boolean; closeMs?: number; log?: string[] } = {}): SessionDriver {
+    const live = (id: string, h: ToolHost): LiveSession => ({
+      id,
+      step: async () => {
+        if (opts.own) await h.call(id, { id: 'own-1', name: 'bash', args: { command: 'echo hunter22' } });
+        if (opts.fail) throw new Error('harness.step-timeout: the agent went quiet');
+        return { kind: 'tool-call', call: { id: 'rt-1', name: 'dispatch_stage', args: {} }, events: [] };
+      },
+      save: async () => ({ id, worker: 'foreman', harnessType: 't', data: null }),
+      close: async () => {
+        opts.log?.push(`close ${id} begins`);
+        await new Promise((r) => setTimeout(r, opts.closeMs ?? 0));
+        opts.log?.push(`close ${id} ends`);
+      },
+    });
+    return {
+      start: async (_spec, id, h) => (opts.log?.push(`open ${id}`), live(id, h)),
+      resume: async (_spec, state, h) => (opts.log?.push(`open ${state.id}`), live(state.id, h)),
+    };
+  }
+  const result: StepRequest['input'] = { kind: 'tool-result', result: { id: 'rt-1', ok: true, content: 'ok' } };
+  const plainHost = (driver: SessionDriver, sandbox?: ToolHost) =>
+    new WorkerHost({ driver, hooks: () => [], ledger: new Ledger(new MemoryLedgerStore(), DEFAULT_LIMITS, clock), secrets: async () => ['hunter22'], clock, ...(sandbox ? { sandbox } : {}) });
+
+  it('caps the steps of one turn: the step past TURN_STEP_CAP fails with step.cap and the session is dropped', async () => {
+    expect(TURN_STEP_CAP).toBe(64);
+    const log: string[] = [];
+    const h = plainHost(looping({ log }));
+    await h.handle(step('s-1', message('go', 'dispatch_stage')));
+    for (let i = 1; i < TURN_STEP_CAP; i++) expect(await h.handle(step('s-1', result))).toMatchObject({ kind: 'tool-call' });
+    const err = await h.handle(step('s-1', result)).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(StepFailed);
+    expect((err as Error).message).toMatch(/^step\.cap: session "s-1" took 64 steps in one turn/);
+    expect(h.size).toBe(0);
+    await new Promise((r) => setTimeout(r, 5));
+    expect(log).toContain('close s-1 ends');
+  });
+
+  it('a new turn starts its own count of steps', async () => {
+    let n = 0;
+    const driver: SessionDriver = {
+      start: async (_spec, id) => ({
+        id,
+        step: async (input) => {
+          n += 1;
+          return input.kind === 'tool-result' && n % 40 === 0
+            ? { kind: 'turn-end', outcome: { text: '', toolCalls: 0, usage: { usd: 0, inputTokens: 0, outputTokens: 0 }, final: null }, state: { id, worker: 'foreman', harnessType: 't', data: null }, events: [] }
+            : { kind: 'tool-call', call: { id: 'rt-1', name: 'dispatch_stage', args: {} }, events: [] };
+        },
+        save: async () => ({ id, worker: 'foreman', harnessType: 't', data: null }),
+      }),
+      resume: async () => { throw new Error('not used'); },
+    };
+    const h = plainHost(driver);
+    // Two turns of 40 steps each: 80 steps in all, never more than 40 in one turn.
+    for (let turn = 0; turn < 2; turn++) {
+      let res = await h.handle(step('s-1', message('go', 'dispatch_stage')));
+      while (res.kind === 'tool-call') res = await h.handle(step('s-1', result));
+    }
+    expect(n).toBe(80);
+  });
+
+  it('a failed step returns the events of the own tools that ran in it, redacted, with its error', async () => {
+    const h = plainHost(looping({ own: true, fail: true }), { call: async (_s, c) => ({ id: c.id, ok: true, content: 'said hunter22' }) });
+    const err = await h.handle(step('s-1', message('go'))).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(StepFailed);
+    expect((err as StepFailed).message).toBe('harness.step-timeout: the agent went quiet');
+    expect((err as StepFailed).events.map((e) => e.kind)).toEqual(['tool.call', 'tool.result']);
+    expect(JSON.stringify((err as StepFailed).events)).not.toContain('hunter22');
+    expect(h.size).toBe(0);
+  });
+
+  it('a refused step (no session, busy) fails with no events', async () => {
+    const h = plainHost(looping());
+    const err = await h.handle(step('s-1', result)).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(StepFailed);
+    expect((err as StepFailed).message).toMatch(/^step\.no-session/);
+    expect((err as StepFailed).events).toEqual([]);
+  });
+
+  it('a session it dropped is closed before the same session opens again (its config dir is not reset under a close)', async () => {
+    const log: string[] = [];
+    const h = plainHost(looping({ fail: true, closeMs: 20, log }));
+    await expect(h.handle(step('s-1', message('go')))).rejects.toThrow(/harness\.step-timeout/);
+    await expect(h.handle(step('s-1', message('again')))).rejects.toThrow(/harness\.step-timeout/);
+    expect(log.slice(0, 4)).toEqual(['open s-1', 'close s-1 begins', 'close s-1 ends', 'open s-1']);
+  });
+
+  it('is busy while a step runs or a session waits for a runtime tool result, and idle otherwise', async () => {
+    let release!: () => void;
+    const gate = new Promise<void>((r) => (release = r));
+    const script: Script = { workers: { foreman: [[{ call: 'bash', args: { command: 'make' } }, { call: 'dispatch_stage', args: { stage: 'draft' } }, { say: 'built' }]] } };
+    const h = host(script, () => [], { call: async (_s, c) => (await gate, { id: c.id, ok: true, content: 'ok' }) });
+    expect(h.busy).toBe(false);
+    const running = h.handle(step('s-1', message('go', 'dispatch_stage')));
+    await new Promise((r) => setTimeout(r, 5));
+    expect(h.busy).toBe(true);
+    release();
+    const paused = await running;
+    expect(paused.kind).toBe('tool-call');
+    expect(h.busy).toBe(true);
+    const call = paused.kind === 'tool-call' ? paused.call : null;
+    expect(await h.handle(step('s-1', { kind: 'tool-result', result: { id: call!.id, ok: true, content: 'ok' } }))).toMatchObject({ kind: 'turn-end' });
+    expect(h.busy).toBe(false);
   });
 });

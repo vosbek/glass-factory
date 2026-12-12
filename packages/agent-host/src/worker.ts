@@ -1,7 +1,7 @@
 // The worker host: the runner side of the step protocol. It holds live sessions in memory, steps them on each request,
 // and runs their own tools behind the hooks; the events of those hooks go back to the driver in the step's response.
 // @anchor deviation D-2 D-1: a session's own tool calls on its worker host pass the leak, fence and egress hooks (D-2) and the ledger's per-session turn count (D-1)
-import { leakHook, ledgerHook, redact, STEP_TIMEOUT_MS, tapHook, wrapHost } from '@glass-factory/runtime';
+import { leakHook, ledgerHook, redact, STEP_TIMEOUT_MS, StepFailed, tapHook, wrapHost } from '@glass-factory/runtime';
 import type { EventInput, Hook, HookContext, LedgerPort, SessionSpec, StepRequest, StepResponse, ToolCall, ToolHost, ToolResult } from '@glass-factory/runtime';
 import type { LiveSession, SessionDriver } from './session-driver.ts';
 
@@ -13,6 +13,11 @@ const IDLE_MS = 15 * 60 * 1000;
  * takes many steps of other sessions. Four step timeouts; after that its driver is taken to be gone.
  */
 export const PAUSED_SESSION_MS = 4 * STEP_TIMEOUT_MS;
+/**
+ * The most steps one turn may take on this host: the message and the tool results after it. A turn that would take
+ * more fails with `step.cap` (a harness error for the run), so a session cannot keep its driver busy step after step.
+ */
+export const TURN_STEP_CAP = 64;
 
 export interface WorkerHostOptions {
   driver: SessionDriver;
@@ -45,12 +50,18 @@ interface Slot {
   hold: string | null;
   /** When the last step ended: the start of the wait for a message, or for a tool result when paused. */
   lastUsed: number;
+  /** Steps taken in the current turn, its message included. */
+  steps: number;
 }
+
+const messageOf = (err: unknown): string => (err instanceof Error ? err.message : String(err));
 
 export class WorkerHost {
   private readonly sessions = new Map<string, Slot>();
   /** Sessions with a step in progress: one request at a time per session. */
-  private readonly busy = new Set<string>();
+  private readonly stepping = new Set<string>();
+  /** The close of a dropped session, by id: a new open of the same session waits for it (it resets the session's files). */
+  private readonly closing = new Map<string, Promise<void>>();
   private readonly sandbox: ToolHost;
 
   constructor(private readonly o: WorkerHostOptions) {
@@ -66,19 +77,33 @@ export class WorkerHost {
   }
 
   /**
+   * True while a step runs or a session waits for a runtime tool result (its driver may be running a child run): the
+   * host's `/ping` reports HealthyBusy then, so the platform keeps it. Sweeps first, so an abandoned pause ends it.
+   */
+  get busy(): boolean {
+    this.sweep();
+    return this.stepping.size > 0 || [...this.sessions.values()].some((s) => s.paused);
+  }
+
+  /**
    * One step. A step for a session that is handling another request is refused with `step.busy`, and so is a message to
    * a session paused on a runtime tool call: that pause belongs to the driver that will send its result (a second driver
    * for the run loses at the run's version check anyway). The paused turn is never dropped or replayed here.
+   *
+   * Every failure is a `StepFailed`: a step that failed after own tools ran carries their hook events, redacted, so the
+   * driver records what ran; a refused step carries none.
    */
   async handle(req: StepRequest): Promise<StepResponse> {
     // Sweep before taking the lock, so this session's own expired pause is dropped too (a retry after a lost response).
     this.sweep();
-    if (this.busy.has(req.session)) throw new Error(`step.busy: session "${req.session}" is handling another step`);
-    this.busy.add(req.session);
+    if (this.stepping.has(req.session)) throw new StepFailed(`step.busy: session "${req.session}" is handling another step`, []);
+    this.stepping.add(req.session);
     try {
       return await this.locked(req);
+    } catch (err) {
+      throw err instanceof StepFailed ? err : new StepFailed(messageOf(err), []);
     } finally {
-      this.busy.delete(req.session);
+      this.stepping.delete(req.session);
     }
   }
 
@@ -86,12 +111,21 @@ export class WorkerHost {
     let slot = this.sessions.get(req.session);
     if (req.input.kind === 'message') {
       if (slot?.paused) throw new Error(`step.busy: session "${req.session}" is paused on a runtime tool call and waits for its result`);
-      slot ??= await this.open(req);
+      if (slot === undefined) {
+        await this.closing.get(req.session);
+        slot = await this.open(req);
+      }
       slot.hold = null;
+      slot.steps = 0;
     } else {
       if (!slot?.paused)
         throw new Error(`step.no-session: session "${req.session}" has no tool call waiting on this host; a paused step cannot go on elsewhere`);
       if (req.input.hold !== undefined) slot.hold = req.input.hold;
+    }
+    slot.steps += 1;
+    if (slot.steps > TURN_STEP_CAP) {
+      this.drop(req.session, slot);
+      throw new StepFailed(`step.cap: session "${req.session}" took ${TURN_STEP_CAP} steps in one turn; its turn ends here`, this.take(slot, []));
     }
     // slot.events may already hold events of an own tool that ran on after the last step returned (an agent's
     // parallel tool calls): they go out with this step.
@@ -101,13 +135,18 @@ export class WorkerHost {
     } catch (err) {
       // Only the request holding the session's lock gets here: it drops the slot it stepped, never a newer one.
       if (this.sessions.get(req.session) === slot) this.drop(req.session, slot);
-      throw err;
+      throw new StepFailed(redact(messageOf(err), slot.secrets).value as string, this.take(slot, []));
     }
     slot.paused = res.kind === 'tool-call';
     slot.lastUsed = this.o.clock().getTime();
-    const events = [...slot.events, ...res.events].map((e) => redact(e, slot.secrets).value as EventInput);
+    return { ...res, events: this.take(slot, res.events) };
+  }
+
+  /** The hook events not yet sent, then `more`, redacted; the slot keeps none. */
+  private take(slot: Slot, more: EventInput[]): EventInput[] {
+    const events = [...slot.events, ...more].map((e) => redact(e, slot.secrets).value as EventInput);
     slot.events = [];
-    return { ...res, events };
+    return events;
   }
 
   /** Starts the session, or resumes it from `req.state`, with its own tools behind the hooks. */
@@ -115,7 +154,7 @@ export class WorkerHost {
     const secrets = [...(await this.o.secrets())];
     const slot: Slot = {
       live: null, run: req.run, worker: req.worker, spec: req.spec, secrets, events: [], paused: false, hold: null,
-      lastUsed: this.o.clock().getTime(),
+      lastUsed: this.o.clock().getTime(), steps: 0,
     };
     const bus = { emit: (e: EventInput) => void slot.events.push(e) };
     const ctx = (session: string): HookContext => ({ run: slot.run, session, worker: slot.worker, spec: slot.spec, bus });
@@ -148,13 +187,23 @@ export class WorkerHost {
     const idle = this.o.idleMs ?? IDLE_MS;
     const paused = this.o.pausedMs ?? PAUSED_SESSION_MS;
     for (const [id, s] of this.sessions) {
-      if (!this.busy.has(id) && now - s.lastUsed > (s.paused ? paused : idle)) this.drop(id, s);
+      if (!this.stepping.has(id) && now - s.lastUsed > (s.paused ? paused : idle)) this.drop(id, s);
     }
   }
 
-  /** Forgets a session and closes it; a close that fails cannot keep it. */
+  /**
+   * Forgets a session and closes it; a close that fails cannot keep it. The close is kept until it ends: a new open of
+   * the same session waits for it, so a close still deleting the session's files never runs over the new open's.
+   */
   private drop(id: string, s: Slot): void {
-    this.sessions.delete(id);
-    void s.live?.close?.().catch(() => undefined);
+    if (this.sessions.get(id) === s) this.sessions.delete(id);
+    const before = this.closing.get(id) ?? Promise.resolve();
+    const done: Promise<void> = before
+      .then(() => s.live?.close?.())
+      .catch(() => undefined)
+      .then(() => {
+        if (this.closing.get(id) === done) this.closing.delete(id);
+      });
+    this.closing.set(id, done);
   }
 }

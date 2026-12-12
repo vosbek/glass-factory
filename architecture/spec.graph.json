@@ -5492,9 +5492,14 @@
       "kind": "statement",
       "label": "A runner defines OS, architecture, image, compute shape, setup commands and capabilities.",
       "data": {
-        "status": "planned",
+        "status": "carried",
         "kind": "execution",
-        "milestone": 4
+        "milestone": 4,
+        "carrier": "agent-host.runner-dockerfile",
+        "tests": [
+          "packages/agent-host/test/runner-dockerfile.test.ts::renderRunnerDockerfile > renderRunnerDockerfile renders setup commands in order, a non-root user and the arch platform",
+          "packages/agent-host/test/runner-dockerfile.test.ts::renderRunnerDockerfile > aarch64 builds for linux/arm64 with the arm64 Node binary"
+        ]
       }
     },
     {
@@ -5537,9 +5542,13 @@
       "kind": "statement",
       "label": "`setupCommands` run while the sandbox is prepared.",
       "data": {
-        "status": "planned",
+        "status": "carried",
         "kind": "execution",
-        "milestone": 4
+        "milestone": 4,
+        "carrier": "agent-host.runner-dockerfile",
+        "tests": [
+          "packages/agent-host/test/runner-dockerfile.test.ts::renderRunnerDockerfile > renderRunnerDockerfile renders setup commands in order, a non-root user and the arch platform"
+        ]
       }
     },
     {
@@ -5557,9 +5566,14 @@
       "kind": "statement",
       "label": "`platform.arch` is `x86_64` or `aarch64`.",
       "data": {
-        "status": "planned",
+        "status": "carried",
         "kind": "execution",
-        "milestone": 4
+        "milestone": 4,
+        "carrier": "agent-host.runner-dockerfile",
+        "tests": [
+          "packages/agent-host/test/runner-dockerfile.test.ts::renderRunnerDockerfile > renderRunnerDockerfile renders setup commands in order, a non-root user and the arch platform",
+          "packages/agent-host/test/runner-dockerfile.test.ts::renderRunnerDockerfile > aarch64 builds for linux/arm64 with the arm64 Node binary"
+        ]
       }
     },
     {

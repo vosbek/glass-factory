@@ -3,7 +3,8 @@
 // @anchor support: invokes a worker session's step on its AgentCore runtime, and the session id it runs under
 import { createHash } from 'node:crypto';
 import { InvokeAgentRuntimeCommand, type BedrockAgentCoreClient } from '@aws-sdk/client-bedrock-agentcore';
-import type { AgentInvoker, StepRequest, StepResponse } from '@glass-factory/runtime';
+import { StepFailed } from '@glass-factory/runtime';
+import type { AgentInvoker, EventInput, StepRequest, StepResponse } from '@glass-factory/runtime';
 
 /**
  * The AgentCore `runtimeSessionId` of an engine session id: 33 to 256 characters of `[a-zA-Z0-9][a-zA-Z0-9-_]*`.
@@ -31,7 +32,8 @@ const remote = (what: string): Error => new Error(`harness.remote: ${what}`);
 
 /**
  * Sends each step to the worker's runtime (`target.runtime`, its ARN) on the session's AgentCore session, with the
- * step as the JSON payload, and parses the JSON response. Every failure is an `Error('harness.remote: …')`, which the
+ * step as the JSON payload, and parses the JSON response. A step that failed on its worker (a `step-error` body) is a
+ * `StepFailed` carrying the events of the step. Every failure is an `Error('harness.remote: …')`, which the
  * remote harness turns into a harness error: a call error (a `RuntimeClientError`, a 424 when the session's runtime
  * failed or timed out, an abort through `signal`), a non-2xx status, a stream that breaks, or a body that is not a
  * step response. Neither the payload nor the response body is ever logged or put in an error.
@@ -72,7 +74,13 @@ export class AgentCoreInvoker implements AgentInvoker {
       throw remote(`${what} returned a body that is not JSON`);
     }
     const kind = (parsed as { kind?: unknown } | null)?.kind;
-    if ((kind !== 'tool-call' && kind !== 'turn-end') || !Array.isArray((parsed as { events?: unknown }).events)) {
+    const events = (parsed as { events?: unknown } | null)?.events;
+    const message = (parsed as { message?: unknown } | null)?.message;
+    // A step that failed on the worker (StepErrorBody): its events go into the run before its error ends the turn.
+    if (kind === 'step-error' && typeof message === 'string' && Array.isArray(events)) {
+      throw new StepFailed(`harness.remote: ${what} failed on its worker: ${message.slice(0, MESSAGE_MAX)}`, events as EventInput[]);
+    }
+    if ((kind !== 'tool-call' && kind !== 'turn-end') || !Array.isArray(events)) {
       throw remote(`${what} returned a body that is not a step response`);
     }
     return parsed as StepResponse;
