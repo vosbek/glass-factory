@@ -7,14 +7,37 @@ import { createHash } from 'node:crypto';
 import { lstatSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 
-/** `git -C <dir> <args…>`'s output, or null when git fails or is missing. */
-export const git = (dir: string, ...args: string[]): string | null => {
-  try {
-    return execFileSync('git', ['-C', dir, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
-  } catch {
-    return null;
-  }
-};
+/**
+ * What git says when there is no answer to give rather than a failure: the folder is not in a repo, or the tree (or
+ * HEAD) is not committed yet. The tree is then pinned by its content.
+ */
+const ABSENT = /not a git repository|does not exist in '|exists on disk, but not in|unknown revision|ambiguous argument|invalid object name|bad revision|Needed a single revision|cannot change to|dubious ownership/i;
+
+/**
+ * `git -C <dir> <args…>` through `exec`: its output; null when git is missing or `ABSENT` says there is nothing to
+ * read. Any other failure (another process's `index.lock`, say) is tried once more, then thrown
+ * (`tree-pin.git-failed`): read as "no git", it would move the pin and refuse a valid run as `run.tree-changed` (M-1).
+ */
+export function makeGit(exec: typeof execFileSync): (dir: string, ...args: string[]) => string | null {
+  return (dir, ...args) => {
+    let last = '';
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        return exec('git', ['-C', dir, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }) as unknown as string;
+      } catch (err) {
+        const e = err as { code?: unknown; stderr?: unknown; message?: unknown };
+        if (e.code === 'ENOENT') return null;
+        const stderr = String(e.stderr ?? '');
+        if (ABSENT.test(stderr)) return null;
+        last = (stderr.trim().split('\n')[0] ?? '') || String(e.message ?? err);
+      }
+    }
+    throw new Error(`tree-pin.git-failed: git ${args.join(' ')} failed twice in ${dir}: ${last}`);
+  };
+}
+
+/** `git -C <dir> <args…>`'s output (`makeGit`). */
+export const git = makeGit(execFileSync);
 
 /**
  * The top-level entries of the SPEC.md §2 layout: only these paths are a tree's content. Anything else in its folder
