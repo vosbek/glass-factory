@@ -1561,6 +1561,14 @@
       }
     },
     {
+      "id": "rt:symbol:packages/aws/src/lambdas/common.ts#isRunId",
+      "kind": "symbol",
+      "label": "isRunId",
+      "source": {
+        "file": "packages/aws/src/lambdas/common.ts"
+      }
+    },
+    {
       "id": "rt:symbol:packages/aws/src/lambdas/common.ts#jsonBody",
       "kind": "symbol",
       "label": "jsonBody",
@@ -1996,6 +2004,14 @@
       "id": "rt:symbol:packages/aws/src/run-store.ts#SPILL_BYTES",
       "kind": "symbol",
       "label": "SPILL_BYTES",
+      "source": {
+        "file": "packages/aws/src/run-store.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/aws/src/run-store.ts#SUMMARY_CAPS",
+      "kind": "symbol",
+      "label": "SUMMARY_CAPS",
       "source": {
         "file": "packages/aws/src/run-store.ts"
       }
@@ -5645,6 +5661,11 @@
     },
     {
       "from": "rt:module:packages/aws/src/lambdas/common.ts",
+      "to": "rt:symbol:packages/aws/src/lambdas/common.ts#isRunId",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/aws/src/lambdas/common.ts",
       "to": "rt:symbol:packages/aws/src/lambdas/common.ts#jsonBody",
       "kind": "contains"
     },
@@ -6006,6 +6027,11 @@
     {
       "from": "rt:module:packages/aws/src/run-store.ts",
       "to": "rt:symbol:packages/aws/src/run-store.ts#SPILL_BYTES",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/aws/src/run-store.ts",
+      "to": "rt:symbol:packages/aws/src/run-store.ts#SUMMARY_CAPS",
       "kind": "contains"
     },
     {

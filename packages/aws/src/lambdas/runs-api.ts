@@ -6,7 +6,7 @@ import { S3Client } from '@aws-sdk/client-s3';
 import { DynamoDBDocumentClient, GetCommand, QueryCommand } from '@aws-sdk/lib-dynamodb';
 import type { RunStore } from '@glass-factory/runtime';
 import { DynamoRunStore } from '../run-store.ts';
-import { bootHttp, consoleLog, guarded, isObj, need, Refusal, reply, runParam } from './common.ts';
+import { bootHttp, consoleLog, guarded, isObj, isRunId, need, Refusal, reply, runParam } from './common.ts';
 import type { Env, HttpEvent, HttpResult, Log } from './common.ts';
 
 /** At most this many runs, or events, per answer. */
@@ -93,7 +93,9 @@ function decodeCursor(raw: string): IndexKey {
   }
   if (!isObj(v) || Object.keys(v).sort().join() !== 'gsi1pk,gsi1sk,pk') throw refuse();
   const { pk, gsi1pk, gsi1sk } = v;
-  if (typeof pk !== 'string' || !pk.startsWith('RUN#') || gsi1pk !== 'RUN' || typeof gsi1sk !== 'string') throw refuse();
+  // Exactly the keys a run's index item has: pk RUN#<run id>, gsi1pk RUN, and a sort key DynamoDB takes (1 to 1024 bytes).
+  if (typeof pk !== 'string' || !pk.startsWith('RUN#') || !isRunId(pk.slice('RUN#'.length)) || gsi1pk !== 'RUN') throw refuse();
+  if (typeof gsi1sk !== 'string' || gsi1sk === '' || Buffer.byteLength(gsi1sk) > 1024) throw refuse();
   return { pk, gsi1pk, gsi1sk };
 }
 

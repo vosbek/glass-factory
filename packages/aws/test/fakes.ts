@@ -56,6 +56,10 @@ export function fakeTable(name: string, pageSize = 2) {
   });
   mock.on(PutCommand).callsFake(async (i) => {
     named(i.TableName);
+    // DynamoDB refuses an item over 400 KB (names and values counted).
+    const size = Object.entries(i.Item as Item).reduce((n, [k, v]) => n + Buffer.byteLength(k)
+      + (v instanceof Uint8Array ? v.length : typeof v === 'string' ? Buffer.byteLength(v) : Buffer.byteLength(JSON.stringify(v) ?? '')), 0);
+    if (size > 400 * 1024) throw Object.assign(new Error('Item size has exceeded the maximum allowed size'), { name: 'ValidationException', $metadata: {} });
     const old = items.get(i.Item.pk);
     if (!holds(old, i.ConditionExpression, i.ExpressionAttributeNames, i.ExpressionAttributeValues)) throw failed(i, old);
     items.set(i.Item.pk, copy(i.Item));

@@ -83,7 +83,11 @@ describe('runs-api', () => {
   it('GET /runs refuses a cursor it did not make with 400 runs.bad-cursor', async () => {
     const { api } = rig();
     const enc = (v: unknown) => Buffer.from(JSON.stringify(v)).toString('base64url');
-    for (const cursor of ['%%%', enc([]), enc({ pk: 'RUN#a', gsi1pk: 'RUN' }), enc({ pk: 'GATE#a', gsi1pk: 'RUN', gsi1sk: 'x' }), enc({ pk: 'RUN#a', gsi1pk: 'RUN', gsi1sk: 'x', extra: 1 })]) {
+    for (const cursor of ['%%%', enc([]), enc({ pk: 'RUN#a', gsi1pk: 'RUN' }), enc({ pk: 'GATE#a', gsi1pk: 'RUN', gsi1sk: 'x' }), enc({ pk: 'RUN#a', gsi1pk: 'RUN', gsi1sk: 'x', extra: 1 }),
+      // The two probes of the re-review: an empty and an oversized index sort key.
+      enc({ pk: 'RUN#a', gsi1pk: 'RUN', gsi1sk: '' }), enc({ pk: 'RUN#a', gsi1pk: 'RUN', gsi1sk: 'x'.repeat(1025) }),
+      enc({ pk: 'RUN#', gsi1pk: 'RUN', gsi1sk: 'x' }), enc({ pk: 'RUN#../x', gsi1pk: 'RUN', gsi1sk: 'x' }), enc({ pk: 'RUN#a', gsi1pk: 'RUNS', gsi1sk: 'x' }),
+      enc({ pk: 'RUN#a', gsi1pk: 'RUN', gsi1sk: 7 })]) {
       expect(parse(await api(httpEvent('GET /runs', { query: { cursor } }))), cursor).toEqual({ status: 400, body: { error: 'runs.bad-cursor', message: expect.any(String) } });
     }
   });

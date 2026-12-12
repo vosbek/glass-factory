@@ -11,6 +11,16 @@ import { RunConflict, type RunState, type RunStore } from '@glass-factory/runtim
 /** Above this many bytes of gzipped state, the state goes to S3 and the item keeps a pointer (items hold 400 KB). */
 export const SPILL_BYTES = 350 * 1024;
 
+/** The most characters a summary attribute of the item keeps (the full value stays in the state). */
+export const SUMMARY_CAPS = { automation: 256, stopReason: 1024 } as const;
+
+/** `s` cut to at most `max` characters (whole code points), ending in `…` when cut. */
+function capped(s: string, max: number): string {
+  if (s.length <= max) return s;
+  const points = Array.from(s.slice(0, max));
+  return `${points.slice(0, max - 1).join('')}…`;
+}
+
 /** Where large states go. */
 export interface RunSpill {
   bucket: string;
@@ -69,11 +79,12 @@ export class DynamoRunStore implements RunStore {
     // This call's own token: the SDK's retries of the put resend it, another engine's save never has it.
     const writer = randomUUID();
     const item: Record<string, unknown> = {
-      pk: `RUN#${id}`, version: v, writer, status: s.status, tree: s.tree, automation: s.automation, startedAt: s.startedAt,
+      pk: `RUN#${id}`, version: v, writer, status: s.status, tree: s.tree, automation: capped(s.automation, SUMMARY_CAPS.automation), startedAt: s.startedAt,
       gsi1pk: 'RUN', gsi1sk: `${s.startedAt}#${id}`,
     };
-    // A summary attribute for listings (the byStartSummary index projects it): absent rather than null.
-    if (s.stopReason !== undefined) item.stopReason = s.stopReason;
+    // Summary attributes for listings (the byStartSummary index projects them) are uncompressed, so each is capped: the
+    // item's 400 KB is the state's. stopReason is absent rather than null.
+    if (s.stopReason !== undefined) item.stopReason = capped(s.stopReason, SUMMARY_CAPS.stopReason);
     if (body.length > SPILL_BYTES) {
       const hash = sha256(body);
       const key = `runs/${id}/v${v}-${hash}.json.gz`;

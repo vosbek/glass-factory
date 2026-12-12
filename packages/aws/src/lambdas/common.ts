@@ -101,6 +101,9 @@ export function pathParam(e: HttpEvent, name: string): string {
 /** A run id as this deployment mints them (a UUID): one plain segment of at most 128 characters. */
 const RUN_ID = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$/;
 
+/** Whether `s` can be a run id. */
+export const isRunId = (s: string): boolean => RUN_ID.test(s);
+
 /** The `run` path parameter, refused with 400 `request.bad-path` unless it can be a run id. */
 export function runParam(e: HttpEvent): string {
   const run = pathParam(e, 'run');
