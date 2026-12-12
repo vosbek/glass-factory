@@ -1,0 +1,33 @@
+{
+  "name": "@glass-factory/agent-host",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "src/index.ts",
+  "types": "src/index.ts",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "build": "node build.mjs"
+  },
+  "dependencies": {
+    "@anthropic-ai/claude-agent-sdk": "0.3.341",
+    "@aws-sdk/client-bedrock-agentcore": "3.1189.0",
+    "@aws-sdk/client-dynamodb": "3.1189.0",
+    "@aws-sdk/client-s3": "3.1189.0",
+    "@aws-sdk/client-secrets-manager": "3.1189.0",
+    "@aws-sdk/client-sfn": "3.1189.0",
+    "@aws-sdk/client-sqs": "3.1189.0",
+    "@aws-sdk/client-ssm": "3.1189.0",
+    "@aws-sdk/client-sts": "3.1189.0",
+    "@aws-sdk/lib-dynamodb": "3.1189.0",
+    "@glass-factory/aws": "*",
+    "@glass-factory/harness-claude": "*",
+    "@glass-factory/runtime": "*",
+    "@glass-factory/tree": "*"
+  },
+  "devDependencies": {
+    "esbuild": "0.25.12"
+  }
+}

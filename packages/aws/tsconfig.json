@@ -1,0 +1,6 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": { "emitDeclarationOnly": true, "outDir": "../../.tsbuild/aws", "rootDir": ".", "allowImportingTsExtensions": true, "rewriteRelativeImportExtensions": true },
+  "include": ["src", "test"],
+  "references": [{ "path": "../tree" }, { "path": "../runtime" }, { "path": "../harness-claude" }]
+}

@@ -39,7 +39,9 @@ function setup(hooks: (bus: EventBus) => Hook[], networkPolicy: Record<string, u
     },
   };
   const ctx: HookContext = { run: 'r1', session: 's1', worker: 'boss', spec: spec(networkPolicy), bus };
-  const wrapped = wrapHost(host, hooks(bus), () => ctx);
+  const inner = wrapHost(host, hooks(bus), () => ctx);
+  // The bus queues its events; the engine flushes before each save. Here each call is flushed when it returns.
+  const wrapped: ToolHost = { call: async (s, c) => { const r = await inner.call(s, c); await bus.flush(); return r; } };
   return { wrapped, calls, sink, setContent: (c: unknown) => { content = c; } };
 }
 const call = (name: string, args: Record<string, unknown> = {}, id = 'c1'): ToolCall => ({ id, name, args });
@@ -49,8 +51,8 @@ describe('wrapHost', () => {
     const order: string[] = [];
     const mk = (name: string, allow: boolean): Hook => ({
       name,
-      pre: () => { order.push(`pre:${name}`); return allow ? { allow: true } : { allow: false, rule: `r.${name}`, message: `no ${name}` }; },
-      post: (_c, _k, r) => { order.push(`post:${name}`); return r; },
+      pre: async () => { order.push(`pre:${name}`); return allow ? { allow: true } : { allow: false, rule: `r.${name}`, message: `no ${name}` }; },
+      post: async (_c, _k, r) => { order.push(`post:${name}`); return r; },
     });
     const { wrapped, calls } = setup(() => [mk('a', true), mk('b', false), mk('c', false)]);
     const r = await wrapped.call('s1', call('t'));
@@ -77,15 +79,15 @@ describe('fenceHook', () => {
     expect((await wrapped.call('s1', call('read', { path: '/x/a.txt' }, 'c3'))).ok).toBe(true);
     expect((await wrapped.call('s1', call('other', { cmd: 'rm -rf /' }, 'c4'))).ok).toBe(true);
   });
-  it('reports the fence rule in the verdict', () => {
+  it('reports the fence rule in the verdict', async () => {
     const h = fenceHook(tree);
     const ctx = { run: 'r', session: 's', worker: 'w', spec: spec(null), bus: new EventBus(base, [], {}) };
-    expect(h.pre!(ctx, call('read', { p: '.env' }))).toMatchObject({ allow: false, rule: 'fence.1' });
+    expect(await h.pre!(ctx, call('read', { p: '.env' }))).toMatchObject({ allow: false, rule: 'fence.1' });
   });
-  it('invalid regex throws at creation with the index; no fences allows', () => {
+  it('invalid regex throws at creation with the index; no fences allows', async () => {
     const bad = treeWith('x-glass-factory:\n  fences:\n    - { tool: bash, deny: "(", reason: x }\n');
     expect(() => fenceHook(bad)).toThrow(/fence 0/);
-    expect(fenceHook(treeWith('')).pre!({ run: 'r', session: 's', worker: 'w', spec: spec(null), bus: new EventBus(base, [], {}) }, call('x'))).toEqual({ allow: true });
+    expect(await fenceHook(treeWith('')).pre!({ run: 'r', session: 's', worker: 'w', spec: spec(null), bus: new EventBus(base, [], {}) }, call('x'))).toEqual({ allow: true });
   });
 });
 
@@ -173,7 +175,7 @@ describe('tapHook', () => {
 describe('ledgerHook', () => {
   it('refuses once maxTurns tool calls are used', async () => {
     const ledger = new Ledger(new MemoryLedgerStore(), { ...DEFAULT_LIMITS, maxTurns: 2 }, () => new Date('2026-12-11T10:00:00Z'));
-    const { wrapped, calls } = setup(() => [ledgerHook(ledger)]);
+    const { wrapped, calls } = setup(() => [ledgerHook(ledger, DEFAULT_LIMITS.maxTurns)]);
     expect((await wrapped.call('s1', call('t', {}, 'a'))).ok).toBe(true);
     expect((await wrapped.call('s1', call('t', {}, 'b'))).ok).toBe(true);
     const r = await wrapped.call('s1', call('t', {}, 'c'));
@@ -214,6 +216,7 @@ describe('egress normalization and bypass fixes', () => {
     const host: ToolHost = { async call() { throw new Error('boom hunter2-token'); } };
     const ctx: HookContext = { run: 'r1', session: 's1', worker: 'boss', spec: spec(null), bus };
     const r = await wrapHost(host, [tapHook(), leakHook(['hunter2-token'])], () => ctx).call('s1', call('t', {}, 'z'));
+    await bus.flush();
     expect(r).toEqual({ id: 'z', ok: false, content: 'Error: boom [redacted]' });
     expect(sink.events.map((e) => e.kind)).toEqual(['tool.call', 'tool.result']);
   });

@@ -81,7 +81,7 @@ export class ScriptedSession implements Session {
     return { text: said.join('\n'), toolCalls, usage: { ...USAGE }, final };
   }
 
-  save(): SessionState {
+  async save(): Promise<SessionState> {
     return { id: this.id, worker: this.worker, harnessType: this.harnessType, data: { next: this.next } };
   }
 }

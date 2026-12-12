@@ -78,7 +78,7 @@ describe('ScriptedHarness', () => {
     const h = new ScriptedHarness(script, host);
     const a = await h.start(spec('alpha'), 's1');
     await a.send('m', []);
-    const state = a.save();
+    const state = await a.save();
     expect(state).toEqual({ id: 's1', worker: 'alpha', harnessType: h.type, data: { next: 1 } });
     const r = await h.resume(spec('alpha'), state);
     expect((await r.send('m', [])).text).toBe('second turn');

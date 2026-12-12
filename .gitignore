@@ -6,3 +6,5 @@ dist/
 .tsbuild/
 *.tsbuildinfo
 .glass/
+cdk.out/
+infra/deploy.config.json

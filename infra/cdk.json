@@ -1,0 +1,5 @@
+{
+  "app": "npx tsx bin/app.ts --config deploy.config.json",
+  "output": "cdk.out",
+  "context": {}
+}

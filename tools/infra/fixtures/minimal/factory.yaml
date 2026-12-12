@@ -1,0 +1,15 @@
+schemaVersion: "0.1"
+name: minimal
+description: The smallest real tree. No blueprint; the foreman routes each request by judgment.
+repositories:
+  - owner: vosbek
+    name: glass-factory-trees
+workerDefaults:
+  harness:
+    type: claude-code
+    model: claude-haiku-5-5
+    auth:
+      source: environment
+  runner: light
+# Deny all outbound egress. The runner schema does not allow networkPolicy, so it is set here.
+networkPolicy: {}

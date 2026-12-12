@@ -1,0 +1,98 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://glass-factory.invalid/infra/deploy.config.schema.json",
+  "title": "Glass Factory deploy configuration",
+  "description": "Everything environment-specific about one deployment. Caps may not exceed the D-1 defaults (checked in code).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["prefix", "region", "trees", "caps", "budget", "models", "modelRoute", "github"],
+  "properties": {
+    "$schema": { "type": "string" },
+    "$comment": { "type": "string" },
+    "prefix": {
+      "description": "Names every resource: stacks <prefix>-data, SSM /<prefix>/…, secrets <prefix>/<tree>/<name>.",
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$",
+      "maxLength": 16
+    },
+    "region": { "type": "string", "pattern": "^[a-z]{2}(-[a-z]+)+-[0-9]$" },
+    "trees": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["dir", "names"],
+      "properties": {
+        "dir": { "description": "The folder holding the trees, relative to this file.", "type": "string", "minLength": 1 },
+        "names": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$" } }
+      }
+    },
+    "caps": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["runUsd", "dayUsd", "totalUsd"],
+      "properties": {
+        "runUsd": { "type": "number", "exclusiveMinimum": 0 },
+        "dayUsd": { "type": "number", "exclusiveMinimum": 0 },
+        "totalUsd": { "type": "number", "exclusiveMinimum": 0 }
+      }
+    },
+    "budget": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["monthlyUsd", "email"],
+      "properties": {
+        "monthlyUsd": { "type": "number", "exclusiveMinimum": 0 },
+        "email": { "type": "string", "pattern": "^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$" }
+      }
+    },
+    "models": {
+      "description": "Logical model name to the system-defined inference profile its application inference profile copies.",
+      "type": "object",
+      "minProperties": 1,
+      "propertyNames": { "pattern": "^claude-[a-z0-9]+(-[a-z0-9]+)*$" },
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["copyFrom"],
+        "properties": { "copyFrom": { "type": "string", "pattern": "^[a-z0-9][a-z0-9.:-]*$", "maxLength": 128 } }
+      }
+    },
+    "modelRoute": {
+      "description": "How sessions reach Bedrock: 'gateway' (every call through the deployment's AgentCore gateway, D-25) or 'direct' (Bedrock runtime).",
+      "enum": ["gateway", "direct"]
+    },
+    "modelGateway": {
+      "description": "Settings of the gateway route. Optional: the defaults apply.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "tokensPerMinute": { "description": "The most input and output tokens per minute the gateway's target passes (default 1000000).", "type": "integer", "minimum": 1 },
+        "interceptor": { "description": "Whether the gateway has its model.call response interceptor (default false). When true, the interceptor is passed every request body (the prompts), and a request over Lambda's 6 MB invoke limit may fail; the harness reports model calls either way. Set false again if CloudFormation refuses the interceptor's streaming settings.", "type": "boolean" }
+      }
+    },
+    "github": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["owner", "runtimeRepo", "treesRepo"],
+      "properties": {
+        "owner": { "type": "string", "pattern": "^[A-Za-z0-9](-?[A-Za-z0-9])*$", "maxLength": 39 },
+        "runtimeRepo": { "type": "string", "pattern": "^[A-Za-z0-9._-]+$", "maxLength": 100 },
+        "treesRepo": { "type": "string", "pattern": "^[A-Za-z0-9._-]+$", "maxLength": 100 }
+      }
+    },
+    "network": {
+      "description": "Where VPC-mode runtimes run. Optional: the region's default applies when one is known (us-east-1).",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "azIds": {
+          "description": "Two availability zone IDs (not names, which map to IDs per account) that AgentCore Runtime supports in VPC mode in this region.",
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 2,
+          "uniqueItems": true,
+          "items": { "type": "string", "pattern": "^[a-z]{2,5}[0-9]+-az[0-9]+$" }
+        }
+      }
+    }
+  }
+}

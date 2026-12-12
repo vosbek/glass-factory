@@ -372,7 +372,12 @@
   quote: Optional reasoning effort level supported by the harness/model. Null or empty clears an inherited value.
   summary: "`harness.reasoningLevel` sets the reasoning effort."
   kind: execution
-  status: planned
+  status: carried
+  carrier: harness-claude.env
+  tests:
+    - "packages/harness-claude/test/env.test.ts::effortFor > is the identity on the five SDK effort levels, and null gives undefined"
+    - "packages/harness-claude/test/env.test.ts::effortFor > effortFor rejects unknown levels"
+    - "packages/harness-claude/test/driver.test.ts::ClaudeSessionDriver > a runtime tool call pauses the step"
   milestone: 4
   # Not plan 2: the tree resolves reasoningLevel (plan 1), but only a real model harness can apply an effort (plan 4; design §11 item 7).
 - id: S-030
@@ -382,7 +387,11 @@
   quote: "Where harness credentials are sourced from: secret (a named managed secret) or environment (ambient runtime environment variables)."
   summary: "`auth.source: environment` uses the ambient environment."
   kind: execution
-  status: planned
+  status: carried
+  carrier: harness-claude.env
+  tests:
+    - "packages/harness-claude/test/env.test.ts::sessionEnv > without role credentials the ambient AWS credentials stay (auth.source environment)"
+    - "packages/harness-claude/test/env.test.ts::sessionEnv > never contains a key named ANTHROPIC_API_KEY"
   milestone: 4
 - id: S-031
   section: "4"
@@ -502,16 +511,28 @@
   quote: "- `secrets` lists secret **names** only; secret values are managed by the runtime and MUST never appear in Factory files."
   summary: "`secrets` lists names only; values are runtime-managed and never in files."
   kind: execution
-  status: planned
+  status: carried
+  carrier: aws.secrets
+  tests:
+    - "packages/harness-claude/test/env.test.ts::sessionEnv > sessionEnv maps model, secrets and role credentials"
+    - "packages/harness-claude/test/env.test.ts::sessionEnv > refuses a declared secret with no value, and one whose name the harness sets itself"
+    - "packages/aws/test/secrets.test.ts::SecretsManagerSecrets > reads each named secret from <prefix>/<tree>/<name>"
+    - "packages/aws/test/secrets.test.ts::SecretsManagerSecrets > refuses a missing secret, a binary one, and a name the harness reserves"
+    - "packages/aws/test/secrets.test.ts::SecretsManagerSecrets > all() returns every value under the tree prefix, for redaction"
   milestone: 4
 - id: S-042
   section: "5.1"
   sources:
     - SPEC.md:101
   quote: "- `networkPolicy`: an empty object `{}` denies all non-platform egress; omitting or setting `null` inherits (or allows egress when no policy applies)."
-  summary: "`networkPolicy: {}` denies all non-platform egress."
+  summary: "`networkPolicy: {}` denies all non-platform egress (by name; addresses: L-12)."
   kind: execution
-  status: planned
+  status: carried
+  carrier: infra.plan
+  tests:
+    - "tools/infra/plan.test.ts::planInfra > minimal plans one deny-all runtime on light/aarch64"
+    - "tools/infra/plan.test.ts::planInfra > two workers on one runner with different policies plan two runtimes"
+    - "infra/test/agents.test.ts::agents stack > minimal gives one runner runtime in VPC mode with a DNS firewall that blocks all but the regional endpoints it calls"
   milestone: 4
 - id: S-043
   section: "5.1"
@@ -534,9 +555,13 @@
   quote: |-
     Literal hostnames or IP addresses permitted for outbound network egress.
     Literal hostnames or IP addresses denied for outbound network egress.
-  summary: "`allowedHosts` and `deniedHosts` are literal hostnames or addresses."
+  summary: "`allowedHosts` and `deniedHosts` are literal hostnames or addresses (by name; addresses: L-12)."
   kind: execution
-  status: planned
+  status: carried
+  carrier: infra.plan
+  tests:
+    - "tools/infra/plan.test.ts::planInfra > allowedHosts are kept literally, never normalised"
+    - "infra/test/agents.test.ts::agents stack > open uses public mode; allow-list allows its hosts; deny-list blocks only its hosts (VPC mode, no catch-all)"
   milestone: 4
 - id: S-045
   section: "5.1"
@@ -555,19 +580,40 @@
   sources:
     - schemas/factory.schema.json#/$defs/cloudProviders
   quote: Cloud-provider identity federation used by worker runs.
-  summary: "`cloudProviders.aws.roleArn` federates worker runs into AWS."
+  summary: "`cloudProviders.aws.roleArn` federates worker runs into AWS: each worker session assumes the role (one hour, session tags gf-tree, gf-run, gf-worker, renewed before a step when it expires within 15 minutes), and its tools get it as the profile gf-worker (D-27). Runners may assume only roles tagged glass-factory:worker-role=true, and only with gf-tree set to their own tree."
   kind: execution
-  status: planned
+  status: carried
+  carrier: aws.sts
+  tests:
+    - "packages/aws/test/sts.test.ts::assumeWorkerRole > sends the exact RoleSessionName, duration and session tags, and returns the credentials with their expiry"
+    - "packages/aws/test/sts.test.ts::assumeWorkerRole > AccessDenied gives role.assume-denied naming the role, with no credential in the message, and is not retried"
+    - "packages/aws/test/sts.test.ts::workerRoleCreds > a tree with cloudProviders.aws.roleArn assumes its role for each worker session, tagged with the tree, run and worker"
+    - "packages/aws/test/sts.test.ts::workerRoleCreds > a tree without cloudProviders makes no STS call and gives no credentials"
+    - "packages/harness-claude/test/driver.test.ts::ClaudeSessionDriver > the roleCreds hook is asked for the session and its run; the session env points at the gf-worker profile file, never at role keys"
+    - "packages/harness-claude/test/driver.test.ts::ClaudeSessionDriver > credentials that expire within 15 minutes are renewed before the next step: the file is rewritten and the new values are redacted"
+    - "packages/harness-claude/test/driver.test.ts::ClaudeSessionDriver > values the session injected are redacted from env output in the events and to the model"
+    - "infra/test/agents.test.ts::agents stack > runner role may assume only tagged worker roles, in any account, and only as its own tree with the three session tags"
+    - "packages/harness-claude/test/driver.test.ts::ClaudeSessionDriver > role credentials and declared secrets the model repeats are redacted from the turn outcome: text and final"
+    - "packages/harness-claude/test/driver.test.ts::ClaudeSessionDriver > a runtime call whose input holds a secret value is refused with secret.in-output and never reaches the driver; its arguments are never rewritten"
+    - "packages/harness-claude/test/driver.test.ts::ClaudeSessionDriver > credentials that expire while a session is paused on a runtime tool call are renewed before its tool-result step"
+    - "packages/aws/test/sts.test.ts::cloudProviderRefusals > refuses a roleArn that is not an IAM role ARN, an unresolved ${NAME} placeholder included, as cloudProviders.aws-role-arn"
+    - "packages/aws/test/sts.test.ts::cloudProviderRefusals > refuses a tree with cloudProviders.aws whose name the gf-tree session tag would alter, so two trees never share a tag value; typical names pass"
+    - "infra/test/agents.test.ts::agents stack > the policy's gf-tree value is the tag value assumeWorkerRole sends, for a tree name past the tag's 256 characters with every character a tree name may have"
+    - "packages/agent-host/test/worker.test.ts::the step protocol end to end (RemoteHarness → LocalInvoker → WorkerHost) > a runtime call refused for a secret in its input counts as a turn: with maxTurns 1 the clean call after it never runs, and the run stops with ledger.max-turns"
+    - "tools/infra/plan.test.ts::planInfra > plans a tree with cloudProviders.aws (S-046: its worker runs assume the role), and refuses cloudProviders.gcp as L-3"
   milestone: 4
 - id: S-047
   section: "5.1"
   sources:
     - schemas/factory.schema.json#/$defs/cloudProviders
   quote: Cloud-provider identity federation used by worker runs.
-  summary: GCP workload identity federation (`cloudProviders.gcp`) is valid in a tree but not offered by this runtime.
+  summary: GCP workload identity federation (`cloudProviders.gcp`) is valid in a tree but not offered by this runtime; a tree that declares it is refused at deploy and at run start.
   kind: execution
   status: limit
   deviation: L-3
+  tests:
+    - "tools/infra/plan.test.ts::planInfra > plans a tree with cloudProviders.aws (S-046: its worker runs assume the role), and refuses cloudProviders.gcp as L-3"
+    - "packages/aws/test/lambdas/entry.test.ts::entry > refuses a tree whose cloudProviders this deployment cannot serve (gcp, L-3) before starting anything; cloudProviders.aws is served"
 - id: S-048
   section: "5.1"
   sources:
@@ -830,7 +876,10 @@
   quote: "- **Workers & execution:** Stages assigned to the same [`worker`](./workers.md) share one conversation; stages assigned to different workers run as separate child runs with their own models and [`runners`](./runners.md)."
   summary: Stages given to different workers are separate child runs with their own models and runners.
   kind: execution
-  status: planned
+  status: carried
+  carrier: infra.plan
+  tests:
+    - "tools/infra/plan.test.ts::planInfra > a child-run worker with a different runner gets that runner's runtime (S-069)"
   milestone: 4
 - id: S-070
   section: "5.3"
@@ -1124,7 +1173,11 @@
   quote: "- Defines sandbox OS, architecture, container image / OS version, compute shape (`instanceShape`), setup commands, and optional capabilities (`computerUse`)."
   summary: A runner defines OS, architecture, image, compute shape, setup commands and capabilities.
   kind: execution
-  status: planned
+  status: carried
+  carrier: agent-host.runner-dockerfile
+  tests:
+    - "packages/agent-host/test/runner-dockerfile.test.ts::renderRunnerDockerfile > renderRunnerDockerfile renders setup commands in order, a non-root user and the arch platform"
+    - "packages/agent-host/test/runner-dockerfile.test.ts::renderRunnerDockerfile > aarch64 builds for linux/arm64 with the arm64 Node binary"
   milestone: 4
 - id: S-093
   section: "5.5"
@@ -1133,7 +1186,12 @@
   quote: "**Runners** define the cloud sandboxes used by worker and scorer runs, including their operating system, CPU architecture, container image or OS version, compute sizing, setup commands, and optional GUI capabilities."
   summary: Runners are the sandboxes for worker and scorer runs.
   kind: execution
-  status: planned
+  status: carried
+  carrier: infra.plan
+  tests:
+    - "tools/infra/plan.test.ts::planInfra > every worker's sessions run on its runner's runtime: the driver finds each one by the plan's keys (S-093)"
+    - "tools/infra/plan.test.ts::planInfra > x86_64 is kept for platform V2"
+    - "tools/infra/plan.test.ts::planInfra > a worker with no runner gets the default runtime, keyed as the driver looks it up"
   milestone: 4
 - id: S-094
   section: "5.5"
@@ -1155,9 +1213,12 @@
   sources:
     - schemas/runner.schema.json#/properties/platform/properties/linux/properties/registryCredentialSecretName
   quote: Optional secret name holding registry credentials for pulling dockerImage.
-  summary: A secret may hold registry credentials for the image.
+  summary: "A secret may hold registry credentials for the image. Not offered yet: a runner that names one is refused at deploy (L-14)."
   kind: execution
-  status: planned
+  status: limit
+  deviation: L-14
+  tests:
+    - "tools/infra/plan.test.ts::planInfra > refuses a runner with registry credentials as L-14"
   milestone: 4
 - id: S-096
   section: "5.5"
@@ -1166,16 +1227,23 @@
   quote: Shell commands run while preparing the execution sandbox.
   summary: "`setupCommands` run while the sandbox is prepared."
   kind: execution
-  status: planned
+  status: carried
+  carrier: agent-host.runner-dockerfile
+  tests:
+    - "packages/agent-host/test/runner-dockerfile.test.ts::renderRunnerDockerfile > renderRunnerDockerfile renders setup commands in order, a non-root user and the arch platform"
   milestone: 4
 - id: S-097
   section: "5.5"
   sources:
     - schemas/runner.schema.json#/properties/instanceShape
   quote: Requested compute size for the sandbox. Omit to use the runtime default.
-  summary: "`instanceShape` asks for vCPUs and memory; omitted means the runtime default."
+  summary: "`instanceShape` asks for vCPUs and memory; omitted means the runtime default. AgentCore sizes a session by memory only and up to 8 vCPU and 32 GB, so `vcpus` is not applied and a larger shape is refused at deploy (L-13)."
   kind: execution
-  status: planned
+  status: limit
+  deviation: L-13
+  tests:
+    - "tools/infra/plan.test.ts::planInfra > a macOS runner is refused as L-6, computerUse as L-8, an oversized shape as L-13 and Fable as L-16"
+    - "infra/test/agents.test.ts::agents stack > a runner: the generated Dockerfile with the managed settings, and the npm ci lockfile, in its build context; shape sets memory; loadConfig reads its variables"
   milestone: 4
 - id: S-098
   section: "5.5"
@@ -1184,14 +1252,18 @@
   quote: Target CPU architecture. Defaults to the runtime's default architecture for the chosen OS.
   summary: "`platform.arch` is `x86_64` or `aarch64`."
   kind: execution
-  status: planned
+  status: carried
+  carrier: agent-host.runner-dockerfile
+  tests:
+    - "packages/agent-host/test/runner-dockerfile.test.ts::renderRunnerDockerfile > renderRunnerDockerfile renders setup commands in order, a non-root user and the arch platform"
+    - "packages/agent-host/test/runner-dockerfile.test.ts::renderRunnerDockerfile > aarch64 builds for linux/arm64 with the arm64 Node binary"
   milestone: 4
 - id: S-099
   section: "5.5"
   sources:
     - docs/runners.md:3
   quote: "**Runners** define the cloud sandboxes used by worker and scorer runs, including their operating system, CPU architecture, container image or OS version, compute sizing, setup commands, and optional GUI capabilities."
-  summary: A runner applies to every worker run, the foreman's included. The foreman runs where `instanceShape` maps only onto coarser sizes, so a shape that cannot be honoured is a limit.
+  summary: A runner applies to every worker run, the foreman's included. AgentCore sizes each run by memory only, so `vcpus` is not applied and a shape above its largest size is refused at deploy (L-5, sizes in L-13).
   kind: execution
   status: limit
   deviation: L-5
@@ -1241,7 +1313,12 @@
   quote: "- Declares a custom inbound webhook source authenticated by `token` (default), `url-token`, or `signature`."
   summary: A webhook is a custom inbound source; `token` is the default auth mode.
   kind: execution
-  status: planned
+  status: carried
+  carrier: aws.webhook
+  tests:
+    - "packages/aws/test/lambdas/webhook.test.ts::webhook > token mode: a right bearer token starts the automations of this webhook with the body as the entry text"
+    - "packages/aws/test/lambdas/webhook.test.ts::webhook > wrong token → 401, and so do a missing header, another scheme and a token of another length; nothing starts"
+    - "packages/aws/test/lambdas/webhook.test.ts::webhook > compares every token in constant time, also when the lengths differ"
   milestone: 4
 - id: S-105
   section: "5.6"
@@ -1250,7 +1327,11 @@
   quote: "- Declares a custom inbound webhook source authenticated by `token` (default), `url-token`, or `signature`."
   summary: "`url-token` auth."
   kind: execution
-  status: planned
+  status: carried
+  carrier: aws.webhook
+  tests:
+    - "packages/aws/test/lambdas/webhook.test.ts::webhook > url-token accepted"
+    - "packages/aws/test/lambdas/webhook.test.ts::webhook > url-token refuses a wrong or missing query token, and does not take a bearer header in its place"
   milestone: 4
 - id: S-106
   section: "5.6"
@@ -1297,7 +1378,11 @@
   quote: Whether inbound webhook deliveries are accepted. Defaults to true.
   summary: "`enabled: false` stops deliveries from being accepted."
   kind: execution
-  status: planned
+  status: carried
+  carrier: aws.webhook
+  tests:
+    - "packages/aws/test/lambdas/webhook.test.ts::webhook > disabled webhook → 404 and no secret read"
+    - "packages/aws/test/lambdas/webhook.test.ts::webhook > a missing webhook (and one named like an object property) → 404, the same answer as disabled, and no secret read"
   milestone: 4
 - id: S-110
   section: "5.6"
@@ -1306,7 +1391,13 @@
   quote: "- **Authenticated ingress:** Supports bearer token headers, URL tokens, and cryptographic request signatures so untrusted traffic is rejected before reaching any worker."
   summary: Untrusted traffic is rejected before it reaches any worker.
   kind: execution
-  status: planned
+  status: carried
+  carrier: aws.webhook
+  tests:
+    - "packages/aws/test/lambdas/webhook.test.ts::webhook > a refused request's body is not logged"
+    - "packages/aws/test/lambdas/webhook.test.ts::webhook > wrong token → 401, and so do a missing header, another scheme and a token of another length; nothing starts"
+    - "packages/aws/test/lambdas/webhook.test.ts::webhook > duplicate delivery id → 200 duplicate and no run"
+    - "packages/aws/test/lambdas/webhook.test.ts::webhook > signature → 501"
   milestone: 4
 - id: S-111
   section: "5.7"
@@ -1494,6 +1585,10 @@
   quote: "**Skills** package repeatable procedures, domain knowledge, and checklists that workers load on demand when a task matches a skill's description. The Open Factory Spec uses the open [Agent Skills (`SKILL.md`)](https://github.com/agentskills/agentskills) format."
   summary: Workers load a skill on demand when the task matches its description.
   kind: prose-judged
-  status: planned
+  status: carried
+  carrier: harness-claude.skills
+  tests:
+    - "packages/harness-claude/test/skills.test.ts::placeSkills > skills are placed under .claude/skills"
+    - "packages/harness-claude/test/driver.test.ts::ClaudeSessionDriver > skills arrive through the session's own local plugin, outside the config dir, and only they are enabled"
   milestone: 4
   # Not plan 2: choosing a skill from its description is the model harness's job; the scripted harness only shows the index (S-034).

@@ -1,7 +1,7 @@
 // The runtime graph: the structure of our own code, built from each module's TypeScript syntax tree (no type
 // checker, one file at a time, so it is fast and deterministic), and linked to the spec graph by statement and
 // deviation ids only.
-//   packages  rt:package:<dir> for each packages/<dir>/src, and rt:package:tools for tools/
+//   packages  rt:package:<dir> for each packages/<dir>/src, rt:package:tools for tools/ and rt:package:infra for the CDK app
 //   modules   every .ts file under the roots, except *.test.ts, *.d.ts and anything under a fixtures/ directory
 //   imports   relative import / export … from specifiers, and @glass-factory/<pkg> imports (to the package)
 //   symbols   exported function, class, interface, type alias and const declarations; an exported interface that
@@ -15,6 +15,13 @@
 //             `unresolved`, never stored on the graph
 //   tests     each statement's test ids, as proves edges: rt:test:<path> for <path>::<name> (a `\` read as `/`),
 //             else rt:check:<id>; an id with an empty path (`::name`) is returned in `unresolvedTests`
+//   aws       the resources of a synthesized cloud assembly, when the caller passes them (`aws`): rt:aws:<stack>/<logicalId>,
+//             kind aws, data { type, anchor }, contained by rt:package:infra, with a carries edge for each statement and
+//             a realizes edge for each deviation its `glass-factory:anchor` metadata names. `gf anchors build` and
+//             `check` synthesize the example deployment into ANCHORS_CDK_OUT for it (synth.ts), never infra/cdk.out;
+//             other callers pass the committed graph's resources (`awsFromGraph`) or none. Only the stack, the logical
+//             id, the type and the anchor are read, never a property (asset hashes, the commit), so the graph is the
+//             same on every machine.
 // @anchor support: builds the runtime graph from the syntax trees of our code
 import fs from 'node:fs';
 import path from 'node:path';
@@ -23,7 +30,18 @@ import { loadStatements } from '../conformance/statements.ts';
 import { sortGraph } from './graph.ts';
 import type { EdgeKind, Graph, GraphEdge, GraphNode, NodeKind } from './graph.ts';
 
-export const DEFAULT_ROOTS = ['packages/*/src', 'tools'];
+export const DEFAULT_ROOTS = ['packages/*/src', 'tools', 'infra/bin', 'infra/lib'];
+/** A repo with this file has a CDK app whose resources join the runtime graph. */
+export const CDK_APP = 'infra/cdk.json';
+/**
+ * Where `gf anchors build` and `check` synthesize the example deployment (git-ignored). Never `infra/cdk.out`, which a
+ * real deploy rewrites with its own prefix and tree names: those must never reach the committed graph.
+ */
+export const ANCHORS_CDK_OUT = '.glass/anchors-cdk.out';
+/** The metadata key `infra/lib/anchors.ts` writes on every resource. */
+export const AWS_ANCHOR = 'glass-factory:anchor';
+/** One id of a CDK anchor: a statement (S-…) or a DEVIATIONS.md entry (D-n, L-n). */
+export const AWS_ANCHOR_ID = /^(?:S-[A-Za-z0-9]+|[DL]-\d+)$/;
 /** The npm scope of our workspace packages: `@glass-factory/<dir>` is the package in packages/<dir>. */
 const SCOPE = '@glass-factory/';
 
@@ -33,6 +51,8 @@ export interface RuntimeGraphOptions {
   statementsFile: string;
   /** Directories to scan, relative to `repo`; a `*` segment matches any directory. */
   roots?: string[];
+  /** The CDK resources to add (`readAwsResources`, `awsFromGraph`). Default: none. */
+  aws?: AwsResource[];
 }
 export interface ModuleTag {
   module: string;
@@ -52,11 +72,23 @@ export interface UnresolvedTest {
   id: string;
   statement: string;
 }
+/** One resource of a synthesized CDK template, as the anchors check lints it. */
+export interface AwsResource {
+  stack: string;
+  logicalId: string;
+  type: string;
+  /** The `glass-factory:anchor` metadata as written; undefined when the resource has none (or not a string). */
+  anchor: string | undefined;
+  /** The template, relative to the repo. */
+  file: string;
+}
 export interface RuntimeGraph {
   graph: Graph;
   tags: ModuleTag[];
   unresolved: UnresolvedCarrier[];
   unresolvedTests: UnresolvedTest[];
+  /** The CDK resources the graph holds, by stack then logical id (`opts.aws`). */
+  aws: AwsResource[];
 }
 
 const cmp = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
@@ -193,6 +225,76 @@ function walk(repo: string, dir: string, out: string[]): void {
       if (e.name !== 'fixtures' && e.name !== 'node_modules') walk(repo, rel, out);
     } else if (e.isFile() && e.name.endsWith('.ts') && !e.name.endsWith('.test.ts') && !e.name.endsWith('.d.ts')) out.push(rel);
   }
+}
+
+// ---- synthesized CDK templates -------------------------------------------------------------------------------
+/**
+ * The resources of every stack the cloud assembly at `dir` lists (its manifest.json), sorted by stack and logical id. A
+ * template the manifest does not list is not read. `label` is the assembly's repo-relative path, for each resource's
+ * `file`. Throws `anchors.cdk-out` when the assembly is missing or broken.
+ */
+export function readAwsResources(dir: string, label: string): AwsResource[] {
+  const fail = (why: string): never => {
+    throw new Error(`anchors.cdk-out: ${why}; synthesize again (gf anchors build does)`);
+  };
+  if (!fs.existsSync(dir)) fail(`${label} is missing`);
+  let manifest: unknown;
+  try {
+    manifest = JSON.parse(readText(path.join(dir, 'manifest.json')));
+  } catch {
+    fail(`${label} has no readable manifest.json`);
+  }
+  const artifacts = (manifest as { artifacts?: unknown } | null)?.artifacts;
+  const templates = Object.values(artifacts !== null && typeof artifacts === 'object' ? (artifacts as Record<string, unknown>) : {})
+    .map((a) => (a as { type?: unknown; properties?: { templateFile?: unknown } } | null))
+    .filter((a) => a?.type === 'aws:cloudformation:stack' && typeof a.properties?.templateFile === 'string')
+    .map((a) => String(a!.properties!.templateFile).replace(/\\/g, '/'))
+    .sort(cmp);
+  if (templates.length === 0) fail(`${label} lists no stack in manifest.json`);
+  const out: AwsResource[] = [];
+  for (const t of templates) {
+    const file = `${label}/${t}`;
+    const p = path.join(dir, ...t.split('/'));
+    if (!fs.existsSync(p)) fail(`${file} is missing`);
+    let tpl: unknown;
+    try {
+      tpl = JSON.parse(readText(p));
+    } catch {
+      fail(`${file} is not JSON`);
+    }
+    const resources = (tpl as { Resources?: unknown } | null)?.Resources;
+    if (resources === null || typeof resources !== 'object' || Array.isArray(resources)) continue;
+    const stack = path.posix.basename(t).replace(/\.template\.json$/, '');
+    for (const logicalId of Object.keys(resources).sort(cmp)) {
+      const r = (resources as Record<string, unknown>)[logicalId] as { Type?: unknown; Metadata?: Record<string, unknown> } | null;
+      const type = typeof r?.Type === 'string' ? r.Type : '';
+      const a = r?.Metadata?.[AWS_ANCHOR];
+      out.push({ stack, logicalId, type, anchor: typeof a === 'string' ? a : undefined, file });
+    }
+  }
+  return out.sort((a, b) => cmp(a.stack, b.stack) || cmp(a.logicalId, b.logicalId));
+}
+
+/** The AWS resources a (committed) runtime graph holds, as `readAwsResources` gave them when it was built. */
+export function awsFromGraph(graph: Graph): AwsResource[] {
+  return graph.nodes
+    .filter((n) => n.kind === 'aws')
+    .map((n) => {
+      const at = n.label.indexOf('/');
+      const anchor = n.data?.anchor;
+      return {
+        stack: n.label.slice(0, at), logicalId: n.label.slice(at + 1), type: String(n.data?.type ?? ''),
+        anchor: typeof anchor === 'string' ? anchor : undefined, file: n.source?.file ?? '',
+      };
+    })
+    .sort((a, b) => cmp(a.stack, b.stack) || cmp(a.logicalId, b.logicalId));
+}
+
+/** The ids of a well-formed CDK anchor (`[]` for `support`), or null when it is missing, blank or malformed. */
+export function awsAnchorIds(anchor: string | undefined): string[] | null {
+  const ids = (anchor ?? '').trim().split(/\s+/).filter(Boolean);
+  if (ids.length === 1 && ids[0] === 'support') return [];
+  return ids.length > 0 && ids.every((id) => AWS_ANCHOR_ID.test(id)) ? ids : null;
 }
 
 // ---- the builder ---------------------------------------------------------------------------------------------
@@ -342,6 +444,16 @@ export function buildRuntimeGraph(opts: RuntimeGraphOptions): RuntimeGraph {
   unresolved.sort((a, b) => cmp(a.statement, b.statement) || cmp(a.id, b.id));
   tags.sort((a, b) => cmp(a.module, b.module) || a.line - b.line);
 
+  // AWS resources: in the infra package, linked by their anchor (a malformed one links nothing; the check reports it)
+  const aws = [...(opts.aws ?? [])].sort((a, b) => cmp(a.stack, b.stack) || cmp(a.logicalId, b.logicalId));
+  if (aws.length > 0 && !nodes.has('rt:package:infra')) addNode({ id: 'rt:package:infra', kind: 'package', label: 'infra', source: { file: 'infra' } });
+  for (const r of aws) {
+    const id = `rt:aws:${r.stack}/${r.logicalId}`;
+    addNode({ id, kind: 'aws', label: `${r.stack}/${r.logicalId}`, source: { file: r.file }, data: { type: r.type, ...(r.anchor !== undefined && { anchor: r.anchor }) } });
+    edge('rt:package:infra', id, 'contains');
+    for (const a of awsAnchorIds(r.anchor) ?? []) edge(id, a.startsWith('S-') ? `spec:statement:${a}` : `spec:deviation:${a}`, a.startsWith('S-') ? 'carries' : 'realizes');
+  }
+
   const graph = sortGraph({ schemaVersion: 1, name: 'runtime', nodes: [...nodes.values()], edges });
-  return { graph, tags, unresolved, unresolvedTests };
+  return { graph, tags, unresolved, unresolvedTests, aws };
 }

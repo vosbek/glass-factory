@@ -1,6 +1,7 @@
 // The saved state of one run: what the foreman tools read and the run engine writes. Types only.
 // @anchor support: the saved state of a run, written by the engine and read by the foreman tools
 import type { ScopeState } from './carrier/carrier.ts';
+import type { RunEvent } from './events/envelope.ts';
 import type { SessionState } from './harness/port.ts';
 
 /**
@@ -60,6 +61,19 @@ export interface RunState {
   inbox: Record<string, string[]>;
   /** The seq of the run's last event, so events keep counting across engine instances. */
   seq: number;
+  /**
+   * Bumped by the engine before every save; the store accepts a save only over the version before it (optimistic
+   * locking: `RunConflict`). A new run is 0 until its first save, which writes 1.
+   */
+  version: number;
+  /** True once run.completed is written. A completed run without it gets its run.completed on resume (once). */
+  completionEmitted?: boolean;
+  /**
+   * Transactional outbox: the events of this run not yet known to be written to the sinks, saved together with the
+   * state. The engine writes them after a save succeeds and clears it with a later save; an engine call that finds it
+   * non-empty (a crash between a save and its write) writes them first. Empty or absent at rest.
+   */
+  outbox?: RunEvent[];
   stopReason?: string;
   startedAt: string;
   endedAt?: string;

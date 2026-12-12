@@ -656,6 +656,111 @@
       }
     },
     {
+      "id": "spec:deviation:D-22",
+      "kind": "deviation",
+      "label": "One runtime per runner and network policy, and the step protocol",
+      "source": {
+        "file": "DEVIATIONS.md",
+        "line": 239
+      },
+      "data": {
+        "class": [
+          "gap-fill"
+        ],
+        "status": "approved"
+      }
+    },
+    {
+      "id": "spec:deviation:D-24",
+      "kind": "deviation",
+      "label": "`reasoningLevel` takes the harness's effort levels",
+      "source": {
+        "file": "DEVIATIONS.md",
+        "line": 247
+      },
+      "data": {
+        "class": [
+          "gap-fill"
+        ],
+        "status": "approved"
+      }
+    },
+    {
+      "id": "spec:deviation:D-25",
+      "kind": "deviation",
+      "label": "Model calls go through one gateway, with no cross-model fallback",
+      "source": {
+        "file": "DEVIATIONS.md",
+        "line": 255
+      },
+      "data": {
+        "class": [
+          "gap-fill"
+        ],
+        "status": "approved"
+      }
+    },
+    {
+      "id": "spec:deviation:D-26",
+      "kind": "deviation",
+      "label": "A webhook trigger's webhook must exist",
+      "source": {
+        "file": "DEVIATIONS.md",
+        "line": 263
+      },
+      "data": {
+        "class": [
+          "gap-fill"
+        ],
+        "status": "approved"
+      }
+    },
+    {
+      "id": "spec:deviation:D-27",
+      "kind": "deviation",
+      "label": "A worker's role credentials reach its tools as the profile `gf-worker`",
+      "source": {
+        "file": "DEVIATIONS.md",
+        "line": 271
+      },
+      "data": {
+        "class": [
+          "gap-fill"
+        ],
+        "status": "approved"
+      }
+    },
+    {
+      "id": "spec:deviation:D-28",
+      "kind": "deviation",
+      "label": "Claude Code sessions load no settings, and skills come in a plugin per session",
+      "source": {
+        "file": "DEVIATIONS.md",
+        "line": 279
+      },
+      "data": {
+        "class": [
+          "gap-fill"
+        ],
+        "status": "approved"
+      }
+    },
+    {
+      "id": "spec:deviation:D-29",
+      "kind": "deviation",
+      "label": "Who answers a gate and who requested a run, in a deployment",
+      "source": {
+        "file": "DEVIATIONS.md",
+        "line": 287
+      },
+      "data": {
+        "class": [
+          "gap-fill"
+        ],
+        "status": "approved"
+      }
+    },
+    {
       "id": "spec:deviation:D-3",
       "kind": "deviation",
       "label": "Benchmarks compare two tree versions",
@@ -666,6 +771,21 @@
       "data": {
         "class": [
           "deviation"
+        ],
+        "status": "approved"
+      }
+    },
+    {
+      "id": "spec:deviation:D-30",
+      "kind": "deviation",
+      "label": "An answer applies only to the gate opening it answers",
+      "source": {
+        "file": "DEVIATIONS.md",
+        "line": 295
+      },
+      "data": {
+        "class": [
+          "gap-fill"
         ],
         "status": "approved"
       }
@@ -782,7 +902,7 @@
       "label": "No reply to `ask_requester` in local runs",
       "source": {
         "file": "DEVIATIONS.md",
-        "line": 247
+        "line": 311
       },
       "data": {
         "class": [
@@ -797,7 +917,112 @@
       "label": "No lock on a run",
       "source": {
         "file": "DEVIATIONS.md",
-        "line": 255
+        "line": 319
+      },
+      "data": {
+        "class": [
+          "limit"
+        ],
+        "status": "approved"
+      }
+    },
+    {
+      "id": "spec:deviation:L-12",
+      "kind": "deviation",
+      "label": "Egress policies are enforced at DNS, not by address",
+      "source": {
+        "file": "DEVIATIONS.md",
+        "line": 327
+      },
+      "data": {
+        "class": [
+          "limit"
+        ],
+        "status": "approved"
+      }
+    },
+    {
+      "id": "spec:deviation:L-13",
+      "kind": "deviation",
+      "label": "Runner sizes AgentCore cannot give",
+      "source": {
+        "file": "DEVIATIONS.md",
+        "line": 335
+      },
+      "data": {
+        "class": [
+          "limit"
+        ],
+        "status": "approved"
+      }
+    },
+    {
+      "id": "spec:deviation:L-14",
+      "kind": "deviation",
+      "label": "Private registry images for runners",
+      "source": {
+        "file": "DEVIATIONS.md",
+        "line": 343
+      },
+      "data": {
+        "class": [
+          "limit"
+        ],
+        "status": "approved"
+      }
+    },
+    {
+      "id": "spec:deviation:L-15",
+      "kind": "deviation",
+      "label": "Signed webhooks",
+      "source": {
+        "file": "DEVIATIONS.md",
+        "line": 351
+      },
+      "data": {
+        "class": [
+          "limit"
+        ],
+        "status": "approved"
+      }
+    },
+    {
+      "id": "spec:deviation:L-16",
+      "kind": "deviation",
+      "label": "Claude Fable 5.2 is not provisioned",
+      "source": {
+        "file": "DEVIATIONS.md",
+        "line": 359
+      },
+      "data": {
+        "class": [
+          "limit"
+        ],
+        "status": "approved"
+      }
+    },
+    {
+      "id": "spec:deviation:L-17",
+      "kind": "deviation",
+      "label": "A failed tool's error text reaches the model unredacted",
+      "source": {
+        "file": "DEVIATIONS.md",
+        "line": 367
+      },
+      "data": {
+        "class": [
+          "limit"
+        ],
+        "status": "approved"
+      }
+    },
+    {
+      "id": "spec:deviation:L-19",
+      "kind": "deviation",
+      "label": "A driver or runner session lives at most 8 hours",
+      "source": {
+        "file": "DEVIATIONS.md",
+        "line": 375
       },
       "data": {
         "class": [
@@ -813,6 +1038,21 @@
       "source": {
         "file": "DEVIATIONS.md",
         "line": 95
+      },
+      "data": {
+        "class": [
+          "limit"
+        ],
+        "status": "approved"
+      }
+    },
+    {
+      "id": "spec:deviation:L-20",
+      "kind": "deviation",
+      "label": "A session's own tools hold the runner's role",
+      "source": {
+        "file": "DEVIATIONS.md",
+        "line": 383
       },
       "data": {
         "class": [
@@ -917,7 +1157,7 @@
       "label": "Local runs use a scripted harness, not a model",
       "source": {
         "file": "DEVIATIONS.md",
-        "line": 239
+        "line": 303
       },
       "data": {
         "class": [
@@ -4630,9 +4870,15 @@
       "kind": "statement",
       "label": "`harness.reasoningLevel` sets the reasoning effort.",
       "data": {
-        "status": "planned",
+        "status": "carried",
         "kind": "execution",
-        "milestone": 4
+        "milestone": 4,
+        "carrier": "harness-claude.env",
+        "tests": [
+          "packages/harness-claude/test/env.test.ts::effortFor > is the identity on the five SDK effort levels, and null gives undefined",
+          "packages/harness-claude/test/env.test.ts::effortFor > effortFor rejects unknown levels",
+          "packages/harness-claude/test/driver.test.ts::ClaudeSessionDriver > a runtime tool call pauses the step"
+        ]
       }
     },
     {
@@ -4640,9 +4886,14 @@
       "kind": "statement",
       "label": "`auth.source: environment` uses the ambient environment.",
       "data": {
-        "status": "planned",
+        "status": "carried",
         "kind": "execution",
-        "milestone": 4
+        "milestone": 4,
+        "carrier": "harness-claude.env",
+        "tests": [
+          "packages/harness-claude/test/env.test.ts::sessionEnv > without role credentials the ambient AWS credentials stay (auth.source environment)",
+          "packages/harness-claude/test/env.test.ts::sessionEnv > never contains a key named ANTHROPIC_API_KEY"
+        ]
       }
     },
     {
@@ -4773,19 +5024,33 @@
       "kind": "statement",
       "label": "`secrets` lists names only; values are runtime-managed and never in files.",
       "data": {
-        "status": "planned",
+        "status": "carried",
         "kind": "execution",
-        "milestone": 4
+        "milestone": 4,
+        "carrier": "aws.secrets",
+        "tests": [
+          "packages/harness-claude/test/env.test.ts::sessionEnv > sessionEnv maps model, secrets and role credentials",
+          "packages/harness-claude/test/env.test.ts::sessionEnv > refuses a declared secret with no value, and one whose name the harness sets itself",
+          "packages/aws/test/secrets.test.ts::SecretsManagerSecrets > reads each named secret from <prefix>/<tree>/<name>",
+          "packages/aws/test/secrets.test.ts::SecretsManagerSecrets > refuses a missing secret, a binary one, and a name the harness reserves",
+          "packages/aws/test/secrets.test.ts::SecretsManagerSecrets > all() returns every value under the tree prefix, for redaction"
+        ]
       }
     },
     {
       "id": "spec:statement:S-042",
       "kind": "statement",
-      "label": "`networkPolicy: {}` denies all non-platform egress.",
+      "label": "`networkPolicy: {}` denies all non-platform egress (by name; addresses: L-12).",
       "data": {
-        "status": "planned",
+        "status": "carried",
         "kind": "execution",
-        "milestone": 4
+        "milestone": 4,
+        "carrier": "infra.plan",
+        "tests": [
+          "tools/infra/plan.test.ts::planInfra > minimal plans one deny-all runtime on light/aarch64",
+          "tools/infra/plan.test.ts::planInfra > two workers on one runner with different policies plan two runtimes",
+          "infra/test/agents.test.ts::agents stack > minimal gives one runner runtime in VPC mode with a DNS firewall that blocks all but the regional endpoints it calls"
+        ]
       }
     },
     {
@@ -4806,11 +5071,16 @@
     {
       "id": "spec:statement:S-044",
       "kind": "statement",
-      "label": "`allowedHosts` and `deniedHosts` are literal hostnames or addresses.",
+      "label": "`allowedHosts` and `deniedHosts` are literal hostnames or addresses (by name; addresses: L-12).",
       "data": {
-        "status": "planned",
+        "status": "carried",
         "kind": "execution",
-        "milestone": 4
+        "milestone": 4,
+        "carrier": "infra.plan",
+        "tests": [
+          "tools/infra/plan.test.ts::planInfra > allowedHosts are kept literally, never normalised",
+          "infra/test/agents.test.ts::agents stack > open uses public mode; allow-list allows its hosts; deny-list blocks only its hosts (VPC mode, no catch-all)"
+        ]
       }
     },
     {
@@ -4829,20 +5099,43 @@
     {
       "id": "spec:statement:S-046",
       "kind": "statement",
-      "label": "`cloudProviders.aws.roleArn` federates worker runs into AWS.",
+      "label": "`cloudProviders.aws.roleArn` federates worker runs into AWS: each worker session assumes the role (one hour, session tags gf-tree, gf-run, gf-worker, renewed before a step when it expires within 15 minutes), and its tools get it as the profile gf-worker (D-27). Runners may assume only roles tagged glass-factory:worker-role=true, and only with gf-tree set to their own tree.",
       "data": {
-        "status": "planned",
+        "status": "carried",
         "kind": "execution",
-        "milestone": 4
+        "milestone": 4,
+        "carrier": "aws.sts",
+        "tests": [
+          "packages/aws/test/sts.test.ts::assumeWorkerRole > sends the exact RoleSessionName, duration and session tags, and returns the credentials with their expiry",
+          "packages/aws/test/sts.test.ts::assumeWorkerRole > AccessDenied gives role.assume-denied naming the role, with no credential in the message, and is not retried",
+          "packages/aws/test/sts.test.ts::workerRoleCreds > a tree with cloudProviders.aws.roleArn assumes its role for each worker session, tagged with the tree, run and worker",
+          "packages/aws/test/sts.test.ts::workerRoleCreds > a tree without cloudProviders makes no STS call and gives no credentials",
+          "packages/harness-claude/test/driver.test.ts::ClaudeSessionDriver > the roleCreds hook is asked for the session and its run; the session env points at the gf-worker profile file, never at role keys",
+          "packages/harness-claude/test/driver.test.ts::ClaudeSessionDriver > credentials that expire within 15 minutes are renewed before the next step: the file is rewritten and the new values are redacted",
+          "packages/harness-claude/test/driver.test.ts::ClaudeSessionDriver > values the session injected are redacted from env output in the events and to the model",
+          "infra/test/agents.test.ts::agents stack > runner role may assume only tagged worker roles, in any account, and only as its own tree with the three session tags",
+          "packages/harness-claude/test/driver.test.ts::ClaudeSessionDriver > role credentials and declared secrets the model repeats are redacted from the turn outcome: text and final",
+          "packages/harness-claude/test/driver.test.ts::ClaudeSessionDriver > a runtime call whose input holds a secret value is refused with secret.in-output and never reaches the driver; its arguments are never rewritten",
+          "packages/harness-claude/test/driver.test.ts::ClaudeSessionDriver > credentials that expire while a session is paused on a runtime tool call are renewed before its tool-result step",
+          "packages/aws/test/sts.test.ts::cloudProviderRefusals > refuses a roleArn that is not an IAM role ARN, an unresolved ${NAME} placeholder included, as cloudProviders.aws-role-arn",
+          "packages/aws/test/sts.test.ts::cloudProviderRefusals > refuses a tree with cloudProviders.aws whose name the gf-tree session tag would alter, so two trees never share a tag value; typical names pass",
+          "infra/test/agents.test.ts::agents stack > the policy's gf-tree value is the tag value assumeWorkerRole sends, for a tree name past the tag's 256 characters with every character a tree name may have",
+          "packages/agent-host/test/worker.test.ts::the step protocol end to end (RemoteHarness → LocalInvoker → WorkerHost) > a runtime call refused for a secret in its input counts as a turn: with maxTurns 1 the clean call after it never runs, and the run stops with ledger.max-turns",
+          "tools/infra/plan.test.ts::planInfra > plans a tree with cloudProviders.aws (S-046: its worker runs assume the role), and refuses cloudProviders.gcp as L-3"
+        ]
       }
     },
     {
       "id": "spec:statement:S-047",
       "kind": "statement",
-      "label": "GCP workload identity federation (`cloudProviders.gcp`) is valid in a tree but not offered by this runtime.",
+      "label": "GCP workload identity federation (`cloudProviders.gcp`) is valid in a tree but not offered by this runtime; a tree that declares it is refused at deploy and at run start.",
       "data": {
         "status": "limit",
-        "kind": "execution"
+        "kind": "execution",
+        "tests": [
+          "tools/infra/plan.test.ts::planInfra > plans a tree with cloudProviders.aws (S-046: its worker runs assume the role), and refuses cloudProviders.gcp as L-3",
+          "packages/aws/test/lambdas/entry.test.ts::entry > refuses a tree whose cloudProviders this deployment cannot serve (gcp, L-3) before starting anything; cloudProviders.aws is served"
+        ]
       }
     },
     {
@@ -5139,9 +5432,13 @@
       "kind": "statement",
       "label": "Stages given to different workers are separate child runs with their own models and runners.",
       "data": {
-        "status": "planned",
+        "status": "carried",
         "kind": "execution",
-        "milestone": 4
+        "milestone": 4,
+        "carrier": "infra.plan",
+        "tests": [
+          "tools/infra/plan.test.ts::planInfra > a child-run worker with a different runner gets that runner's runtime (S-069)"
+        ]
       }
     },
     {
@@ -5469,9 +5766,14 @@
       "kind": "statement",
       "label": "A runner defines OS, architecture, image, compute shape, setup commands and capabilities.",
       "data": {
-        "status": "planned",
+        "status": "carried",
         "kind": "execution",
-        "milestone": 4
+        "milestone": 4,
+        "carrier": "agent-host.runner-dockerfile",
+        "tests": [
+          "packages/agent-host/test/runner-dockerfile.test.ts::renderRunnerDockerfile > renderRunnerDockerfile renders setup commands in order, a non-root user and the arch platform",
+          "packages/agent-host/test/runner-dockerfile.test.ts::renderRunnerDockerfile > aarch64 builds for linux/arm64 with the arm64 Node binary"
+        ]
       }
     },
     {
@@ -5479,9 +5781,15 @@
       "kind": "statement",
       "label": "Runners are the sandboxes for worker and scorer runs.",
       "data": {
-        "status": "planned",
+        "status": "carried",
         "kind": "execution",
-        "milestone": 4
+        "milestone": 4,
+        "carrier": "infra.plan",
+        "tests": [
+          "tools/infra/plan.test.ts::planInfra > every worker's sessions run on its runner's runtime: the driver finds each one by the plan's keys (S-093)",
+          "tools/infra/plan.test.ts::planInfra > x86_64 is kept for platform V2",
+          "tools/infra/plan.test.ts::planInfra > a worker with no runner gets the default runtime, keyed as the driver looks it up"
+        ]
       }
     },
     {
@@ -5502,11 +5810,14 @@
     {
       "id": "spec:statement:S-095",
       "kind": "statement",
-      "label": "A secret may hold registry credentials for the image.",
+      "label": "A secret may hold registry credentials for the image. Not offered yet: a runner that names one is refused at deploy (L-14).",
       "data": {
-        "status": "planned",
+        "status": "limit",
         "kind": "execution",
-        "milestone": 4
+        "milestone": 4,
+        "tests": [
+          "tools/infra/plan.test.ts::planInfra > refuses a runner with registry credentials as L-14"
+        ]
       }
     },
     {
@@ -5514,19 +5825,27 @@
       "kind": "statement",
       "label": "`setupCommands` run while the sandbox is prepared.",
       "data": {
-        "status": "planned",
+        "status": "carried",
         "kind": "execution",
-        "milestone": 4
+        "milestone": 4,
+        "carrier": "agent-host.runner-dockerfile",
+        "tests": [
+          "packages/agent-host/test/runner-dockerfile.test.ts::renderRunnerDockerfile > renderRunnerDockerfile renders setup commands in order, a non-root user and the arch platform"
+        ]
       }
     },
     {
       "id": "spec:statement:S-097",
       "kind": "statement",
-      "label": "`instanceShape` asks for vCPUs and memory; omitted means the runtime default.",
+      "label": "`instanceShape` asks for vCPUs and memory; omitted means the runtime default. AgentCore sizes a session by memory only and up to 8 vCPU and 32 GB, so `vcpus` is not applied and a larger shape is refused at deploy (L-13).",
       "data": {
-        "status": "planned",
+        "status": "limit",
         "kind": "execution",
-        "milestone": 4
+        "milestone": 4,
+        "tests": [
+          "tools/infra/plan.test.ts::planInfra > a macOS runner is refused as L-6, computerUse as L-8, an oversized shape as L-13 and Fable as L-16",
+          "infra/test/agents.test.ts::agents stack > a runner: the generated Dockerfile with the managed settings, and the npm ci lockfile, in its build context; shape sets memory; loadConfig reads its variables"
+        ]
       }
     },
     {
@@ -5534,15 +5853,20 @@
       "kind": "statement",
       "label": "`platform.arch` is `x86_64` or `aarch64`.",
       "data": {
-        "status": "planned",
+        "status": "carried",
         "kind": "execution",
-        "milestone": 4
+        "milestone": 4,
+        "carrier": "agent-host.runner-dockerfile",
+        "tests": [
+          "packages/agent-host/test/runner-dockerfile.test.ts::renderRunnerDockerfile > renderRunnerDockerfile renders setup commands in order, a non-root user and the arch platform",
+          "packages/agent-host/test/runner-dockerfile.test.ts::renderRunnerDockerfile > aarch64 builds for linux/arm64 with the arm64 Node binary"
+        ]
       }
     },
     {
       "id": "spec:statement:S-099",
       "kind": "statement",
-      "label": "A runner applies to every worker run, the foreman's included. The foreman runs where `instanceShape` maps only onto coarser sizes, so a shape that cannot be honoured is a limit.",
+      "label": "A runner applies to every worker run, the foreman's included. AgentCore sizes each run by memory only, so `vcpus` is not applied and a shape above its largest size is refused at deploy (L-5, sizes in L-13).",
       "data": {
         "status": "limit",
         "kind": "execution"
@@ -5594,9 +5918,15 @@
       "kind": "statement",
       "label": "A webhook is a custom inbound source; `token` is the default auth mode.",
       "data": {
-        "status": "planned",
+        "status": "carried",
         "kind": "execution",
-        "milestone": 4
+        "milestone": 4,
+        "carrier": "aws.webhook",
+        "tests": [
+          "packages/aws/test/lambdas/webhook.test.ts::webhook > token mode: a right bearer token starts the automations of this webhook with the body as the entry text",
+          "packages/aws/test/lambdas/webhook.test.ts::webhook > wrong token → 401, and so do a missing header, another scheme and a token of another length; nothing starts",
+          "packages/aws/test/lambdas/webhook.test.ts::webhook > compares every token in constant time, also when the lengths differ"
+        ]
       }
     },
     {
@@ -5604,9 +5934,14 @@
       "kind": "statement",
       "label": "`url-token` auth.",
       "data": {
-        "status": "planned",
+        "status": "carried",
         "kind": "execution",
-        "milestone": 4
+        "milestone": 4,
+        "carrier": "aws.webhook",
+        "tests": [
+          "packages/aws/test/lambdas/webhook.test.ts::webhook > url-token accepted",
+          "packages/aws/test/lambdas/webhook.test.ts::webhook > url-token refuses a wrong or missing query token, and does not take a bearer header in its place"
+        ]
       }
     },
     {
@@ -5654,9 +5989,14 @@
       "kind": "statement",
       "label": "`enabled: false` stops deliveries from being accepted.",
       "data": {
-        "status": "planned",
+        "status": "carried",
         "kind": "execution",
-        "milestone": 4
+        "milestone": 4,
+        "carrier": "aws.webhook",
+        "tests": [
+          "packages/aws/test/lambdas/webhook.test.ts::webhook > disabled webhook → 404 and no secret read",
+          "packages/aws/test/lambdas/webhook.test.ts::webhook > a missing webhook (and one named like an object property) → 404, the same answer as disabled, and no secret read"
+        ]
       }
     },
     {
@@ -5664,9 +6004,16 @@
       "kind": "statement",
       "label": "Untrusted traffic is rejected before it reaches any worker.",
       "data": {
-        "status": "planned",
+        "status": "carried",
         "kind": "execution",
-        "milestone": 4
+        "milestone": 4,
+        "carrier": "aws.webhook",
+        "tests": [
+          "packages/aws/test/lambdas/webhook.test.ts::webhook > a refused request's body is not logged",
+          "packages/aws/test/lambdas/webhook.test.ts::webhook > wrong token → 401, and so do a missing header, another scheme and a token of another length; nothing starts",
+          "packages/aws/test/lambdas/webhook.test.ts::webhook > duplicate delivery id → 200 duplicate and no run",
+          "packages/aws/test/lambdas/webhook.test.ts::webhook > signature → 501"
+        ]
       }
     },
     {
@@ -5867,9 +6214,14 @@
       "kind": "statement",
       "label": "Workers load a skill on demand when the task matches its description.",
       "data": {
-        "status": "planned",
+        "status": "carried",
         "kind": "prose-judged",
-        "milestone": 4
+        "milestone": 4,
+        "carrier": "harness-claude.skills",
+        "tests": [
+          "packages/harness-claude/test/skills.test.ts::placeSkills > skills are placed under .claude/skills",
+          "packages/harness-claude/test/driver.test.ts::ClaudeSessionDriver > skills arrive through the session's own local plugin, outside the config dir, and only they are enabled"
+        ]
       }
     }
   ],
@@ -6266,6 +6618,16 @@
     {
       "from": "spec:deviation:L-1",
       "to": "spec:statement:S-031",
+      "kind": "deviates"
+    },
+    {
+      "from": "spec:deviation:L-13",
+      "to": "spec:statement:S-097",
+      "kind": "deviates"
+    },
+    {
+      "from": "spec:deviation:L-14",
+      "to": "spec:statement:S-095",
       "kind": "deviates"
     },
     {

@@ -1,0 +1,48 @@
+// The worker-side port behind the step protocol: a session driver runs one kind of agent session (the Claude Agent SDK,
+// a scripted replay) and pauses it on every runtime tool call until the driver's result comes back.
+// @anchor support: the worker-side session driver port behind the step protocol
+import type { Hook, SessionSpec, SessionState, StepRequest, StepResponse, ToolHost } from '@glass-factory/runtime';
+
+export type StepInput = StepRequest['input'];
+
+/** What the worker host knows of a session beyond its spec: the run it is in. */
+export interface SessionContext {
+  run: string;
+}
+
+/** A session held in memory on the worker host. One step runs until the next runtime tool call or the end of the turn. */
+export interface LiveSession {
+  readonly id: string;
+  /**
+   * A `message` starts a turn; a `tool-result` answers the runtime tool call the last step paused on. The response's
+   * `events` are the driver's own (the host adds its hooks' events before them).
+   */
+  step(input: StepInput): Promise<StepResponse>;
+  save(): Promise<SessionState>;
+  /**
+   * The secret values the session put where its tools can read them (its environment: declared secrets, role
+   * credentials). The host redacts them like its own secrets.
+   */
+  secretValues?(): string[];
+  /**
+   * Renews what the session holds that expires (role credentials). The host calls it before each step, then reads
+   * `secretValues()` again, so renewed values are redacted from that step on. A failure fails the step.
+   */
+  renew?(): Promise<void>;
+  /** Policy hooks the session brings (a fence on its own config): the host runs them after the tree's hooks. */
+  policyHooks?(): Hook[];
+  /** Frees what the session holds (an agent process). The host calls it when it drops the session. */
+  close?(): Promise<void>;
+}
+
+export interface SessionDriver {
+  /**
+   * For a driver whose agent runs the session's own tools itself (Claude Code): the host calls this last, in place of
+   * its sandbox, once every pre hook allowed the call; it returns the output the agent reports. Such a host takes no
+   * `sandbox`.
+   */
+  readonly ownTools?: ToolHost;
+  /** `sandboxHost` runs the session's own tools, behind the worker host's hooks. `ctx` names the run the session is in. */
+  start(spec: SessionSpec, sessionId: string, sandboxHost: ToolHost, ctx?: SessionContext): Promise<LiveSession>;
+  resume(spec: SessionSpec, state: SessionState, sandboxHost: ToolHost, ctx?: SessionContext): Promise<LiveSession>;
+}

@@ -1,28 +1,33 @@
 // The hook pipeline that wraps every tool call a session makes (DEVIATIONS.md D-2 for fences, SPEC.md §4 for networkPolicy).
 // @anchor deviation D-2 D-1: every tool call passes the fence, leak and egress hooks (D-2) and the ledger's per-session turn count (D-1)
 import type { Tree } from '@glass-factory/tree';
-import type { EventBus } from './events/bus.ts';
+import type { EventInput } from './events/envelope.ts';
 import { redact } from './events/redact.ts';
 import type { ToolCall, ToolHost, ToolResult } from './harness/port.ts';
-import type { Ledger } from './ledger.ts';
+import { limitsFor, type LedgerPort } from './ledger.ts';
 import type { SessionSpec } from './session-spec.ts';
 
 export type HookVerdict = { allow: true } | { allow: false; rule: string; message: string };
+
+/** Where hooks put their events: the run's `EventBus` on the driver, a collector on a worker host (its step's events). */
+export interface HookBus {
+  emit(e: EventInput): unknown;
+}
 
 export interface HookContext {
   run: string;
   session: string;
   worker: string;
   spec: SessionSpec;
-  bus: EventBus;
+  bus: HookBus;
 }
 
 export interface Hook {
   name: string;
   /** A quiet hook's verdict is not listed in the verdicts the tap reports (the tap itself). */
   quiet?: boolean;
-  pre?(ctx: HookContext, c: ToolCall): HookVerdict;
-  post?(ctx: HookContext, c: ToolCall, r: ToolResult): ToolResult;
+  pre?(ctx: HookContext, c: ToolCall): Promise<HookVerdict>;
+  post?(ctx: HookContext, c: ToolCall, r: ToolResult): Promise<ToolResult>;
 }
 
 export interface RecordedVerdict {
@@ -51,7 +56,7 @@ export function wrapHost(host: ToolHost, hooks: Hook[], ctxFor: (session: string
       let result: ToolResult | null = null;
       for (const h of hooks) {
         if (!h.pre) continue;
-        const v = h.pre(ctx, c);
+        const v = await h.pre(ctx, c);
         if (!h.quiet) list.push(v.allow ? { hook: h.name, allow: true } : { hook: h.name, allow: false, rule: v.rule, message: v.message });
         if (!v.allow) {
           result = { id: c.id, ok: false, content: v.message };
@@ -65,7 +70,7 @@ export function wrapHost(host: ToolHost, hooks: Hook[], ctxFor: (session: string
           result = { id: c.id, ok: false, content: describeThrown(err) };
         }
       }
-      for (const h of hooks) if (h.post) result = h.post(ctx, c, result);
+      for (const h of hooks) if (h.post) result = await h.post(ctx, c, result);
       return result;
     },
   };
@@ -85,11 +90,11 @@ function describeThrown(err: unknown): string {
  * Every tool call is one agent "turn" (a tool round-trip) in this local runtime: `maxTurns` bounds tool calls per
  * session. The engine does not call `ledger.turn` anywhere else.
  */
-export function ledgerHook(ledger: Ledger): Hook {
+export function ledgerHook(ledger: LedgerPort, maxTurns: number): Hook {
   return {
     name: 'ledger',
-    pre(ctx) {
-      const d = ledger.turn(ctx.session);
+    async pre(ctx) {
+      const d = await ledger.turn(ctx.session, maxTurns);
       return d.ok ? { allow: true } : { allow: false, rule: d.rule, message: d.message };
     },
   };
@@ -124,7 +129,7 @@ export function fenceHook(tree: Tree): Hook {
   }
   return {
     name: 'fence',
-    pre(_ctx, c) {
+    async pre(_ctx, c) {
       const text = JSON.stringify(c.args);
       for (const [i, f] of fences.entries()) {
         if ((f.tool === '*' || f.tool === c.name) && f.re.test(text)) {
@@ -200,7 +205,7 @@ function hostsIn(v: unknown, out: Found[], seen: Set<object>): void {
 export function egressHook(): Hook {
   return {
     name: 'egress',
-    pre(ctx, c) {
+    async pre(ctx, c) {
       const found: Found[] = [];
       hostsIn(c.args, found, new Set());
       const policy = ctx.spec.networkPolicy;
@@ -237,7 +242,7 @@ export function egressHook(): Hook {
 export function leakHook(secretValues: string[]): Hook {
   return {
     name: 'leak',
-    post: (_ctx, _c, r) => ({ ...r, content: redact(r.content, secretValues).value }),
+    post: async (_ctx, _c, r) => ({ ...r, content: redact(r.content, secretValues).value }),
   };
 }
 
@@ -251,11 +256,11 @@ export function tapHook(): Hook {
   return {
     name: 'tap',
     quiet: true,
-    pre(ctx, c) {
+    async pre(ctx, c) {
       ctx.bus.emit({ kind: 'tool.call', ...who(ctx), payload: { id: c.id, name: c.name, args: c.args } });
       return { allow: true };
     },
-    post(ctx, c, r) {
+    async post(ctx, c, r) {
       ctx.bus.emit({ kind: 'tool.result', ...who(ctx), payload: { id: c.id, name: c.name, ok: r.ok, content: r.content, verdicts: verdictsFor(c) }, outcome: r.ok ? 'ok' : 'failed' });
       return r;
     },
@@ -267,6 +272,6 @@ export function tapHook(): Hook {
  * redacts the result before the tap writes `tool.result` (D-2), while the tap is still the first `pre`, so `tool.call`
  * goes out before any refusal.
  */
-export function runHooks(tree: Tree, ledger: Ledger, secretValues: string[]): Hook[] {
-  return [leakHook(secretValues), tapHook(), ledgerHook(ledger), fenceHook(tree), egressHook()];
+export function runHooks(tree: Tree, ledger: LedgerPort, secretValues: string[]): Hook[] {
+  return [leakHook(secretValues), tapHook(), ledgerHook(ledger, limitsFor(tree).limits.maxTurns), fenceHook(tree), egressHook()];
 }

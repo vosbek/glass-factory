@@ -5,7 +5,7 @@
   "type": "module",
   "license": "MIT",
   "engines": { "node": ">=22" },
-  "workspaces": ["packages/*"],
+  "workspaces": ["packages/*", "infra"],
   "scripts": {
     "test": "vitest run",
     "typecheck": "tsc -b",
@@ -13,6 +13,7 @@
   },
   "devDependencies": {
     "@types/node": "^22.0.0",
+    "esbuild": "0.25.12",
     "mdast-util-from-markdown": "2.1.0",
     "tsx": "^4.19.0",
     "typescript": "^5.7.0",

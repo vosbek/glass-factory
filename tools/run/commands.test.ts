@@ -16,6 +16,10 @@ const IDLE_SCRIPT = path.join(ROOT, 'packages', 'runtime', 'test', 'scripts', 'i
 // CI checks the trees repo out at ./trees; locally it sits next to this repo.
 const MINIMAL = [path.join(ROOT, 'trees', 'minimal'), path.resolve(ROOT, '..', 'glass-factory-trees', 'minimal')].find((p) => existsSync(p));
 
+// Each test spawns git and runs the engine several times; under a full parallel run (the infra synth, cdk-nag, the
+// bundle tests) 5 seconds is not enough (final review M-1).
+vi.setConfig({ testTimeout: 60_000 });
+
 const dirs: string[] = [];
 const stateDir = (): string => {
   const d = mkdtempSync(path.join(tmpdir(), 'gf-run-'));
@@ -95,7 +99,7 @@ describe('gf run', () => {
 
   it('pauses at a gate with exit 10, prints the answer command; gf answer approve completes with exit 0', async () => {
     const state = stateDir();
-    const run = await gf('run', '--tree', GATE, '--entry', 'chat/command', '--field', 'command=review', '--script', GATE_SCRIPT, '--state-dir', state);
+    const run = await gf('run', '--tree', gateCopy(), '--entry', 'chat/command', '--field', 'command=review', '--script', GATE_SCRIPT, '--state-dir', state);
     expect(run.code).toBe(10);
     const [id] = runIds(state);
     expect(run.out).toMatch(/^run r-\d{14}-[0-9a-f]{4}: waiting$/m);
@@ -124,7 +128,7 @@ describe('gf run', () => {
 
   it('gf answer returns 2 for operator errors: unknown run, wrong gate, answered gate', async () => {
     const state = stateDir();
-    await gf('run', '--tree', GATE, '--entry', 'chat/command', '--field', 'command=review', '--script', GATE_SCRIPT, '--state-dir', state);
+    await gf('run', '--tree', gateCopy(), '--entry', 'chat/command', '--field', 'command=review', '--script', GATE_SCRIPT, '--state-dir', state);
     const [id] = runIds(state);
     const ans = (run: string, stage: string, gate: string) =>
       gf('answer', '--run', run, '--stage', stage, '--gate', gate, '--answer', 'approve', '--by', 'Grace', '--reason', 'ok', '--script', GATE_SCRIPT, '--state-dir', state);
@@ -200,7 +204,7 @@ describe('tree pinning, gf resume, exit codes', () => {
 
   it('gf resume: a waiting run exits 10 with the answer command, a completed one 0, an unknown one 2', async () => {
     const state = stateDir();
-    await gf('run', '--tree', GATE, '--entry', 'chat/command', '--field', 'command=review', '--script', GATE_SCRIPT, '--state-dir', state);
+    await gf('run', '--tree', gateCopy(), '--entry', 'chat/command', '--field', 'command=review', '--script', GATE_SCRIPT, '--state-dir', state);
     const [id] = runIds(state);
     const waiting = await gf('resume', '--run', id!, '--script', GATE_SCRIPT, '--state-dir', state);
     expect(waiting.code).toBe(10);
@@ -223,7 +227,7 @@ describe('tree pinning, gf resume, exit codes', () => {
 
   it('gf resume picks up a run left running by a crash and drives it on', async () => {
     const state = stateDir();
-    await gf('run', '--tree', GATE, '--entry', 'chat/command', '--field', 'command=review', '--script', GATE_SCRIPT, '--state-dir', state);
+    await gf('run', '--tree', gateCopy(), '--entry', 'chat/command', '--field', 'command=review', '--script', GATE_SCRIPT, '--state-dir', state);
     const [id] = runIds(state);
     // Simulate a process that died after the gate was answered: the run is running with the gate answered.
     const file = path.join(state, 'runs', id!, 'state.json');
@@ -239,7 +243,7 @@ describe('tree pinning, gf resume, exit codes', () => {
 
   it('gf answer exits 1, not 2, when the engine itself fails (a sink that cannot write)', async () => {
     const state = stateDir();
-    await gf('run', '--tree', GATE, '--entry', 'chat/command', '--field', 'command=review', '--script', GATE_SCRIPT, '--state-dir', state);
+    await gf('run', '--tree', gateCopy(), '--entry', 'chat/command', '--field', 'command=review', '--script', GATE_SCRIPT, '--state-dir', state);
     const [id] = runIds(state);
     const log = path.join(state, 'runs', id!, 'events.jsonl');
     rmSync(log);

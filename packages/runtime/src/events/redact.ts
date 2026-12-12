@@ -1,5 +1,7 @@
 // @anchor deviation D-2: the redaction the leak hook and the event bus apply to tool results and events
-const EMAIL_SRC = '[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}';
+// An address starts only where a run of local-part characters starts (the lookbehind): the same matches as without it,
+// but a long run with no @ (a minified file, a base64 blob) is scanned once, not once per position (quadratic, I-5).
+const EMAIL_SRC = '(?<![A-Za-z0-9._%+-])[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}';
 export const REDACTED = '[redacted]';
 export const CIRCULAR = '[circular]';
 
@@ -21,13 +23,15 @@ function plainify(v: object): unknown {
 }
 
 /**
- * Replace secrets (length >= 4) and email addresses in every string value, deeply. Keys are left alone.
+ * Replace secrets (length >= 4) and email addresses (unless `emails: false`) in every string value, deeply. Keys are left alone.
  * One pass per string: a single alternation of the secrets (longest first) and the email pattern, so a later
  * secret cannot match inside an earlier `[redacted]` marker. A revisited ancestor object becomes `[circular]`.
  */
-export function redact(value: unknown, secrets: string[]): { value: unknown; count: number } {
+export function redact(value: unknown, secrets: string[], opts: { emails?: boolean } = {}): { value: unknown; count: number } {
   const usable = [...new Set(secrets.filter((s) => s.length >= 4))].sort((a, b) => b.length - a.length);
-  const re = new RegExp([...usable.map(escapeRe), EMAIL_SRC].join('|'), 'g');
+  const parts = [...usable.map(escapeRe), ...(opts.emails === false ? [] : [EMAIL_SRC])];
+  // `(?!)` never matches: with no secret and no email pattern, strings pass through unchanged.
+  const re = new RegExp(parts.length > 0 ? parts.join('|') : '(?!)', 'g');
   let count = 0;
   const str = (s: string): string =>
     s.replace(re, () => {

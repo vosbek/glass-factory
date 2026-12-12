@@ -1,0 +1,14 @@
+# syntax=docker/dockerfile:1.7
+# The driver's image on AgentCore Runtime: the agent-host bundle with GF_ROLE=driver. It runs the run engine and steps
+# worker sessions on their runner runtimes; it runs no agent, so it needs no Claude Code.
+# Build context: this package, after `npm run build -w @glass-factory/agent-host` wrote dist/. No secret is baked in:
+# the container's AWS credentials are its runtime role's, and CDK sets the rest of the configuration (config.ts).
+# The base is node:22-bookworm-slim, pinned by the digest of its image index (Docker Hub, 2026-12-09).
+FROM --platform=linux/arm64 node:22-bookworm-slim@sha256:bb1bfa8eeb0ecbb463fc52f1b689d147b73f53cc57ab6cf0d22eb27504e27070
+COPY dist/ /opt/gf/
+ENV NODE_ENV=production GF_ROLE=driver
+# The image's own non-root user (uid 1000).
+USER node
+WORKDIR /opt/gf
+EXPOSE 8080
+CMD ["node","/opt/gf/main.js"]

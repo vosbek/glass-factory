@@ -1,6 +1,8 @@
 // `gf anchors`: build the two graphs, check them, look one node up, and list what later plans must carry.
 //   gf anchors build                    write architecture/spec.graph.json and architecture/runtime.graph.json
 //   gf anchors check [--strict]         every anchors rule (check.ts); --strict fails on warnings too
+// build and check synthesize the example deployment into .glass/anchors-cdk.out for the AWS resources (synth.ts);
+// show, gaps and html take them from the committed runtime graph.
 //   gf anchors show <id>                a node and its edges; S-013, D-5 or a repo path stand for their node ids
 //   gf anchors gaps [--milestone <n>]   planned statements by milestone (or one), then every logged difference
 //   gf anchors html --out <file>        the side-by-side page of the spec and our architecture, from the committed graphs
@@ -18,6 +20,8 @@ import type { Graph, GraphNode } from './graph.ts';
 import { renderAnchorsHtml } from './html.ts';
 import type { PageTag } from './html.ts';
 import { readAnchorTags } from './runtime-graph.ts';
+import { cdkSynth } from './synth.ts';
+import type { Synth } from './synth.ts';
 
 const REPO = fileURLToPath(new URL('../../', import.meta.url));
 const USAGE = 'usage: gf anchors build | check [--strict] | show <id> | gaps [--milestone <n>] | html --out <file>\n';
@@ -27,6 +31,8 @@ export interface AnchorsIo {
   repo?: string;
   out?: (s: string) => void;
   err?: (s: string) => void;
+  /** The synth build and check run (default: the CDK app with the example config, `cdkSynth`). */
+  synth?: Synth;
 }
 
 class UsageError extends Error {}
@@ -44,10 +50,10 @@ export async function runAnchors(args: string[], io: AnchorsIo = {}): Promise<nu
     switch (sub) {
       case 'build':
         parseArgs({ args: rest, options: {} });
-        return build(repo, out);
+        return build(repo, io.synth ?? cdkSynth, out);
       case 'check': {
         const { values } = parseArgs({ args: rest, options: { strict: { type: 'boolean', default: false } } });
-        return check(repo, values.strict ?? false, out);
+        return check(repo, io.synth ?? cdkSynth, values.strict ?? false, out);
       }
       case 'show': {
         const { positionals } = parseArgs({ args: rest, allowPositionals: true, options: {} });
@@ -75,8 +81,8 @@ export async function runAnchors(args: string[], io: AnchorsIo = {}): Promise<nu
   }
 }
 
-function build(repo: string, out: (s: string) => void): number {
-  const { spec, runtime, findings } = buildGraphs(repo);
+function build(repo: string, synth: Synth, out: (s: string) => void): number {
+  const { spec, runtime, findings } = buildGraphs(repo, { synth });
   if (!spec || !runtime) {
     for (const f of findings) out(formatFinding(f));
     out('no graph written\n');
@@ -91,8 +97,8 @@ function build(repo: string, out: (s: string) => void): number {
   return 0;
 }
 
-function check(repo: string, strict: boolean, out: (s: string) => void): number {
-  const findings = checkAnchors({ repo });
+function check(repo: string, synth: Synth, strict: boolean, out: (s: string) => void): number {
+  const findings = checkAnchors({ repo, synth });
   for (const f of findings) out(formatFinding(f));
   const errors = findings.filter((f) => f.level === 'error').length;
   const warnings = findings.length - errors;

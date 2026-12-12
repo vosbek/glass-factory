@@ -5,7 +5,7 @@
 
 export type NodeKind =
   | 'spec' | 'section' | 'doc' | 'resource' | 'def' | 'field' | 'statement' | 'deviation' // spec graph
-  | 'package' | 'module' | 'symbol' | 'port' | 'adapter' | 'test' | 'check'; // runtime graph
+  | 'package' | 'module' | 'symbol' | 'port' | 'adapter' | 'test' | 'check' | 'aws'; // runtime graph
 export type EdgeKind =
   | 'contains' | 'in' | 'constrains' | 'refers' | 'links' | 'deviates' // spec graph
   | 'imports' | 'implements' | 'carries' | 'proves' | 'realizes'; // runtime graph

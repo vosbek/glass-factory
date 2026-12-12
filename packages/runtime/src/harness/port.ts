@@ -14,6 +14,7 @@ export interface ToolResult {
   content: unknown;
 }
 
+/** A session makes one call at a time: the engine's host is not reentrant (its saves and outbox are sequential). */
 export interface ToolHost {
   call(session: string, c: ToolCall): Promise<ToolResult>;
 }
@@ -37,7 +38,8 @@ export interface Session {
   id: string;
   worker: string;
   send(message: string, tools: ToolDef[]): Promise<TurnOutcome>;
-  save(): SessionState;
+  /** What resumes this session later; a harness may archive the transcript here. */
+  save(): Promise<SessionState>;
 }
 
 export interface Harness {

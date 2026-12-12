@@ -6,7 +6,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { STATEMENTS_FILE } from '../conformance/statements.ts';
 import { serialize } from './graph.ts';
 import type { Graph } from './graph.ts';
-import { buildRuntimeGraph, readAnchorTags } from './runtime-graph.ts';
+import { awsFromGraph, buildRuntimeGraph, readAnchorTags, readAwsResources } from './runtime-graph.ts';
 import type { RuntimeGraph } from './runtime-graph.ts';
 
 // An invented project (fixtures/rt): packages alpha and beta, a tools tree, and a statements file.
@@ -40,6 +40,28 @@ function crlfCopy(from: string, to: string): void {
     else fs.writeFileSync(dst, `\uFEFF${fs.readFileSync(src, 'utf8').replace(/\r?\n/g, '\r\n')}`);
   }
 }
+
+const AWS = fileURLToPath(new URL('./fixtures/aws/', import.meta.url));
+const LABEL = '.glass/anchors-cdk.out';
+
+/** A copy of the invented cloud assembly (fixtures/aws: two stacks), as a synth would leave it. */
+function assembly(name: string): string {
+  const dir = path.join(tmp, name);
+  fs.mkdirSync(dir, { recursive: true });
+  for (const f of ['manifest.json', 'gf-api.template.json', 'gf-net.template.json']) fs.copyFileSync(path.join(AWS, f), path.join(dir, f));
+  return dir;
+}
+
+/** Adds a stack to a cloud assembly: its template and its manifest entry. */
+function addStack(out: string, stack: string, resources: Record<string, unknown>): void {
+  fs.writeFileSync(path.join(out, `${stack}.template.json`), JSON.stringify({ Resources: resources }));
+  const m = JSON.parse(fs.readFileSync(path.join(out, 'manifest.json'), 'utf8')) as { artifacts: Record<string, unknown> };
+  m.artifacts[stack] = { type: 'aws:cloudformation:stack', properties: { templateFile: `${stack}.template.json` } };
+  fs.writeFileSync(path.join(out, 'manifest.json'), JSON.stringify(m));
+}
+
+/** The rt fixture's graph with the resources of the cloud assembly at `out`. */
+const withAws = (out: string) => buildRuntimeGraph({ ...fixtureOpts(FIXTURE), aws: readAwsResources(out, LABEL) });
 
 describe('buildRuntimeGraph', () => {
   it('modules and packages', () => {
@@ -255,6 +277,87 @@ describe('buildRuntimeGraph', () => {
     expect(a.graph.nodes.some((n) => n.id === 'rt:module:packages/runtime/src/engine.ts')).toBe(true);
     expect(a.graph.nodes.find((n) => n.id === 'rt:symbol:packages/runtime/src/store.ts#RunStore')?.kind).toBe('port');
     expect(a.graph.nodes.some((n) => n.id.includes('/fixtures/'))).toBe(false);
+  });
+
+  it('the committed graph has rt:aws nodes with carries edges for S-042, and they rebuild from it without a synth', () => {
+    const committed = JSON.parse(fs.readFileSync(path.join(REPO, 'architecture/runtime.graph.json'), 'utf8')) as Graph;
+    const real = buildRuntimeGraph({ repo: REPO, statementsFile: STATEMENTS_FILE, aws: awsFromGraph(committed) }).graph;
+    expect(real.nodes.filter((n) => n.kind === 'aws')).toEqual(committed.nodes.filter((n) => n.kind === 'aws'));
+    const aws = real.nodes.filter((n) => n.kind === 'aws');
+    expect(aws.length).toBeGreaterThan(0);
+    const s042 = real.edges.filter((e) => e.kind === 'carries' && e.to === 'spec:statement:S-042').map((e) => e.from);
+    const firewall = aws.filter((n) => s042.includes(n.id) && n.data?.type === 'AWS::Route53Resolver::FirewallRuleGroup');
+    expect(firewall).toHaveLength(1);
+    expect(firewall[0]!.id).toMatch(/^rt:aws:gf-agents\/Egress[0-9a-f]{8}RuleGroup[0-9A-F]{8}$/);
+    // every AWS node sits in the infra package, and nothing about it depends on the machine or the build
+    const contained = new Set(real.edges.filter((e) => e.kind === 'contains' && e.from === 'rt:package:infra').map((e) => e.to));
+    expect(aws.filter((n) => !contained.has(n.id))).toEqual([]);
+    for (const n of aws) expect(Object.keys(n.data ?? {}).sort(), n.id).toEqual(['anchor', 'type']);
+    // only the example deployment's names: its prefix (gf) and its fixture tree (minimal)
+    expect(aws.every((n) => n.label.startsWith('gf-') && n.source?.file.startsWith(`${LABEL}/gf-`))).toBe(true);
+  });
+
+  it('CDK resources: one rt:aws node each, carries edges for statements, realizes for deviations', () => {
+    const dir = assembly('aws-nodes');
+    const a = withAws(dir);
+    const ag = a.graph;
+    const at = (id: string) => ag.nodes.find((n) => n.id === id);
+    const out = (from: string, kind: string) => ag.edges.filter((e) => e.from === from && e.kind === kind).map((e) => e.to);
+    expect(ag.nodes.filter((n) => n.kind === 'aws').map((n) => n.id)).toEqual([
+      'rt:aws:gf-api/Fn9270CBC0',
+      'rt:aws:gf-net/Bucket83908E77',
+      'rt:aws:gf-net/RuleGroupF1D33752',
+      'rt:aws:gf-net/Vpc8378EB38',
+    ]);
+    expect(at('rt:aws:gf-net/Vpc8378EB38')).toEqual({
+      id: 'rt:aws:gf-net/Vpc8378EB38', kind: 'aws', label: 'gf-net/Vpc8378EB38',
+      source: { file: `${LABEL}/gf-net.template.json` }, data: { type: 'AWS::EC2::VPC', anchor: 'S-T1 L-1' },
+    });
+    expect(out('rt:aws:gf-net/Vpc8378EB38', 'carries')).toEqual(['spec:statement:S-T1']);
+    expect(out('rt:aws:gf-net/Vpc8378EB38', 'realizes')).toEqual(['spec:deviation:L-1']);
+    expect(out('rt:aws:gf-api/Fn9270CBC0', 'realizes')).toEqual(['spec:deviation:D-1']);
+    expect(out('rt:aws:gf-net/Bucket83908E77', 'carries').concat(out('rt:aws:gf-net/Bucket83908E77', 'realizes'))).toEqual([]);
+    expect(out('rt:package:infra', 'contains').filter((t) => t.startsWith('rt:aws:'))).toHaveLength(4);
+    // properties (asset hashes, the commit) are never read: the graph does not move when they do
+    const tpl = path.join(dir, 'gf-api.template.json');
+    fs.writeFileSync(tpl, fs.readFileSync(tpl, 'utf8').replace(/0123456789abcdef/g, 'fedcba9876543210'));
+    expect(serialize(withAws(dir).graph)).toBe(serialize(ag));
+    // the resources read back from a built graph are the ones it was built with
+    expect(awsFromGraph(ag)).toEqual(a.aws);
+    expect(a.aws).toEqual([
+      { stack: 'gf-api', logicalId: 'Fn9270CBC0', type: 'AWS::Lambda::Function', anchor: 'D-1', file: `${LABEL}/gf-api.template.json` },
+      { stack: 'gf-net', logicalId: 'Bucket83908E77', type: 'AWS::S3::Bucket', anchor: 'support', file: `${LABEL}/gf-net.template.json` },
+      { stack: 'gf-net', logicalId: 'RuleGroupF1D33752', type: 'AWS::Route53Resolver::FirewallRuleGroup', anchor: 'S-T1', file: `${LABEL}/gf-net.template.json` },
+      { stack: 'gf-net', logicalId: 'Vpc8378EB38', type: 'AWS::EC2::VPC', anchor: 'S-T1 L-1', file: `${LABEL}/gf-net.template.json` },
+    ]);
+  });
+
+  it('a resource without the anchor has a node and no edges, and is reported', () => {
+    const out = assembly('aws-untagged');
+    addStack(out, 'gf-loose', { Queue4A7E3555: { Type: 'AWS::SQS::Queue' }, Topic: { Type: 'AWS::SNS::Topic', Metadata: { 'glass-factory:anchor': '' } } });
+    const a = withAws(out);
+    expect(a.graph.nodes.find((n) => n.id === 'rt:aws:gf-loose/Queue4A7E3555')).toMatchObject({ kind: 'aws', data: { type: 'AWS::SQS::Queue' } });
+    expect(a.graph.edges.filter((e) => e.from.startsWith('rt:aws:gf-loose/'))).toEqual([]);
+    expect(a.aws.filter((x) => x.stack === 'gf-loose').map((x) => [x.logicalId, x.anchor])).toEqual([['Queue4A7E3555', undefined], ['Topic', '']]);
+  });
+
+  it('only the stacks the cloud assembly lists are read: a stale template left in cdk.out is not', () => {
+    const out = assembly('aws-stale');
+    fs.writeFileSync(path.join(out, 'gf-old.template.json'), JSON.stringify({ Resources: { Gone: { Type: 'AWS::SQS::Queue' } } }));
+    expect(withAws(out).aws.map((x) => x.stack)).not.toContain('gf-old');
+  });
+
+  it('a cloud assembly that is missing or broken is refused as anchors.cdk-out', () => {
+    const out = path.join(tmp, 'aws-missing');
+    expect(() => readAwsResources(out, LABEL)).toThrow(/^anchors\.cdk-out: \.glass\/anchors-cdk\.out is missing; synthesize again/);
+    fs.mkdirSync(out);
+    expect(() => readAwsResources(out, LABEL)).toThrow(/^anchors\.cdk-out: \.glass\/anchors-cdk\.out has no readable manifest\.json/);
+    fs.writeFileSync(path.join(out, 'manifest.json'), JSON.stringify({ version: '55.0.0', artifacts: {} }));
+    expect(() => readAwsResources(out, LABEL)).toThrow(/^anchors\.cdk-out: \.glass\/anchors-cdk\.out lists no stack/);
+    fs.writeFileSync(path.join(out, 'manifest.json'), JSON.stringify({ artifacts: { 'gf-x': { type: 'aws:cloudformation:stack', properties: { templateFile: 'gf-x.template.json' } } } }));
+    expect(() => readAwsResources(out, LABEL)).toThrow(/^anchors\.cdk-out: \.glass\/anchors-cdk\.out\/gf-x\.template\.json is missing/);
+    // the graph builder itself reads no templates: without resources passed in, it has no AWS node
+    expect(buildRuntimeGraph(fixtureOpts(FIXTURE)).graph.nodes.filter((n) => n.kind === 'aws')).toEqual([]);
   });
 
   it('the real repo resolves every carrier', () => {

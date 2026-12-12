@@ -426,6 +426,52 @@ describe('anchorsView', () => {
     expect(k(one, 'gear.ts')).toBe('m-acme-src-gear-ts');
   });
 
+  it('lists AWS resources by stack before the proofs, each related to what it carries and realizes', () => {
+    const withAws: Graph = {
+      ...runtime,
+      nodes: [
+        ...runtime.nodes,
+        { id: 'rt:package:infra', kind: 'package', label: 'infra', source: { file: 'infra/lib' } },
+        { id: 'rt:aws:gf-net/Vpc8378EB38', kind: 'aws', label: 'gf-net/Vpc8378EB38', source: { file: '.glass/anchors-cdk.out/gf-net.template.json' }, data: { type: 'AWS::EC2::VPC', anchor: 'S-002 D-1' } },
+        { id: 'rt:aws:gf-net/Bucket83908E77', kind: 'aws', label: 'gf-net/Bucket83908E77', source: { file: '.glass/anchors-cdk.out/gf-net.template.json' }, data: { type: 'AWS::S3::Bucket', anchor: 'support' } },
+        { id: 'rt:aws:gf-api/Fn9270CBC0', kind: 'aws', label: 'gf-api/Fn9270CBC0', source: { file: '.glass/anchors-cdk.out/gf-api.template.json' }, data: { type: 'AWS::Lambda::Function', anchor: 'support' } },
+      ],
+      edges: [
+        ...runtime.edges,
+        { from: 'rt:package:infra', to: 'rt:aws:gf-net/Vpc8378EB38', kind: 'contains' },
+        { from: 'rt:package:infra', to: 'rt:aws:gf-net/Bucket83908E77', kind: 'contains' },
+        { from: 'rt:package:infra', to: 'rt:aws:gf-api/Fn9270CBC0', kind: 'contains' },
+        { from: 'rt:aws:gf-net/Vpc8378EB38', to: 'spec:statement:S-002', kind: 'carries' },
+        { from: 'rt:aws:gf-net/Vpc8378EB38', to: 'spec:deviation:D-1', kind: 'realizes' },
+      ],
+    };
+    const w = anchorsView(spec, withAws);
+    const rows = w.right.map((r) => `${'  '.repeat(r.depth)}${r.id}`);
+    expect(rows.slice(rows.indexOf('rt:package:infra'))).toEqual([
+      'rt:package:infra',
+      'group:aws',
+      '  group:aws:gf-api',
+      '    rt:aws:gf-api/Fn9270CBC0',
+      '  group:aws:gf-net',
+      '    rt:aws:gf-net/Bucket83908E77',
+      '    rt:aws:gf-net/Vpc8378EB38',
+      'group:proofs',
+      '  group:tests',
+      '    rt:test:packages/acme/test/gear.test.ts',
+    ]);
+    expect(w.right.find((r) => r.id === 'group:aws:gf-net')?.label).toBe('gf-net');
+    expect([...w.related['rt:aws:gf-net/Vpc8378EB38']!].sort()).toEqual(['spec:deviation:D-1', 'spec:statement:S-002']);
+    expect(w.related['spec:statement:S-002']).toContain('rt:aws:gf-net/Vpc8378EB38');
+    expect(w.related['spec:deviation:D-1']).toContain('rt:aws:gf-net/Vpc8378EB38');
+    expect(w.keys['rt:aws:gf-net/Vpc8378EB38']).toBe('aws-gf-net-Vpc8378EB38');
+    // the page builds the row, with its type, and selects it by its key
+    const p = runPage(renderAnchorsHtml(spec, withAws), '#aws-gf-net-Vpc8378EB38');
+    expect(p.selectedKeys()).toEqual(['aws-gf-net-Vpc8378EB38']);
+    expect(p.row('aws-gf-net-Vpc8378EB38').textContent).toContain('Vpc8378EB38');
+    expect(p.row('aws-gf-net-Vpc8378EB38').textContent).toContain('AWS::EC2::VPC');
+    expect(p.linkedKeys()).toEqual(['D-1', 'S-002']);
+  });
+
   it('gives the real graphs unique keys', () => {
     const real = anchorsView(readGraph('spec'), readGraph('runtime'));
     const keys = Object.values(real.keys);

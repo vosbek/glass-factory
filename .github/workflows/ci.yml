@@ -59,9 +59,20 @@ jobs:
       - run: npm run gf -- spec-integrity
       - run: npm run gf -- check-tree conformance/fixtures/pass/* examples/trees/*
       - run: npm run gf -- statements
-      # The committed spec and runtime graphs must match a rebuild, and every module under packages/*/src and tools/
-      # (tests and fixtures aside) must be a statement's carrier or carry an @anchor tag (plan 9a).
-      - run: npm run gf -- anchors check --strict
+      # The CDK app (all five stacks, cdk-nag on, the Lambdas bundled) synthesizes with no AWS credentials: the stacks
+      # are environment-agnostic and make no lookup (R5). Nothing here may reach AWS.
+      - name: synth
+        env:
+          AWS_EC2_METADATA_DISABLED: 'true'
+        run: npm run synth -w @glass-factory/infra
+      # The committed spec and runtime graphs must match a rebuild, every module under packages/*/src, tools/ and infra/
+      # (tests and fixtures aside) must be a statement's carrier or carry an @anchor tag (plan 9a), and every resource of
+      # the synthesized templates must carry its glass-factory:anchor (anchors.aws-untagged). The check synthesizes the
+      # example deployment into .glass/anchors-cdk.out itself; it never reads the synth step's infra/cdk.out.
+      - name: anchors check
+        env:
+          AWS_EC2_METADATA_DISABLED: 'true'
+        run: npm run gf -- anchors check --strict
       # strict at the merge gate: an unapproved DEVIATIONS.md entry blocks merging to main
       - name: deviations
         run: |

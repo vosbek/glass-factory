@@ -5,11 +5,11 @@ import { fileURLToPath } from 'node:url';
 import { loadTree } from '@glass-factory/tree';
 import { describe, expect, it } from 'vitest';
 import {
-  answerGate, compileGraph, DEFAULT_LIMITS, EventBus, FileRunStore, Ledger, loadScript, matchEntry, MemoryLedgerStore,
-  MemoryRunStore, MemorySink, MOVES_NOTE, NUDGE, REQUESTER_END, REQUESTER_HEADER, resumeRun, ScriptedHarness, startRun, toolsFor,
+  answerGate, stopRun, compileGraph, DEFAULT_LIMITS, DEFAULT_PRICING, EventBus, expireRun, FileRunStore, Ledger, loadScript, matchEntry, MemoryLedgerStore,
+  MemoryRunStore, MemorySink, MOVES_NOTE, NUDGE, REQUESTER_END, REQUESTER_HEADER, resumeRun, RunConflict, ScriptedHarness, startRun, toolsFor,
 } from '../src/index.ts';
 import type {
-  EngineDeps, Harness, LedgerStore, Limits, Match, RunEvent, RunState, RunStore, ScriptedSession, SessionSpec, ToolCall,
+  EngineDeps, Harness, LedgerStore, Limits, Match, Pricing, RunEvent, RunState, RunStore, ScriptedSession, SessionSpec, ToolCall, ToolResult,
 } from '../src/index.ts';
 
 const here = fileURLToPath(new URL('.', import.meta.url));
@@ -21,7 +21,7 @@ const clock = () => new Date('2026-12-11T10:00:00.000Z');
 const BLUEPRINT_TOOLS = toolsFor(compileGraph(loadTree(pass('gate')))).map((t) => t.name);
 
 interface Rig {
-  deps: EngineDeps;
+  deps: EngineDeps & { ledger: Ledger };
   sink: MemorySink;
   sessions: ScriptedSession[];
   specs: SessionSpec[];
@@ -42,7 +42,15 @@ interface RigOpts {
   failStart?: string;
   /** The tree commit this engine call sees (default `tc`). */
   treeCommit?: string;
+  /**
+   * Reservation sizes. Default: a flat $1 per turn, the amount the plan 2 tests were written against; 'engine' leaves
+   * `deps.pricing` unset so the engine's own default (DEFAULT_PRICING) applies.
+   */
+  pricing?: Pricing | 'engine';
+  secrets?: () => Promise<string[]>;
 }
+
+const FLAT_PRICING: Pricing = { reserveUsd: () => 1 };
 
 function rig(treeDir: string, scriptName: string, opts: RigOpts = {}): Rig {
   const now = opts.clock ?? clock;
@@ -73,13 +81,15 @@ function rig(treeDir: string, scriptName: string, opts: RigOpts = {}): Rig {
       },
     };
   };
-  const deps: EngineDeps = {
+  const deps: EngineDeps & { ledger: Ledger } = {
     tree, treeCommit: opts.treeCommit ?? 'tc', runtimeCommit: 'rc', specCommit: 'sc', harness,
     store: opts.store ?? new MemoryRunStore(),
     ledger: new Ledger(opts.ledgerStore ?? new MemoryLedgerStore(), { ...DEFAULT_LIMITS, ...opts.limits }, now),
     limits: { ...DEFAULT_LIMITS, ...opts.limits },
     sinks: [sink], clock: now, newId: () => `${prefix}-${++n}`,
   };
+  if (opts.pricing !== 'engine') deps.pricing = opts.pricing ?? FLAT_PRICING;
+  if (opts.secrets) deps.secrets = opts.secrets;
   const log = opts.toolLog;
   if (log) deps.tools = { call: async (_s, c) => { log.push(c); return { id: c.id, ok: true, content: 'ran' }; } };
   const of = (w: string) => sessions.filter((x) => x.worker === w);
@@ -162,7 +172,7 @@ describe('startRun: the first foreman message and run start', () => {
     expect(k.indexOf('turn')).toBeLessThan(k.indexOf('cost.settled'));
     expect(ofKind(es, 'cost.reserved')[0]!.payload).toMatchObject({ usd: 1 });
     expect(ofKind(es, 'cost.settled')[0]!.payload).toMatchObject({ reservedUsd: 1, actualUsd: 0.01 });
-    expect(r.deps.ledger.spent(ofKind(es, 'run.started')[0]!.run).run).toBeCloseTo(0.01);
+    expect((await r.deps.ledger.spent(ofKind(es, 'run.started')[0]!.run)).run).toBeCloseTo(0.01);
   });
 });
 
@@ -234,7 +244,7 @@ describe('gates: pause, restart, answer', () => {
     // S-080: the answer reaches the scope's worker under the gate's name, so an edge's `when` can refer to it.
     expect(b.sent('foreman')[0]).toContain('Gate "approval" of stage "draft" was answered by Grace');
     expect((await new FileRunStore(join(dir, 'runs')).list()).map((s) => s.id)).toEqual([paused.id]);
-    expect(new FileRunStore(join(dir, 'runs')).load(paused.id)!.status).toBe('completed');
+    expect((await new FileRunStore(join(dir, 'runs')).load(paused.id))!.status).toBe('completed');
   });
 
   it('a gate open longer than gateWaitDays stops the run with gate.wait-expired (answerGate and resumeRun)', async () => {
@@ -270,6 +280,79 @@ describe('gates: pause, restart, answer', () => {
     expect(ok.gates[0]).toMatchObject({ openedAt: '2026-12-11T10:00:00.000Z', at: at(6)().toISOString() });
   });
 
+  it('expireRun stops a waiting run with gate.expired and emits run.stopped once', async () => {
+    const store = new MemoryRunStore();
+    const ledgerStore = new MemoryLedgerStore();
+    const a = rig(pass('gate'), 'gate', { store, ledgerStore });
+    const st = await startRun(a.deps, matchFor());
+    expect(st.status).toBe('waiting');
+    const day = 24 * 60 * 60 * 1000;
+    const at = (days: number) => () => new Date(clock().getTime() + days * day);
+
+    // The carrier's timer fired early (or the tree lowered nothing): within the wait, nothing changes and nothing is written.
+    const early = rig(pass('gate'), 'gate', { store, ledgerStore, clock: at(3) });
+    const still = await expireRun(early.deps, st.id);
+    expect(still.status).toBe('waiting');
+    expect(early.sink.events).toEqual([]);
+
+    const late = rig(pass('gate'), 'gate', { store, ledgerStore, clock: at(8) });
+    const stopped = await expireRun(late.deps, st.id);
+    expect(stopped.status).toBe('stopped');
+    expect(stopped.stopReason).toBe('gate.expired');
+    expect(kinds(late.sink.events)).toEqual(['run.stopped']);
+    expect(late.sink.events[0]).toMatchObject({ spec: ['DEVIATIONS.md D-1'], stage: 'draft', payload: { rule: 'gate.expired' } });
+    expect((await store.load(st.id))!.status).toBe('stopped');
+
+    // A repeat (the carrier retried the op) finds the run stopped: no second run.stopped.
+    const again = rig(pass('gate'), 'gate', { store, ledgerStore, clock: at(9) });
+    expect((await expireRun(again.deps, st.id)).status).toBe('stopped');
+    expect(again.sink.events).toEqual([]);
+    expect(kinds([...late.sink.events, ...again.sink.events]).filter((k) => k === 'run.stopped')).toHaveLength(1);
+  });
+
+  it('stopRun: the carrier stops a run it can no longer carry: a waiting run is saved stopped with the carrier\'s rule, its stale reservation settled at $0 (I-4)', async () => {
+    const store = new MemoryRunStore();
+    const ledgerStore = new MemoryLedgerStore();
+    const a = rig(pass('gate'), 'gate', { store, ledgerStore });
+    const st = await startRun(a.deps, matchFor());
+    expect(st.status).toBe('waiting');
+    await a.deps.ledger.reserve(st.id, 1);
+    const b = rig(pass('gate'), 'gate', { store, ledgerStore });
+    const stopped = await stopRun(b.deps, st.id, 'driver.terminated', 'the driver was terminated 3 times');
+    expect(stopped).toMatchObject({ status: 'stopped', stopReason: 'driver.terminated' });
+    expect((await store.load(st.id))!).toMatchObject({ status: 'stopped', stopReason: 'driver.terminated', endedAt: expect.any(String) });
+    expect(kinds(b.sink.events)).toEqual(['cost.settled', 'run.stopped']);
+    expect(b.sink.events[1]).toMatchObject({ payload: { rule: 'driver.terminated', message: 'the driver was terminated 3 times' }, outcome: 'stopped' });
+    expect(await b.deps.ledger.openReservations(st.id)).toEqual([]);
+    // A repeat, or a run that ended meanwhile, is returned as it is: nothing more is written.
+    const again = rig(pass('gate'), 'gate', { store, ledgerStore });
+    expect(await stopRun(again.deps, st.id, 'engine.error', 'x')).toMatchObject({ status: 'stopped', stopReason: 'driver.terminated' });
+    expect(again.sink.events).toEqual([]);
+    const c = rig(pass('gate'), 'gate');
+    const st2 = await startRun(c.deps, matchFor());
+    await answerGate(c.deps, st2.id, 'draft', 'approval', { text: 'approve', approver, reason: 'Fine.' });
+    expect((await stopRun(c.deps, st2.id, 'engine.error', 'x')).status).toBe('completed');
+  });
+
+  it('expireRun leaves a run that is not waiting as it is', async () => {
+    const r = rig(pass('gate'), 'gate');
+    const st = await startRun(r.deps, matchFor());
+    await answerGate(r.deps, st.id, 'draft', 'approval', { text: 'approve', approver, reason: 'Fine.' });
+    const n = r.sink.events.length;
+    const later = rig(pass('gate'), 'gate', { store: r.deps.store, clock: () => new Date(clock().getTime() + 30 * 24 * 60 * 60 * 1000) });
+    expect((await expireRun(later.deps, st.id)).status).toBe('completed');
+    expect(later.sink.events).toEqual([]);
+    expect(r.sink.events).toHaveLength(n);
+  });
+
+  it('startRun takes the run id the caller assigned (the carrier execution is named after it)', async () => {
+    const r = rig(pass('gate'), 'gate');
+    const st = await startRun(r.deps, matchFor(), null, undefined, { id: 'run-assigned-0001' });
+    expect(st.id).toBe('run-assigned-0001');
+    expect(r.sink.events.every((e) => e.run === 'run-assigned-0001')).toBe(true);
+    expect(await r.deps.store.load('run-assigned-0001')).not.toBeNull();
+  });
+
   it('refuses an answer without an approver id or name (D-7)', async () => {
     const r = rig(pass('gate'), 'gate');
     const st = await startRun(r.deps, matchFor());
@@ -298,7 +381,7 @@ describe('gates: pause, restart, answer', () => {
     await expect(answer).rejects.toThrow(/tc.*tc2/);
     await expect(resumeRun(moved.deps, st.id)).rejects.toMatchObject({ rule: 'run.tree-changed' });
     expect(moved.sink.events).toEqual([]);
-    expect(store.load(st.id)!.status).toBe('waiting');
+    expect((await store.load(st.id))!.status).toBe('waiting');
     // The tree it started on still answers it.
     const same = rig(pass('gate'), 'gate', { store, ledgerStore });
     expect((await answerGate(same.deps, st.id, 'draft', 'approval', { text: 'approve', approver, reason: 'Fine.' })).status).toBe('completed');
@@ -310,12 +393,36 @@ describe('gates: pause, restart, answer', () => {
     const a = rig(pass('gate'), 'gate', { store, ledgerStore });
     const st = await startRun(a.deps, matchFor());
     // A crash after open_gate saved the waiting state but before the turn settled.
-    a.deps.ledger.reserve(st.id, 1);
+    await a.deps.ledger.reserve(st.id, 1);
     const b = rig(pass('gate'), 'gate', { store, ledgerStore });
     const done = await answerGate(b.deps, st.id, 'draft', 'approval', { text: 'approve', approver, reason: 'Fine.' });
     expect(done.status).toBe('completed');
     expect(b.sink.events[0]).toMatchObject({ kind: 'cost.settled', payload: { reservedUsd: 1, actualUsd: 0, stale: true } });
-    expect(b.deps.ledger.openReservations(st.id)).toEqual([]);
+    expect(await b.deps.ledger.openReservations(st.id)).toEqual([]);
+  });
+
+  it('a newcomer that loaded the run before a live engine saved it never settles that engine\'s reservation at $0: it loses the run first (task 5 M-2)', async () => {
+    for (const late of ['expire', 'resume', 'stop'] as const) {
+      const real = new MemoryRunStore();
+      const ledgerStore = new MemoryLedgerStore();
+      const a = rig(pass('gate'), 'gate', { store: real, ledgerStore });
+      const st = await startRun(a.deps, matchFor());
+      expect(st.status).toBe('waiting');
+      // The newcomer's copy: loaded while the run still waited at its gate.
+      const stale = (await real.load(st.id))!;
+      // Meanwhile a live engine (the answer) saved the run as running and reserved its next turn.
+      const live = (await real.load(st.id))!;
+      await real.save({ ...live, status: 'running', version: live.version + 1 });
+      await a.deps.ledger.reserve(st.id, 1);
+      const store: RunStore = { load: async () => structuredClone(stale), list: () => real.list(), save: (x) => real.save(x) };
+      const b = rig(pass('gate'), 'gate', { store, ledgerStore, clock: () => new Date(clock().getTime() + 8 * 24 * 60 * 60 * 1000) });
+      const call = late === 'expire' ? expireRun(b.deps, st.id) : late === 'stop' ? stopRun(b.deps, st.id, 'engine.error', 'x') : resumeRun(b.deps, st.id);
+      await expect(call, late).rejects.toBeInstanceOf(RunConflict);
+      // The live engine's reservation is still open: the caps still count it, and its own settle books the turn.
+      expect(await a.deps.ledger.openReservations(st.id), late).toEqual([1]);
+      expect(b.sink.events, late).toEqual([]);
+      expect((await real.load(st.id))!.status, late).toBe('running');
+    }
   });
 
   it('throws for a gate that is not open', async () => {
@@ -551,7 +658,7 @@ describe('stopping outside the graph', () => {
     expect(st.status).toBe('stopped');
     expect(st.stopReason).toBe('harness.error');
     expect(String(ofKind(r.sink.events, 'run.stopped')[0]!.payload.message)).toContain('cannot start checker');
-    expect(r.deps.store.load(st.id)!.status).toBe('stopped');
+    expect((await r.deps.store.load(st.id))!.status).toBe('stopped');
   });
 
   it('a non-foreman tool runs through the injected tool host while the run is running', async () => {
@@ -569,7 +676,7 @@ describe('stopping outside the graph', () => {
     expect(st.status).toBe('stopped');
     expect(st.stopReason).toBe('harness.error');
     expect(String(ofKind(r.sink.events, 'run.stopped')[0]!.payload.message)).toContain('script exhausted for worker doer');
-    expect(r.deps.ledger.spent(st.id).run).toBe(0);
+    expect((await r.deps.ledger.spent(st.id)).run).toBe(0);
   });
 });
 
@@ -580,17 +687,17 @@ describe('resume after a restart while running', () => {
     // The store dies on the first save after the foreman left build: the process "crashes" mid-turn.
     class Dying extends FileRunStore {
       armed = true;
-      override save(s: RunState): void {
+      override async save(s: RunState): Promise<void> {
         if (this.armed && s.scopes['']?.current === 'ship') {
           this.armed = false;
           throw new Error('power cut');
         }
-        super.save(s);
+        return super.save(s);
       }
     }
     const a = rig(pass('blueprint-nested'), 'blueprint-nested', { store: new Dying(join(dir, 'runs')), ledgerStore });
     await expect(startRun(a.deps, matchFor())).rejects.toThrow('power cut');
-    const saved = new FileRunStore(join(dir, 'runs')).list()[0]!;
+    const saved = (await new FileRunStore(join(dir, 'runs')).list())[0]!;
     expect(saved.status).toBe('running');
     expect(saved.scopes['']!.current).toBe('build');
 
@@ -599,10 +706,14 @@ describe('resume after a restart while running', () => {
     expect(st.status).toBe('completed');
     expect(ofKind(b.sink.events, 'session.resumed').map((e) => [e.worker, e.session])).toEqual([['foreman', saved.sessions.foreman!.id]]);
     expect(st.outputs.build).toBe('built');
-    expect(b.sink.events[0]!.seq).toBe(saved.seq + 1);
+    // Round 1 (outbox): the saved outbox still lists the events of a's last good save, whose clear the failed save
+    // never stored; b writes them again first (sinks tolerate a repeat of run#seq), then goes on from the saved seq.
+    const stale = saved.outbox ?? [];
+    expect(b.sink.events.slice(0, stale.length)).toEqual(stale);
+    expect(b.sink.events[stale.length]!.seq).toBe(saved.seq + 1);
     // The interrupted turn's $1 reservation is settled at $0 on resume, so it does not count against the caps.
-    expect(b.sink.events[0]).toMatchObject({ kind: 'cost.settled', payload: { reservedUsd: 1, actualUsd: 0, stale: true } });
-    expect(b.deps.ledger.spent(st.id).run).toBeLessThan(0.5);
+    expect(b.sink.events[stale.length]).toMatchObject({ kind: 'cost.settled', payload: { reservedUsd: 1, actualUsd: 0, stale: true } });
+    expect((await b.deps.ledger.spent(st.id)).run).toBeLessThan(0.5);
   });
 
   it('a gate inside a nested scope: the answer resumes the nested scope\'s worker, then its result returns to the foreman', async () => {
@@ -678,5 +789,344 @@ describe('approved deviations and single-session runs', () => {
     expect(st.status).toBe('completed');
     const started = ofKind(r.sink.events, 'session.started');
     expect(started.map((e) => [e.worker, e.model])).toEqual([['foreman', 'claude-sonnet-5-5'], ['doer', 'claude-haiku-5-5']]);
+  });
+});
+
+describe('plan 4 ports: versioned run state, conflicts, model-sized reservations, secrets', () => {
+  it('startRun saves version 1 first and increments on each save', async () => {
+    const versions: number[] = [];
+    class Recording extends MemoryRunStore {
+      override async save(s: RunState): Promise<void> {
+        versions.push(s.version);
+        return super.save(s);
+      }
+    }
+    const store = new Recording();
+    const r = rig(pass('no-blueprint-spawnable'), 'finish', { store });
+    const st = await startRun(r.deps, matchFor());
+    expect(st.status).toBe('completed');
+    expect(versions[0]).toBe(1);
+    expect(versions).toEqual(versions.map((_, i) => i + 1));
+    expect(versions.length).toBeGreaterThan(2);
+    expect(st.version).toBe(versions.at(-1));
+    expect((await store.load(st.id))!.version).toBe(st.version);
+    // Every engine call leaves the saved outbox empty: its events were written.
+    expect((await store.load(st.id))!.outbox ?? []).toEqual([]);
+  });
+
+  it('a run whose save conflicts stops emitting (Review Focus 1)', async () => {
+    const log: string[] = [];
+    let saves = 0;
+    class Conflicting extends MemoryRunStore {
+      override async save(s: RunState): Promise<void> {
+        saves += 1;
+        log.push(`save ${saves}`);
+        if (saves === 3) throw new RunConflict(`run "${s.id}" was saved by another engine instance`);
+        return super.save(s);
+      }
+    }
+    const store = new Conflicting();
+    const r = rig(pass('blueprint-nested'), 'blueprint-nested', { store });
+    r.deps.sinks.push({ write: async (e) => void log.push(`event ${e.kind}`) });
+    const started = startRun(r.deps, matchFor());
+    await expect(started).rejects.toBeInstanceOf(RunConflict);
+    await expect(started).rejects.toMatchObject({ rule: 'run.conflict' });
+    const at = log.indexOf('save 3');
+    expect(at).toBeGreaterThan(0);
+    expect(log.slice(at + 1).filter((l) => l.startsWith('event '))).toEqual([]);
+    expect(log.slice(at + 1).filter((l) => l.startsWith('save '))).toEqual([]);
+    // The stored state is the one the second save wrote.
+    const stored = (await store.list())[0]!;
+    expect(stored.version).toBe(2);
+    // Only events saved with the state reached the sink: none queued after save 2, not even before save 3 (outbox).
+    expect(r.sink.events.map((e) => e.seq)).toEqual(Array.from({ length: stored.seq }, (_, i) => i + 1));
+  });
+
+  it('the loser of a conflict writes no event at all, not even ones queued before its failed save (Review Focus 1)', async () => {
+    const store = new MemoryRunStore();
+    const ledgerStore = new MemoryLedgerStore();
+    const a = rig(pass('gate'), 'gate', { store, ledgerStore });
+    const st = await startRun(a.deps, matchFor());
+    // Another engine instance saves the run between this instance's load and its first save.
+    let raced = false;
+    const racing: RunStore = {
+      load: (id) => store.load(id),
+      list: () => store.list(),
+      async save(s) {
+        if (!raced) {
+          raced = true;
+          await store.save({ ...structuredClone(s), stopReason: 'the winner' });
+        }
+        return store.save(s);
+      },
+    };
+    const loser = rig(pass('gate'), 'gate', { store: racing, ledgerStore });
+    const answered = answerGate(loser.deps, st.id, 'draft', 'approval', { text: 'approve', approver, reason: 'Fine.' });
+    await expect(answered).rejects.toBeInstanceOf(RunConflict);
+    expect(loser.sink.events).toEqual([]);
+    expect((await store.load(st.id))!.stopReason).toBe('the winner');
+  });
+
+  it('a crash after a save and before its events are written loses no event across a resume; order holds', async () => {
+    const store = new MemoryRunStore();
+    const ledgerStore = new MemoryLedgerStore();
+    // The store keeps the state, then the process dies before the engine writes the saved events.
+    let armed = true;
+    const dying: RunStore = {
+      load: (id) => store.load(id),
+      list: () => store.list(),
+      async save(s) {
+        await store.save(s);
+        if (armed && s.scopes['']?.current === 'ship') {
+          armed = false;
+          throw new Error('power cut');
+        }
+      },
+    };
+    const a = rig(pass('blueprint-nested'), 'blueprint-nested', { store: dying, ledgerStore });
+    await expect(startRun(a.deps, matchFor())).rejects.toThrow('power cut');
+    const saved = (await store.list())[0]!;
+    expect(saved.outbox!.length).toBeGreaterThan(0);
+    const b = rig(pass('blueprint-nested'), 'blueprint-nested', { store, ledgerStore });
+    const st = await resumeRun(b.deps, saved.id);
+    expect(st.status).toBe('completed');
+    // b first writes what a saved but never wrote, then its own events, in seq order.
+    const bSeqs = b.sink.events.map((e) => e.seq);
+    expect(bSeqs).toEqual([...bSeqs].sort((x, y) => x - y));
+    expect(b.sink.events[0]!.seq).toBe(saved.outbox![0]!.seq);
+    const all = new Set([...a.sink.events, ...b.sink.events].map((e) => e.seq));
+    const last = b.sink.events.at(-1)!.seq;
+    expect([...all].sort((x, y) => x - y)).toEqual(Array.from({ length: last }, (_, i) => i + 1));
+    // At rest the outbox is empty again.
+    expect((await store.load(st.id))!.outbox ?? []).toEqual([]);
+  });
+
+  it('exact secret values are redacted from messages sent into a session; emails survive', async () => {
+    const r = rig(pass('no-blueprint-spawnable'), 'no-blueprint-spawnable', { secrets: async () => ['work done'] });
+    const st = await startRun(r.deps, matchFor('foreman', 'Write to ada@acmecorp.example when done.'));
+    expect(st.status).toBe('completed');
+    const [first, second] = r.sent('foreman');
+    expect(first).toContain('ada@acmecorp.example');
+    // The child's result reaches the foreman in its next message with the secret value redacted.
+    expect(second).toContain('Result of the run of "doer" you spawned:\n[redacted]');
+    expect(second).not.toContain('work done');
+  });
+
+  it('an engine error that is not a failed save still writes the events queued before it', async () => {
+    const r = rig(pass('no-blueprint-spawnable'), 'finish');
+    const ledger = r.deps.ledger;
+    r.deps.ledger = Object.assign(Object.create(ledger) as Ledger, { settle: async () => { throw new Error('ledger down'); } });
+    await expect(startRun(r.deps, matchFor())).rejects.toThrow('ledger down');
+    expect(kinds(r.sink.events).slice(-3)).toEqual(['cost.reserved', 'tool.call', 'tool.result']);
+  });
+
+  it('reservation follows the session\'s model', async () => {
+    const r = rig(local('engine-opus'), 'finish', { pricing: 'engine' });
+    const st = await startRun(r.deps, matchFor());
+    expect(st.status).toBe('completed');
+    const reserved = ofKind(r.sink.events, 'cost.reserved');
+    expect(reserved[0]).toMatchObject({ model: 'claude-opus-5-5' });
+    expect(reserved[0]!.payload).toMatchObject({ usd: 2 });
+    expect(ofKind(r.sink.events, 'cost.settled')[0]!.payload).toMatchObject({ reservedUsd: 2, actualUsd: 0.01 });
+    expect(DEFAULT_PRICING.reserveUsd('claude-opus-5-5', null)).toBe(2);
+    expect(await r.deps.ledger.openReservations(st.id)).toEqual([]);
+  });
+
+  it('secrets from deps are redacted in events and tool results', async () => {
+    const r = rig(pass('no-blueprint-spawnable'), 'tool-use', { secrets: async () => ['s3cr3t-value'] });
+    r.deps.tools = { call: async (_s, c) => ({ id: c.id, ok: true, content: { out: 'token s3cr3t-value here' } }) };
+    const received: ToolResult[] = [];
+    const harness = r.deps.harness;
+    r.deps.harness = (host, ctx) => harness({ call: async (s, c) => { const x = await host.call(s, c); received.push(x); return x; } }, ctx);
+    const st = await startRun(r.deps, matchFor());
+    expect(st.status).toBe('completed');
+    const result = ofKind(r.sink.events, 'tool.result').find((e) => e.payload.name === 'run_check')!;
+    expect(result.payload.content).toEqual({ out: 'token [redacted] here' });
+    // What the session receives back from the tool.
+    expect(received.find((x) => x.id === result.payload.id)!.content).toEqual({ out: 'token [redacted] here' });
+    expect(JSON.stringify(r.sink.events)).not.toContain('s3cr3t-value');
+    expect(JSON.stringify(received)).not.toContain('s3cr3t-value');
+  });
+
+  it('resume emits a missing run.completed once', async () => {
+    const store = new MemoryRunStore();
+    const r = rig(pass('no-blueprint-spawnable'), 'finish', { store });
+    const st = await startRun(r.deps, matchFor());
+    expect(ofKind(r.sink.events, 'run.completed')).toHaveLength(1);
+    // A crash after the completed state was saved but before run.completed was written (plan 2 parked item N5).
+    const saved = (await store.load(st.id))!;
+    delete saved.completionEmitted;
+    saved.version += 1;
+    await store.save(saved);
+
+    const b = rig(pass('no-blueprint-spawnable'), 'finish', { store });
+    const once = await resumeRun(b.deps, st.id);
+    expect(once.status).toBe('completed');
+    expect(kinds(b.sink.events)).toEqual(['run.completed']);
+    expect(b.sink.events[0]!.seq).toBe(saved.seq + 1);
+    expect((await store.load(st.id))!.completionEmitted).toBe(true);
+
+    const c = rig(pass('no-blueprint-spawnable'), 'finish', { store });
+    expect((await resumeRun(c.deps, st.id)).status).toBe('completed');
+    expect(c.sink.events).toEqual([]);
+  });
+});
+
+/** Every seq from 1 to the highest appears, and a seq written more than once is the same event each time. */
+function expectOneTrace(...written: RunEvent[][]): number {
+  const bySeq = new Map<number, string>();
+  for (const e of written.flat()) {
+    const json = JSON.stringify(e);
+    const had = bySeq.get(e.seq);
+    if (had !== undefined) expect(json, `seq ${e.seq}`).toBe(had);
+    bySeq.set(e.seq, json);
+  }
+  const seqs = [...bySeq.keys()].sort((x, y) => x - y);
+  expect(seqs).toEqual(Array.from({ length: seqs.length }, (_, i) => i + 1));
+  return seqs.length;
+}
+
+/** A sink that throws once, on the first write of an event of `kind`; everything it took is in `events`. */
+function flakySink(kind: RunEvent['kind']) {
+  const events: RunEvent[] = [];
+  let failed: RunEvent | null = null;
+  return {
+    events,
+    failed: () => failed,
+    sink: {
+      async write(e: RunEvent) {
+        if (failed === null && e.kind === kind) {
+          failed = e;
+          throw new Error('sink down');
+        }
+        events.push(e);
+      },
+    },
+  };
+}
+
+/** A run left with a saved, unwritten outbox: the store keeps the state and the process dies before the write. */
+async function crashLeftOutbox(treeDir: string, scriptName: string, at: (s: RunState) => boolean) {
+  const store = new MemoryRunStore();
+  const ledgerStore = new MemoryLedgerStore();
+  let armed = true;
+  const dying: RunStore = {
+    load: (id) => store.load(id),
+    list: () => store.list(),
+    async save(s) {
+      await store.save(s);
+      if (armed && at(s)) {
+        armed = false;
+        throw new Error('power cut');
+      }
+    },
+  };
+  const a = rig(treeDir, scriptName, { store: dying, ledgerStore });
+  await expect(startRun(a.deps, matchFor())).rejects.toThrow('power cut');
+  const saved = (await store.list())[0]!;
+  expect(saved.outbox!.length).toBeGreaterThan(0);
+  return { store, ledgerStore, a, saved };
+}
+
+describe('Task 1 fix round 1: refusals, the loser\'s ledger, failing sinks', () => {
+  it('a refused call still writes a crash-left outbox first (run.tree-changed, gate.not-open)', async () => {
+    // The crash comes on the save that leaves the run waiting at the gate: gate.opened is in the unwritten outbox.
+    const { store, ledgerStore, a, saved } = await crashLeftOutbox(pass('gate'), 'gate', (s) => s.status === 'waiting');
+    expect(saved.outbox!.map((e) => e.kind)).toContain('gate.opened');
+    expect(a.sink.events.map((e) => e.kind)).not.toContain('gate.opened');
+
+    const moved = rig(pass('gate'), 'gate', { store, ledgerStore, treeCommit: 'tc2' });
+    await expect(resumeRun(moved.deps, saved.id)).rejects.toMatchObject({ rule: 'run.tree-changed' });
+    expect(moved.sink.events).toEqual(saved.outbox);
+
+    const wrongGate = rig(pass('gate'), 'gate', { store, ledgerStore });
+    await expect(answerGate(wrongGate.deps, saved.id, 'ship', 'approval', { text: 'approve', approver, reason: 'x' })).rejects.toMatchObject({ rule: 'gate.not-open' });
+    expect(wrongGate.sink.events).toEqual(saved.outbox);
+    // The refusals wrote nothing else: the stored state is as the crash left it.
+    expect(await store.load(saved.id)).toEqual(saved);
+    expectOneTrace(a.sink.events, moved.sink.events, wrongGate.sink.events);
+  });
+
+  it('the loser of a save conflict settles its turn\'s reservation at the turn\'s actual cost (Review Focus 1)', async () => {
+    let saves = 0;
+    class Conflicting extends MemoryRunStore {
+      override async save(s: RunState): Promise<void> {
+        saves += 1;
+        if (saves === 3) throw new RunConflict(`run "${s.id}" was saved by another engine instance`);
+        return super.save(s);
+      }
+    }
+    const r = rig(pass('blueprint-nested'), 'blueprint-nested', { store: new Conflicting(), pricing: 'engine' });
+    const reservedUsd: number[] = [];
+    const ledger = r.deps.ledger;
+    const reserve = ledger.reserve.bind(ledger);
+    ledger.reserve = async (run, usd) => { reservedUsd.push(usd); return reserve(run, usd); };
+    await expect(startRun(r.deps, matchFor())).rejects.toBeInstanceOf(RunConflict);
+    // Save 3 lost inside the first foreman turn: $0.25 (haiku) was reserved, the scripted turn cost $0.01.
+    expect(reservedUsd).toEqual([0.25]);
+    const id = (await ledger.snapshot()).open;
+    expect(id).toEqual({});
+    const run = Object.keys((await ledger.snapshot()).runs)[0]!;
+    expect((await ledger.spent(run)).run).toBeCloseTo(0.01);
+    expect(await ledger.openReservations(run)).toEqual([]);
+  });
+
+  describe('a sink that fails while the engine writes the outbox', () => {
+    // Intended behaviour: the run state stays saved; the outbox keeps every event not yet written; the next load (or,
+    // where the engine can still save, the same call) writes them; no event is lost or changes its seq.
+    it('outside a tool call (session.started): the call fails, its re-save writes the events, the run goes on', async () => {
+      const store = new MemoryRunStore();
+      const ledgerStore = new MemoryLedgerStore();
+      const a = rig(pass('gate'), 'gate', { store, ledgerStore });
+      const flaky = flakySink('session.started');
+      a.deps.sinks = [flaky.sink];
+      await expect(startRun(a.deps, matchFor())).rejects.toThrow('sink down');
+      const saved = (await store.list())[0]!;
+      expect(saved.status).toBe('running');
+      expect(flaky.events.map((e) => e.seq)).toContain(flaky.failed()!.seq);
+      const b = rig(pass('gate'), 'gate', { store, ledgerStore });
+      const st = await resumeRun(b.deps, saved.id);
+      expect(st.status).toBe('waiting');
+      expectOneTrace(flaky.events, b.sink.events);
+      expect(b.sink.events.map((e) => e.kind)).toContain('gate.opened');
+    });
+
+    it('inside a tool call (scope.entered): the call fails, the saved outbox keeps the unwritten events, the next load writes them', async () => {
+      const store = new MemoryRunStore();
+      const ledgerStore = new MemoryLedgerStore();
+      const a = rig(pass('gate'), 'gate', { store, ledgerStore });
+      const flaky = flakySink('scope.entered');
+      a.deps.sinks = [flaky.sink];
+      await expect(startRun(a.deps, matchFor())).rejects.toThrow('sink down');
+      const saved = (await store.list())[0]!;
+      // The save inside enter_scope stored the state with its whole batch in the outbox. The engine is fatal from the
+      // failed write, so it cannot store a shorter outbox: the stored one still lists the events written before the
+      // failure (a tolerated repeat), the event that failed and every one after it.
+      const failed = flaky.failed()!.seq;
+      const box = saved.outbox!.map((e) => e.seq);
+      expect(box).toContain(failed);
+      expect(box).toEqual(box.map((_, i) => box[0]! + i));
+      expect(box.at(-1)).toBe(saved.seq);
+      expect(flaky.events.every((e) => e.seq < failed)).toBe(true);
+      const b = rig(pass('gate'), 'gate', { store, ledgerStore });
+      await resumeRun(b.deps, saved.id);
+      expect(b.sink.events.slice(0, saved.outbox!.length)).toEqual(saved.outbox);
+      expectOneTrace(flaky.events, b.sink.events);
+    });
+
+    it('writing a crash-left outbox on load: the call fails, nothing is lost, the next load writes it', async () => {
+      const { store, ledgerStore, a, saved } = await crashLeftOutbox(pass('blueprint-nested'), 'blueprint-nested', (s) => s.scopes['']?.current === 'ship');
+      const first = saved.outbox![0]!;
+      const b = rig(pass('blueprint-nested'), 'blueprint-nested', { store, ledgerStore });
+      const flaky = flakySink(first.kind);
+      b.deps.sinks = [flaky.sink];
+      await expect(resumeRun(b.deps, saved.id)).rejects.toThrow('sink down');
+      expect(await store.load(saved.id)).toEqual(saved);
+      const c = rig(pass('blueprint-nested'), 'blueprint-nested', { store, ledgerStore });
+      const st = await resumeRun(c.deps, saved.id);
+      expect(st.status).toBe('completed');
+      expect(c.sink.events.slice(0, saved.outbox!.length)).toEqual(saved.outbox);
+      expectOneTrace(a.sink.events, flaky.events, c.sink.events);
+    });
   });
 });
