@@ -16,13 +16,16 @@ export type Action =
   /** A runtime tool, called by its plain name on the `rt` server. */
   | { rt: string; input: Record<string, unknown> }
   | { say: string }
+  /** A model call that failed: Claude Code's assistant message with `error` set and the API error as its text. */
+  | { apiError: string }
   /** Never answers: the session hangs (a stuck tool). */
   | { hang: true }
   /**
    * Ends the turn. `cost` is the cumulative `total_cost_usd` so far. `subtype` names an error result (with `error`);
-   * `origin` marks a turn Claude Code started itself (a background task's notification).
+   * `origin` marks a turn Claude Code started itself (a background task's notification); `isError` marks a success
+   * result whose text is an API error (`is_error: true`), as Claude Code ends a turn whose model call failed.
    */
-  | { result: { cost: number; text?: string; input?: number; output?: number; structured?: unknown; error?: string; subtype?: string; origin?: { kind: string } } };
+  | { result: { cost: number; text?: string; input?: number; output?: number; structured?: unknown; error?: string; subtype?: string; origin?: { kind: string }; isError?: boolean } };
 
 export interface Recorded {
   options: Options[];
@@ -99,6 +102,7 @@ export function fakeQuery(turns: Action[][]) {
         rec.prompts.push(typeof content === 'string' ? content : content.map((b) => (b.type === 'text' ? b.text : JSON.stringify(b))).join(''));
         for (const a of turns[next++]!) {
           if ('say' in a) yield assistant([{ type: 'text', text: a.say }]);
+          else if ('apiError' in a) yield { ...(assistant([{ type: 'text', text: a.apiError }]) as object), error: 'unknown' } as unknown as SDKMessage;
           else if ('hang' in a) await new Promise(() => undefined);
           else if ('own' in a) {
             const id = `toolu_${++toolN}`;
@@ -122,7 +126,7 @@ export function fakeQuery(turns: Action[][]) {
             await appendFile(transcript, `${JSON.stringify({ turn: next, session })}\n`);
             const usage = { input_tokens: r.input ?? 10, output_tokens: r.output ?? 5, cache_creation_input_tokens: 2, cache_read_input_tokens: 3 };
             const common = {
-              type: 'result', is_error: r.error !== undefined, num_turns: 1, total_cost_usd: r.cost, usage, session_id: session, uuid: `r-${next}`,
+              type: 'result', is_error: r.error !== undefined || r.isError === true, num_turns: 1, total_cost_usd: r.cost, usage, session_id: session, uuid: `r-${next}`,
               modelUsage: { [PROFILE]: { inputTokens: usage.input_tokens, outputTokens: usage.output_tokens, costUSD: r.cost, canonicalModel: 'claude-sonnet-5-5' } },
               permission_denials: [], duration_ms: 1, duration_api_ms: 1, stop_reason: null, ...(r.origin ? { origin: r.origin } : {}),
             };

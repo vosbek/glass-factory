@@ -80,7 +80,10 @@ export function buildApp(app: App, opts: BuildOptions): GlassFactoryStacks {
   for (const [flag, value] of Object.entries(FEATURE_FLAGS)) app.node.setContext(flag, value);
   const env = { region: config.region };
   const data = new DataStack(app, `${config.prefix}-data`, { env, config, description: `${config.prefix}: data (tables, buckets, events queue and ingest, budget)` });
-  const models = new ModelsStack(app, `${config.prefix}-models`, { env, config, used: plan.models, description: `${config.prefix}: application inference profiles and model parameters` });
+  const models = new ModelsStack(app, `${config.prefix}-models`, {
+    env, config, used: plan.models, data,
+    description: `${config.prefix}: application inference profiles and model parameters${config.modelRoute === 'gateway' ? ', and the model gateway' : ''}`,
+  });
   const agents = new AgentsStack(app, `${config.prefix}-agents`, {
     env, config, plan, data, models, driverDockerfile: opts.driverDockerfile, agentHostDist: opts.agentHostDist,
     description: `${config.prefix}: AgentCore runtimes of the driver and the runners`,

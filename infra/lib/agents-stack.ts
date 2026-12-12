@@ -2,7 +2,7 @@
 // with its image, network mode, execution role and the environment `loadConfig` reads; the driver gets the runtime map
 // (`GF_RUNTIME_MAP`), keyed by the plan's runtime keys, and the same map is the SSM parameter `/<prefix>/runtime-map` the
 // entry Lambdas read (no cross-stack export: a runner a tree change replaces blocks no deploy).
-// @anchor deviation D-22 L-13: the AgentCore runtimes of the driver and the runners, their images, networks, roles and environment; a shape sets memory only
+// @anchor deviation D-22 D-25 L-13: the AgentCore runtimes of the driver and the runners, their images, networks, roles (models directly or through the gateway) and environment; a shape sets memory only
 import { createHash } from 'node:crypto';
 import { ArnFormat, Aws, CfnElement, CfnOutput, Duration, Size, Stack, Stage, Validations } from 'aws-cdk-lib';
 import type { StackProps } from 'aws-cdk-lib';
@@ -172,7 +172,7 @@ export class AgentsStack extends Stack {
         throw new Error(`agents: the trees need ${count} or more distinct enforced egress policies, each a VPC with a NAT gateway and an Elastic IP; at most ${MAX_VPCS} fit the default quota of 5 per region; share network policies between runners`);
       }
       net = anchor(new EgressVpc(this, `Egress${rt.policy.key}`, {
-        prefix: config.prefix, region: config.region, policy: rt.policy, azIds: azIdsFor(config),
+        prefix: config.prefix, region: config.region, policy: rt.policy, azIds: azIdsFor(config), modelRoute: config.modelRoute,
         // What a runner reads and writes (runnerPolicy): the runner role still limits each runner to its own tree.
         buckets: [
           { name: dataBucketName(config.prefix, 'trees', config.region), keys: ['*'] },
@@ -249,16 +249,17 @@ export class AgentsStack extends Stack {
     const add = (s: PolicyStatement) => rt.addToRolePolicy(s);
     add(new PolicyStatement({ sid: 'Transcripts', actions: ['s3:GetObject', 's3:PutObject'], resources: [this.objects(config, 'sessions', `${TRANSCRIPTS_PREFIX}/*`)] }));
     const profiles = models.profileArns;
-    add(new PolicyStatement({ sid: 'ModelProfiles', actions: ['bedrock:InvokeModel', 'bedrock:InvokeModelWithResponseStream', 'bedrock:GetInferenceProfile'], resources: profiles }));
-    // An application profile routes to its source profile's models in any region; allowed only through our profiles.
-    add(new PolicyStatement({
-      sid: 'ModelsThroughProfiles', actions: ['bedrock:InvokeModel', 'bedrock:InvokeModelWithResponseStream'],
-      resources: [
-        `arn:${Aws.PARTITION}:bedrock:*::foundation-model/*`,
-        ...Object.values(models.sources).sort().map((src) => `arn:${Aws.PARTITION}:bedrock:*:${Aws.ACCOUNT_ID}:inference-profile/${src}`),
-      ],
-      conditions: { StringEquals: { 'bedrock:InferenceProfileArn': profiles } },
-    }));
+    const viaGateway = config.modelRoute === 'gateway';
+    if (viaGateway) {
+      // D-25: every model call goes through the deployment's gateway, signed by this role; Bedrock itself is invoked by
+      // the gateway's role only. Claude Code still reads its profiles' details from the Bedrock control plane.
+      add(new PolicyStatement({ sid: 'ModelGateway', actions: ['bedrock-agentcore:InvokeGateway'], resources: [models.gatewayArn] }));
+      add(new PolicyStatement({ sid: 'ModelProfiles', actions: ['bedrock:GetInferenceProfile'], resources: profiles }));
+    } else {
+      add(new PolicyStatement({ sid: 'ModelProfiles', actions: ['bedrock:InvokeModel', 'bedrock:InvokeModelWithResponseStream', 'bedrock:GetInferenceProfile'], resources: profiles }));
+      // An application profile routes to its source profile's models in any region; allowed only through our profiles.
+      add(models.profileStatements()[1]!);
+    }
     add(this.modelParameters(config));
     // Worker runs federate only into roles marked for it, in this account or another (S-046), and only as this
     // runner's own tree: the session's gf-tree tag must be the tree, so a role whose trust policy requires
@@ -283,12 +284,7 @@ export class AgentsStack extends Stack {
       ...AgentsStack.sharedAcks(config, '', tree),
       [`AwsSolutions-IAM5[Resource::${AgentsStack.nagObjects(config, 'sessions', `${TRANSCRIPTS_PREFIX}/*`)}]`,
         `Session transcripts are written and read at content-addressed keys ${TRANSCRIPTS_PREFIX}/<session>/<hash>/<file> of the sessions bucket; only that prefix is granted.`],
-      ['AwsSolutions-IAM5[Resource::arn:<AWS::Partition>:bedrock:*::foundation-model/*]',
-        'An application inference profile routes each call to its source profile\'s models in any region that profile serves; the statement applies only when bedrock:InferenceProfileArn is one of this deployment\'s own profiles.'],
-      ...Object.values(models.sources).sort().map((src): [string, string] => [
-        `AwsSolutions-IAM5[Resource::arn:<AWS::Partition>:bedrock:*:<AWS::AccountId>:inference-profile/${src}]`,
-        `The system-defined profile ${src}, which one of this deployment's application profiles copies, serves from any of its regions; it is usable only through this deployment's own profiles (condition on bedrock:InferenceProfileArn).`,
-      ]),
+      ...(viaGateway ? [] : models.profileAcks()),
       ['AwsSolutions-IAM5[Resource::arn:<AWS::Partition>:iam::*:role/*]',
         `S-046: a runner may assume only roles tagged ${WORKER_ROLE_TAG}=true (condition iam:ResourceTag), in this account or another, and tag the session only with its own tree (aws:RequestTag/gf-tree) and the runtime's three keys (aws:TagKeys); which roles carry the tag, and which trust the runner, is the role owner's choice, so they cannot be listed at synth.`],
     ]);

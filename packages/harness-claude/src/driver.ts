@@ -2,7 +2,7 @@
 // its next runtime tool call (the tool's MCP handler waits for the driver's result) or the end of its turn (the next
 // `result` message). Own tools run inside Claude Code behind the worker host's hooks (hooks.ts); models are Bedrock
 // application inference profiles (env.ts); transcripts outlive the host through the archive (archive.ts).
-// @anchor deviation D-22 D-27 D-28: the Claude Agent SDK session driver behind the step protocol, with no settings sources, the skills in a plugin per session, and the worker role renewed into the gf-worker profile
+// @anchor deviation D-22 D-25 D-27 D-28: the Claude Agent SDK session driver behind the step protocol, with no settings sources, the skills in a plugin per session, the worker role renewed into the gf-worker profile, and a gateway's unknown operation as a harness error
 import { randomUUID } from 'node:crypto';
 import { mkdir, readdir, rename, rm, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
@@ -22,6 +22,25 @@ import { placeSkillsPlugin } from './skills.ts';
 import { RT, runtimeName, runtimeServer, treeMcpServers } from './tools.ts';
 
 export const HARNESS_TYPE = 'claude-code';
+
+/** What the model gateway answers, with HTTP 200, to an operation its target does not map (spike 1). */
+const UNKNOWN_OPERATION = 'UnknownOperationException';
+
+/**
+ * True when Claude Code reports a failed model call whose response was the gateway's `UnknownOperationException` (a
+ * target without the operation's provider path answers 200 with that body): an assistant message marked as an API error,
+ * or an error result, whose text names it. Claude Code surfaces the body only as that text, so the text is all there is
+ * to read; a model's own words never count, since they are neither marked as an error nor an error result.
+ */
+export function gatewayFault(m: SDKMessage): boolean {
+  if (m.type === 'assistant') {
+    return m.error !== undefined && m.message.content.some((b) => b.type === 'text' && b.text.includes(UNKNOWN_OPERATION));
+  }
+  if (m.type === 'result' && m.is_error) {
+    return (m.subtype === 'success' ? [m.result] : m.errors).some((t) => t.includes(UNKNOWN_OPERATION));
+  }
+  return false;
+}
 
 export interface ClaudeSessionDriverOptions {
   /** The SDK's `query`, injected so tests can pass a fake. */
@@ -147,7 +166,7 @@ export class ClaudeSessionDriver implements SessionDriver {
     const who = { session: id, run: ctx?.run ?? null };
     const creds = await roleCreds?.(spec, who);
     const env = sessionEnv(spec, route, secrets, creds, {
-      workdir: this.o.workdir, region: this.o.region, session: id, tiers: await this.tiers(),
+      workdir: this.o.workdir, region: this.o.region, session: id, run: who.run, tiers: await this.tiers(),
       ...(this.o.extraEnv ? { extraEnv: this.o.extraEnv } : {}), ...(this.o.baseEnv ? { base: this.o.baseEnv } : {}),
     });
     const servers = treeMcpServers(spec.mcpServers);
@@ -467,6 +486,10 @@ class ClaudeLiveSession implements LiveSession {
         if (ev.kind === 'error') throw ev.error;
         const m = ev.message;
         this.note(m);
+        if (gatewayFault(m)) {
+          await this.close();
+          throw new Error(`harness.gateway-unknown-operation: the model gateway answered a call of session "${this.id}" with ${UNKNOWN_OPERATION}; its target lacks the operation (D-25)`);
+        }
         // A result ends this turn unless Claude Code started its turn itself; that one's cost folds into ours.
         if (m.type === 'result' && (m.origin === undefined || m.origin.kind === 'human')) {
           await this.hooks.settle(ev.open ?? []);

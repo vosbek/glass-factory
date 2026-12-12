@@ -80,6 +80,20 @@ describe('events-ingest', () => {
     expect(lines(r.objects.get('2026-12-11/acme-tree/run-a/0000000001-0000000003.jsonl')).map((e) => e.seq)).toEqual([1, 2, 3]);
   });
 
+  it('a model.call telemetry record from the gateway goes to the events bucket under telemetry/, never to the events table', async () => {
+    const r = rig();
+    const call = { kind: 'model.call', time: '2026-12-12T10:00:00.000Z', operation: 'invoke-with-response-stream', model: 'm', status: 200, inputTokens: 1, outputTokens: 2, latencyMs: 3, run: null, session: null, request: 'q' };
+    const t = record(call, 'model.call');
+    const res = await r.ingest(batch(t, record(event('run-a', 1))));
+    expect(res).toEqual({ batchItemFailures: [] });
+    expect([...r.table.keys()]).toEqual(['run-a#1']);
+    // Keyed by its message id, so a redelivery writes over its own object.
+    expect(JSON.parse(r.objects.get(`telemetry/model.call/2026-12-12/${t.messageId}.json`)!)).toEqual(call);
+    // A telemetry record without a time is not one: it fails alone.
+    const bad = record({ kind: 'model.call' }, 'model.call');
+    expect((await r.ingest(batch(bad))).batchItemFailures).toEqual([{ itemIdentifier: bad.messageId }]);
+  });
+
   it('skips a duplicate run#seq (ConditionalCheckFailed) without failing it, and still archives it', async () => {
     const r = rig();
     await r.ingest(batch(record(event('run-a', 1))));

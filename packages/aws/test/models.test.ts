@@ -1,7 +1,8 @@
 import { GetParameterCommand, ParameterNotFound, SSMClient } from '@aws-sdk/client-ssm';
 import { mockClient } from 'aws-sdk-client-mock';
 import { describe, expect, it } from 'vitest';
-import { SsmModelResolver } from '../src/index.ts';
+import { GATEWAY_URL as HARNESS_GATEWAY_URL } from '@glass-factory/harness-claude';
+import { GATEWAY_URL, SsmModelResolver } from '../src/index.ts';
 import { OFFLINE } from './fakes.ts';
 
 // An invented profile ARN, assembled so no ARN is written out: account 000000000000 and a made-up region and id.
@@ -75,11 +76,25 @@ describe('SsmModelResolver', () => {
     expect(await r.resolver.route('claude-sonnet-5-5')).toEqual({ mode: 'direct', arn: profile('late') });
   });
 
-  it('refuses a gateway route until it is supported, and a route it does not know', async () => {
-    const gw = rig({ '/gf/models/route': 'https://gw.example/inference', '/gf/models/claude-sonnet-5-5': profile('s') });
-    await expect(gw.resolver.route('claude-sonnet-5-5')).rejects.toThrow(/^model\.route-unsupported: /);
-    const odd = rig({ '/gf/models/route': 'sideways', '/gf/models/claude-sonnet-5-5': profile('s') });
-    await expect(odd.resolver.route('claude-sonnet-5-5')).rejects.toThrow(/^model\.route-bad: /);
+  it('maps a logical name to its profile through the gateway route: the gateway URL and the profile ARN as the model', async () => {
+    const url = 'https://gf-models-abcde12345.gateway.bedrock-agentcore.us-east-1.amazonaws.com';
+    const gw = rig({ '/gf/models/route': url, '/gf/models/claude-sonnet-5-5': profile('s') });
+    expect(await gw.resolver.route('claude-sonnet-5-5')).toEqual({ mode: 'gateway', url, model: profile('s') });
+    // The gateway has no name mapping: an unmapped or non-ARN model is refused as on the direct route.
+    const bare = rig({ '/gf/models/route': url, '/gf/models/claude-sonnet-5-5': 'claude-sonnet-5-5' });
+    await expect(bare.resolver.route('claude-sonnet-5-5')).rejects.toThrow(/^model\.not-a-profile: /);
+    const none = rig({ '/gf/models/route': url });
+    await expect(none.resolver.route('claude-sonnet-5-5')).rejects.toThrow(/^model\.unknown: /);
+  });
+
+  it('refuses a route that is neither direct nor an AgentCore gateway URL, and a missing route', async () => {
+    // The resolver and the harness read a gateway URL alike.
+    expect(GATEWAY_URL.source).toBe(HARNESS_GATEWAY_URL.source);
+    for (const v of ['https://gw.example/inference', 'http://gf-models-abcde12345.gateway.bedrock-agentcore.us-east-1.amazonaws.com', 'sideways',
+      'https://gf-models-abcde12345.gateway.bedrock-agentcore.us-east-1.amazonaws.com/inference']) {
+      const odd = rig({ '/gf/models/route': v, '/gf/models/claude-sonnet-5-5': profile('s') });
+      await expect(odd.resolver.route('claude-sonnet-5-5'), v).rejects.toThrow(/^model\.route-bad: /);
+    }
     const none = rig({ '/gf/models/claude-sonnet-5-5': profile('s') });
     await expect(none.resolver.route('claude-sonnet-5-5')).rejects.toThrow(/^model\.route-missing: /);
   });

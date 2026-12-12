@@ -1,6 +1,8 @@
 // The events ingest: reads the events queue (SQS FIFO, one message group per run) in batches, writes each run event
-// to the events table, and archives each batch's events of a run as one JSON Lines object in the events bucket.
-// @anchor support: the events ingest from the SQS FIFO events queue into the events table and the events bucket
+// to the events table, and archives each batch's events of a run as one JSON Lines object in the events bucket. The
+// model gateway's `model.call` telemetry records (D-25) share the queue; each goes to the bucket alone, under
+// `telemetry/`, and never to the table (they belong to no run's event sequence).
+// @anchor support: the events ingest from the SQS FIFO events queue into the events table and the events bucket, and the gateway's model.call records into the bucket
 import { ConditionalCheckFailedException, DynamoDBClient } from '@aws-sdk/client-dynamodb';
 import { PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
 import { DynamoDBDocumentClient, PutCommand } from '@aws-sdk/lib-dynamodb';
@@ -44,9 +46,18 @@ export function eventsObjectKey(o: { date: string; tree: string; run: string; fi
 }
 
 type Event = Record<string, unknown> & { run: string; seq: number; tree: string; time: string };
+type Telemetry = Record<string, unknown> & { kind: 'model.call'; time: string };
 
-/** The event a message holds, or why it is not one (the message is then failed, and reaches the DLQ). */
-function parse(body: string): Event | string {
+/** The telemetry kinds the queue carries beside run events. */
+const TELEMETRY = new Set(['model.call']);
+
+const isTelemetry = (e: Event | Telemetry): e is Telemetry => typeof e.seq !== 'number';
+
+/** The key of a telemetry record's object: `telemetry/<kind>/<date>/<message id>.json`, so a redelivery overwrites it. */
+export const telemetryObjectKey = (kind: string, time: string, messageId: string): string => `telemetry/${kind}/${time.slice(0, 10)}/${messageId}.json`;
+
+/** The event or telemetry record a message holds, or why it is neither (the message is then failed, and reaches the DLQ). */
+function parse(body: string): Event | Telemetry | string {
   let v: unknown;
   try {
     v = JSON.parse(body);
@@ -54,6 +65,11 @@ function parse(body: string): Event | string {
     return 'the body is not JSON';
   }
   if (!isObj(v)) return 'the body is not a JSON object';
+  // A telemetry record has a kind of its own and no seq: no run event looks like one.
+  if (typeof v.kind === 'string' && TELEMETRY.has(v.kind) && v.seq === undefined) {
+    if (typeof v.time !== 'string' || !/^\d{4}-\d{2}-\d{2}T/.test(v.time)) return 'time is not an ISO time';
+    return v as Telemetry;
+  }
   if (typeof v.run !== 'string' || !isRunId(v.run)) return 'run is not a run id';
   if (typeof v.seq !== 'number' || !Number.isSafeInteger(v.seq) || v.seq < 0) return 'seq is not a whole number';
   if (typeof v.tree !== 'string' || !isTreeName(v.tree)) return 'tree is not a tree name';
@@ -77,11 +93,16 @@ export function makeEventsIngest(deps: EventsIngestDeps): (batch: SqsBatch) => P
   return async (batch) => {
     const failures: string[] = [];
     const runs = new Map<string, { ids: string[]; events: Event[]; bySeq: Map<number, string[]> }>();
+    const telemetry: { id: string; record: Telemetry }[] = [];
     for (const r of batch.Records ?? []) {
       const e = parse(r.body);
       if (typeof e === 'string') {
         note(deps.log, { lambda: 'events-ingest', message: r.messageId, error: 'events.bad-message', reason: e });
         failures.push(r.messageId);
+        continue;
+      }
+      if (isTelemetry(e)) {
+        telemetry.push({ id: r.messageId, record: e });
         continue;
       }
       const group = runs.get(e.run) ?? { ids: [], events: [], bySeq: new Map<number, string[]>() };
@@ -90,6 +111,16 @@ export function makeEventsIngest(deps: EventsIngestDeps): (batch: SqsBatch) => P
       group.events.push(e);
       runs.set(e.run, group);
     }
+    await Promise.all(telemetry.map(async ({ id, record }) => {
+      try {
+        await deps.s3.send(new PutObjectCommand({
+          Bucket: deps.eventsBucket, Key: telemetryObjectKey(record.kind, record.time, id), Body: JSON.stringify(record), ContentType: 'application/json',
+        }));
+      } catch (err) {
+        note(deps.log, { lambda: 'events-ingest', message: id, error: ruleOf(err) });
+        failures.push(id);
+      }
+    }));
     await Promise.all(
       [...runs].map(async ([run, g]) => {
         const events = [...new Map([...g.events].sort((a, b) => a.seq - b.seq).map((e) => [e.seq, e])).values()];

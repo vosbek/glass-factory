@@ -56,7 +56,18 @@
         "properties": { "copyFrom": { "type": "string", "pattern": "^[a-z0-9][a-z0-9.:-]*$", "maxLength": 128 } }
       }
     },
-    "modelRoute": { "description": "How sessions reach Bedrock; only 'direct' until the gateway route exists.", "const": "direct" },
+    "modelRoute": {
+      "description": "How sessions reach Bedrock: 'gateway' (every call through the deployment's AgentCore gateway, D-25) or 'direct' (Bedrock runtime).",
+      "enum": ["gateway", "direct"]
+    },
+    "modelGateway": {
+      "description": "Settings of the gateway route. Optional: the defaults apply.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "tokensPerMinute": { "description": "The most input and output tokens per minute the gateway's target passes (default 1000000).", "type": "integer", "minimum": 1 }
+      }
+    },
     "github": {
       "type": "object",
       "additionalProperties": false,

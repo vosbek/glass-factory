@@ -252,6 +252,14 @@ An entry is approved by a commit, not a review: a commit by a code owner (`CODEO
 - **Status:** approved
 - **Approved by:** owner, 2026-12-11, owner instruction: solo training tool, agents may approve and merge
 
+## D-25 · Model calls go through one gateway, with no cross-model fallback
+- **Class:** gap-fill
+- **What differs:** In a deployment on the gateway route (`modelRoute: gateway`, the default), every model call of every Claude Code session goes through the deployment's one AgentCore Gateway: IAM (SigV4) inbound auth, and one inference target in front of Bedrock runtime whose models are the deployment's application inference profiles (`/<prefix>/models/route` holds the gateway's URL; the session's base URL is `<gateway>/inference`, and every model variable is a profile ARN, since the gateway maps no names). Runner roles may invoke the gateway and not Bedrock; the gateway's role may invoke only the deployment's profiles (the target's model list is not an allowlist). There is no cross-model fallback: one target, no routing rule, and the gateway has no fallback setting, so a worker's declared model is never swapped for another; regional failover for the same model is the `global.` profile's. The target passes at most `modelGateway.tokensPerMinute` tokens a minute (default 1,000,000). A response interceptor sends one `model.call` record per call (model, tokens, latency, and the run and session from the `X-Gf-Run` and `X-Gf-Session` headers the harness sets) to the events queue, which the events ingest archives under `telemetry/` in the events bucket; it turns the gateway's HTTP 200 `UnknownOperationException` answer into a 400, and the harness ends a step whose model call failed with that body as a harness error (`harness.gateway-unknown-operation`). `modelRoute: direct` reaches Bedrock runtime with the profile ARNs, as before.
+- **Why:** The spec says a worker names a model for its harness but not how the runtime reaches it. One gateway is one place where every model call is seen, limited and metered, and keeping a declared model is what the tree asked for.
+- **Statements:** none
+- **Status:** approved
+- **Approved by:** owner, 2026-12-11, owner instruction: solo training tool, agents may approve and merge
+
 ## D-26 · A webhook trigger's webhook must exist
 - **Class:** gap-fill
 - **What differs:** `check-tree` fails a tree in which an automation's `provider: webhook` trigger has a `filter.webhook` that names no `webhooks/<name>.yaml` (rule `runtime.webhook-missing`). The spec accepts such a tree.

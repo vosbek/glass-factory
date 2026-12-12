@@ -1587,6 +1587,114 @@
       }
     },
     {
+      "id": "rt:aws:gf-models/ModelCallInterceptorD268C228",
+      "kind": "aws",
+      "label": "gf-models/ModelCallInterceptorD268C228",
+      "source": {
+        "file": ".glass/anchors-cdk.out/gf-models.template.json"
+      },
+      "data": {
+        "type": "AWS::Lambda::Function",
+        "anchor": "support"
+      }
+    },
+    {
+      "id": "rt:aws:gf-models/ModelCallInterceptorLogs68C07B8D",
+      "kind": "aws",
+      "label": "gf-models/ModelCallInterceptorLogs68C07B8D",
+      "source": {
+        "file": ".glass/anchors-cdk.out/gf-models.template.json"
+      },
+      "data": {
+        "type": "AWS::Logs::LogGroup",
+        "anchor": "support"
+      }
+    },
+    {
+      "id": "rt:aws:gf-models/ModelCallInterceptorRole5457A058",
+      "kind": "aws",
+      "label": "gf-models/ModelCallInterceptorRole5457A058",
+      "source": {
+        "file": ".glass/anchors-cdk.out/gf-models.template.json"
+      },
+      "data": {
+        "type": "AWS::IAM::Role",
+        "anchor": "support"
+      }
+    },
+    {
+      "id": "rt:aws:gf-models/ModelCallInterceptorRoleDefaultPolicyF948AF7F",
+      "kind": "aws",
+      "label": "gf-models/ModelCallInterceptorRoleDefaultPolicyF948AF7F",
+      "source": {
+        "file": ".glass/anchors-cdk.out/gf-models.template.json"
+      },
+      "data": {
+        "type": "AWS::IAM::Policy",
+        "anchor": "support"
+      }
+    },
+    {
+      "id": "rt:aws:gf-models/ModelGateway",
+      "kind": "aws",
+      "label": "gf-models/ModelGateway",
+      "source": {
+        "file": ".glass/anchors-cdk.out/gf-models.template.json"
+      },
+      "data": {
+        "type": "AWS::BedrockAgentCore::Gateway",
+        "anchor": "D-25"
+      }
+    },
+    {
+      "id": "rt:aws:gf-models/ModelGatewayRole2650F284",
+      "kind": "aws",
+      "label": "gf-models/ModelGatewayRole2650F284",
+      "source": {
+        "file": ".glass/anchors-cdk.out/gf-models.template.json"
+      },
+      "data": {
+        "type": "AWS::IAM::Role",
+        "anchor": "support"
+      }
+    },
+    {
+      "id": "rt:aws:gf-models/ModelGatewayRoleDefaultPolicyF17D124C",
+      "kind": "aws",
+      "label": "gf-models/ModelGatewayRoleDefaultPolicyF17D124C",
+      "source": {
+        "file": ".glass/anchors-cdk.out/gf-models.template.json"
+      },
+      "data": {
+        "type": "AWS::IAM::Policy",
+        "anchor": "support"
+      }
+    },
+    {
+      "id": "rt:aws:gf-models/ModelGatewayTarget",
+      "kind": "aws",
+      "label": "gf-models/ModelGatewayTarget",
+      "source": {
+        "file": ".glass/anchors-cdk.out/gf-models.template.json"
+      },
+      "data": {
+        "type": "AWS::BedrockAgentCore::GatewayTarget",
+        "anchor": "D-25"
+      }
+    },
+    {
+      "id": "rt:aws:gf-models/ModelGatewayTokenLimit",
+      "kind": "aws",
+      "label": "gf-models/ModelGatewayTokenLimit",
+      "source": {
+        "file": ".glass/anchors-cdk.out/gf-models.template.json"
+      },
+      "data": {
+        "type": "AWS::BedrockAgentCore::GatewayRateLimit",
+        "anchor": "D-25"
+      }
+    },
+    {
       "id": "rt:aws:gf-models/RouteParameter0280F71D",
       "kind": "aws",
       "label": "gf-models/RouteParameter0280F71D",
@@ -2098,6 +2206,14 @@
       "label": "packages/aws/src/lambdas/invoke-driver.ts",
       "source": {
         "file": "packages/aws/src/lambdas/invoke-driver.ts"
+      }
+    },
+    {
+      "id": "rt:module:packages/aws/src/lambdas/model-call.ts",
+      "kind": "module",
+      "label": "packages/aws/src/lambdas/model-call.ts",
+      "source": {
+        "file": "packages/aws/src/lambdas/model-call.ts"
       }
     },
     {
@@ -3301,6 +3417,38 @@
       }
     },
     {
+      "id": "rt:symbol:infra/lib/models-stack.ts#GATEWAY_MAX_EVENTS",
+      "kind": "symbol",
+      "label": "GATEWAY_MAX_EVENTS",
+      "source": {
+        "file": "infra/lib/models-stack.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:infra/lib/models-stack.ts#GATEWAY_OPERATIONS",
+      "kind": "symbol",
+      "label": "GATEWAY_OPERATIONS",
+      "source": {
+        "file": "infra/lib/models-stack.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:infra/lib/models-stack.ts#GATEWAY_TARGET",
+      "kind": "symbol",
+      "label": "GATEWAY_TARGET",
+      "source": {
+        "file": "infra/lib/models-stack.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:infra/lib/models-stack.ts#GATEWAY_TOKENS_PER_MINUTE",
+      "kind": "symbol",
+      "label": "GATEWAY_TOKENS_PER_MINUTE",
+      "source": {
+        "file": "infra/lib/models-stack.ts"
+      }
+    },
+    {
       "id": "rt:symbol:infra/lib/models-stack.ts#ModelsStack",
       "kind": "symbol",
       "label": "ModelsStack",
@@ -4157,6 +4305,14 @@
       }
     },
     {
+      "id": "rt:symbol:packages/aws/src/lambdas/events-ingest.ts#telemetryObjectKey",
+      "kind": "symbol",
+      "label": "telemetryObjectKey",
+      "source": {
+        "file": "packages/aws/src/lambdas/events-ingest.ts"
+      }
+    },
+    {
       "id": "rt:symbol:packages/aws/src/lambdas/gate-tokens.ts#GATE_TOKEN_TTL_SECONDS",
       "kind": "symbol",
       "label": "GATE_TOKEN_TTL_SECONDS",
@@ -4242,6 +4398,78 @@
       "label": "makeInvokeDriver",
       "source": {
         "file": "packages/aws/src/lambdas/invoke-driver.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/aws/src/lambdas/model-call.ts#InterceptorContext",
+      "kind": "symbol",
+      "label": "InterceptorContext",
+      "source": {
+        "file": "packages/aws/src/lambdas/model-call.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/aws/src/lambdas/model-call.ts#InterceptorEvent",
+      "kind": "symbol",
+      "label": "InterceptorEvent",
+      "source": {
+        "file": "packages/aws/src/lambdas/model-call.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/aws/src/lambdas/model-call.ts#InterceptorOutput",
+      "kind": "symbol",
+      "label": "InterceptorOutput",
+      "source": {
+        "file": "packages/aws/src/lambdas/model-call.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/aws/src/lambdas/model-call.ts#MODEL_CALL_GROUP",
+      "kind": "symbol",
+      "label": "MODEL_CALL_GROUP",
+      "source": {
+        "file": "packages/aws/src/lambdas/model-call.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/aws/src/lambdas/model-call.ts#ModelCallDeps",
+      "kind": "symbol",
+      "label": "ModelCallDeps",
+      "source": {
+        "file": "packages/aws/src/lambdas/model-call.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/aws/src/lambdas/model-call.ts#ModelCallRecord",
+      "kind": "symbol",
+      "label": "ModelCallRecord",
+      "source": {
+        "file": "packages/aws/src/lambdas/model-call.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/aws/src/lambdas/model-call.ts#handler",
+      "kind": "symbol",
+      "label": "handler",
+      "source": {
+        "file": "packages/aws/src/lambdas/model-call.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/aws/src/lambdas/model-call.ts#makeModelCallInterceptor",
+      "kind": "symbol",
+      "label": "makeModelCallInterceptor",
+      "source": {
+        "file": "packages/aws/src/lambdas/model-call.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/aws/src/lambdas/model-call.ts#modelCallDepsFromEnv",
+      "kind": "symbol",
+      "label": "modelCallDepsFromEnv",
+      "source": {
+        "file": "packages/aws/src/lambdas/model-call.ts"
       }
     },
     {
@@ -4610,6 +4838,14 @@
       "label": "DynamoLedgerStore",
       "source": {
         "file": "packages/aws/src/ledger-store.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/aws/src/models.ts#GATEWAY_URL",
+      "kind": "symbol",
+      "label": "GATEWAY_URL",
+      "source": {
+        "file": "packages/aws/src/models.ts"
       }
     },
     {
@@ -5013,9 +5249,25 @@
       }
     },
     {
+      "id": "rt:symbol:packages/harness-claude/src/driver.ts#gatewayFault",
+      "kind": "symbol",
+      "label": "gatewayFault",
+      "source": {
+        "file": "packages/harness-claude/src/driver.ts"
+      }
+    },
+    {
       "id": "rt:symbol:packages/harness-claude/src/env.ts#EnvHost",
       "kind": "symbol",
       "label": "EnvHost",
+      "source": {
+        "file": "packages/harness-claude/src/env.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/harness-claude/src/env.ts#GATEWAY_URL",
+      "kind": "symbol",
+      "label": "GATEWAY_URL",
       "source": {
         "file": "packages/harness-claude/src/env.ts"
       }
@@ -5061,9 +5313,25 @@
       }
     },
     {
+      "id": "rt:symbol:packages/harness-claude/src/env.ts#RUN_HEADER",
+      "kind": "symbol",
+      "label": "RUN_HEADER",
+      "source": {
+        "file": "packages/harness-claude/src/env.ts"
+      }
+    },
+    {
       "id": "rt:symbol:packages/harness-claude/src/env.ts#RoleCreds",
       "kind": "symbol",
       "label": "RoleCreds",
+      "source": {
+        "file": "packages/harness-claude/src/env.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/harness-claude/src/env.ts#SESSION_HEADER",
+      "kind": "symbol",
+      "label": "SESSION_HEADER",
       "source": {
         "file": "packages/harness-claude/src/env.ts"
       }
@@ -8536,6 +8804,21 @@
       "kind": "realizes"
     },
     {
+      "from": "rt:aws:gf-models/ModelGateway",
+      "to": "spec:deviation:D-25",
+      "kind": "realizes"
+    },
+    {
+      "from": "rt:aws:gf-models/ModelGatewayTarget",
+      "to": "spec:deviation:D-25",
+      "kind": "realizes"
+    },
+    {
+      "from": "rt:aws:gf-models/ModelGatewayTokenLimit",
+      "to": "spec:deviation:D-25",
+      "kind": "realizes"
+    },
+    {
       "from": "rt:check:crossfile:automations.schedule-cron",
       "to": "spec:statement:S-089",
       "kind": "proves"
@@ -8943,6 +9226,11 @@
     {
       "from": "rt:module:infra/lib/agents-stack.ts",
       "to": "spec:deviation:D-22",
+      "kind": "realizes"
+    },
+    {
+      "from": "rt:module:infra/lib/agents-stack.ts",
+      "to": "spec:deviation:D-25",
       "kind": "realizes"
     },
     {
@@ -9367,6 +9655,26 @@
     },
     {
       "from": "rt:module:infra/lib/models-stack.ts",
+      "to": "rt:symbol:infra/lib/models-stack.ts#GATEWAY_MAX_EVENTS",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:infra/lib/models-stack.ts",
+      "to": "rt:symbol:infra/lib/models-stack.ts#GATEWAY_OPERATIONS",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:infra/lib/models-stack.ts",
+      "to": "rt:symbol:infra/lib/models-stack.ts#GATEWAY_TARGET",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:infra/lib/models-stack.ts",
+      "to": "rt:symbol:infra/lib/models-stack.ts#GATEWAY_TOKENS_PER_MINUTE",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:infra/lib/models-stack.ts",
       "to": "rt:symbol:infra/lib/models-stack.ts#ModelsStack",
       "kind": "contains"
     },
@@ -9383,6 +9691,11 @@
     {
       "from": "rt:module:infra/lib/models-stack.ts",
       "to": "rt:module:infra/lib/config.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:infra/lib/models-stack.ts",
+      "to": "rt:module:infra/lib/data-stack.ts",
       "kind": "imports"
     },
     {
@@ -10307,6 +10620,11 @@
     },
     {
       "from": "rt:module:packages/aws/src/lambdas/events-ingest.ts",
+      "to": "rt:symbol:packages/aws/src/lambdas/events-ingest.ts#telemetryObjectKey",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/aws/src/lambdas/events-ingest.ts",
       "to": "rt:module:packages/aws/src/lambdas/common.ts",
       "kind": "imports"
     },
@@ -10387,6 +10705,56 @@
     },
     {
       "from": "rt:module:packages/aws/src/lambdas/invoke-driver.ts",
+      "to": "rt:module:packages/aws/src/lambdas/common.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/aws/src/lambdas/model-call.ts",
+      "to": "rt:symbol:packages/aws/src/lambdas/model-call.ts#InterceptorContext",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/aws/src/lambdas/model-call.ts",
+      "to": "rt:symbol:packages/aws/src/lambdas/model-call.ts#InterceptorEvent",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/aws/src/lambdas/model-call.ts",
+      "to": "rt:symbol:packages/aws/src/lambdas/model-call.ts#InterceptorOutput",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/aws/src/lambdas/model-call.ts",
+      "to": "rt:symbol:packages/aws/src/lambdas/model-call.ts#MODEL_CALL_GROUP",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/aws/src/lambdas/model-call.ts",
+      "to": "rt:symbol:packages/aws/src/lambdas/model-call.ts#ModelCallDeps",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/aws/src/lambdas/model-call.ts",
+      "to": "rt:symbol:packages/aws/src/lambdas/model-call.ts#ModelCallRecord",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/aws/src/lambdas/model-call.ts",
+      "to": "rt:symbol:packages/aws/src/lambdas/model-call.ts#handler",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/aws/src/lambdas/model-call.ts",
+      "to": "rt:symbol:packages/aws/src/lambdas/model-call.ts#makeModelCallInterceptor",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/aws/src/lambdas/model-call.ts",
+      "to": "rt:symbol:packages/aws/src/lambdas/model-call.ts#modelCallDepsFromEnv",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/aws/src/lambdas/model-call.ts",
       "to": "rt:module:packages/aws/src/lambdas/common.ts",
       "kind": "imports"
     },
@@ -10752,6 +11120,11 @@
     },
     {
       "from": "rt:module:packages/aws/src/models.ts",
+      "to": "rt:symbol:packages/aws/src/models.ts#GATEWAY_URL",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/aws/src/models.ts",
       "to": "rt:symbol:packages/aws/src/models.ts#MODEL_CACHE_MS",
       "kind": "contains"
     },
@@ -10769,6 +11142,11 @@
       "from": "rt:module:packages/aws/src/models.ts",
       "to": "rt:package:harness-claude",
       "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/aws/src/models.ts",
+      "to": "spec:deviation:D-25",
+      "kind": "realizes"
     },
     {
       "from": "rt:module:packages/aws/src/models.ts",
@@ -11072,6 +11450,11 @@
     },
     {
       "from": "rt:module:packages/harness-claude/src/driver.ts",
+      "to": "rt:symbol:packages/harness-claude/src/driver.ts#gatewayFault",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/harness-claude/src/driver.ts",
       "to": "rt:module:packages/harness-claude/src/archive.ts",
       "kind": "imports"
     },
@@ -11112,6 +11495,11 @@
     },
     {
       "from": "rt:module:packages/harness-claude/src/driver.ts",
+      "to": "spec:deviation:D-25",
+      "kind": "realizes"
+    },
+    {
+      "from": "rt:module:packages/harness-claude/src/driver.ts",
       "to": "spec:deviation:D-27",
       "kind": "realizes"
     },
@@ -11133,6 +11521,11 @@
     {
       "from": "rt:module:packages/harness-claude/src/env.ts",
       "to": "rt:symbol:packages/harness-claude/src/env.ts#EnvHost",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/harness-claude/src/env.ts",
+      "to": "rt:symbol:packages/harness-claude/src/env.ts#GATEWAY_URL",
       "kind": "contains"
     },
     {
@@ -11162,7 +11555,17 @@
     },
     {
       "from": "rt:module:packages/harness-claude/src/env.ts",
+      "to": "rt:symbol:packages/harness-claude/src/env.ts#RUN_HEADER",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/harness-claude/src/env.ts",
       "to": "rt:symbol:packages/harness-claude/src/env.ts#RoleCreds",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/harness-claude/src/env.ts",
+      "to": "rt:symbol:packages/harness-claude/src/env.ts#SESSION_HEADER",
       "kind": "contains"
     },
     {
@@ -11228,6 +11631,11 @@
     {
       "from": "rt:module:packages/harness-claude/src/env.ts",
       "to": "spec:deviation:D-24",
+      "kind": "realizes"
+    },
+    {
+      "from": "rt:module:packages/harness-claude/src/env.ts",
+      "to": "spec:deviation:D-25",
       "kind": "realizes"
     },
     {
@@ -14277,6 +14685,11 @@
     },
     {
       "from": "rt:package:aws",
+      "to": "rt:module:packages/aws/src/lambdas/model-call.ts",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:aws",
       "to": "rt:module:packages/aws/src/lambdas/publish-end.ts",
       "kind": "contains"
     },
@@ -15048,6 +15461,51 @@
     {
       "from": "rt:package:infra",
       "to": "rt:aws:gf-models/ClaudeSonnet55Profile",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:infra",
+      "to": "rt:aws:gf-models/ModelCallInterceptorD268C228",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:infra",
+      "to": "rt:aws:gf-models/ModelCallInterceptorLogs68C07B8D",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:infra",
+      "to": "rt:aws:gf-models/ModelCallInterceptorRole5457A058",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:infra",
+      "to": "rt:aws:gf-models/ModelCallInterceptorRoleDefaultPolicyF948AF7F",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:infra",
+      "to": "rt:aws:gf-models/ModelGateway",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:infra",
+      "to": "rt:aws:gf-models/ModelGatewayRole2650F284",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:infra",
+      "to": "rt:aws:gf-models/ModelGatewayRoleDefaultPolicyF17D124C",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:infra",
+      "to": "rt:aws:gf-models/ModelGatewayTarget",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:infra",
+      "to": "rt:aws:gf-models/ModelGatewayTokenLimit",
       "kind": "contains"
     },
     {

@@ -27,15 +27,19 @@ const text = (v: unknown): string => {
   return JSON.stringify(v);
 };
 const domainLists = (b: Built) => Object.fromEntries(ofType(b.agents, 'AWS::Route53Resolver::FirewallDomainList').map(([id, r]) => [id, ((r.Properties!.Domains as unknown[]) ?? []).map(text)]));
-/** The names a VPC runner may resolve besides its policy's hosts: the regional endpoints of the services it calls. */
+/**
+ * The names a VPC runner may resolve besides its policy's hosts: the regional endpoints of the services it calls. On the
+ * gateway route (the example's) Bedrock runtime is not one of them; the direct route adds it (`PLATFORM_DIRECT`).
+ */
 const PLATFORM = [
-  'bedrock-runtime.us-east-1.amazonaws.com', 'bedrock.us-east-1.amazonaws.com',
+  'bedrock.us-east-1.amazonaws.com',
   'bedrock-agentcore.us-east-1.amazonaws.com', '*.gateway.bedrock-agentcore.us-east-1.amazonaws.com',
   'dynamodb.us-east-1.amazonaws.com', 'ssm.us-east-1.amazonaws.com', 'secretsmanager.us-east-1.amazonaws.com',
   'sts.us-east-1.amazonaws.com', 'sts.amazonaws.com', 'logs.us-east-1.amazonaws.com',
   's3.us-east-1.amazonaws.com', '*.s3.us-east-1.amazonaws.com',
   'api.ecr.us-east-1.amazonaws.com', '<AWS::AccountId>.dkr.ecr.us-east-1.amazonaws.com',
 ].sort();
+const PLATFORM_DIRECT = [...PLATFORM, 'bedrock-runtime.us-east-1.amazonaws.com'].sort();
 const sorted = (xs: string[]): string[] => [...xs].sort();
 const endpoints = (b: Built) => ofType(b.agents, 'AWS::EC2::VPCEndpoint').map(([, r]) => r.Properties as Props);
 const endpointOf = (b: Built, service: string): Props => {
@@ -243,8 +247,37 @@ describe('agents stack', () => {
     expect(values).toEqual([sent, sent]);
   });
 
-  it('IAM is scoped to the stack resources: spill listing by prefix, secrets by prefix, models by profile; the driver invokes runners and answers task tokens', () => {
+  it('runner roles cannot call bedrock:InvokeModel directly when the route is gateway', () => {
     const b = build(minimalPlan());
+    const runner = runtimeNamed(b, runtimeName('gf', 'minimal-light-44136fa3'));
+    const rst = statementsOf(b, runner);
+    expect(rst.flatMap(actionsOf).filter((a) => /^bedrock:Invoke/.test(a) || a === 'bedrock:*' || a === '*')).toEqual([]);
+    expect(rst.filter((s) => JSON.stringify(s.Resource).includes('foundation-model'))).toEqual([]);
+    // In their place: invoke the deployment's one gateway, by its ARN (imported from the models stack).
+    const gw = rst.find((s) => s.Sid === 'ModelGateway')!;
+    expect(actionsOf(gw)).toEqual(['bedrock-agentcore:InvokeGateway']);
+    expect([gw.Resource].flat()).toHaveLength(1);
+    expect(JSON.stringify(gw.Resource)).toContain('Fn::ImportValue');
+    expect(JSON.stringify(gw.Resource)).toContain('ModelGateway');
+    // Claude Code still reads its profiles' details from the Bedrock control plane.
+    const info = rst.find((s) => s.Sid === 'ModelProfiles')!;
+    expect(actionsOf(info)).toEqual(['bedrock:GetInferenceProfile']);
+    // The DNS firewall resolves the gateway's host, and not Bedrock runtime, which the role can no longer call.
+    const ordered = [...rulesOf(b)[0]!].sort((x, y) => (x.Priority as number) - (y.Priority as number));
+    expect(sorted(domainsOf(b, ordered[0]!))).toEqual(PLATFORM);
+    expect(PLATFORM).toContain('*.gateway.bedrock-agentcore.us-east-1.amazonaws.com');
+  });
+
+  it('on the direct route the runner resolves Bedrock runtime, and no role invokes a gateway', () => {
+    const b = build(minimalPlan(), { modelRoute: 'direct' });
+    const runner = runtimeNamed(b, runtimeName('gf', 'minimal-light-44136fa3'));
+    const ordered = [...rulesOf(b)[0]!].sort((x, y) => (x.Priority as number) - (y.Priority as number));
+    expect(sorted(domainsOf(b, ordered[0]!))).toEqual(PLATFORM_DIRECT);
+    expect(statementsOf(b, runner).flatMap(actionsOf)).not.toContain('bedrock-agentcore:InvokeGateway');
+  });
+
+  it('IAM is scoped to the stack resources: spill listing by prefix, secrets by prefix, models by profile; the driver invokes runners and answers task tokens', () => {
+    const b = build(minimalPlan(), { modelRoute: 'direct' });
     const runner = runtimeNamed(b, runtimeName('gf', 'minimal-light-44136fa3'));
     const driver = runtimeNamed(b, runtimeName('gf', 'driver'));
     // A runner serves one tree: its secrets and snapshots only. The driver starts runs of every tree.

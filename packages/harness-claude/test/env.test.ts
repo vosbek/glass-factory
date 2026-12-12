@@ -11,6 +11,11 @@ const tiers = {
   sonnet: { mode: 'direct', arn: 'arn:test:profile/sonnet' },
   opus: { mode: 'direct', arn: 'arn:test:profile/opus' },
 } satisfies EnvHost['tiers'];
+// The gateway route: an invented gateway host, and application profile ARNs in the AWS documentation's example account.
+const GATEWAY = 'https://gf-models-abcde12345.gateway.bedrock-agentcore.us-east-1.amazonaws.com';
+const gwArn = (id: string) => `arn:aws:bedrock:us-east-1:111122223333:application-inference-profile/${id}`;
+const gwRoute = (id: string): ModelRoute => ({ mode: 'gateway', url: GATEWAY, model: gwArn(id) });
+const gwTiers = { haiku: gwRoute('haiku'), sonnet: gwRoute('sonnet'), opus: gwRoute('opus') } satisfies EnvHost['tiers'];
 
 const spec = (over: Partial<SessionSpec> = {}): SessionSpec => ({
   worker: 'builder', systemPrompt: 'Build it.', harness: { type: 'claude-code', model: 'claude-sonnet-5-5', reasoningLevel: null, auth: null },
@@ -73,6 +78,7 @@ describe('sessionEnv', () => {
     const never = [
       'ANTHROPIC_API_KEY', 'ANTHROPIC_AUTH_TOKEN', 'CLAUDE_CODE_SKIP_BEDROCK_AUTH', 'ANTHROPIC_BEDROCK_BASE_URL', 'ANTHROPIC_SMALL_FAST_MODEL',
       'AWS_BEARER_TOKEN_BEDROCK', 'CLAUDE_CODE_USE_VERTEX', 'CLAUDE_CODE_USE_FOUNDRY', 'CLAUDE_CODE_USE_MANTLE', 'CLAUDE_CODE_PROVIDER_MANAGED_BY_HOST',
+      'ANTHROPIC_CUSTOM_HEADERS',
     ];
     const all = Object.fromEntries(never.map((k) => [k, '1']));
     const env = sessionEnv(spec({ secrets: [] }), route, {}, undefined, host({ base: { PATH: '/bin', ...all }, extraEnv: all }));
@@ -108,10 +114,52 @@ describe('sessionEnv', () => {
     expect(env).not.toHaveProperty('AWS_ACCESS_KEY_ID');
   });
 
-  it('refuses a gateway route until Task 13 adds it', () => {
-    const gw: ModelRoute = { mode: 'gateway', url: 'https://gateway.invalid/inference', model: 'claude-sonnet-5-5' };
-    expect(() => sessionEnv(spec(), gw, { NPM_READ_TOKEN: 'x' }, undefined, host())).toThrow(/^model\.route-unsupported/);
-    expect(() => sessionEnv(spec(), route, { NPM_READ_TOKEN: 'x' }, undefined, host({ tiers: { haiku: gw } }))).toThrow(/^model\.route-unsupported/);
+  it('gateway route env sets ANTHROPIC_BEDROCK_BASE_URL and profile ARNs for every ANTHROPIC_*MODEL variable, never a short name, an API key or CLAUDE_CODE_SKIP_BEDROCK_AUTH', () => {
+    const ambient = { PATH: '/bin', ANTHROPIC_API_KEY: 'k', CLAUDE_CODE_SKIP_BEDROCK_AUTH: '1', ANTHROPIC_BEDROCK_BASE_URL: 'https://elsewhere.example', ANTHROPIC_CUSTOM_HEADERS: 'X-Other: 1' };
+    const env = sessionEnv(spec({ secrets: [] }), gwRoute('sonnet'), {}, undefined, host({ tiers: gwTiers, run: 'run-0001', base: ambient, extraEnv: ambient }));
+    expect(env.ANTHROPIC_BEDROCK_BASE_URL).toBe(`${GATEWAY}/inference`);
+    expect(env.CLAUDE_CODE_USE_BEDROCK).toBe('1');
+    const models = Object.keys(env).filter((k) => /^ANTHROPIC_.*MODEL$/.test(k) || k === 'CLAUDE_CODE_SUBAGENT_MODEL');
+    expect(models.sort()).toEqual([
+      'ANTHROPIC_DEFAULT_FABLE_MODEL', 'ANTHROPIC_DEFAULT_HAIKU_MODEL', 'ANTHROPIC_DEFAULT_OPUS_MODEL', 'ANTHROPIC_DEFAULT_SONNET_MODEL', 'ANTHROPIC_MODEL',
+      'CLAUDE_CODE_SUBAGENT_MODEL',
+    ]);
+    // The gateway has no name mapping: every model variable is a profile ARN, never a short name it would rewrite.
+    for (const k of models) expect(env[k], k).toMatch(/^arn:aws:bedrock:us-east-1:111122223333:application-inference-profile\//);
+    expect(env.ANTHROPIC_DEFAULT_HAIKU_MODEL).toBe(gwArn('haiku'));
+    expect(env.ANTHROPIC_DEFAULT_OPUS_MODEL).toBe(gwArn('opus'));
+    expect(env.ANTHROPIC_MODEL).toBe(gwArn('sonnet'));
+    // Signed with SigV4 by the ambient credentials: no key, no skipped auth.
+    for (const k of ['ANTHROPIC_API_KEY', 'ANTHROPIC_AUTH_TOKEN', 'CLAUDE_CODE_SKIP_BEDROCK_AUTH', 'AWS_BEARER_TOKEN_BEDROCK']) expect(env, k).not.toHaveProperty(k);
+    // The run and the session ride on every model call as headers, for the gateway's model.call record; nothing else does.
+    expect(env.ANTHROPIC_CUSTOM_HEADERS).toBe('X-Gf-Run: run-0001\nX-Gf-Session: sess-0001');
+    for (const k of Object.keys(env).filter((x) => x !== 'PATH')) expect(reservedSecretName(k), k).toBe(true);
+  });
+
+  it('the direct route never sets a base URL or custom headers, whatever the ambient environment holds', () => {
+    const env = sessionEnv(spec({ secrets: [] }), route, {}, undefined, host({ run: 'run-0001', base: { PATH: '/bin', ANTHROPIC_CUSTOM_HEADERS: 'X-Other: 1', ANTHROPIC_BEDROCK_BASE_URL: GATEWAY } }));
+    expect(env).not.toHaveProperty('ANTHROPIC_BEDROCK_BASE_URL');
+    expect(env).not.toHaveProperty('ANTHROPIC_CUSTOM_HEADERS');
+    expect(() => sessionEnv(spec({ secrets: ['ANTHROPIC_CUSTOM_HEADERS'] }), route, { ANTHROPIC_CUSTOM_HEADERS: 'x' }, undefined, host())).toThrow(/^secret\.reserved-name/);
+  });
+
+  it('a header value is encoded: an id cannot add a header line', () => {
+    const env = sessionEnv(spec({ secrets: [] }), gwRoute('sonnet'), {}, undefined, host({ tiers: gwTiers, session: 'sess/1', run: 'run-1\nX-Evil: 1' }));
+    expect(env.ANTHROPIC_CUSTOM_HEADERS!.split('\n')).toEqual(['X-Gf-Run: run-1%0AX-Evil%3A%201', 'X-Gf-Session: sess%2F1']);
+    // No run (a session the host opened outside a run): the session header only.
+    expect(sessionEnv(spec({ secrets: [] }), gwRoute('sonnet'), {}, undefined, host({ tiers: gwTiers })).ANTHROPIC_CUSTOM_HEADERS).toBe('X-Gf-Session: sess-0001');
+  });
+
+  it('a gateway route needs a profile ARN and a gateway URL, and every alias on the same route', () => {
+    expect(() => sessionEnv(spec({ secrets: [] }), { mode: 'gateway', url: GATEWAY, model: 'claude-sonnet-5-5' }, {}, undefined, host({ tiers: gwTiers }))).toThrow(/^model\.not-a-profile/);
+    for (const url of ['http://gf-models-abcde12345.gateway.bedrock-agentcore.us-east-1.amazonaws.com', `${GATEWAY}/inference`, 'https://gateway.example', `${GATEWAY}.example`]) {
+      expect(() => sessionEnv(spec({ secrets: [] }), { mode: 'gateway', url, model: gwArn('sonnet') }, {}, undefined, host({ tiers: {} })), url).toThrow(/^model\.route-bad/);
+    }
+    // A direct alias under a gateway session, a gateway alias under a direct one, or two gateways: refused.
+    expect(() => sessionEnv(spec({ secrets: [] }), gwRoute('sonnet'), {}, undefined, host({ tiers: { ...gwTiers, haiku: tiers.haiku } }))).toThrow(/^model\.route-mixed/);
+    expect(() => sessionEnv(spec({ secrets: [] }), route, {}, undefined, host({ tiers: { ...tiers, haiku: gwTiers.haiku } }))).toThrow(/^model\.route-mixed/);
+    const other = { mode: 'gateway' as const, url: GATEWAY.replace('abcde12345', 'zzzzz99999'), model: gwArn('haiku') };
+    expect(() => sessionEnv(spec({ secrets: [] }), gwRoute('sonnet'), {}, undefined, host({ tiers: { ...gwTiers, haiku: other } }))).toThrow(/^model\.route-mixed/);
   });
 
   it('refuses a model that is not a profile ARN', () => {

@@ -686,12 +686,27 @@
       }
     },
     {
+      "id": "spec:deviation:D-25",
+      "kind": "deviation",
+      "label": "Model calls go through one gateway, with no cross-model fallback",
+      "source": {
+        "file": "DEVIATIONS.md",
+        "line": 255
+      },
+      "data": {
+        "class": [
+          "gap-fill"
+        ],
+        "status": "approved"
+      }
+    },
+    {
       "id": "spec:deviation:D-26",
       "kind": "deviation",
       "label": "A webhook trigger's webhook must exist",
       "source": {
         "file": "DEVIATIONS.md",
-        "line": 255
+        "line": 263
       },
       "data": {
         "class": [
@@ -706,7 +721,7 @@
       "label": "A worker's role credentials reach its tools as the profile `gf-worker`",
       "source": {
         "file": "DEVIATIONS.md",
-        "line": 263
+        "line": 271
       },
       "data": {
         "class": [
@@ -721,7 +736,7 @@
       "label": "Claude Code sessions load no settings, and skills come in a plugin per session",
       "source": {
         "file": "DEVIATIONS.md",
-        "line": 271
+        "line": 279
       },
       "data": {
         "class": [
@@ -736,7 +751,7 @@
       "label": "Who answers a gate and who requested a run, in a deployment",
       "source": {
         "file": "DEVIATIONS.md",
-        "line": 279
+        "line": 287
       },
       "data": {
         "class": [
@@ -766,7 +781,7 @@
       "label": "An answer applies only to the gate opening it answers",
       "source": {
         "file": "DEVIATIONS.md",
-        "line": 287
+        "line": 295
       },
       "data": {
         "class": [
@@ -887,7 +902,7 @@
       "label": "No reply to `ask_requester` in local runs",
       "source": {
         "file": "DEVIATIONS.md",
-        "line": 303
+        "line": 311
       },
       "data": {
         "class": [
@@ -902,7 +917,7 @@
       "label": "No lock on a run",
       "source": {
         "file": "DEVIATIONS.md",
-        "line": 311
+        "line": 319
       },
       "data": {
         "class": [
@@ -917,7 +932,7 @@
       "label": "Egress policies are enforced at DNS, not by address",
       "source": {
         "file": "DEVIATIONS.md",
-        "line": 319
+        "line": 327
       },
       "data": {
         "class": [
@@ -932,7 +947,7 @@
       "label": "Runner sizes AgentCore cannot give",
       "source": {
         "file": "DEVIATIONS.md",
-        "line": 327
+        "line": 335
       },
       "data": {
         "class": [
@@ -947,7 +962,7 @@
       "label": "Private registry images for runners",
       "source": {
         "file": "DEVIATIONS.md",
-        "line": 335
+        "line": 343
       },
       "data": {
         "class": [
@@ -962,7 +977,7 @@
       "label": "Signed webhooks",
       "source": {
         "file": "DEVIATIONS.md",
-        "line": 343
+        "line": 351
       },
       "data": {
         "class": [
@@ -977,7 +992,7 @@
       "label": "Claude Fable 5.2 is not provisioned",
       "source": {
         "file": "DEVIATIONS.md",
-        "line": 351
+        "line": 359
       },
       "data": {
         "class": [
@@ -992,7 +1007,7 @@
       "label": "A failed tool's error text reaches the model unredacted",
       "source": {
         "file": "DEVIATIONS.md",
-        "line": 359
+        "line": 367
       },
       "data": {
         "class": [
@@ -1112,7 +1127,7 @@
       "label": "Local runs use a scripted harness, not a model",
       "source": {
         "file": "DEVIATIONS.md",
-        "line": 295
+        "line": 303
       },
       "data": {
         "class": [

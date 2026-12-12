@@ -2,7 +2,7 @@
 export { S3SessionArchive } from './archive.ts';
 export { AgentCoreInvoker, agentcoreSessionId } from './invoker.ts';
 export { DynamoLedgerStore } from './ledger-store.ts';
-export { MODEL_CACHE_MS, SsmModelResolver } from './models.ts';
+export { GATEWAY_URL, MODEL_CACHE_MS, SsmModelResolver } from './models.ts';
 export type { SsmModelResolverOptions } from './models.ts';
 export { DynamoRunStore, SPILL_BYTES } from './run-store.ts';
 export { parseRuntimeMap, policyKey, runtimeArnFor, runtimeKey } from './runtime-key.ts';

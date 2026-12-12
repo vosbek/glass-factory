@@ -348,17 +348,16 @@ describe('the repository', () => {
     expect(lintDeviations(devs, statements, [], loadVocabulary(), { strict: true })).toEqual([]);
   });
 
-  it('logs D-1 to D-22, D-24, D-26 to D-30, L-1 to L-17, one L- entry per limit statement, every entry approved under the owner\'s delegation', () => {
+  it('logs D-1 to D-22, D-24 to D-30, L-1 to L-17, one L- entry per limit statement, every entry approved under the owner\'s delegation', () => {
     const byId = new Map(devs.map((d) => [d.id, d]));
     for (let n = 1; n <= 22; n++) expect(byId.get(`D-${n}`)?.status, `D-${n}`).toBe('approved');
-    for (const n of [24, 26, 27, 28, 29, 30]) expect(byId.get(`D-${n}`)?.status, `D-${n}`).toBe('approved');
+    for (const n of [24, 25, 26, 27, 28, 29, 30]) expect(byId.get(`D-${n}`)?.status, `D-${n}`).toBe('approved');
     for (let n = 1; n <= 17; n++) expect(byId.get(`L-${n}`)?.status, `L-${n}`).toBe('approved');
     // L-18 (AWS role federation not offered) was removed when S-046 was wired: its id is not reused.
     expect(byId.has('L-18')).toBe(false);
-    // D-23 (reservations sized by model) is part of D-1; D-25 is the model gateway's (plan 4, Task 13)
+    // D-23 (reservations sized by model) is part of D-1: its id is not reused.
     expect(byId.has('D-23')).toBe(false);
-    expect(byId.has('D-25')).toBe(false);
-    expect(devs).toHaveLength(45);
+    expect(devs).toHaveLength(46);
     for (const d of devs) {
       expect(d.status, d.id).toBe('approved');
       expect(d.approvedBy, d.id).toBe('owner, 2026-12-11, owner instruction: solo training tool, agents may approve and merge');

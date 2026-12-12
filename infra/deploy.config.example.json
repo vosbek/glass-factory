@@ -11,6 +11,6 @@
     "claude-sonnet-5-5": { "copyFrom": "global.anthropic.claude-sonnet-5-5" },
     "claude-opus-5-5": { "copyFrom": "global.anthropic.claude-opus-5-5" }
   },
-  "modelRoute": "direct",
+  "modelRoute": "gateway",
   "github": { "owner": "example-owner", "runtimeRepo": "glass-factory", "treesRepo": "glass-factory-trees" }
 }

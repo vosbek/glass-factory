@@ -6,8 +6,10 @@
 // allowed name's CNAME chain is trusted (a CDN or another AWS name behind it resolves); a blocked name answers NXDOMAIN.
 //
 // What a deny-all runner can still reach, exactly:
-// - by name, the platform names only: the regional endpoints of Bedrock runtime and control plane, AgentCore (and
-//   every `*.gateway.bedrock-agentcore` name of the region), DynamoDB, SSM, Secrets Manager, STS (also global), Logs,
+// - by name, the platform names only: the regional endpoints of the Bedrock control plane, Bedrock runtime (on the
+//   direct model route only: on the gateway route, D-25, the runner's role cannot invoke Bedrock, and its model calls
+//   go to the gateway), AgentCore (and every `*.gateway.bedrock-agentcore` name of the region, the model gateway's
+//   included), DynamoDB, SSM, Secrets Manager, STS (also global), Logs,
 //   S3 (path style and every `*.s3` bucket name of the region), ECR's API and this account's registry. Names under
 //   those services that other accounts control (another account's AgentCore gateway, its bucket's virtual-host name)
 //   still resolve: the DNS Firewall cannot tell them apart (L-12, Task 11).
@@ -32,14 +34,15 @@ type Policy = PlannedRuntime['policy'];
 
 /**
  * The names a VPC runtime resolves whatever its policy: the regional endpoints of the services the runner calls
- * (Claude Code's Bedrock runtime calls and its GetInferenceProfile on the control plane; the gateway route of Task 13;
- * the run store, ledger, spill, transcripts and tree snapshots; model parameters; tree secrets; the worker role's
- * AssumeRole; logs), and ECR for the image pull. `account` is the account's id (a token in a stack).
+ * (Claude Code's model calls: Bedrock runtime on the direct route, the model gateway on the gateway route (D-25); its
+ * GetInferenceProfile on the control plane; the run store, ledger, spill, transcripts and tree snapshots; model
+ * parameters; tree secrets; the worker role's AssumeRole; logs), and ECR for the image pull. `account` is the
+ * account's id (a token in a stack).
  */
-export function platformDomains(region: string, account: string): string[] {
+export function platformDomains(region: string, account: string, modelRoute: 'direct' | 'gateway'): string[] {
   const r = `${region}.amazonaws.com`;
   return [
-    `bedrock-runtime.${r}`, `bedrock.${r}`,
+    ...(modelRoute === 'direct' ? [`bedrock-runtime.${r}`] : []), `bedrock.${r}`,
     `bedrock-agentcore.${r}`, `*.gateway.bedrock-agentcore.${r}`,
     `dynamodb.${r}`, `ssm.${r}`, `secretsmanager.${r}`,
     `sts.${r}`, 'sts.amazonaws.com', `logs.${r}`,
@@ -99,6 +102,8 @@ export interface EgressVpcProps {
   buckets: { name: string; keys: string[] }[];
   /** The ARNs of the tables the runtimes use. */
   tables: string[];
+  /** How the runtimes reach models: Bedrock runtime is resolvable on the direct route only. */
+  modelRoute: 'direct' | 'gateway';
 }
 
 /** A VPC for the runtimes of one egress policy, with its DNS Firewall rule group associated and gateway endpoints. */
@@ -154,7 +159,7 @@ export class EgressVpc extends Construct {
       actions: ['dynamodb:GetItem', 'dynamodb:BatchGetItem', 'dynamodb:PutItem', 'dynamodb:ConditionCheckItem'], resources: props.tables,
     }));
 
-    const rules: CfnFirewallRuleGroup.FirewallRuleProperty[] = firewallRules(policy, platformDomains(region, Aws.ACCOUNT_ID)).map((r) => {
+    const rules: CfnFirewallRuleGroup.FirewallRuleProperty[] = firewallRules(policy, platformDomains(region, Aws.ACCOUNT_ID, props.modelRoute)).map((r) => {
       const list = new CfnFirewallDomainList(this, `${r.list[0]!.toUpperCase()}${r.list.slice(1)}Domains`, { name: `${prefix}-${policy.key}-${r.list}`, domains: r.domains });
       return {
         action: r.action, priority: r.priority, firewallDomainListId: list.attrId,

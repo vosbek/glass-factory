@@ -24,7 +24,8 @@ gf-agents   driver runtime (AgentCore, public network)
             runner runtimes (AgentCore), one per runner + network policy
               in a VPC per enforced policy: NAT gateway, DNS Firewall, S3 and DynamoDB gateway endpoints
                                                       |
-gf-models   Bedrock application inference profiles, one per logical model, named in SSM /gf/models/<model>
+gf-models   Bedrock application inference profiles, one per logical model, named in SSM /gf/models/<model>;
+            on the gateway route, the model gateway (AgentCore Gateway, one inference target) and its interceptor
 gf-data     KMS key; S3 trees, sessions, events (+ access logs); DynamoDB runs, ledger, events, deliveries;
             SQS events queue + DLQ, events-ingest Lambda; the monthly budget
 ```
@@ -43,6 +44,7 @@ The main ones:
 | Runner runtimes | S-069, S-092, S-093, S-096, S-098; one runtime per runner and policy (D-22); memory only, up to 8 vCPU and 32 GB (L-13) |
 | Runner roles | S-041 (secrets by name); S-046 (assume the tree's tagged worker role, D-27: [worker roles](aws-worker-roles.md)) |
 | Egress VPC, DNS Firewall | S-042, S-044; names, not addresses (L-12) |
+| Model gateway, its target and token limit | D-25 (every model call through one gateway, no cross-model fallback) |
 | Driver runtime | D-1 (caps and limits), D-22 (the step protocol) |
 | Carrier, ledger table | D-1 (caps and limits) |
 | answer-gate | D-7, D-15, D-29 (IAM principal as approver), D-30 (an answer binds to its gate opening) |
@@ -65,6 +67,7 @@ The main ones:
    tree with `cloudProviders.aws.roleArn`, each worker session assumes that role first
    ([worker roles](aws-worker-roles.md)).
    Runtime tools (dispatch, gates, `finish`) come back to the driver. Each turn reserves its cost in the ledger first.
+   Claude Code's model calls go the deployment's [model route](#the-model-route).
 4. **Route.** On the reported status:
    - `waiting` → **AwaitGate**: the token is stored on the run; the timer is the gate's remaining wait from the tree.
      An answer (`POST /runs/{run}/gates/{stage}/{gate}`) becomes the next op, `driver.answer`, back to Drive. If the
@@ -79,13 +82,40 @@ The main ones:
 6. **Events.** Every event goes through the SQS queue to the events table and the events bucket; `GET /runs/{run}/events`
    reads them back.
 
+## The model route
+
+`modelRoute` in the deploy config says how sessions reach Bedrock. Both routes use the application inference profiles
+of `gf-models`, and every model variable of a session is a profile ARN (Claude Code rewrites a short name to a system
+profile, which would bypass ours).
+
+- **`gateway`** (the default, D-25). Every model call goes through the deployment's AgentCore Gateway, `gf-models`, with
+  IAM (SigV4) inbound auth. `/gf/models/route` holds its URL, and the harness sets
+  `ANTHROPIC_BEDROCK_BASE_URL=<url>/inference`; calls are signed as usual (never `CLAUDE_CODE_SKIP_BEDROCK_AUTH`, which
+  the gateway answers 403). Its one inference target, `bedrock-profiles`, forwards Bedrock InvokeModel (and its stream)
+  and the Anthropic messages API (provider path `/anthropic/v1/messages`) to Bedrock runtime, signed by the gateway's
+  own role, which may invoke only this deployment's profiles: the target's model list does not limit anything by
+  itself. Runner roles may invoke the gateway (`bedrock-agentcore:InvokeGateway`) and not Bedrock, and a VPC runner
+  resolves the gateway's name (`*.gateway.bedrock-agentcore.<region>.amazonaws.com`), not Bedrock runtime's. One
+  target and no routing rule: no cross-model fallback, so a worker's declared model is never swapped; the `global.`
+  profiles fail over between regions for the same model. The target passes at most `modelGateway.tokensPerMinute`
+  tokens a minute (default 1,000,000), which bounds a runaway stream. Its response interceptor (`ModelCallInterceptor`)
+  sends one `model.call` record per call (model, tokens, latency, and the run and session from the `X-Gf-Run` and
+  `X-Gf-Session` headers the harness sets) to the events queue; the events ingest writes each to
+  `telemetry/model.call/<date>/<message id>.json` in the events bucket. A target that lacked an operation would
+  answer 200 with an `UnknownOperationException` body: the interceptor turns that into a 400, and the harness ends the
+  step as `harness.gateway-unknown-operation`.
+- **`direct`**. Sessions call Bedrock runtime themselves; runner roles invoke the profiles (and their source models,
+  only through them), and a VPC runner resolves `bedrock-runtime.<region>.amazonaws.com`. No gateway, no `model.call`
+  records.
+
 ## What it costs
 
 | Driver | What makes it grow | Cap |
 |---|---|---|
 | NAT gateway | Hourly, one per distinct enforced network policy (a policy of `{}`, allowed or denied hosts), plus data | At most 4 policies per deployment; `open` policies use none |
 | AgentCore session time | Compute and memory while a session runs, the driver's and every runner's | Idle sessions end after 15 minutes; a session lives 8 hours at most |
-| Bedrock tokens | Every model turn of every session | Per run $20, per UTC day $100, in total $500 (D-1); a deployment may lower them (`caps`), a tree too, never raise them; 50 tool calls per session; a gate waits 7 days at most |
+| Model gateway | $0.005 per 1,000 calls through it; no charge per token. Its interceptor is a Lambda call per batch of up to 200 streamed events | The gateway route only |
+| Bedrock tokens | Every model turn of every session (billed to the application profile on either route) | Per run $20, per UTC day $100, in total $500 (D-1); a deployment may lower them (`caps`), a tree too, never raise them; 50 tool calls per session; a gate waits 7 days at most |
 | Everything else | Lambda, Step Functions, DynamoDB on demand, S3, SQS, logs | Small at training scale |
 
 The monthly AWS budget (`budget.monthlyUsd`) emails `budget.email` at 80% and 100% of actual spend. It warns; it

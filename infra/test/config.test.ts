@@ -22,7 +22,8 @@ describe('deploy config', () => {
     expect(c.trees.dir).toBe(resolve(INFRA, '../tools/infra/fixtures'));
     expect(c.trees.names).toEqual(['minimal']);
     expect(Object.keys(c.models).sort()).toEqual(['claude-haiku-5-5', 'claude-opus-5-5', 'claude-sonnet-5-5']);
-    expect(c.modelRoute).toBe('direct');
+    // The gateway is the default route (Task 13, D-25); direct stays valid.
+    expect(c.modelRoute).toBe('gateway');
   });
 
   it('config refuses a cap above the D-1 default, naming the field', () => {
@@ -47,8 +48,14 @@ describe('deploy config', () => {
     expect(() => load({ ...example(), trees: { dir: 'x', names: [] } })).toThrow(/trees\.names/);
   });
 
-  it("modelRoute accepts only 'direct' until the gateway route exists", () => {
-    expect(() => load({ ...example(), modelRoute: 'gateway' })).toThrow(/modelRoute/);
+  it("modelRoute is 'gateway' or 'direct'; the gateway's token limit is a positive whole number", () => {
+    expect(load({ ...example(), modelRoute: 'direct' }).modelRoute).toBe('direct');
+    expect(load({ ...example(), modelRoute: 'gateway' }).modelRoute).toBe('gateway');
+    expect(() => load({ ...example(), modelRoute: 'sideways' })).toThrow(/modelRoute/);
+    expect(load({ ...example(), modelGateway: { tokensPerMinute: 50000 } }).modelGateway).toEqual({ tokensPerMinute: 50000 });
+    expect(() => load({ ...example(), modelGateway: { tokensPerMinute: 0 } })).toThrow(/modelGateway\.tokensPerMinute/);
+    expect(() => load({ ...example(), modelGateway: { tokensPerMinute: 1.5 } })).toThrow(/modelGateway\.tokensPerMinute/);
+    expect(() => load({ ...example(), modelGateway: { fallback: true } })).toThrow(/modelGateway\.fallback/);
   });
 
   it('a model no deployment provisions is refused, naming L-16; a model needs a copyFrom', () => {

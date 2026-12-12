@@ -1,5 +1,5 @@
 // The deploy configuration: everything environment-specific about one deployment (prefix, region, trees, caps,
-// budget, model sources, model route, GitHub names), in one JSON file checked against deploy.config.schema.json.
+// budget, model sources, model route and gateway limit, GitHub names), in one JSON file checked against deploy.config.schema.json.
 // @anchor deviation D-1 L-16: loads and checks the deploy configuration against its schema, the D-1 caps and the models no deployment provisions
 import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
@@ -19,7 +19,10 @@ export interface DeployConfig {
   budget: { monthlyUsd: number; email: string };
   /** Logical model name to the id of the system-defined inference profile its application inference profile copies. */
   models: Record<string, { copyFrom: string }>;
-  modelRoute: 'direct';
+  /** How sessions reach Bedrock: `gateway` (the default, D-25), through the deployment's AgentCore gateway; or `direct`. */
+  modelRoute: 'direct' | 'gateway';
+  /** The gateway route's settings: its target's limit on tokens per minute (default `GATEWAY_TOKENS_PER_MINUTE`). */
+  modelGateway?: { tokensPerMinute?: number };
   github: { owner: string; runtimeRepo: string; treesRepo: string };
   /** Where VPC-mode runtimes run: two availability zone IDs AgentCore supports in the region (`azIdsFor`). */
   network?: { azIds?: string[] };

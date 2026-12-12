@@ -480,6 +480,24 @@ describe('ClaudeSessionDriver', () => {
     expect(host.size).toBe(0);
   });
 
+  it('a 200 response whose body is an UnknownOperationException is a harness error', async () => {
+    // The gateway answers an operation its target does not map with HTTP 200 and an UnknownOperationException body
+    // (spike 1); Claude Code reports it as a failed model call. The step fails and the session closes.
+    const body = 'API Error: 200 {"__type":"UnknownOperationException","message":null}';
+    const { fake, step, message, host } = await rig([[{ apiError: body }, { result: { cost: 0, text: body, isError: true } }]]);
+    await expect(step(message([]))).rejects.toThrow(/^harness\.gateway-unknown-operation/);
+    expect(fake.rec.closed).toBe(1);
+    expect(host.size).toBe(0);
+    // Only from an error result, too: a turn whose result alone carries it fails the same way.
+    const only = await rig([[{ result: { cost: 0, text: body, isError: true } }]]);
+    await expect(only.step(only.message([]))).rejects.toThrow(/^harness\.gateway-unknown-operation/);
+  });
+
+  it('a model that merely writes the word UnknownOperationException ends its turn as usual', async () => {
+    const { step, message } = await rig([[{ say: 'The gateway may answer UnknownOperationException.' }, { result: { cost: 0.1, text: 'UnknownOperationException is handled.' } }]]);
+    expect(turnEnd(await step(message([]))).outcome.text).toBe('UnknownOperationException is handled.');
+  });
+
   it('the gf-worker credentials file is deleted when the session closes', async () => {
     const creds: RoleCreds = { accessKeyId: 'AKIDEXAMPLE0003', secretAccessKey: 'role-secret-key-0003', sessionToken: 'role-session-token-0003' };
     const { step, message, workdir, host } = await rig([[{ hang: true }]], { roleCreds: creds, stepTimeoutMs: 1000 });

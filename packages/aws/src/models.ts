@@ -1,6 +1,6 @@
 // Logical model names to Bedrock application inference profiles, through SSM: trees and code name logical models
 // only, and the deployment maps each to its profile ARN at `/<prefix>/models/<logical>`.
-// @anchor deviation L-16: maps logical model names to inference-profile ARNs from SSM, with the model route; Fable is never mapped
+// @anchor deviation D-25 L-16: maps logical model names to inference-profile ARNs from SSM, with the model route (direct or the gateway); Fable is never mapped
 import { GetParameterCommand, type SSMClient } from '@aws-sdk/client-ssm';
 import type { ModelResolver, ModelRoute } from '@glass-factory/harness-claude';
 
@@ -11,6 +11,11 @@ export const MODEL_CACHE_MS = 5 * 60 * 1000;
 const LOGICAL = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 /** An application inference profile's ARN, in any partition. */
 const PROFILE_ARN = /^arn:aws[a-z-]*:bedrock:[a-z0-9-]+:\d{12}:application-inference-profile\/[a-z0-9]+$/;
+/**
+ * An AgentCore gateway's URL, scheme and host: harness-claude's `GATEWAY_URL`, repeated here because this package takes
+ * only types from it (harness-claude builds on agent-host, which builds on this package); a test keeps the two equal.
+ */
+export const GATEWAY_URL = /^https:\/\/[a-z0-9]+(-[a-z0-9]+)*\.gateway\.bedrock-agentcore\.[a-z]{2}(-[a-z]+)+-\d\.amazonaws\.com(\.cn)?$/;
 /** Logical names no deployment maps: Fable 5.2 needs a data-retention mode the account is not set to (L-16). */
 const UNPROVISIONED: Record<string, string> = { 'claude-fable-5-2': 'L-16' };
 
@@ -20,8 +25,9 @@ export interface SsmModelResolverOptions {
 }
 
 /**
- * Reads `/<prefix>/models/route` and `/<prefix>/models/<logical>`, each kept for 5 minutes. The route must be
- * `direct` for now: a gateway URL is refused (`model.route-unsupported`) until Task 13 builds that route. A name it
+ * Reads `/<prefix>/models/route` and `/<prefix>/models/<logical>`, each kept for 5 minutes. The route is `direct`
+ * (Bedrock runtime) or the URL of the deployment's AgentCore gateway (D-25: the profile ARN is the gateway's model
+ * name); anything else is refused (`model.route-bad`), and so is a missing route (`model.route-missing`). A name it
  * does not map (no parameter), or that is not a logical name, is refused (`model.unknown`); a parameter it cannot read
  * (AccessDenied, throttling) fails as `model parameter unreadable`, never as unmapped; a value that is not an application
  * inference profile ARN is refused (`model.not-a-profile`), so a bare model id never reaches Claude Code.
@@ -45,13 +51,12 @@ export class SsmModelResolver implements ModelResolver {
     if (!LOGICAL.test(logical) || logical === 'route') throw new Error(`model.unknown: "${logical}" is not a logical model name`);
     const [route, arn] = await Promise.all([this.param('route'), this.param(logical)]);
     if (route === null) throw new Error(`model.route-missing: no model route at /${this.prefix}/models/route`);
-    if (route !== 'direct') {
-      if (/^https:\/\//.test(route)) throw new Error('model.route-unsupported: the model route is a gateway; this runtime reaches models directly only');
-      throw new Error(`model.route-bad: the model route at /${this.prefix}/models/route is neither "direct" nor a gateway URL`);
+    if (route !== 'direct' && !GATEWAY_URL.test(route)) {
+      throw new Error(`model.route-bad: the model route at /${this.prefix}/models/route is neither "direct" nor an AgentCore gateway URL`);
     }
     if (arn === null) throw new Error(`model.unknown: "${logical}" has no profile at /${this.prefix}/models/${logical}`);
     if (!PROFILE_ARN.test(arn)) throw new Error(`model.not-a-profile: /${this.prefix}/models/${logical} is not an application inference profile ARN`);
-    return { mode: 'direct', arn };
+    return route === 'direct' ? { mode: 'direct', arn } : { mode: 'gateway', url: route, model: arn };
   }
 
   /**
