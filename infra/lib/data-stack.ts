@@ -146,8 +146,10 @@ export class DataStack extends Stack {
       reason: 'The events ingest writes one archive object per run and batch, keyed by date, tree, run and seq range, so it needs PutObject on every key of the events bucket (this bucket only).',
     });
 
+    // Budgets are account-wide: this one watches all of the account's cost (no filter), so give the deployment an account
+    // of its own. Its name carries the region, since budget names are unique per account, not per region.
     new CfnBudget(this, 'MonthlyBudget', {
-      budget: { budgetName: `${config.prefix}-monthly`, budgetType: 'COST', timeUnit: 'MONTHLY', budgetLimit: { amount: config.budget.monthlyUsd, unit: 'USD' } },
+      budget: { budgetName: `${config.prefix}-${config.region}-monthly`, budgetType: 'COST', timeUnit: 'MONTHLY', budgetLimit: { amount: config.budget.monthlyUsd, unit: 'USD' } },
       notificationsWithSubscribers: [80, 100].map((threshold) => ({
         notification: { notificationType: 'ACTUAL', comparisonOperator: 'GREATER_THAN', threshold, thresholdType: 'PERCENTAGE' },
         subscribers: [{ subscriptionType: 'EMAIL', address: config.budget.email }],

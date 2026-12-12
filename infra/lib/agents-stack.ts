@@ -12,6 +12,7 @@ import type { Construct } from 'constructs';
 import { SPILL_PREFIX, TRANSCRIPTS_PREFIX } from '@glass-factory/aws';
 import type { InfraPlan, PlannedRuntime } from '../../tools/infra/plan.ts';
 import { anchor } from './anchors.ts';
+import { azIdsFor } from './config.ts';
 import type { DeployConfig } from './config.ts';
 import { dataBucketName } from './data-stack.ts';
 import type { DataStack } from './data-stack.ts';
@@ -26,6 +27,11 @@ export const ENV_VALUE_MAX = 2048;
 /** Sessions idle this long end; no session lives longer than the maximum. */
 export const IDLE_TIMEOUT = Duration.minutes(15);
 export const MAX_LIFETIME = Duration.hours(8);
+/**
+ * At most this many VPCs (one per distinct enforced egress policy) per deployment: each takes a VPC, a NAT gateway and
+ * an Elastic IP, of which a region has 5 by default, and one is left for the account's own use.
+ */
+export const MAX_VPCS = 4;
 /** The tag a role must carry for a runner to assume it (S-046). */
 export const WORKER_ROLE_TAG = 'glass-factory:worker-role';
 
@@ -88,7 +94,7 @@ export class AgentsStack extends Stack {
         runtimeName: name,
         description: `Runner ${rt.runner} of tree ${rt.tree} (egress ${rt.policy.mode}); workers ${rt.workers.join(', ')}`.slice(0, 1200),
         agentRuntimeArtifact: AgentRuntimeArtifact.fromAsset(dir, { platform: rt.arch === 'x86_64' ? Platform.LINUX_AMD64 : Platform.LINUX_ARM64 }),
-        networkConfiguration: this.networkFor(rt, config.prefix),
+        networkConfiguration: this.networkFor(rt, config, data),
         protocolConfiguration: ProtocolType.HTTP,
         // AgentCore runs x86_64 images on platform V2 only; aarch64 keeps the service default.
         ...(rt.arch === 'x86_64' ? { platformVersion: PlatformVersion.V2 } : {}),
@@ -99,7 +105,7 @@ export class AgentsStack extends Stack {
       });
       anchor(runner, ['S-069', 'S-092', 'S-093', 'S-096', 'S-097', 'S-098']);
       anchor(runner.role, ['S-041', 'S-046']);
-      this.runnerPolicy(runner, config, data, models);
+      this.runnerPolicy(runner, rt, config, data, models);
       this.runners[rt.key] = runner;
       this.runtimeMap[rt.key] = runner.agentRuntimeArn;
     }
@@ -130,11 +136,23 @@ export class AgentsStack extends Stack {
   }
 
   /** Public mode for an open policy; otherwise the VPC of the runtime's policy (made once per policy key). */
-  private networkFor(rt: PlannedRuntime, prefix: string): RuntimeNetworkConfiguration {
+  private networkFor(rt: PlannedRuntime, config: DeployConfig, data: DataStack): RuntimeNetworkConfiguration {
     if (!enforced(rt.policy)) return RuntimeNetworkConfiguration.usingPublicNetwork();
     let net = this.networks[rt.policy.key];
     if (net === undefined) {
-      net = anchor(new EgressVpc(this, `Egress${rt.policy.key}`, { prefix, policy: rt.policy }), ['S-042', 'S-044']);
+      const count = Object.keys(this.networks).length + 1;
+      if (count > MAX_VPCS) {
+        throw new Error(`agents: the trees need ${count} or more distinct enforced egress policies, each a VPC with a NAT gateway and an Elastic IP; at most ${MAX_VPCS} fit the default quota of 5 per region; share network policies between runners`);
+      }
+      net = anchor(new EgressVpc(this, `Egress${rt.policy.key}`, {
+        prefix: config.prefix, region: config.region, policy: rt.policy, azIds: azIdsFor(config),
+        // What a runner reads and writes (runnerPolicy): the runner role still limits each runner to its own tree.
+        buckets: [
+          { name: dataBucketName(config.prefix, 'trees', config.region), keys: ['*'] },
+          { name: dataBucketName(config.prefix, 'sessions', config.region), keys: [`${SPILL_PREFIX}/*`, `${TRANSCRIPTS_PREFIX}/*`] },
+        ],
+        tables: [data.runsTable.tableArn, data.ledgerTable.tableArn],
+      }), ['S-042', 'S-044']);
       this.networks[rt.policy.key] = net;
     }
     return RuntimeNetworkConfiguration.usingVpc(this, { vpc: net.vpc, vpcSubnets: net.subnets, securityGroups: [net.securityGroup] });
@@ -150,8 +168,11 @@ export class AgentsStack extends Stack {
     return `arn:<AWS::Partition>:s3:::${config.prefix}-${kind}-<AWS::AccountId>-${config.region}/${keys}`;
   }
 
-  /** What both roles need: the run and ledger items, the spill objects (listed by prefix only), tree snapshots, secrets, the data key. */
-  private shared(rt: Runtime, config: DeployConfig, data: DataStack, runItems: string[], spill: string[]): void {
+  /**
+   * What both roles need: the run and ledger items, the spill objects (listed by prefix only), tree snapshots, secrets,
+   * the data key. `tree` is the tree a runner serves (its snapshots and secrets only); the driver's is `''` (all trees).
+   */
+  private shared(rt: Runtime, config: DeployConfig, data: DataStack, runItems: string[], spill: string[], tree: string): void {
     const add = (s: PolicyStatement) => rt.addToRolePolicy(s);
     if (runItems.length > 0) add(new PolicyStatement({ sid: 'RunItems', actions: runItems.map((a) => `dynamodb:${a}`), resources: [data.runsTable.tableArn] }));
     add(new PolicyStatement({ sid: 'LedgerItems', actions: ['dynamodb:BatchGetItem', 'dynamodb:PutItem', 'dynamodb:ConditionCheckItem'], resources: [data.ledgerTable.tableArn] }));
@@ -161,18 +182,19 @@ export class AgentsStack extends Stack {
       sid: 'SpillListing', actions: ['s3:ListBucket'], resources: [data.sessionsBucket.bucketArn],
       conditions: { StringLike: { 's3:prefix': [`${SPILL_PREFIX}/`, `${SPILL_PREFIX}/*`] } },
     }));
-    add(new PolicyStatement({ sid: 'TreeSnapshots', actions: ['s3:GetObject'], resources: [this.objects(config, 'trees', '*')] }));
+    add(new PolicyStatement({ sid: 'TreeSnapshots', actions: ['s3:GetObject'], resources: [this.objects(config, 'trees', `${tree}*`)] }));
     add(new PolicyStatement({ sid: 'DataKey', actions: ['kms:Decrypt', 'kms:Encrypt', 'kms:GenerateDataKey', 'kms:DescribeKey'], resources: [data.key.keyArn] }));
     add(new PolicyStatement({
       sid: 'TreeSecrets', actions: ['secretsmanager:GetSecretValue'],
-      resources: [this.formatArn({ service: 'secretsmanager', resource: 'secret', resourceName: `${config.prefix}/*`, arnFormat: ArnFormat.COLON_RESOURCE_NAME })],
+      resources: [this.formatArn({ service: 'secretsmanager', resource: 'secret', resourceName: `${config.prefix}/${tree}*`, arnFormat: ArnFormat.COLON_RESOURCE_NAME })],
     }));
     // BatchGetSecretValue and ListSecrets take no resource (each value read is still checked against TreeSecrets).
     add(new PolicyStatement({ sid: 'TreeSecretsBatch', actions: ['secretsmanager:BatchGetSecretValue', 'secretsmanager:ListSecrets'], resources: ['*'] }));
   }
 
   /** The findings every runtime role has, each with its reason: the L2 runtime's own grants, and the shared statements above. */
-  private static sharedAcks(config: DeployConfig, extraStar: string): [string, string][] {
+  private static sharedAcks(config: DeployConfig, extraStar: string, tree: string): [string, string][] {
+    const which = tree === '' ? 'every tree (the driver starts runs of all of them)' : `tree ${tree.slice(0, -1)}, the one this runner serves`;
     const at = `${config.region}:<AWS::AccountId>`;
     return [
       [`AwsSolutions-IAM5[Resource::arn:<AWS::Partition>:logs:${at}:log-group:/aws/bedrock-agentcore/runtimes/*]`,
@@ -184,18 +206,19 @@ export class AgentsStack extends Stack {
       [`AwsSolutions-IAM5[Resource::arn:<AWS::Partition>:bedrock-agentcore:${at}:workload-identity-directory/default/workload-identity/*]`,
         'Granted by the AgentCore Runtime construct: the workload identity of a runtime is created by the service in the default directory under a generated name.'],
       ['AwsSolutions-IAM5[Resource::*]',
-        `Actions that take no resource: X-Ray trace writes and cloudwatch:PutMetricData (namespace-conditioned) from the AgentCore Runtime construct, ecr:GetAuthorizationToken for the image pull, and secretsmanager:BatchGetSecretValue and ListSecrets (each value is still checked against the ${config.prefix}/* GetSecretValue grant)${extraStar}.`],
-      [`AwsSolutions-IAM5[Resource::arn:<AWS::Partition>:secretsmanager:${at}:secret:${config.prefix}/*]`,
-        `Tree secrets are created by the owner at deploy time as ${config.prefix}/<tree>/<name> (with a suffix Secrets Manager adds), so the grant names the deployment's prefix, not each secret.`],
-      [`AwsSolutions-IAM5[Resource::${AgentsStack.nagObjects(config, 'trees', '*')}]`,
-        'Tree snapshots are read-only objects at <tree>/<commit>/… published by gf publish-tree; any published tree commit may be pinned by a run, so every key of the trees bucket is readable (GetObject only).'],
+        `Actions that take no resource: X-Ray trace writes and cloudwatch:PutMetricData (namespace-conditioned) from the AgentCore Runtime construct, ecr:GetAuthorizationToken for the image pull, and secretsmanager:BatchGetSecretValue and ListSecrets (each value is still checked against the ${config.prefix}/${tree}* GetSecretValue grant)${extraStar}.`],
+      [`AwsSolutions-IAM5[Resource::arn:<AWS::Partition>:secretsmanager:${at}:secret:${config.prefix}/${tree}*]`,
+        `Tree secrets are created by the owner at deploy time as ${config.prefix}/<tree>/<name> (with a suffix Secrets Manager adds); the grant names the secrets of ${which}, not each secret.`],
+      [`AwsSolutions-IAM5[Resource::${AgentsStack.nagObjects(config, 'trees', `${tree}*`)}]`,
+        `Tree snapshots are read-only objects at <tree>/<commit>/… published by gf publish-tree; any published commit may be pinned by a run, so the snapshots of ${which} are readable (GetObject only).`],
       [`AwsSolutions-IAM5[Resource::${AgentsStack.nagObjects(config, 'sessions', `${SPILL_PREFIX}/*`)}]`,
         `Run states too large for their item spill to content-addressed keys ${SPILL_PREFIX}/<run>/v<version>-<sha256>.json.gz of the sessions bucket; only that prefix is granted.`],
     ];
   }
 
-  private runnerPolicy(rt: Runtime, config: DeployConfig, data: DataStack, models: ModelsStack): void {
-    this.shared(rt, config, data, ['GetItem'], ['GetObject']);
+  private runnerPolicy(rt: Runtime, planned: PlannedRuntime, config: DeployConfig, data: DataStack, models: ModelsStack): void {
+    const tree = `${planned.tree}/`;
+    this.shared(rt, config, data, ['GetItem'], ['GetObject'], tree);
     const add = (s: PolicyStatement) => rt.addToRolePolicy(s);
     add(new PolicyStatement({ sid: 'Transcripts', actions: ['s3:GetObject', 's3:PutObject'], resources: [this.objects(config, 'sessions', `${TRANSCRIPTS_PREFIX}/*`)] }));
     const profiles = models.profileArns;
@@ -207,7 +230,7 @@ export class AgentsStack extends Stack {
         `arn:${Aws.PARTITION}:bedrock:*::foundation-model/*`,
         ...Object.values(models.sources).sort().map((src) => `arn:${Aws.PARTITION}:bedrock:*:${Aws.ACCOUNT_ID}:inference-profile/${src}`),
       ],
-      conditions: { 'ForAnyValue:StringEquals': { 'bedrock:InferenceProfileArn': profiles } },
+      conditions: { StringEquals: { 'bedrock:InferenceProfileArn': profiles } },
     }));
     add(new PolicyStatement({
       sid: 'ModelParameters', actions: ['ssm:GetParameter'],
@@ -219,7 +242,7 @@ export class AgentsStack extends Stack {
       conditions: { StringEquals: { [`iam:ResourceTag/${WORKER_ROLE_TAG}`]: 'true' } },
     }));
     this.acknowledgeRuntimeRole(rt, [
-      ...AgentsStack.sharedAcks(config, ''),
+      ...AgentsStack.sharedAcks(config, '', tree),
       [`AwsSolutions-IAM5[Resource::${AgentsStack.nagObjects(config, 'sessions', `${TRANSCRIPTS_PREFIX}/*`)}]`,
         `Session transcripts are written and read at content-addressed keys ${TRANSCRIPTS_PREFIX}/<session>/<hash>/<file> of the sessions bucket; only that prefix is granted.`],
       ['AwsSolutions-IAM5[Resource::arn:<AWS::Partition>:bedrock:*::foundation-model/*]',
@@ -234,7 +257,7 @@ export class AgentsStack extends Stack {
   }
 
   private driverPolicy(rt: Runtime, config: DeployConfig, data: DataStack): void {
-    this.shared(rt, config, data, ['GetItem', 'PutItem'], ['GetObject', 'PutObject', 'DeleteObject']);
+    this.shared(rt, config, data, ['GetItem', 'PutItem'], ['GetObject', 'PutObject', 'DeleteObject'], '');
     const add = (s: PolicyStatement) => rt.addToRolePolicy(s);
     add(new PolicyStatement({ sid: 'Events', actions: ['sqs:SendMessage'], resources: [data.eventsQueue.queueArn] }));
     const runners = Object.values(this.runners);
@@ -247,7 +270,7 @@ export class AgentsStack extends Stack {
     // Task tokens name the task, not a resource: Step Functions callbacks take no resource-level scoping.
     add(new PolicyStatement({ sid: 'CarrierCallbacks', actions: ['states:SendTaskSuccess', 'states:SendTaskFailure', 'states:SendTaskHeartbeat'], resources: ['*'] }));
     this.acknowledgeRuntimeRole(rt, [
-      ...AgentsStack.sharedAcks(config, ', and states:SendTaskSuccess, SendTaskFailure and SendTaskHeartbeat, whose task token names the carrier task (callbacks take no resource)'),
+      ...AgentsStack.sharedAcks(config, ', and states:SendTaskSuccess, SendTaskFailure and SendTaskHeartbeat, whose task token names the carrier task (callbacks take no resource)', ''),
       ...runners.map((r): [string, string] => [
         `AwsSolutions-IAM5[Resource::<${this.getLogicalId(r.node.findChild('Resource') as CfnElement)}.AgentRuntimeArn>/runtime-endpoint/*]`,
         `The driver steps sessions on runner runtime ${r.node.id} through its endpoints, which AgentCore creates (DEFAULT and per version); only that runtime's endpoints are granted.`,

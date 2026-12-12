@@ -2,7 +2,6 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parseRuntimeMap } from '@glass-factory/aws';
 import { loadConfig, MANAGED_SETTINGS, MANAGED_SETTINGS_PATH, renderRunnerDockerfile } from '@glass-factory/agent-host';
-import { Match } from 'aws-cdk-lib/assertions';
 import { describe, expect, it } from 'vitest';
 import { RUNTIME_NAME, runtimeName } from '../lib/agents-stack.ts';
 import { build, DRIVER_DOCKERFILE, minimalPlan, ofType, planOf, runtime } from './support.ts';
@@ -16,7 +15,35 @@ const runtimeNamed = (b: Built, name: string) => {
   return r!;
 };
 const rulesOf = (b: Built) => ofType(b.agents, 'AWS::Route53Resolver::FirewallRuleGroup').map(([, r]) => r.Properties!.FirewallRules as Props[]);
-const domainLists = (b: Built) => Object.fromEntries(ofType(b.agents, 'AWS::Route53Resolver::FirewallDomainList').map(([id, r]) => [id, (r.Properties!.Domains as string[]) ?? []]));
+/** A template value as text: `Ref`s of pseudo parameters as `<AWS::...>`, `Fn::Join` joined, anything else as JSON. */
+const text = (v: unknown): string => {
+  if (typeof v === 'string') return v;
+  const o = v as Record<string, unknown>;
+  if (typeof o?.Ref === 'string' && o.Ref.startsWith('AWS::')) return `<${o.Ref}>`;
+  if (Array.isArray(o?.['Fn::Join'])) {
+    const [sep, parts] = o['Fn::Join'] as [string, unknown[]];
+    return parts.map(text).join(sep);
+  }
+  return JSON.stringify(v);
+};
+const domainLists = (b: Built) => Object.fromEntries(ofType(b.agents, 'AWS::Route53Resolver::FirewallDomainList').map(([id, r]) => [id, ((r.Properties!.Domains as unknown[]) ?? []).map(text)]));
+/** The names a VPC runner may resolve besides its policy's hosts: the regional endpoints of the services it calls. */
+const PLATFORM = [
+  'bedrock-runtime.us-east-1.amazonaws.com', 'bedrock.us-east-1.amazonaws.com',
+  'bedrock-agentcore.us-east-1.amazonaws.com', '*.gateway.bedrock-agentcore.us-east-1.amazonaws.com',
+  'dynamodb.us-east-1.amazonaws.com', 'ssm.us-east-1.amazonaws.com', 'secretsmanager.us-east-1.amazonaws.com',
+  'sts.us-east-1.amazonaws.com', 'sts.amazonaws.com', 'logs.us-east-1.amazonaws.com',
+  's3.us-east-1.amazonaws.com', '*.s3.us-east-1.amazonaws.com',
+  'api.ecr.us-east-1.amazonaws.com', '<AWS::AccountId>.dkr.ecr.us-east-1.amazonaws.com',
+].sort();
+const sorted = (xs: string[]): string[] => [...xs].sort();
+const endpoints = (b: Built) => ofType(b.agents, 'AWS::EC2::VPCEndpoint').map(([, r]) => r.Properties as Props);
+const endpointOf = (b: Built, service: string): Props => {
+  const e = endpoints(b).find((x) => text(x.ServiceName).endsWith(`.${service}`));
+  expect(e, `${service} endpoint`).toBeDefined();
+  return e!;
+};
+const policyResources = (e: Props): string[] => ((e.PolicyDocument as { Statement: Props[] }).Statement).flatMap((st) => [st.Resource].flat().map(text));
 /** A rule's domains: its list's `Domains`, by the list's logical id in `FirewallDomainListId`. */
 const domainsOf = (b: Built, rule: Props): string[] => domainLists(b)[((rule.FirewallDomainListId as { 'Fn::GetAtt': string[] })['Fn::GetAtt'])[0]!]!;
 const policies = (b: Built) => ofType(b.agents, 'AWS::IAM::Policy').map(([, r]) => r.Properties as { Roles: { Ref: string }[]; PolicyDocument: { Statement: Props[] } });
@@ -28,7 +55,7 @@ const statementsOf = (b: Built, rt: Props): Props[] => {
 const actionsOf = (s: Props): string[] => [s.Action].flat() as string[];
 
 describe('agents stack', () => {
-  it('minimal gives one runner runtime in VPC mode with a DNS firewall that blocks all but *.amazonaws.com', () => {
+  it('minimal gives one runner runtime in VPC mode with a DNS firewall that blocks all but the regional endpoints it calls', () => {
     const plan = minimalPlan();
     expect(plan.runtimes.map((r) => [r.key, r.policy.mode])).toEqual([['minimal-light-44136fa3', 'deny-all']]);
     const b = build(plan);
@@ -44,9 +71,37 @@ describe('agents stack', () => {
     const [rules] = rulesOf(b);
     expect(rules).toBeDefined();
     const ordered = [...rules!].sort((x, y) => (x.Priority as number) - (y.Priority as number));
-    expect(ordered.map((r) => [r.Action, domainsOf(b, r)])).toEqual([['ALLOW', ['*.amazonaws.com']], ['BLOCK', ['*']]]);
+    // deny-all: only the listed names resolve; nothing else under amazonaws.com does.
+    expect(ordered.map((r) => [r.Action, sorted(domainsOf(b, r))])).toEqual([['ALLOW', PLATFORM], ['BLOCK', ['*']]]);
+    // An allowed name may CNAME elsewhere (a CDN, another AWS domain): the chain is trusted, not inspected link by link.
+    expect(ordered[0]!.FirewallDomainRedirectionAction).toBe('TRUST_REDIRECTION_DOMAIN');
     expect(ordered[1]!.BlockResponse).toBe('NXDOMAIN');
-    b.agents.hasResourceProperties('AWS::Route53Resolver::FirewallRuleGroupAssociation', { VpcId: Match.anyValue(), MutationProtection: 'ENABLED' });
+    // The association ties this rule group to this VPC, and CloudFormation may replace it (no mutation protection).
+    const [vpcId] = ofType(b.agents, 'AWS::EC2::VPC')[0]!;
+    const [groupId] = ofType(b.agents, 'AWS::Route53Resolver::FirewallRuleGroup')[0]!;
+    const assocs = ofType(b.agents, 'AWS::Route53Resolver::FirewallRuleGroupAssociation');
+    expect(assocs).toHaveLength(1);
+    expect(assocs[0]![1].Properties).toMatchObject({ VpcId: { Ref: vpcId }, FirewallRuleGroupId: { 'Fn::GetAtt': [groupId, 'Id'] }, MutationProtection: 'DISABLED' });
+    // Subnets sit in AgentCore's zones by zone id (us-east-1 default), never by the account's AZ names.
+    const subnets = ofType(b.agents, 'AWS::EC2::Subnet').map(([, r]) => r.Properties as Props);
+    expect(subnets).toHaveLength(4);
+    expect(sorted(subnets.map((x) => x.AvailabilityZoneId as string))).toEqual(['use1-az1', 'use1-az1', 'use1-az2', 'use1-az2']);
+    expect(subnets.every((x) => x.AvailabilityZone === undefined)).toBe(true);
+    expect(JSON.stringify(b.agents.toJSON())).not.toContain('Fn::GetAZs');
+    // Gateway endpoints: S3 reaches only this deployment's buckets (and ECR's image layers); DynamoDB only our tables.
+    const s3 = endpointOf(b, 's3');
+    expect(s3.VpcEndpointType).toBe('Gateway');
+    expect(sorted(policyResources(s3))).toEqual(sorted([
+      'arn:<AWS::Partition>:s3:::gf-sessions-<AWS::AccountId>-us-east-1',
+      'arn:<AWS::Partition>:s3:::gf-sessions-<AWS::AccountId>-us-east-1/runs/*', 'arn:<AWS::Partition>:s3:::gf-sessions-<AWS::AccountId>-us-east-1/transcripts/*',
+      'arn:<AWS::Partition>:s3:::gf-trees-<AWS::AccountId>-us-east-1/*', 'arn:<AWS::Partition>:s3:::prod-us-east-1-starport-layer-bucket/*',
+    ]));
+    const ddb = endpointOf(b, 'dynamodb');
+    expect(ddb.VpcEndpointType).toBe('Gateway');
+    const tables = policyResources(ddb);
+    expect(tables).toHaveLength(2);
+    expect(tables.every((t) => t.includes('Fn::ImportValue') && /Runs|Ledger/.test(t))).toBe(true);
+    expect(tables.some((t) => t.includes('Runs')) && tables.some((t) => t.includes('Ledger'))).toBe(true);
     // The runner's image is ARM64 and its build context staged under the cloud assembly folder.
     expect(runner.PlatformVersion).toBeUndefined();
   });
@@ -124,10 +179,15 @@ describe('agents stack', () => {
     expect((runtimeNamed(b, runtimeName('gf', deny.key)).NetworkConfiguration as Props).NetworkMode).toBe('VPC');
     // One VPC (and NAT gateway) per network policy that needs enforcing.
     expect(ofType(b.agents, 'AWS::EC2::VPC')).toHaveLength(2);
-    const groups = rulesOf(b).map((rules) => [...rules].sort((x, y) => (x.Priority as number) - (y.Priority as number)).map((r) => [r.Action, domainsOf(b, r)]));
-    expect(groups).toContainEqual([['ALLOW', ['*.amazonaws.com']], ['BLOCK', ['api.github.com']], ['ALLOW', ['api.github.com', 'registry.npmjs.org']], ['BLOCK', ['*']]]);
+    const groups = rulesOf(b).map((rules) => [...rules].sort((x, y) => (x.Priority as number) - (y.Priority as number)).map((r) => [r.Action, sorted(domainsOf(b, r))]));
+    expect(groups).toContainEqual([['ALLOW', PLATFORM], ['BLOCK', ['api.github.com']], ['ALLOW', ['api.github.com', 'registry.npmjs.org']], ['BLOCK', ['*']]]);
     // An IP address cannot be blocked at DNS (L-12): only the host name is listed.
-    expect(groups).toContainEqual([['ALLOW', ['*.amazonaws.com']], ['BLOCK', ['evil.example']]]);
+    expect(groups).toContainEqual([['ALLOW', PLATFORM], ['BLOCK', ['evil.example']]]);
+    // Every ALLOW rule trusts the CNAME chain of the names it allows; BLOCK rules answer NXDOMAIN.
+    for (const rule of rulesOf(b).flat()) {
+      if (rule.Action === 'ALLOW') expect(rule.FirewallDomainRedirectionAction).toBe('TRUST_REDIRECTION_DOMAIN');
+      else expect(rule.BlockResponse).toBe('NXDOMAIN');
+    }
   });
 
   it('runner role may assume only tagged worker roles', () => {
@@ -147,17 +207,25 @@ describe('agents stack', () => {
     const b = build(minimalPlan());
     const runner = runtimeNamed(b, runtimeName('gf', 'minimal-light-44136fa3'));
     const driver = runtimeNamed(b, runtimeName('gf', 'driver'));
-    for (const rt of [runner, driver]) {
+    // A runner serves one tree: its secrets and snapshots only. The driver starts runs of every tree.
+    for (const [rt, scope] of [[runner, 'minimal/'], [driver, '']] as const) {
       const st = statementsOf(b, rt);
       const list = st.find((s) => actionsOf(s).includes('s3:ListBucket'))!;
       expect(list.Condition).toEqual({ StringLike: { 's3:prefix': ['runs/', 'runs/*'] } });
       expect(st.flatMap(actionsOf).filter((a) => /^(s3|dynamodb|sqs|kms|secretsmanager|bedrock):\*$/.test(a) || a === '*')).toEqual([]);
       const secrets = st.find((s) => actionsOf(s).includes('secretsmanager:GetSecretValue'))!;
-      expect(JSON.stringify(secrets.Resource)).toContain(':secret:gf/*');
+      expect([secrets.Resource].flat().map(text)).toEqual([`arn:<AWS::Partition>:secretsmanager:us-east-1:<AWS::AccountId>:secret:gf/${scope}*`]);
+      const trees = st.find((s) => s.Sid === 'TreeSnapshots')!;
+      expect([trees.Resource].flat().map(text)).toEqual([`arn:<AWS::Partition>:s3:::gf-trees-<AWS::AccountId>-us-east-1/${scope}*`]);
     }
     const rst = statementsOf(b, runner);
     const invoke = rst.find((s) => actionsOf(s).includes('bedrock:InvokeModel') && JSON.stringify(s.Resource).includes('Fn::ImportValue'))!;
     expect(actionsOf(invoke).sort()).toEqual(['bedrock:GetInferenceProfile', 'bedrock:InvokeModel', 'bedrock:InvokeModelWithResponseStream']);
+    // Foundation models and the source system profiles only through our own profiles (a single-valued key: StringEquals).
+    const through = rst.find((s) => s.Sid === 'ModelsThroughProfiles')!;
+    expect([through.Resource].flat().map(text)).toContain('arn:<AWS::Partition>:bedrock:*::foundation-model/*');
+    expect(through.Condition).toEqual({ StringEquals: { 'bedrock:InferenceProfileArn': invoke.Resource } });
+    expect(rst.filter((s) => JSON.stringify(s.Resource).includes('foundation-model'))).toEqual([through]);
     // The model parameters, each by name: no wildcard.
     const params = JSON.stringify(rst.find((s) => actionsOf(s).includes('ssm:GetParameter'))!.Resource);
     for (const p of ['claude-haiku-5-5', 'claude-opus-5-5', 'claude-sonnet-5-5', 'route']) expect(params).toContain(`:parameter/gf/models/${p}"`);
@@ -168,6 +236,21 @@ describe('agents stack', () => {
     expect(dst.some((s) => actionsOf(s).includes('states:SendTaskSuccess') && actionsOf(s).includes('states:SendTaskFailure') && actionsOf(s).includes('states:SendTaskHeartbeat'))).toBe(true);
     expect(dst.some((s) => actionsOf(s).includes('sqs:SendMessage'))).toBe(true);
     expect(rst.some((s) => actionsOf(s).includes('sqs:SendMessage'))).toBe(false);
+  });
+
+  it('network.azIds places the subnets; a region with neither a default nor network.azIds is refused, naming the field', () => {
+    const b = build(minimalPlan(), { network: { azIds: ['use1-az4', 'use1-az6'] } });
+    expect(sorted(ofType(b.agents, 'AWS::EC2::Subnet').map(([, r]) => r.Properties!.AvailabilityZoneId as string))).toEqual(['use1-az4', 'use1-az4', 'use1-az6', 'use1-az6']);
+    expect(() => build(minimalPlan(), { region: 'eu-south-2' })).toThrow(/network\.azIds/);
+    // A deployment of open runners only needs no VPC, so no zones either.
+    expect(() => build(planOf([runtime({ policy: null })]), { region: 'eu-south-2' })).not.toThrow();
+  });
+
+  it('more enforced egress policies than the VPC quota allows are refused at synth; an empty plan too', () => {
+    const many = Array.from({ length: 5 }, (_, i) => runtime({ runner: `r${i}`, policy: { deniedHosts: [`h${i}.example`] } }));
+    expect(() => build(planOf(many))).toThrow(/VPC/);
+    expect(() => build(planOf(many.slice(0, 4)))).not.toThrow();
+    expect(() => build(planOf([]))).toThrow(/plan\.empty/);
   });
 
   it('a runtime map too large for one AgentCore variable is refused at synth', () => {

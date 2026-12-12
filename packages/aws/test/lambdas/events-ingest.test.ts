@@ -117,6 +117,20 @@ describe('events-ingest', () => {
     expect(r.objects.has('2026-12-11/acme-tree/run-a/0000000001-0000000003.jsonl')).toBe(true);
   });
 
+  it('an event the table refuses outright (ValidationException, e.g. over 400 KB) fails alone; the rest of its run is written and archived', async () => {
+    const r = rig();
+    r.failPutWhen((i) => (i.run === 'run-a' && i.seq === 2 ? Object.assign(new Error('Item size has exceeded the maximum allowed size'), { name: 'ValidationException', $metadata: {} }) : undefined));
+    const a1 = record(event('run-a', 1));
+    const a2 = record(event('run-a', 2));
+    const a3 = record(event('run-a', 3));
+    const res = await r.ingest(batch(a1, a2, a3));
+    expect(res.batchItemFailures).toEqual([{ itemIdentifier: a2.messageId }]);
+    expect([...r.table.keys()].sort()).toEqual(['run-a#1', 'run-a#3']);
+    const [key] = [...r.objects.keys()];
+    expect(lines(r.objects.get(key!)).map((e) => e.seq)).toEqual([1, 3]);
+    expect(r.records.some((l) => l.error === 'events.refused' && l.seq === 2)).toBe(true);
+  });
+
   it('a failed S3 write fails the messages of that run', async () => {
     const r = rig();
     r.failS3(true);

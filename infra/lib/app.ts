@@ -62,6 +62,9 @@ export function planFromConfig(config: DeployConfig): InfraPlan {
  */
 export function buildApp(app: App, opts: BuildOptions): GlassFactoryStacks {
   const { config, plan } = opts;
+  if (plan.runtimes.length === 0) {
+    throw new Error('plan.empty: the trees plan no runtime; the driver refuses an empty GF_RUNTIME_MAP at boot (config.bad-runtime-map), so there is nothing to deploy');
+  }
   if (plan.refusals.length > 0) {
     throw new Error(`plan.refused: the trees ask for what this deployment cannot provide:\n${plan.refusals.map((r) => `  ${r.where}: ${r.message}`).join('\n')}`);
   }

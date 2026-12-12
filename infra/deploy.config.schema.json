@@ -66,6 +66,21 @@
         "runtimeRepo": { "type": "string", "pattern": "^[A-Za-z0-9._-]+$", "maxLength": 100 },
         "treesRepo": { "type": "string", "pattern": "^[A-Za-z0-9._-]+$", "maxLength": 100 }
       }
+    },
+    "network": {
+      "description": "Where VPC-mode runtimes run. Optional: the region's default applies when one is known (us-east-1).",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "azIds": {
+          "description": "Two availability zone IDs (not names, which map to IDs per account) that AgentCore Runtime supports in VPC mode in this region.",
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 2,
+          "uniqueItems": true,
+          "items": { "type": "string", "pattern": "^[a-z]{2,5}[0-9]+-az[0-9]+$" }
+        }
+      }
     }
   }
 }

@@ -21,6 +21,23 @@ export interface DeployConfig {
   models: Record<string, { copyFrom: string }>;
   modelRoute: 'direct';
   github: { owner: string; runtimeRepo: string; treesRepo: string };
+  /** Where VPC-mode runtimes run: two availability zone IDs AgentCore supports in the region (`azIdsFor`). */
+  network?: { azIds?: string[] };
+}
+
+/** The zone IDs VPC-mode runtimes use when the config names none: two of those AgentCore Runtime supports there. */
+export const DEFAULT_AZ_IDS: Readonly<Record<string, readonly string[]>> = { 'us-east-1': ['use1-az1', 'use1-az2'] };
+
+/**
+ * The zone IDs of the config's VPC-mode runtimes: `network.azIds`, else the region's default. A region with neither is
+ * refused, naming the field (zone names map to IDs per account, so a lookup-free synth cannot pick them).
+ */
+export function azIdsFor(config: DeployConfig): string[] {
+  const ids = config.network?.azIds ?? DEFAULT_AZ_IDS[config.region];
+  if (ids === undefined) {
+    throw new Error(`config.invalid: network.azIds is missing: region ${config.region} has no default zones for AgentCore VPC mode; set two zone IDs it supports there (for example use1-az1)`);
+  }
+  return [...ids];
 }
 
 export const SCHEMA_FILE = fileURLToPath(new URL('../deploy.config.schema.json', import.meta.url));

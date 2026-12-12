@@ -53,10 +53,18 @@ describe('deploy config', () => {
 
   it('a model no deployment provisions is refused, naming L-16; a model needs a copyFrom', () => {
     const fable = example();
-    fable.models = { ...(fable.models as object), 'claude-fable-5-2': { copyFrom: 'global.anthropic.claude-fable-5-2' } };
+    fable.models = { ...(fable.models as object), 'claude-fable-5-2': { copyFrom: (fable.models as Record<string, { copyFrom: string }>)['claude-haiku-5-5']!.copyFrom.replace('haiku-5-5', 'fable-5-2') } };
     expect(() => load(fable)).toThrow(/models\.claude-fable-5-2.*L-16/);
     expect(() => load({ ...example(), models: { 'claude-haiku-5-5': {} } })).toThrow(/models\.claude-haiku-5-5\.copyFrom/);
     expect(() => load({ ...example(), models: {} })).toThrow(/models/);
+  });
+
+  it('network.azIds is optional: two distinct zone ids when given', () => {
+    expect(load({ ...example(), network: { azIds: ['use1-az1', 'use1-az4'] } }).network?.azIds).toEqual(['use1-az1', 'use1-az4']);
+    expect(load(example()).network).toBeUndefined();
+    expect(() => load({ ...example(), network: { azIds: ['us-east-1a', 'us-east-1b'] } })).toThrow(/network\.azIds/);
+    expect(() => load({ ...example(), network: { azIds: ['use1-az1'] } })).toThrow(/network\.azIds/);
+    expect(() => load({ ...example(), network: { azIds: ['use1-az1', 'use1-az1'] } })).toThrow(/network\.azIds/);
   });
 
   it('a file that is not JSON is refused with its path', () => {

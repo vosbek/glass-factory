@@ -1209,6 +1209,14 @@
       }
     },
     {
+      "id": "rt:symbol:infra/lib/agents-stack.ts#MAX_VPCS",
+      "kind": "symbol",
+      "label": "MAX_VPCS",
+      "source": {
+        "file": "infra/lib/agents-stack.ts"
+      }
+    },
+    {
       "id": "rt:symbol:infra/lib/agents-stack.ts#RUNTIME_NAME",
       "kind": "symbol",
       "label": "RUNTIME_NAME",
@@ -1305,6 +1313,14 @@
       }
     },
     {
+      "id": "rt:symbol:infra/lib/config.ts#DEFAULT_AZ_IDS",
+      "kind": "symbol",
+      "label": "DEFAULT_AZ_IDS",
+      "source": {
+        "file": "infra/lib/config.ts"
+      }
+    },
+    {
       "id": "rt:symbol:infra/lib/config.ts#DeployConfig",
       "kind": "symbol",
       "label": "DeployConfig",
@@ -1316,6 +1332,14 @@
       "id": "rt:symbol:infra/lib/config.ts#SCHEMA_FILE",
       "kind": "symbol",
       "label": "SCHEMA_FILE",
+      "source": {
+        "file": "infra/lib/config.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:infra/lib/config.ts#azIdsFor",
+      "kind": "symbol",
+      "label": "azIdsFor",
       "source": {
         "file": "infra/lib/config.ts"
       }
@@ -1457,17 +1481,17 @@
       }
     },
     {
-      "id": "rt:symbol:infra/lib/network.ts#PLATFORM_DOMAINS",
+      "id": "rt:symbol:infra/lib/network.ts#dnsDomains",
       "kind": "symbol",
-      "label": "PLATFORM_DOMAINS",
+      "label": "dnsDomains",
       "source": {
         "file": "infra/lib/network.ts"
       }
     },
     {
-      "id": "rt:symbol:infra/lib/network.ts#dnsDomains",
+      "id": "rt:symbol:infra/lib/network.ts#ecrLayerBucket",
       "kind": "symbol",
-      "label": "dnsDomains",
+      "label": "ecrLayerBucket",
       "source": {
         "file": "infra/lib/network.ts"
       }
@@ -1484,6 +1508,14 @@
       "id": "rt:symbol:infra/lib/network.ts#firewallRules",
       "kind": "symbol",
       "label": "firewallRules",
+      "source": {
+        "file": "infra/lib/network.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:infra/lib/network.ts#platformDomains",
+      "kind": "symbol",
+      "label": "platformDomains",
       "source": {
         "file": "infra/lib/network.ts"
       }
@@ -5953,6 +5985,11 @@
     },
     {
       "from": "rt:module:infra/lib/agents-stack.ts",
+      "to": "rt:symbol:infra/lib/agents-stack.ts#MAX_VPCS",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:infra/lib/agents-stack.ts",
       "to": "rt:symbol:infra/lib/agents-stack.ts#RUNTIME_NAME",
       "kind": "contains"
     },
@@ -6088,12 +6125,22 @@
     },
     {
       "from": "rt:module:infra/lib/config.ts",
+      "to": "rt:symbol:infra/lib/config.ts#DEFAULT_AZ_IDS",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:infra/lib/config.ts",
       "to": "rt:symbol:infra/lib/config.ts#DeployConfig",
       "kind": "contains"
     },
     {
       "from": "rt:module:infra/lib/config.ts",
       "to": "rt:symbol:infra/lib/config.ts#SCHEMA_FILE",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:infra/lib/config.ts",
+      "to": "rt:symbol:infra/lib/config.ts#azIdsFor",
       "kind": "contains"
     },
     {
@@ -6223,12 +6270,12 @@
     },
     {
       "from": "rt:module:infra/lib/network.ts",
-      "to": "rt:symbol:infra/lib/network.ts#PLATFORM_DOMAINS",
+      "to": "rt:symbol:infra/lib/network.ts#dnsDomains",
       "kind": "contains"
     },
     {
       "from": "rt:module:infra/lib/network.ts",
-      "to": "rt:symbol:infra/lib/network.ts#dnsDomains",
+      "to": "rt:symbol:infra/lib/network.ts#ecrLayerBucket",
       "kind": "contains"
     },
     {
@@ -6239,6 +6286,11 @@
     {
       "from": "rt:module:infra/lib/network.ts",
       "to": "rt:symbol:infra/lib/network.ts#firewallRules",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:infra/lib/network.ts",
+      "to": "rt:symbol:infra/lib/network.ts#platformDomains",
       "kind": "contains"
     },
     {

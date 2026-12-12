@@ -69,13 +69,14 @@ function parse(body: string): Event | string {
  * even when an earlier delivery reached the table only.
  *
  * Any failure in a run (a throttled put, a failed object write) fails every message of that run in the batch, so the
- * whole part is delivered again and the object written again; other runs are not held back. A message that is not a
+ * whole part is delivered again and the object written again; other runs are not held back. An event the table
+ * refuses outright (`ValidationException`: over 400 KB, nested too deep) fails alone and is left out of the object. A message that is not a
  * run event is failed alone (after the queue's receive count it moves to the DLQ).
  */
 export function makeEventsIngest(deps: EventsIngestDeps): (batch: SqsBatch) => Promise<SqsBatchResponse> {
   return async (batch) => {
     const failures: string[] = [];
-    const runs = new Map<string, { ids: string[]; events: Event[] }>();
+    const runs = new Map<string, { ids: string[]; events: Event[]; bySeq: Map<number, string[]> }>();
     for (const r of batch.Records ?? []) {
       const e = parse(r.body);
       if (typeof e === 'string') {
@@ -83,8 +84,9 @@ export function makeEventsIngest(deps: EventsIngestDeps): (batch: SqsBatch) => P
         failures.push(r.messageId);
         continue;
       }
-      const group = runs.get(e.run) ?? { ids: [], events: [] };
+      const group = runs.get(e.run) ?? { ids: [], events: [], bySeq: new Map<number, string[]>() };
       group.ids.push(r.messageId);
+      group.bySeq.set(e.seq, [...(group.bySeq.get(e.seq) ?? []), r.messageId]);
       group.events.push(e);
       runs.set(e.run, group);
     }
@@ -92,6 +94,7 @@ export function makeEventsIngest(deps: EventsIngestDeps): (batch: SqsBatch) => P
       [...runs].map(async ([run, g]) => {
         const events = [...new Map([...g.events].sort((a, b) => a.seq - b.seq).map((e) => [e.seq, e])).values()];
         let duplicates = 0;
+        const refused = new Set<number>();
         try {
           for (const e of events) {
             try {
@@ -99,19 +102,32 @@ export function makeEventsIngest(deps: EventsIngestDeps): (batch: SqsBatch) => P
                 TableName: deps.eventsTable, Item: e, ConditionExpression: 'attribute_not_exists(#r)', ExpressionAttributeNames: { '#r': 'run' },
               }));
             } catch (err) {
-              if (!(err instanceof ConditionalCheckFailedException) && (err as { name?: string })?.name !== 'ConditionalCheckFailedException') throw err;
-              duplicates++;
+              const name = (err as { name?: string })?.name;
+              if (err instanceof ConditionalCheckFailedException || name === 'ConditionalCheckFailedException') {
+                duplicates++;
+              } else if (name === 'ValidationException') {
+                // The table refuses this item on every delivery (over 400 KB, too deeply nested): it fails alone and
+                // reaches the DLQ by itself, so the rest of its run is not held back with it.
+                refused.add(e.seq);
+                note(deps.log, { lambda: 'events-ingest', run, seq: e.seq, error: 'events.refused', reason: err instanceof Error ? err.message : String(err) });
+              } else {
+                throw err;
+              }
             }
           }
-          const first = events[0]!;
-          const key = eventsObjectKey({ date: first.time.slice(0, 10), tree: first.tree, run, first: first.seq, last: events[events.length - 1]!.seq });
-          await deps.s3.send(new PutObjectCommand({
-            Bucket: deps.eventsBucket, Key: key, Body: `${events.map((e) => JSON.stringify(e)).join('\n')}\n`, ContentType: 'application/x-ndjson',
-          }));
-          note(deps.log, { lambda: 'events-ingest', run, events: events.length, duplicates, object: key });
+          const kept = events.filter((e) => !refused.has(e.seq));
+          for (const seq of refused) failures.push(...g.bySeq.get(seq)!);
+          if (kept.length > 0) {
+            const first = kept[0]!;
+            const key = eventsObjectKey({ date: first.time.slice(0, 10), tree: first.tree, run, first: first.seq, last: kept[kept.length - 1]!.seq });
+            await deps.s3.send(new PutObjectCommand({
+              Bucket: deps.eventsBucket, Key: key, Body: `${kept.map((e) => JSON.stringify(e)).join('\n')}\n`, ContentType: 'application/x-ndjson',
+            }));
+            note(deps.log, { lambda: 'events-ingest', run, events: kept.length, duplicates, refused: refused.size, object: key });
+          }
         } catch (err) {
           note(deps.log, { lambda: 'events-ingest', run, error: ruleOf(err), failed: g.ids.length });
-          failures.push(...g.ids);
+          for (const id of g.ids) if (!failures.includes(id)) failures.push(id);
         }
       }),
     );

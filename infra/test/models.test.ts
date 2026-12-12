@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { build, minimalPlan, ofType } from './support.ts';
+import { build, exampleConfig, minimalPlan, ofType } from './support.ts';
 
 describe('models stack', () => {
   it('one inference profile and SSM parameter per configured model, no ARN literal in the template', () => {
@@ -12,7 +12,7 @@ describe('models stack', () => {
       InferenceProfileName: 'gf-claude-sonnet-5-5',
       ModelSource: {
         CopyFrom: {
-          'Fn::Join': ['', ['arn:', { Ref: 'AWS::Partition' }, ':bedrock:us-east-1:', { Ref: 'AWS::AccountId' }, ':inference-profile/global.anthropic.claude-sonnet-5-5']],
+          'Fn::Join': ['', ['arn:', { Ref: 'AWS::Partition' }, ':bedrock:us-east-1:', { Ref: 'AWS::AccountId' }, `:inference-profile/${exampleConfig().models['claude-sonnet-5-5']!.copyFrom}`]],
         },
       },
     });
@@ -29,6 +29,6 @@ describe('models stack', () => {
 
   it('a model the trees use but the config does not provision is refused at synth, naming it', () => {
     const plan = { ...minimalPlan(), models: ['claude-haiku-5-5', 'claude-opus-5-5'] };
-    expect(() => build(plan, { models: { 'claude-haiku-5-5': { copyFrom: 'global.anthropic.claude-haiku-5-5' } } })).toThrow(/claude-opus-5-5/);
+    expect(() => build(plan, { models: { 'claude-haiku-5-5': exampleConfig().models['claude-haiku-5-5']! } })).toThrow(/claude-opus-5-5/);
   });
 });
