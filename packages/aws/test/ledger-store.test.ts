@@ -11,7 +11,7 @@ const noWait = { backoff: async () => {} };
 
 function rig(limits = DEFAULT_LIMITS) {
   now = '2026-12-11T10:00:00.000Z';
-  const table = fakeTable();
+  const table = fakeTable('ledger');
   const ledger = () => new Ledger(new DynamoLedgerStore('ledger', table.client), limits, clock, noWait);
   return { table, ledger };
 }
@@ -29,6 +29,36 @@ describe('DynamoLedgerStore', () => {
     expect(table.mock.commandCalls(BatchGetCommand)).toHaveLength(6);
     await expect(l.settle('r1', 1, 1)).rejects.toThrow(/^ledger\.busy/);
     expect(table.items.size).toBe(0);
+  });
+
+  it('retries a conflicting transaction and a throttled one from load', async () => {
+    const { table, ledger } = rig();
+    table.cancelNext('TransactionConflict', 'ThrottlingError', 'ProvisionedThroughputExceeded');
+    expect(await ledger().reserve('r1', 1)).toEqual({ ok: true });
+    expect(table.mock.commandCalls(TransactWriteCommand)).toHaveLength(4);
+    expect(table.mock.commandCalls(BatchGetCommand)).toHaveLength(4);
+    expect(table.items.get('TOTAL')).toMatchObject({ usd: 1, version: 1 });
+  });
+
+  it('reads with strong consistency', async () => {
+    const { table, ledger } = rig();
+    const l = ledger();
+    await l.reserve('r1', 1);
+    await l.snapshot();
+    expect(table.mock.commandCalls(BatchGetCommand).every((c) => c.args[0].input.RequestItems!.ledger!.ConsistentRead === true)).toBe(true);
+    expect(table.mock.commandCalls(ScanCommand).every((c) => c.args[0].input.ConsistentRead === true)).toBe(true);
+    expect(table.mock.commandCalls(ScanCommand).length).toBeGreaterThan(0);
+  });
+
+  it('an operation that crosses midnight books to the day it loaded', async () => {
+    const { table } = rig();
+    const days = ['2026-12-11T23:59:59.999Z', '2026-12-12T00:00:00.001Z'];
+    let calls = 0;
+    const l = new Ledger(new DynamoLedgerStore('ledger', table.client), DEFAULT_LIMITS, () => new Date(days[Math.min(calls++, 1)]!), noWait);
+    // A settle of a reservation that is no longer open: its actual books to the operation's day.
+    await l.settle('r1', 1, 1);
+    expect(table.items.get('DAY#2026-12-11')).toMatchObject({ usd: 1 });
+    expect(table.items.has('DAY#2026-12-12')).toBe(false);
   });
 
   it('a cancellation for another reason is not retried', async () => {

@@ -31,7 +31,7 @@ describe('SsmModelResolver', () => {
     const { resolver } = rig({
       '/gf/models/route': 'direct',
       '/gf/models/claude-haiku-5-5': 'claude-haiku-5-5',
-      '/gf/models/claude-opus-5-5': 'global.anthropic.claude-opus-5-5',
+      '/gf/models/claude-opus-5-5': 'not-a-profile-value',
       '/gf/models/claude-sonnet-5-5': `${profile('x')}/../foundation-model`,
     });
     await expect(resolver.route('claude-nonesuch-1-0')).rejects.toThrow(/^model\.unknown: /);

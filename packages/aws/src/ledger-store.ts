@@ -15,6 +15,13 @@ const DAY = 'DAY#';
 const SESSION = 'SESSION#';
 const TOTAL = 'TOTAL';
 
+/**
+ * Cancellation reasons the `Ledger` retries from load: a version that moved, another transaction on an item, and
+ * throttling. Nothing was written. A commit whose response was lost is not among them: the SDK sends the same
+ * `ClientRequestToken` on its retry, which DynamoDB answers as the success it was.
+ */
+const RETRY_CODES = new Set(['ConditionalCheckFailed', 'TransactionConflict', 'ThrottlingError', 'ProvisionedThroughputExceeded', 'RequestLimitExceeded']);
+
 const emptyState = (): LedgerState => ({ runs: {}, days: {}, total: 0, turns: {}, open: {} });
 
 /** What a load read: its keys, each item's version (null: no item), and a copy of the state as loaded. */
@@ -77,8 +84,8 @@ const same = (a: Item | null, b: Item | null): boolean => JSON.stringify(a) === 
  * `load(scope)` reads the scope's items (and, with each run, the days of its open reservations) with strongly
  * consistent reads. `save` writes every item whose fields changed with a `Put` conditioned on the version it was
  * loaded at (or on there being no item), and checks every other item it loaded with a `ConditionCheck` on the same
- * terms, all in one `TransactWriteItems`. A cancellation for a failed condition or a conflicting transaction is a
- * `LedgerContention`: the `Ledger` retries from load, up to 5 times, then refuses with `ledger.busy`.
+ * terms, all in one `TransactWriteItems`. A cancellation for a failed condition, a conflicting transaction or
+ * throttling is a `LedgerContention`: the `Ledger` retries from load, up to 5 times, then refuses with `ledger.busy`.
  *
  * `load()` with no scope scans the table, for reports; a save after it is refused.
  */
@@ -149,7 +156,7 @@ export class DynamoLedgerStore implements LedgerStore {
       await this.client.send(new TransactWriteCommand({ TransactItems: actions }));
     } catch (e) {
       const reasons = (e as { CancellationReasons?: { Code?: string }[] }).CancellationReasons ?? [];
-      if (e instanceof Error && e.name === 'TransactionCanceledException' && reasons.some((r) => r.Code === 'ConditionalCheckFailed' || r.Code === 'TransactionConflict')) {
+      if (e instanceof Error && e.name === 'TransactionCanceledException' && reasons.some((r) => RETRY_CODES.has(r.Code ?? ''))) {
         throw new LedgerContention('ledger: another writer changed the ledger since it was loaded');
       }
       throw e;

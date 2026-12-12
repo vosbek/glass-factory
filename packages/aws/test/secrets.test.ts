@@ -46,6 +46,18 @@ describe('SecretsManagerSecrets', () => {
     expect(sm.commandCalls(BatchGetSecretValueCommand)[0]!.args[0].input.Filters).toEqual([{ Key: 'name', Values: ['gf/acme-tree/'] }]);
   });
 
+  it('all() refuses when any secret under the prefix could not be read: redaction never runs on a partial list', async () => {
+    const client = new SecretsManagerClient(OFFLINE);
+    const sm = mockClient(client);
+    sm.on(BatchGetSecretValueCommand).resolves({
+      SecretValues: [{ Name: 'gf/acme-tree/A', SecretString: 'va' }, { Name: 'gf/acme-tree/B', SecretString: 'vb' }],
+      Errors: [{ SecretId: 'gf/acme-tree/GH_TOKEN', ErrorCode: 'AccessDeniedException', Message: 'denied' }],
+    });
+    const e = (await new SecretsManagerSecrets('gf', 'acme-tree', client).all().catch((x: unknown) => x)) as Error;
+    expect(e.message).toMatch(/^secret\.unreadable: gf\/acme-tree\/GH_TOKEN/);
+    expect(e.message).not.toContain('va');
+  });
+
   it('refuses a bad prefix or tree name', () => {
     const client = new SecretsManagerClient(OFFLINE);
     expect(() => new SecretsManagerSecrets('gf', 'a/b', client)).toThrow(/tree/);

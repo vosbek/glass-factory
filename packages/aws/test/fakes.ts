@@ -3,6 +3,7 @@
 import { ConditionalCheckFailedException, DynamoDBClient, TransactionCanceledException } from '@aws-sdk/client-dynamodb';
 import { DeleteObjectCommand, GetObjectCommand, NoSuchKey, PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
 import { BatchGetCommand, DynamoDBDocumentClient, GetCommand, PutCommand, QueryCommand, ScanCommand, TransactWriteCommand } from '@aws-sdk/lib-dynamodb';
+import { marshall } from '@aws-sdk/util-dynamodb';
 import { mockClient } from 'aws-sdk-client-mock';
 
 type Item = Record<string, unknown>;
@@ -20,36 +21,65 @@ const meta = { $metadata: {} };
 /** Client config that could never reach AWS on its own: every test mocks the client's `send` as well. */
 export const OFFLINE = { region: 'test-region-1', credentials: { accessKeyId: 'test', secretAccessKey: 'test' } };
 
-/** A table keyed by `pk` (with a `byStart` index on gsi1pk/gsi1sk), served through a mocked document client. */
-export function fakeTable(pageSize = 2) {
+/**
+ * A table named `name`, keyed by `pk` (with a `byStart` index on gsi1pk/gsi1sk), served through a mocked document
+ * client. A command for any other table fails.
+ */
+export function fakeTable(name: string, pageSize = 2) {
   const items = new Map<string, Item>();
+  const named = (t: unknown): void => {
+    if (t !== name) throw new Error(`fake table: no table "${String(t)}" (this is "${name}")`);
+  };
+  /** Puts left to apply and then answer as if the response were lost: the SDK's retry meets its own write. */
+  let lose = 0;
+  /** Cancellation codes the next transactions fail with before they are looked at, one per transaction. */
+  const cancels: string[] = [];
   const client = DynamoDBDocumentClient.from(new DynamoDBClient(OFFLINE));
   const mock = mockClient(client);
   /** Runs before a BatchGet is answered: a test can hold a load there to interleave two writers. */
   let beforeRead: () => Promise<void> = async () => {};
   const copy = <T>(x: T): T => structuredClone(x);
 
-  mock.on(GetCommand).callsFake(async (i) => ({ Item: copy(items.get(i.Key.pk)) }));
+  // Like DynamoDB, the item a failed condition returns is in wire form: the document client does not convert it.
+  const failed = (i: { ReturnValuesOnConditionCheckFailure?: string }, item: Item | undefined) =>
+    new ConditionalCheckFailedException({
+      message: 'The conditional request failed', ...meta,
+      Item: i.ReturnValuesOnConditionCheckFailure === 'ALL_OLD' && item !== undefined ? marshall(item) : undefined,
+    });
+
+  mock.on(GetCommand).callsFake(async (i) => {
+    named(i.TableName);
+    return { Item: copy(items.get(i.Key.pk)) };
+  });
   mock.on(PutCommand).callsFake(async (i) => {
+    named(i.TableName);
     const old = items.get(i.Item.pk);
-    if (!holds(old, i.ConditionExpression, i.ExpressionAttributeNames, i.ExpressionAttributeValues)) {
-      throw new ConditionalCheckFailedException({ message: 'The conditional request failed', ...meta });
-    }
+    if (!holds(old, i.ConditionExpression, i.ExpressionAttributeNames, i.ExpressionAttributeValues)) throw failed(i, old);
     items.set(i.Item.pk, copy(i.Item));
+    if (lose > 0) {
+      lose--;
+      throw failed(i, i.Item);
+    }
     return { Attributes: i.ReturnValues === 'ALL_OLD' ? copy(old) : undefined };
   });
   mock.on(BatchGetCommand).callsFake(async (i) => {
     await beforeRead();
     const out: Record<string, Item[]> = {};
     for (const [table, req] of Object.entries(i.RequestItems as Record<string, { Keys: Item[] }>)) {
+      named(table);
       out[table] = req.Keys.map((k) => items.get(k.pk as string)).filter((x): x is Item => x !== undefined).map(copy);
     }
     return { Responses: out, UnprocessedKeys: {} };
   });
   mock.on(TransactWriteCommand).callsFake(async (i) => {
+    const code = cancels.shift();
+    if (code !== undefined) {
+      throw new TransactionCanceledException({ message: 'Transaction cancelled', CancellationReasons: i.TransactItems.map((_: unknown, n: number) => ({ Code: n === 0 ? code : 'None' })), ...meta });
+    }
     type Op = { Item?: Item; Key?: Item; ConditionExpression?: string; ExpressionAttributeNames?: Record<string, string>; ExpressionAttributeValues?: Record<string, unknown> };
     const reasons = (i.TransactItems as Record<string, Op>[]).map((t) => {
-      const op = (t.Put ?? t.ConditionCheck ?? t.Update ?? t.Delete)!;
+      const op = (t.Put ?? t.ConditionCheck ?? t.Update ?? t.Delete)! as Op & { TableName?: string };
+      named(op.TableName);
       const pk = String((op.Item ?? op.Key)!.pk);
       return holds(items.get(pk), op.ConditionExpression, op.ExpressionAttributeNames, op.ExpressionAttributeValues) ? { Code: 'None' } : { Code: 'ConditionalCheckFailed' };
     });
@@ -65,8 +95,12 @@ export function fakeTable(pageSize = 2) {
     const last = from + pageSize < all.length ? { pk: Items[Items.length - 1]!.pk } : undefined;
     return { Items, LastEvaluatedKey: last };
   };
-  mock.on(ScanCommand).callsFake(async (i) => page([...items.values()], i.ExclusiveStartKey));
+  mock.on(ScanCommand).callsFake(async (i) => {
+    named(i.TableName);
+    return page([...items.values()], i.ExclusiveStartKey);
+  });
   mock.on(QueryCommand).callsFake(async (i) => {
+    named(i.TableName);
     if (i.IndexName !== 'byStart') throw new Error('fake table: only the byStart index is served');
     const want = i.ExpressionAttributeValues[':p'];
     const all = [...items.values()].filter((x) => x.gsi1pk === want).sort((a, b) => String(a.gsi1sk).localeCompare(String(b.gsi1sk)));
@@ -79,6 +113,14 @@ export function fakeTable(pageSize = 2) {
     holdReads(fn: () => Promise<void>) {
       beforeRead = fn;
     },
+    /** The next `n` puts are applied, then answered with a condition failure carrying the item they wrote. */
+    loseResponses(n: number) {
+      lose = n;
+    },
+    /** The next transactions are cancelled with these codes, one each, and write nothing. */
+    cancelNext(...codes: string[]) {
+      cancels.push(...codes);
+    },
   };
 }
 
@@ -87,11 +129,14 @@ export function fakeBucket() {
   const objects = new Map<string, Uint8Array>();
   const client = new S3Client(OFFLINE);
   const mock = mockClient(client);
+  /** Runs before a GetObject is answered: a test can delete or replace the object there. */
+  let beforeGet: (key: string) => void = () => {};
   mock.on(PutObjectCommand).callsFake(async (i) => {
     objects.set(`${i.Bucket}/${i.Key}`, new Uint8Array(i.Body as Uint8Array));
     return {};
   });
   mock.on(GetObjectCommand).callsFake(async (i) => {
+    beforeGet(`${i.Bucket}/${i.Key}`);
     const body = objects.get(`${i.Bucket}/${i.Key}`);
     if (body === undefined) throw new NoSuchKey({ message: 'The specified key does not exist.', ...meta });
     return { Body: { transformToByteArray: async () => new Uint8Array(body), transformToString: async () => Buffer.from(body).toString('utf8') } };
@@ -100,5 +145,12 @@ export function fakeBucket() {
     objects.delete(`${i.Bucket}/${i.Key}`);
     return {};
   });
-  return { objects, client, mock };
+  return {
+    objects,
+    client,
+    mock,
+    onGet(fn: (key: string) => void) {
+      beforeGet = fn;
+    },
+  };
 }

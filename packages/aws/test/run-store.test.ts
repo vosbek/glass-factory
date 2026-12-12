@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import { gunzipSync } from 'node:zlib';
 import { DeleteObjectCommand, PutObjectCommand } from '@aws-sdk/client-s3';
-import { PutCommand } from '@aws-sdk/lib-dynamodb';
+import { GetCommand, PutCommand } from '@aws-sdk/lib-dynamodb';
 import { RunConflict, type RunState } from '@glass-factory/runtime';
 import { describe, expect, it } from 'vitest';
 import { DynamoRunStore, SPILL_BYTES } from '../src/index.ts';
@@ -16,7 +16,7 @@ const run = (id: string, version: number, over: Partial<RunState> = {}): RunStat
 const big = () => ({ outputs: { blob: randomBytes(SPILL_BYTES).toString('base64') } });
 
 function rig() {
-  const table = fakeTable();
+  const table = fakeTable('runs');
   const bucket = fakeBucket();
   const store = new DynamoRunStore('runs', table.client, { bucket: 'sessions-bucket', s3: bucket.client });
   return { table, bucket, store, other: new DynamoRunStore('runs', table.client, { bucket: 'sessions-bucket', s3: bucket.client }) };
@@ -94,6 +94,49 @@ describe('DynamoRunStore', () => {
     await store.save(run('c', 1, { startedAt: '2026-12-10T09:00:00.000Z' }));
     await store.save(run('d', 1, big()));
     expect((await store.list()).map((s) => s.id)).toEqual(['c', 'd', 'a', 'b']);
+  });
+
+  it('a save whose response was lost is still won, inline and spilled; a different state at that version still conflicts', async () => {
+    const { table, bucket, store, other } = rig();
+    await store.save(run('r1', 1, big()));
+    const v1 = String(table.items.get('RUN#r1')!.stateRef);
+    // DynamoDB applies the put, the response is lost, and the retry meets the item it just wrote.
+    table.loseResponses(1);
+    await store.save(run('r1', 2, big()));
+    expect(table.items.get('RUN#r1')).toMatchObject({ version: 2 });
+    // The item it replaced is unknown then, so version 1's object is left (storage, never correctness).
+    expect(bucket.objects.has(`sessions-bucket/${v1}`)).toBe(true);
+    expect(bucket.mock.commandCalls(DeleteObjectCommand)).toHaveLength(0);
+    table.loseResponses(1);
+    await store.save(run('r1', 3, { status: 'waiting' }));
+    expect(await store.load('r1')).toEqual(run('r1', 3, { status: 'waiting' }));
+    expect(table.mock.commandCalls(PutCommand).every((c) => c.args[0].input.ReturnValuesOnConditionCheckFailure === 'ALL_OLD')).toBe(true);
+    // Another writer's version 3, inline and spilled: same version, different state.
+    await expect(other.save(run('r1', 3, { status: 'stopped' }))).rejects.toBeInstanceOf(RunConflict);
+    await expect(other.save(run('r1', 3, big()))).rejects.toBeInstanceOf(RunConflict);
+    await store.save(run('r1', 4, big()));
+    await expect(other.save(run('r1', 4, big()))).rejects.toBeInstanceOf(RunConflict);
+  });
+
+  it('reads the run again when its spilled object is replaced between the two reads, and names the run when it is gone', async () => {
+    const { table, bucket, store } = rig();
+    await store.save(run('r1', 1, big()));
+    const stale = structuredClone(table.items.get('RUN#r1')!);
+    const s2 = run('r1', 2, big());
+    await store.save(s2);
+    const fresh = structuredClone(table.items.get('RUN#r1')!);
+    // The item read sees version 1; by the object read, version 2 has replaced it and deleted its object.
+    table.items.set('RUN#r1', stale);
+    bucket.onGet(() => {
+      table.items.set('RUN#r1', fresh);
+      bucket.onGet(() => {});
+    });
+    expect(await store.load('r1')).toEqual(s2);
+    expect(table.mock.commandCalls(GetCommand).map((c) => c.args[0].input)).toEqual([
+      { TableName: 'runs', Key: { pk: 'RUN#r1' }, ConsistentRead: true }, { TableName: 'runs', Key: { pk: 'RUN#r1' }, ConsistentRead: true },
+    ]);
+    bucket.objects.clear();
+    await expect(store.load('r1')).rejects.toThrow(/^run store: the state object of RUN#r1 \(runs\/r1\/v2-[0-9a-f]+\.json\.gz\) is missing/);
   });
 
   it('refuses a bad run id or version before any write', async () => {

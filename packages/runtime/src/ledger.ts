@@ -257,17 +257,19 @@ export class Ledger implements LedgerPort {
       for (const [name, v] of [['reservedUsd', reservedUsd], ['actualUsd', actualUsd]] as const) {
         if (!Number.isFinite(v) || v < 0) throw new Error(`ledger: bad amount ${name}=${v}`);
       }
-      await this.cas({ runs: [run], days: [this.day()], total: true }, (s) => {
-        this.settleIn(s, run, reservedUsd, actualUsd);
+      const day = this.day();
+      await this.cas({ runs: [run], days: [day], total: true }, (s) => {
+        this.settleIn(s, run, reservedUsd, actualUsd, day);
         return { value: undefined, write: true };
       }, busyError);
     });
   }
 
-  private settleIn(s: LedgerState, run: string, reservedUsd: number, actualUsd: number): void {
+  /** `today`: the day the operation loaded, where an actual with no open reservation books (one clock read per operation). */
+  private settleIn(s: LedgerState, run: string, reservedUsd: number, actualUsd: number, today: string): void {
     const list = s.open[run] ?? [];
     const i = list.findIndex((r) => Math.abs(r.usd - reservedUsd) <= EPS);
-    let day = this.day();
+    let day = today;
     let reserved = 0;
     if (i >= 0) {
       ({ day } = list[i]!);
@@ -298,13 +300,14 @@ export class Ledger implements LedgerPort {
   }
 
   settleStale(run: string): Promise<number> {
-    return this.exclusive(() =>
-      this.cas({ runs: [run], days: [this.day()], total: true }, (s) => {
+    return this.exclusive(() => {
+      const day = this.day();
+      return this.cas({ runs: [run], days: [day], total: true }, (s) => {
         const open = (s.open[run] ?? []).map((r) => r.usd);
-        for (const usd of open) this.settleIn(s, run, usd, 0);
+        for (const usd of open) this.settleIn(s, run, usd, 0, day);
         return { value: open.length, write: open.length > 0 };
-      }, busyError),
-    );
+      }, busyError);
+    });
   }
 
   snapshot(scope?: LedgerScope): Promise<LedgerState> {

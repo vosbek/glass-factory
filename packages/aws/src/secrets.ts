@@ -50,13 +50,19 @@ export class SecretsManagerSecrets {
 
   /**
    * Every secret value under the tree's prefix, for redaction. The service's name filter is looser than a prefix,
-   * so every returned name is checked against the prefix again.
+   * so every returned name is checked against the prefix again. A secret the service lists but cannot return (an
+   * `Errors` entry on any page) refuses the whole call (`secret.unreadable`): redaction must not fail open.
    */
   async all(): Promise<string[]> {
     const out: string[] = [];
     let token: string | undefined;
     do {
       const page = await this.client.send(new BatchGetSecretValueCommand({ Filters: [{ Key: 'name', Values: [this.base] }], NextToken: token }));
+      // A secret the batch could not read would go unredacted: refuse rather than return a partial list.
+      const errors = page.Errors ?? [];
+      if (errors.length > 0) {
+        throw new Error(`secret.unreadable: ${errors.map((e) => `${e.SecretId ?? '?'} (${e.ErrorCode ?? 'error'})`).join(', ')}; the secrets of this tree cannot all be read for redaction`);
+      }
       for (const s of page.SecretValues ?? []) {
         if (s.Name?.startsWith(this.base) && typeof s.SecretString === 'string' && s.SecretString !== '') out.push(s.SecretString);
       }

@@ -5,6 +5,7 @@ import { createHash } from 'node:crypto';
 import { gunzipSync, gzipSync } from 'node:zlib';
 import { DeleteObjectCommand, GetObjectCommand, PutObjectCommand, type S3Client } from '@aws-sdk/client-s3';
 import { GetCommand, PutCommand, QueryCommand, type DynamoDBDocumentClient } from '@aws-sdk/lib-dynamodb';
+import { unmarshall } from '@aws-sdk/util-dynamodb';
 import { RunConflict, type RunState, type RunStore } from '@glass-factory/runtime';
 
 /** Above this many bytes of gzipped state, the state goes to S3 and the item keeps a pointer (items hold 400 KB). */
@@ -18,6 +19,18 @@ export interface RunSpill {
 
 const sha256 = (b: Uint8Array): string => createHash('sha256').update(b).digest('hex');
 const isNamed = (e: unknown, name: string): boolean => e instanceof Error && e.name === name;
+const sameBytes = (a: unknown, b: Uint8Array): boolean => a instanceof Uint8Array && Buffer.from(a).equals(b);
+
+/**
+ * The item a failed condition returned (`ReturnValuesOnConditionCheckFailure: ALL_OLD`). The document client leaves
+ * it in wire form; an item already in plain form is taken as it is.
+ */
+function returnedItem(e: unknown): Record<string, unknown> | undefined {
+  const raw = (e as { Item?: Record<string, unknown> }).Item;
+  if (raw === undefined) return undefined;
+  const v = raw.version;
+  return v !== null && typeof v === 'object' && 'N' in v ? unmarshall(raw as Parameters<typeof unmarshall>[0]) : raw;
+}
 
 /** Run ids name items and S3 keys, so they must be one plain path segment. */
 function checkId(id: string): string {
@@ -31,9 +44,12 @@ function checkId(id: string): string {
  * over `SPILL_BYTES`, in S3 at `runs/<id>/v<version>-<sha256>.json.gz` (`stateRef`, with `stateSha256`).
  *
  * `save` is one conditional put: version 1 only where no item exists, any later version only over the version before
- * it. The S3 object is written first under a key of its own (the version and the content's hash), so a writer that
+ * it. A put has no idempotency token, so the SDK may retry one DynamoDB already applied (a lost response) and meet
+ * its own write: a failed condition whose returned item is this version with this same state (same bytes, or same
+ * spilled hash) is the save having won. Any other failed condition is a `RunConflict`. The S3 object is written first under a key of its own (the version and the content's hash), so a writer that
  * then loses the put leaves the stored run and the winner's object as they were; its object is left behind. After a
- * winning put, the object of the version it replaced is deleted; a reader that loses that race reads the item again.
+ * winning put, the object of the version it replaced is deleted (not after a lost response: that item is unknown
+ * then); a reader that loses that race reads the item again.
  *
  * `list` queries the `byStart` index (`gsi1pk`, `gsi1sk`, projecting all attributes).
  */
@@ -71,16 +87,22 @@ export class DynamoRunStore implements RunStore {
             ? { ConditionExpression: 'attribute_not_exists(pk)' }
             : { ConditionExpression: '#v = :prev', ExpressionAttributeNames: { '#v': 'version' }, ExpressionAttributeValues: { ':prev': v - 1 } }),
           ReturnValues: 'ALL_OLD',
+          ReturnValuesOnConditionCheckFailure: 'ALL_OLD',
         }),
       );
       old = res.Attributes;
     } catch (e) {
-      if (isNamed(e, 'ConditionalCheckFailedException')) {
+      if (!isNamed(e, 'ConditionalCheckFailedException')) throw e;
+      const now = returnedItem(e);
+      const ours = now !== undefined && now.version === v
+        && (item.stateRef !== undefined ? now.stateRef === item.stateRef && now.stateSha256 === item.stateSha256 : sameBytes(now.state, body));
+      if (!ours) {
         throw new RunConflict(
           `Run "${id}" is not stored at version ${v === 1 ? 'none' : v - 1}, so version ${v} cannot be saved: another engine instance saved it first (run.conflict).`,
         );
       }
-      throw e;
+      // Our own write, applied before its response was lost. The item it replaced is unknown now, so that version's
+      // spilled object (if any) is left behind: storage only, never correctness.
     }
     const was = old?.stateRef;
     if (typeof was === 'string' && was !== item.stateRef) {
@@ -97,9 +119,10 @@ export class DynamoRunStore implements RunStore {
       try {
         return await this.decode(Item);
       } catch (e) {
+        if (!isNamed(e, 'NoSuchKey')) throw e;
         // The spilled object was replaced by a newer save between our two reads: read the item again.
-        if (isNamed(e, 'NoSuchKey') && tries < 2) continue;
-        throw e;
+        if (tries < 2) continue;
+        throw new Error(`run store: the state object of RUN#${id} (${String(Item.stateRef)}) is missing`);
       }
     }
   }
