@@ -1,7 +1,8 @@
 // The synth behind the AWS part of the runtime graph: `gf anchors build` and `check` synthesize the CDK app with the
 // example deploy config (deploy.config.example.json, whose trees are the in-repo fixtures) into ANCHORS_CDK_OUT, a
-// git-ignored directory of their own, emptied first. They never read infra/cdk.out: a real deploy writes its own prefix
-// and tree names there, and those must never reach the committed graph. The synth makes no AWS call.
+// git-ignored directory of their own, emptied first (refused, deleting nothing, when it or .glass is a link). They
+// never read infra/cdk.out: a real deploy writes its own prefix and tree names there, and those must never reach the
+// committed graph. The synth makes no AWS call.
 // @anchor support: synthesizes the example deployment for the anchors graph, never a real deploy's output
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -45,11 +46,45 @@ export const cdkSynth: Synth = (repo, outDir) => {
   }
 };
 
-/** Empties ANCHORS_CDK_OUT under `repo` and synthesizes into it; resolves to its absolute path. */
+/**
+ * The out dir, checked before anything is deleted: `.glass` and ANCHORS_CDK_OUT must be real directories of the repo,
+ * not links (a symlink or a junction), and their real paths must sit inside the repo's. Throws `anchors.cdk-out`.
+ */
+function safeOutDir(repo: string): string {
+  const root = fs.realpathSync(repo);
+  const refuse = (why: string): never => {
+    throw new Error(`anchors.cdk-out: ${why}; nothing was deleted. Make it a plain directory of the repo (or remove it) and run again`);
+  };
+  const segments = ANCHORS_CDK_OUT.split('/');
+  let at = repo;
+  let rel = '';
+  for (const seg of segments) {
+    at = path.join(at, seg);
+    rel = rel === '' ? seg : `${rel}/${seg}`;
+    let st: fs.Stats;
+    try {
+      st = fs.lstatSync(at);
+    } catch (e) {
+      if ((e as NodeJS.ErrnoException).code === 'ENOENT') {
+        fs.mkdirSync(at);
+        st = fs.lstatSync(at);
+      } else {
+        throw e;
+      }
+    }
+    if (st.isSymbolicLink()) refuse(`${rel} is a link (symlink or junction), which may lead outside the repo`);
+    if (!st.isDirectory()) refuse(`${rel} is not a directory`);
+    const real = fs.realpathSync(at);
+    if (real !== path.join(root, ...rel.split('/'))) refuse(`${rel} resolves to ${real}, outside the repo's own ${rel}`);
+  }
+  return at;
+}
+
+/** Empties ANCHORS_CDK_OUT under `repo` (once it is known to be the repo's own) and synthesizes into it; returns its path. */
 export function synthesizeForAnchors(repo: string, synth: Synth): string {
-  const out = path.join(repo, ...ANCHORS_CDK_OUT.split('/'));
+  const out = safeOutDir(repo);
   fs.rmSync(out, { recursive: true, force: true });
-  fs.mkdirSync(out, { recursive: true });
+  fs.mkdirSync(out);
   try {
     synth(repo, out);
   } catch (e) {

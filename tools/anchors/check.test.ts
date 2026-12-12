@@ -282,6 +282,44 @@ describe('gf anchors', () => {
     expect(synthed).toEqual([]);
   });
 
+  it('a .glass or out dir that is a link (symlink or junction) is refused before anything is deleted', async (ctx) => {
+    const link = (target: string, at: string): boolean => {
+      try {
+        fs.symlinkSync(target, at, process.platform === 'win32' ? 'junction' : 'dir');
+        return true;
+      } catch (e) {
+        if ((e as NodeJS.ErrnoException).code === 'EPERM' || (e as NodeJS.ErrnoException).code === 'EACCES') return false;
+        throw e;
+      }
+    };
+    // .glass itself links outside the repo
+    const repo = makeRepo();
+    const outside = fs.mkdtempSync(path.join(tmp, 'outside-'));
+    write(outside, 'anchors-cdk.out/keep.txt', 'not the repo\'s');
+    if (!link(outside, path.join(repo, '.glass'))) ctx.skip();
+    synthed.length = 0;
+    const { code, out } = await gf(repo, 'build');
+    expect(code).toBe(1);
+    expect(out).toContain(`error anchors.cdk-out ${OUT}: .glass is a link`);
+    expect(out).toContain('no graph written');
+    expect(synthed).toEqual([]);
+    expect(fs.readFileSync(path.join(outside, 'anchors-cdk.out/keep.txt'), 'utf8')).toBe('not the repo\'s');
+    expect(rules(repo, 'anchors.cdk-out')).toHaveLength(1);
+    expect(fs.existsSync(path.join(outside, 'anchors-cdk.out/keep.txt'))).toBe(true);
+
+    // the out dir links outside, under a real .glass
+    const repo2 = makeRepo();
+    const outside2 = fs.mkdtempSync(path.join(tmp, 'outside-'));
+    write(outside2, 'keep.txt', 'kept');
+    fs.mkdirSync(path.join(repo2, '.glass'));
+    expect(link(outside2, path.join(repo2, OUT))).toBe(true);
+    const second = await gf(repo2, 'build');
+    expect(second.code).toBe(1);
+    expect(second.out).toContain(`error anchors.cdk-out ${OUT}: ${OUT} is a link`);
+    expect(synthed).toEqual([]);
+    expect(fs.readFileSync(path.join(outside2, 'keep.txt'), 'utf8')).toBe('kept');
+  });
+
   it('build refuses when the synth fails or leaves no cloud assembly', async () => {
     const repo = makeRepo();
     fs.rmSync(path.join(repo, ASSEMBLY), { recursive: true });

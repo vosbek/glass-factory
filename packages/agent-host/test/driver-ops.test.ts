@@ -2,6 +2,8 @@ import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import type { GetParameterCommand, SSMClient } from '@aws-sdk/client-ssm';
+import { SsmModelResolver } from '@glass-factory/aws';
 import { loadTree } from '@glass-factory/tree';
 import {
   DEFAULT_LIMITS, egressHook, fenceHook, Ledger, loadScript, LocalInvoker, MemoryLedgerStore, MemoryRunStore, MemorySink, RemoteHarness, RunConflict,
@@ -191,11 +193,11 @@ describe('DriverOps', () => {
     expect(r.local.calls).toEqual([]);
     expect(r.sink.events).toEqual([]);
 
-    // A resolver error that names no model rule (SSM unreachable) is not a refusal: the op fails as engine.error.
-    const down = rig({ models: { route: async () => { throw new Error('ThrottlingException: slow down'); } } });
+    // A resolver error that names no model rule (a parameter it cannot read) is not a refusal: the op fails as engine.error.
+    const down = rig({ models: { route: async () => { throw new Error('model parameter unreadable: /gf/models/claude-haiku-5-5: ThrottlingException: slow down'); } } });
     await down.ops.ops['driver.start']!(startBody());
     await down.ops.idle();
-    expect(down.calls).toEqual([{ token: 'token-start', ok: false, error: 'engine.error', cause: expect.stringContaining('ThrottlingException') }]);
+    expect(down.calls).toEqual([{ token: 'token-start', ok: false, error: 'engine.error', cause: expect.stringContaining('model parameter unreadable') }]);
 
     // Every model mapped: the run starts as before.
     const fine = rig({ models });
@@ -203,6 +205,38 @@ describe('DriverOps', () => {
     await fine.ops.idle();
     expect(fine.calls).toEqual([{ token: 'token-start', ok: true, output: WAITING }]);
     expect(asked).toContain('claude-haiku-5-5');
+  });
+
+  it('driver.start through the SSM resolver: a denied model parameter is engine.error (model parameter unreadable), never model.unknown, and is not cached', async () => {
+    const PROFILE = ['arn', 'aws', 'bedrock', 'test-region-1', '000000000000', 'application-inference-profile/haiku1'].join(':');
+    let denied = true;
+    const reads: string[] = [];
+    const client = {
+      async send(cmd: GetParameterCommand) {
+        const name = cmd.input.Name!;
+        reads.push(name);
+        if (name === '/gf/models/route') return { Parameter: { Name: name, Value: 'direct' } };
+        if (denied) throw Object.assign(new Error(`User is not authorized to perform: ssm:GetParameter on ${name}`), { name: 'AccessDeniedException' });
+        return { Parameter: { Name: name, Value: PROFILE } };
+      },
+    } as unknown as SSMClient;
+    // One resolver for both starts, at one instant: a cached failure would refuse the second.
+    const models = new SsmModelResolver('gf', client, { clock: () => 0 });
+    const r = rig({ models });
+    await r.ops.ops['driver.start']!(startBody('token-denied'));
+    await r.ops.idle();
+    expect(r.calls).toEqual([{ token: 'token-denied', ok: false, error: 'engine.error', cause: expect.stringContaining('model parameter unreadable') }]);
+    expect(r.calls[0]!.cause).toContain('AccessDeniedException');
+    expect(r.calls[0]!.cause).not.toContain('model.unknown');
+    expect(await r.store.load(RUN)).toBeNull();
+
+    // The role is fixed: the next start reads the parameter again and the run starts.
+    denied = false;
+    const before = reads.filter((n) => n === '/gf/models/claude-haiku-5-5').length;
+    await r.ops.ops['driver.start']!(startBody('token-fixed'));
+    await r.ops.idle();
+    expect(reads.filter((n) => n === '/gf/models/claude-haiku-5-5').length).toBe(before + 1);
+    expect(r.calls[1]).toEqual({ token: 'token-fixed', ok: true, output: WAITING });
   });
 
   it('a RunConflict ends as superseded without events after it', async () => {

@@ -302,7 +302,7 @@ export class AgentsStack extends Stack {
     ]);
   }
 
-  /** The model parameters, each by name: a model the deployment does not provision cannot be read (model.unknown). */
+  /** The model parameters, each by name. A model the deployment does not provision has no parameter (model.unknown); a denied read is a misconfigured role and fails loudly. */
   private modelParameters(config: DeployConfig): PolicyStatement {
     return new PolicyStatement({
       sid: 'ModelParameters', actions: ['ssm:GetParameter'],
