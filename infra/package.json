@@ -7,13 +7,16 @@
     "synth": "npm run build -w @glass-factory/agent-host && tsx bin/app.ts --config deploy.config.example.json --out cdk.out"
   },
   "dependencies": {
-    "@glass-factory/aws": "*",
     "@glass-factory/agent-host": "*",
+    "@glass-factory/aws": "*",
     "@glass-factory/runtime": "*",
     "@glass-factory/tree": "*",
     "ajv": "^8.20.0",
     "aws-cdk-lib": "2.279.0",
     "cdk-nag": "3.1.0",
     "constructs": "10.8.1"
+  },
+  "devDependencies": {
+    "jsonata": "2.0.6"
   }
 }

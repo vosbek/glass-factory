@@ -257,6 +257,14 @@
       }
     },
     {
+      "id": "rt:module:infra/lib/api-stack.ts",
+      "kind": "module",
+      "label": "infra/lib/api-stack.ts",
+      "source": {
+        "file": "infra/lib/api-stack.ts"
+      }
+    },
+    {
       "id": "rt:module:infra/lib/app.ts",
       "kind": "module",
       "label": "infra/lib/app.ts",
@@ -265,11 +273,27 @@
       }
     },
     {
+      "id": "rt:module:infra/lib/carrier-stack.ts",
+      "kind": "module",
+      "label": "infra/lib/carrier-stack.ts",
+      "source": {
+        "file": "infra/lib/carrier-stack.ts"
+      }
+    },
+    {
       "id": "rt:module:infra/lib/config.ts",
       "kind": "module",
       "label": "infra/lib/config.ts",
       "source": {
         "file": "infra/lib/config.ts"
+      }
+    },
+    {
+      "id": "rt:module:infra/lib/conformance.ts",
+      "kind": "module",
+      "label": "infra/lib/conformance.ts",
+      "source": {
+        "file": "infra/lib/conformance.ts"
       }
     },
     {
@@ -302,6 +326,14 @@
       "label": "infra/lib/network.ts",
       "source": {
         "file": "infra/lib/network.ts"
+      }
+    },
+    {
+      "id": "rt:module:infra/lib/schedules.ts",
+      "kind": "module",
+      "label": "infra/lib/schedules.ts",
+      "source": {
+        "file": "infra/lib/schedules.ts"
       }
     },
     {
@@ -1233,6 +1265,14 @@
       }
     },
     {
+      "id": "rt:symbol:infra/lib/agents-stack.ts#runtimeMapSize",
+      "kind": "symbol",
+      "label": "runtimeMapSize",
+      "source": {
+        "file": "infra/lib/agents-stack.ts"
+      }
+    },
+    {
       "id": "rt:symbol:infra/lib/agents-stack.ts#runtimeName",
       "kind": "symbol",
       "label": "runtimeName",
@@ -1273,6 +1313,54 @@
       }
     },
     {
+      "id": "rt:symbol:infra/lib/api-stack.ts#ApiStack",
+      "kind": "symbol",
+      "label": "ApiStack",
+      "source": {
+        "file": "infra/lib/api-stack.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:infra/lib/api-stack.ts#ApiStackProps",
+      "kind": "symbol",
+      "label": "ApiStackProps",
+      "source": {
+        "file": "infra/lib/api-stack.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:infra/lib/api-stack.ts#HOOKS_ROUTE",
+      "kind": "symbol",
+      "label": "HOOKS_ROUTE",
+      "source": {
+        "file": "infra/lib/api-stack.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:infra/lib/api-stack.ts#HOOKS_THROTTLE",
+      "kind": "symbol",
+      "label": "HOOKS_THROTTLE",
+      "source": {
+        "file": "infra/lib/api-stack.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:infra/lib/api-stack.ts#LAMBDA_ENV_MAX",
+      "kind": "symbol",
+      "label": "LAMBDA_ENV_MAX",
+      "source": {
+        "file": "infra/lib/api-stack.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:infra/lib/api-stack.ts#checkEnvironment",
+      "kind": "symbol",
+      "label": "checkEnvironment",
+      "source": {
+        "file": "infra/lib/api-stack.ts"
+      }
+    },
+    {
       "id": "rt:symbol:infra/lib/app.ts#BuildOptions",
       "kind": "symbol",
       "label": "BuildOptions",
@@ -1310,6 +1398,78 @@
       "label": "planFromConfig",
       "source": {
         "file": "infra/lib/app.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:infra/lib/carrier-stack.ts#CarrierStack",
+      "kind": "symbol",
+      "label": "CarrierStack",
+      "source": {
+        "file": "infra/lib/carrier-stack.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:infra/lib/carrier-stack.ts#CarrierStackProps",
+      "kind": "symbol",
+      "label": "CarrierStackProps",
+      "source": {
+        "file": "infra/lib/carrier-stack.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:infra/lib/carrier-stack.ts#DRIVE_HEARTBEAT_SECONDS",
+      "kind": "symbol",
+      "label": "DRIVE_HEARTBEAT_SECONDS",
+      "source": {
+        "file": "infra/lib/carrier-stack.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:infra/lib/carrier-stack.ts#NO_GATE_RESUMES",
+      "kind": "symbol",
+      "label": "NO_GATE_RESUMES",
+      "source": {
+        "file": "infra/lib/carrier-stack.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:infra/lib/carrier-stack.ts#SPILL_ACK_REASON",
+      "kind": "symbol",
+      "label": "SPILL_ACK_REASON",
+      "source": {
+        "file": "infra/lib/carrier-stack.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:infra/lib/carrier-stack.ts#SUPERSEDED_RESUMES",
+      "kind": "symbol",
+      "label": "SUPERSEDED_RESUMES",
+      "source": {
+        "file": "infra/lib/carrier-stack.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:infra/lib/carrier-stack.ts#TERMINATED_RESUMES",
+      "kind": "symbol",
+      "label": "TERMINATED_RESUMES",
+      "source": {
+        "file": "infra/lib/carrier-stack.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:infra/lib/carrier-stack.ts#nagSpillObjects",
+      "kind": "symbol",
+      "label": "nagSpillObjects",
+      "source": {
+        "file": "infra/lib/carrier-stack.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:infra/lib/carrier-stack.ts#spillObjects",
+      "kind": "symbol",
+      "label": "spillObjects",
+      "source": {
+        "file": "infra/lib/carrier-stack.ts"
       }
     },
     {
@@ -1361,6 +1521,30 @@
       }
     },
     {
+      "id": "rt:symbol:infra/lib/conformance.ts#Commits",
+      "kind": "symbol",
+      "label": "Commits",
+      "source": {
+        "file": "infra/lib/conformance.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:infra/lib/conformance.ts#checkoutCommits",
+      "kind": "symbol",
+      "label": "checkoutCommits",
+      "source": {
+        "file": "infra/lib/conformance.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:infra/lib/conformance.ts#conformanceJson",
+      "kind": "symbol",
+      "label": "conformanceJson",
+      "source": {
+        "file": "infra/lib/conformance.ts"
+      }
+    },
+    {
       "id": "rt:symbol:infra/lib/data-stack.ts#DataStack",
       "kind": "symbol",
       "label": "DataStack",
@@ -1388,6 +1572,22 @@
       "id": "rt:symbol:infra/lib/data-stack.ts#LAMBDA_TARGET",
       "kind": "symbol",
       "label": "LAMBDA_TARGET",
+      "source": {
+        "file": "infra/lib/data-stack.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:infra/lib/data-stack.ts#NODE22_REASON",
+      "kind": "symbol",
+      "label": "NODE22_REASON",
+      "source": {
+        "file": "infra/lib/data-stack.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:infra/lib/data-stack.ts#acknowledgeFunction",
+      "kind": "symbol",
+      "label": "acknowledgeFunction",
       "source": {
         "file": "infra/lib/data-stack.ts"
       }
@@ -1521,6 +1721,30 @@
       }
     },
     {
+      "id": "rt:symbol:infra/lib/schedules.ts#scheduleName",
+      "kind": "symbol",
+      "label": "scheduleName",
+      "source": {
+        "file": "infra/lib/schedules.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:infra/lib/schedules.ts#toScheduleExpression",
+      "kind": "symbol",
+      "label": "toScheduleExpression",
+      "source": {
+        "file": "infra/lib/schedules.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/agent-host/src/config.ts#Caps",
+      "kind": "symbol",
+      "label": "Caps",
+      "source": {
+        "file": "packages/agent-host/src/config.ts"
+      }
+    },
+    {
       "id": "rt:symbol:packages/agent-host/src/config.ts#HostConfig",
       "kind": "symbol",
       "label": "HostConfig",
@@ -1532,6 +1756,14 @@
       "id": "rt:symbol:packages/agent-host/src/config.ts#HostRole",
       "kind": "symbol",
       "label": "HostRole",
+      "source": {
+        "file": "packages/agent-host/src/config.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/agent-host/src/config.ts#capLimits",
+      "kind": "symbol",
+      "label": "capLimits",
       "source": {
         "file": "packages/agent-host/src/config.ts"
       }
@@ -5959,6 +6191,11 @@
       "kind": "imports"
     },
     {
+      "from": "rt:module:infra/bin/app.ts",
+      "to": "rt:module:infra/lib/conformance.ts",
+      "kind": "imports"
+    },
+    {
       "from": "rt:module:infra/lib/agents-stack.ts",
       "to": "rt:symbol:infra/lib/agents-stack.ts#AgentsStack",
       "kind": "contains"
@@ -5996,6 +6233,11 @@
     {
       "from": "rt:module:infra/lib/agents-stack.ts",
       "to": "rt:symbol:infra/lib/agents-stack.ts#WORKER_ROLE_TAG",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:infra/lib/agents-stack.ts",
+      "to": "rt:symbol:infra/lib/agents-stack.ts#runtimeMapSize",
       "kind": "contains"
     },
     {
@@ -6064,6 +6306,76 @@
       "kind": "contains"
     },
     {
+      "from": "rt:module:infra/lib/api-stack.ts",
+      "to": "rt:symbol:infra/lib/api-stack.ts#ApiStack",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:infra/lib/api-stack.ts",
+      "to": "rt:symbol:infra/lib/api-stack.ts#ApiStackProps",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:infra/lib/api-stack.ts",
+      "to": "rt:symbol:infra/lib/api-stack.ts#HOOKS_ROUTE",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:infra/lib/api-stack.ts",
+      "to": "rt:symbol:infra/lib/api-stack.ts#HOOKS_THROTTLE",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:infra/lib/api-stack.ts",
+      "to": "rt:symbol:infra/lib/api-stack.ts#LAMBDA_ENV_MAX",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:infra/lib/api-stack.ts",
+      "to": "rt:symbol:infra/lib/api-stack.ts#checkEnvironment",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:infra/lib/api-stack.ts",
+      "to": "rt:module:infra/lib/agents-stack.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:infra/lib/api-stack.ts",
+      "to": "rt:module:infra/lib/anchors.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:infra/lib/api-stack.ts",
+      "to": "rt:module:infra/lib/carrier-stack.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:infra/lib/api-stack.ts",
+      "to": "rt:module:infra/lib/config.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:infra/lib/api-stack.ts",
+      "to": "rt:module:infra/lib/data-stack.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:infra/lib/api-stack.ts",
+      "to": "rt:module:infra/lib/schedules.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:infra/lib/api-stack.ts",
+      "to": "rt:module:tools/infra/plan.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:infra/lib/api-stack.ts",
+      "to": "rt:package:aws",
+      "kind": "imports"
+    },
+    {
       "from": "rt:module:infra/lib/app.ts",
       "to": "rt:symbol:infra/lib/app.ts#BuildOptions",
       "kind": "contains"
@@ -6100,7 +6412,22 @@
     },
     {
       "from": "rt:module:infra/lib/app.ts",
+      "to": "rt:module:infra/lib/api-stack.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:infra/lib/app.ts",
+      "to": "rt:module:infra/lib/carrier-stack.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:infra/lib/app.ts",
       "to": "rt:module:infra/lib/config.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:infra/lib/app.ts",
+      "to": "rt:module:infra/lib/conformance.ts",
       "kind": "imports"
     },
     {
@@ -6121,6 +6448,76 @@
     {
       "from": "rt:module:infra/lib/app.ts",
       "to": "rt:package:tree",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:infra/lib/carrier-stack.ts",
+      "to": "rt:symbol:infra/lib/carrier-stack.ts#CarrierStack",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:infra/lib/carrier-stack.ts",
+      "to": "rt:symbol:infra/lib/carrier-stack.ts#CarrierStackProps",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:infra/lib/carrier-stack.ts",
+      "to": "rt:symbol:infra/lib/carrier-stack.ts#DRIVE_HEARTBEAT_SECONDS",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:infra/lib/carrier-stack.ts",
+      "to": "rt:symbol:infra/lib/carrier-stack.ts#NO_GATE_RESUMES",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:infra/lib/carrier-stack.ts",
+      "to": "rt:symbol:infra/lib/carrier-stack.ts#SPILL_ACK_REASON",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:infra/lib/carrier-stack.ts",
+      "to": "rt:symbol:infra/lib/carrier-stack.ts#SUPERSEDED_RESUMES",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:infra/lib/carrier-stack.ts",
+      "to": "rt:symbol:infra/lib/carrier-stack.ts#TERMINATED_RESUMES",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:infra/lib/carrier-stack.ts",
+      "to": "rt:symbol:infra/lib/carrier-stack.ts#nagSpillObjects",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:infra/lib/carrier-stack.ts",
+      "to": "rt:symbol:infra/lib/carrier-stack.ts#spillObjects",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:infra/lib/carrier-stack.ts",
+      "to": "rt:module:infra/lib/agents-stack.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:infra/lib/carrier-stack.ts",
+      "to": "rt:module:infra/lib/anchors.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:infra/lib/carrier-stack.ts",
+      "to": "rt:module:infra/lib/config.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:infra/lib/carrier-stack.ts",
+      "to": "rt:module:infra/lib/data-stack.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:infra/lib/carrier-stack.ts",
+      "to": "rt:package:aws",
       "kind": "imports"
     },
     {
@@ -6164,6 +6561,36 @@
       "kind": "imports"
     },
     {
+      "from": "rt:module:infra/lib/conformance.ts",
+      "to": "rt:symbol:infra/lib/conformance.ts#Commits",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:infra/lib/conformance.ts",
+      "to": "rt:symbol:infra/lib/conformance.ts#checkoutCommits",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:infra/lib/conformance.ts",
+      "to": "rt:symbol:infra/lib/conformance.ts#conformanceJson",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:infra/lib/conformance.ts",
+      "to": "rt:module:tools/conformance/deviations.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:infra/lib/conformance.ts",
+      "to": "rt:package:runtime",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:infra/lib/conformance.ts",
+      "to": "rt:package:tree",
+      "kind": "imports"
+    },
+    {
       "from": "rt:module:infra/lib/data-stack.ts",
       "to": "rt:symbol:infra/lib/data-stack.ts#DataStack",
       "kind": "contains"
@@ -6181,6 +6608,16 @@
     {
       "from": "rt:module:infra/lib/data-stack.ts",
       "to": "rt:symbol:infra/lib/data-stack.ts#LAMBDA_TARGET",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:infra/lib/data-stack.ts",
+      "to": "rt:symbol:infra/lib/data-stack.ts#NODE22_REASON",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:infra/lib/data-stack.ts",
+      "to": "rt:symbol:infra/lib/data-stack.ts#acknowledgeFunction",
       "kind": "contains"
     },
     {
@@ -6304,6 +6741,21 @@
       "kind": "imports"
     },
     {
+      "from": "rt:module:infra/lib/schedules.ts",
+      "to": "rt:symbol:infra/lib/schedules.ts#scheduleName",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:infra/lib/schedules.ts",
+      "to": "rt:symbol:infra/lib/schedules.ts#toScheduleExpression",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/agent-host/src/config.ts",
+      "to": "rt:symbol:packages/agent-host/src/config.ts#Caps",
+      "kind": "contains"
+    },
+    {
       "from": "rt:module:packages/agent-host/src/config.ts",
       "to": "rt:symbol:packages/agent-host/src/config.ts#HostConfig",
       "kind": "contains"
@@ -6315,8 +6767,18 @@
     },
     {
       "from": "rt:module:packages/agent-host/src/config.ts",
+      "to": "rt:symbol:packages/agent-host/src/config.ts#capLimits",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/agent-host/src/config.ts",
       "to": "rt:symbol:packages/agent-host/src/config.ts#loadConfig",
       "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/agent-host/src/config.ts",
+      "to": "rt:package:runtime",
+      "kind": "imports"
     },
     {
       "from": "rt:module:packages/agent-host/src/driver-ops.ts",
@@ -10860,12 +11322,27 @@
     },
     {
       "from": "rt:package:infra",
+      "to": "rt:module:infra/lib/api-stack.ts",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:infra",
       "to": "rt:module:infra/lib/app.ts",
       "kind": "contains"
     },
     {
       "from": "rt:package:infra",
+      "to": "rt:module:infra/lib/carrier-stack.ts",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:infra",
       "to": "rt:module:infra/lib/config.ts",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:infra",
+      "to": "rt:module:infra/lib/conformance.ts",
       "kind": "contains"
     },
     {
@@ -10886,6 +11363,11 @@
     {
       "from": "rt:package:infra",
       "to": "rt:module:infra/lib/network.ts",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:infra",
+      "to": "rt:module:infra/lib/schedules.ts",
       "kind": "contains"
     },
     {

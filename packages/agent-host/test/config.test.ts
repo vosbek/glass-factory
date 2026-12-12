@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { loadConfig } from '../src/index.ts';
+import { DEFAULT_LIMITS } from '@glass-factory/runtime';
+import { capLimits, loadConfig } from '../src/index.ts';
 
 /** A stand-in for the aws package's parser (agent-host's library never imports aws): a JSON object of strings. */
 const parseRuntimeMap = (text: string): Record<string, string> => {
@@ -27,7 +28,7 @@ describe('loadConfig', () => {
   it('reads a runner and a driver from the variables CDK sets', () => {
     expect(load(RUNNER_ENV)).toEqual({
       prefix: 'gf', role: 'runner', region: 'region-1', runsTable: 'gf-runs', ledgerTable: 'gf-ledger', treesBucket: 'gf-trees',
-      sessionsBucket: 'gf-sessions', eventsQueueUrl: null, runtimes: {}, workdir: '/work',
+      sessionsBucket: 'gf-sessions', eventsQueueUrl: null, runtimes: {}, workdir: '/work', caps: null,
     });
     expect(load({ ...RUNNER_ENV, GF_WORKDIR: '/srv/work' }).workdir).toBe('/srv/work');
     expect(load(DRIVER_ENV)).toMatchObject({ role: 'driver', eventsQueueUrl: 'queue-ref', runtimes: { 'minimal-light-0a1b2c3d': 'runtime-ref-1' } });
@@ -50,5 +51,22 @@ describe('loadConfig', () => {
     for (const map of ['nope', '[]', '{"a":1}', 'null', '{}']) {
       expect(() => load({ ...DRIVER_ENV, GF_RUNTIME_MAP: map }), map).toThrow(/^config\.bad-runtime-map: GF_RUNTIME_MAP/);
     }
+  });
+
+  it('GF_CAPS: the deployment caps, each a positive number no higher than its D-1 default; absent means none', () => {
+    const caps = { runUsd: 5, dayUsd: 50, totalUsd: 200 };
+    expect(load({ ...RUNNER_ENV, GF_CAPS: JSON.stringify(caps) }).caps).toEqual(caps);
+    expect(load({ ...DRIVER_ENV, GF_CAPS: JSON.stringify(caps) }).caps).toEqual(caps);
+    expect(load(RUNNER_ENV).caps).toBeNull();
+    const bad = ['nope', '[]', '{}', JSON.stringify({ ...caps, runUsd: 0 }), JSON.stringify({ ...caps, dayUsd: 'x' }), JSON.stringify({ ...caps, extra: 1 }),
+      JSON.stringify({ ...caps, totalUsd: DEFAULT_LIMITS.totalUsd + 1 }), JSON.stringify({ runUsd: 1, dayUsd: 1 })];
+    for (const v of bad) expect(() => load({ ...RUNNER_ENV, GF_CAPS: v }), v).toThrow(/^config\.bad-caps: GF_CAPS/);
+  });
+
+  it('capLimits lowers a run limit to the deployment cap, never raises one, and leaves the other limits alone', () => {
+    const tree = { ...DEFAULT_LIMITS, runUsd: 3 };
+    expect(capLimits(tree, { runUsd: 5, dayUsd: 50, totalUsd: 200 })).toEqual({ ...DEFAULT_LIMITS, runUsd: 3, dayUsd: 50, totalUsd: 200 });
+    expect(capLimits(tree, null)).toEqual(tree);
+    expect(capLimits(DEFAULT_LIMITS, { runUsd: 20, dayUsd: 100, totalUsd: 500 })).toEqual(DEFAULT_LIMITS);
   });
 });

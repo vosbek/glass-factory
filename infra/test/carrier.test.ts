@@ -1,0 +1,224 @@
+import { Match } from 'aws-cdk-lib/assertions';
+import { describe, expect, it } from 'vitest';
+import { ANCHOR_TAG } from '../lib/anchors.ts';
+import { DRIVE_HEARTBEAT_SECONDS, SUPERSEDED_RESUMES, TERMINATED_RESUMES } from '../lib/carrier-stack.ts';
+import { simulate } from './sfn-sim.ts';
+import type { TaskAnswer, TaskCall } from './sfn-sim.ts';
+import { build, definitionOf, exampleConfig, minimalPlan, ofType, resources } from './support.ts';
+
+const START = {
+  op: 'driver.start', run: 'run-1', tree: 'acme', treeCommit: 'c0ffee', mode: null,
+  match: { automation: 'acme/ask', target: { kind: 'worker', name: 'boss' }, prompt: 'p', payload: {}, treeRef: {} }, entry: { provider: 'chat' },
+};
+const ANSWER = { op: 'driver.answer', run: 'run-1', stage: 'review', gate: 'ship', answer: 'yes', approver: { id: 'arn:x', name: 'ana' }, reason: 'looks good' };
+
+describe('carrier stack', () => {
+  const built = build(minimalPlan());
+  const def = definitionOf(built.carrier);
+  const states = def.States;
+
+  /** Answers each Task call in turn from `script` (state name and answer); a call the script does not expect fails the test. */
+  const scripted = (script: [string, TaskAnswer][]) => (call: TaskCall): TaskAnswer => {
+    const next = script.shift();
+    if (next === undefined) throw new Error(`unscripted call to ${call.state}`);
+    expect(call.state).toBe(next[0]);
+    return next[1];
+  };
+  const run = (script: [string, TaskAnswer][]) => simulate(def, START, scripted(script));
+
+  it('is a Standard state machine named <prefix>-carrier, logging ALL (without execution data) to a log group kept 365 days, with X-Ray on', () => {
+    built.carrier.hasResourceProperties('AWS::StepFunctions::StateMachine', {
+      StateMachineName: 'gf-carrier', StateMachineType: 'STANDARD', TracingConfiguration: { Enabled: true },
+      LoggingConfiguration: { Level: 'ALL', IncludeExecutionData: false, Destinations: [{ CloudWatchLogsLogGroup: { LogGroupArn: Match.anyValue() } }] },
+    });
+    const groups = ofType(built.carrier, 'AWS::Logs::LogGroup').map(([, r]) => r.Properties!.RetentionInDays);
+    expect(groups.length).toBeGreaterThan(0);
+    expect(groups.every((d) => d === 365)).toBe(true);
+    expect(def.QueryLanguage).toBe('JSONata');
+  });
+
+  it('the Drive task uses waitForTaskToken', () => {
+    const drive = states.Drive!;
+    expect(drive.Type).toBe('Task');
+    expect(String(drive.Resource)).toMatch(/:states:::lambda:invoke\.waitForTaskToken$/);
+    expect(drive.HeartbeatSeconds).toBe(DRIVE_HEARTBEAT_SECONDS);
+    expect(DRIVE_HEARTBEAT_SECONDS).toBe(1200);
+    expect(JSON.stringify((drive.Arguments as Record<string, unknown>).Payload)).toContain('$states.context.Task.Token');
+    const retry = drive.Retry as { ErrorEquals: string[]; MaxAttempts: number }[];
+    const transient = retry.find((r) => r.ErrorEquals.includes('Lambda.ServiceException'))!;
+    expect(transient.MaxAttempts).toBe(2);
+    expect(transient.ErrorEquals).toEqual(expect.arrayContaining(['DriverInvokeError', 'Lambda.TooManyRequestsException']));
+    // A refused op, or the driver's own failure, is never retried as it is.
+    for (const name of ['DriverRefused', 'driver.terminated', 'engine.error', 'States.ALL', 'States.TaskFailed']) {
+      expect(retry.some((r) => r.ErrorEquals.includes(name) && r.MaxAttempts > 0), name).toBe(false);
+    }
+    const catches = drive.Catch as { ErrorEquals: string[]; Next: string }[];
+    expect(catches[0]!.ErrorEquals).toEqual(expect.arrayContaining(['driver.terminated', 'States.HeartbeatTimeout']));
+    expect(catches.at(-1)!.ErrorEquals).toEqual(['States.ALL']);
+    expect(catches.at(-1)!.Next).toBe('PublishStopped');
+  });
+
+  it('a driver op payload carries op, run and the task token, and the start op the whole execution input', async () => {
+    const r = await run([['Drive', { result: { status: 'completed' } }], ['PublishEnd', { result: { published: 'run.completed' } }]]);
+    expect(r.status).toBe('SUCCEEDED');
+    expect(r.calls[0]!.payload).toEqual({ ...START, taskToken: expect.stringMatching(/^token-/) });
+    expect(r.calls[0]!.callback).toBe(true);
+    expect(r.calls[1]!).toEqual({ state: 'PublishEnd', callback: false, payload: { run: 'run-1', tree: 'acme', status: 'completed' } });
+  });
+
+  it('a stopped run publishes run.stopped with its reason and the execution succeeds', async () => {
+    const r = await run([['Drive', { result: { status: 'stopped', stopReason: 'budget.run' } }], ['PublishEnd', { result: {} }]]);
+    expect(r.status).toBe('SUCCEEDED');
+    expect(r.calls[1]!.payload).toEqual({ run: 'run-1', tree: 'acme', status: 'stopped', stopReason: 'budget.run' });
+  });
+
+  it('waiting goes to AwaitGate with the run and a token; the answer drives op driver.answer', async () => {
+    const r = await run([
+      ['Drive', { result: { status: 'waiting' } }],
+      ['AwaitGate', { result: { ...ANSWER, run: 'other-run', extra: 'dropped' } }],
+      ['Drive', { result: { status: 'completed' } }],
+      ['PublishEnd', { result: {} }],
+    ]);
+    expect(r.status).toBe('SUCCEEDED');
+    expect(r.calls[1]!).toMatchObject({ state: 'AwaitGate', callback: true });
+    expect(r.calls[1]!.payload).toEqual({ run: 'run-1', taskToken: expect.stringMatching(/^token-/) });
+    // The run is the execution's own, whatever the answer says; only the answer's fields are carried.
+    const { op, stage, gate, answer, approver, reason } = ANSWER;
+    expect(r.calls[2]!.payload).toEqual({ op, run: 'run-1', stage, gate, answer, approver, reason, taskToken: expect.any(String) });
+  });
+
+  it('the state machine\'s AwaitGate times out after gateWaitDays and routes to Drive expire', async () => {
+    const gate = states.AwaitGate!;
+    expect(String(gate.Resource)).toMatch(/:states:::lambda:invoke\.waitForTaskToken$/);
+    expect(gate.TimeoutSeconds).toBe(7 * 86400);
+    const shorter = definitionOf(build(minimalPlan(), { limits: { gateWaitDays: 2 } }).carrier);
+    expect(shorter.States.AwaitGate!.TimeoutSeconds).toBe(2 * 86400);
+    const r = await run([
+      ['Drive', { result: { status: 'waiting' } }],
+      ['AwaitGate', { error: 'States.Timeout' }],
+      ['Drive', { result: { status: 'stopped', stopReason: 'gate.expired' } }],
+      ['PublishEnd', { result: {} }],
+    ]);
+    expect(r.calls[2]!.payload).toEqual({ op: 'driver.expire', run: 'run-1', taskToken: expect.any(String) });
+    expect(r.status).toBe('SUCCEEDED');
+  });
+
+  it('await-gate errors route by name: gate.none-open resumes (bounded), gate.bad-input stops the run, throttles are retried', async () => {
+    const gate = states.AwaitGate!;
+    const retry = gate.Retry as { ErrorEquals: string[]; MaxAttempts: number }[];
+    const first = (name: string) => retry.find((x) => x.ErrorEquals.includes(name) || x.ErrorEquals.includes('States.TaskFailed'));
+    expect(first('gate.none-open')!.MaxAttempts).toBe(0);
+    expect(first('gate.bad-input')!.MaxAttempts).toBe(0);
+    expect(first('ThrottlingException')!.MaxAttempts).toBeGreaterThan(0);
+    const resumed = await run([
+      ['Drive', { result: { status: 'waiting' } }],
+      ['AwaitGate', { error: 'gate.none-open', cause: '{}' }],
+      ['Drive', { result: { status: 'completed' } }],
+      ['PublishEnd', { result: {} }],
+    ]);
+    expect(resumed.calls[2]!.payload).toEqual({ op: 'driver.resume', run: 'run-1', taskToken: expect.any(String) });
+    const looping = await run([
+      ['Drive', { result: { status: 'waiting' } }], ['AwaitGate', { error: 'gate.none-open' }],
+      ['Drive', { result: { status: 'waiting' } }], ['AwaitGate', { error: 'gate.none-open' }],
+      ['Drive', { result: { status: 'waiting' } }], ['AwaitGate', { error: 'gate.none-open' }],
+      ['PublishStopped', { result: {} }],
+    ]);
+    expect(looping).toMatchObject({ status: 'FAILED', error: 'gate.none-open' });
+    expect(looping.calls.at(-1)!.payload).toEqual({ run: 'run-1', tree: 'acme', status: 'stopped', stopReason: 'gate.none-open' });
+    const bad = await run([['Drive', { result: { status: 'waiting' } }], ['AwaitGate', { error: 'gate.bad-input' }], ['PublishStopped', { result: {} }]]);
+    expect(bad).toMatchObject({ status: 'FAILED', error: 'gate.bad-input' });
+  });
+
+  it(`driver.terminated and a heartbeat timeout resume the run, ${TERMINATED_RESUMES} times in all, then stop it`, async () => {
+    expect(TERMINATED_RESUMES).toBe(2);
+    const r = await run([
+      ['Drive', { error: 'driver.terminated', cause: 'SIGTERM' }],
+      ['Drive', { error: 'States.HeartbeatTimeout' }],
+      ['Drive', { error: 'driver.terminated', cause: 'crash' }],
+      ['PublishStopped', { result: {} }],
+    ]);
+    expect(r.calls[1]!.payload).toEqual({ op: 'driver.resume', run: 'run-1', taskToken: expect.any(String) });
+    expect(r.calls[2]!.payload.op).toBe('driver.resume');
+    expect(r).toMatchObject({ status: 'FAILED', error: 'driver.terminated', cause: 'crash' });
+    expect(r.calls.at(-1)!.payload).toEqual({ run: 'run-1', tree: 'acme', status: 'stopped', stopReason: 'driver.terminated' });
+    // In all: a report in between does not give the run more resumes.
+    const spread = await run([
+      ['Drive', { error: 'driver.terminated' }], ['Drive', { result: { status: 'waiting' } }], ['AwaitGate', { result: ANSWER }],
+      ['Drive', { error: 'driver.terminated' }], ['Drive', { error: 'driver.terminated' }], ['PublishStopped', { result: {} }],
+    ]);
+    expect(spread).toMatchObject({ status: 'FAILED', error: 'driver.terminated' });
+  });
+
+  it(`superseded resumes the run, never fails or ends it, up to ${SUPERSEDED_RESUMES} times in a row`, async () => {
+    const once = await run([['Drive', { result: { status: 'superseded' } }], ['Drive', { result: { status: 'completed' } }], ['PublishEnd', { result: {} }]]);
+    expect(once.status).toBe('SUCCEEDED');
+    expect(once.calls[1]!.payload).toEqual({ op: 'driver.resume', run: 'run-1', taskToken: expect.any(String) });
+    expect(once.path).not.toContain('PublishStopped');
+    const script: [string, TaskAnswer][] = Array.from({ length: SUPERSEDED_RESUMES + 1 }, () => ['Drive', { result: { status: 'superseded' } }] as [string, TaskAnswer]);
+    const looping = await run([...script, ['PublishStopped', { result: {} }]]);
+    expect(looping).toMatchObject({ status: 'FAILED', error: 'carrier.superseded' });
+    // Not in a row: another status between resets the count.
+    const apart = Array.from({ length: SUPERSEDED_RESUMES + 2 }, (_, i): [string, TaskAnswer][] => (i % 2 === 0
+      ? [['Drive', { result: { status: 'superseded' } }]]
+      : [['Drive', { result: { status: 'waiting' } }], ['AwaitGate', { result: ANSWER }]])).flat();
+    const ok = await run([...apart, ['Drive', { result: { status: 'completed' } }], ['PublishEnd', { result: {} }]]);
+    expect(ok.status).toBe('SUCCEEDED');
+  });
+
+  it('a refused op or a driver failure publishes run.stopped, then fails the execution with the error', async () => {
+    for (const error of ['DriverRefused', 'engine.error', 'run.unknown', 'DriverInvokeError']) {
+      const r = await run([['Drive', { error, cause: 'why' }], ['PublishStopped', { result: {} }]]);
+      expect(r, error).toMatchObject({ status: 'FAILED', error, cause: 'why' });
+      expect(r.calls[1]!.payload).toEqual({ run: 'run-1', tree: 'acme', status: 'stopped', stopReason: error });
+    }
+    // A failed publish still fails the execution with the run's own error.
+    const lost = await run([['Drive', { error: 'engine.error', cause: 'why' }], ['PublishStopped', { error: 'events.publish' }]]);
+    expect(lost).toMatchObject({ status: 'FAILED', error: 'engine.error' });
+  });
+
+  it('any other status fails the run through PublishEnd of run.stopped', async () => {
+    for (const status of ['running', 'nonsense', undefined]) {
+      const r = await run([['Drive', { result: { status } }], ['PublishStopped', { result: {} }]]);
+      expect(r, String(status)).toMatchObject({ status: 'FAILED', error: 'carrier.bad-status' });
+    }
+  });
+
+  it('PublishEnd retries events.publish, not events.bad-input', () => {
+    for (const name of ['PublishEnd', 'PublishStopped']) {
+      const retry = states[name]!.Retry as { ErrorEquals: string[]; MaxAttempts: number }[];
+      const first = (e: string) => retry.find((x) => x.ErrorEquals.includes(e));
+      expect(first('events.publish')!.MaxAttempts, name).toBeGreaterThanOrEqual(2);
+      expect(first('events.bad-input')?.MaxAttempts ?? 0, name).toBe(0);
+      expect(String(states[name]!.Resource)).toMatch(/:states:::lambda:invoke$/);
+    }
+    expect(states.PublishStopped!.Next).toBe('RunFailed');
+    expect(states.RunFailed!.Type).toBe('Fail');
+    expect(states.PublishEnd!.Next).toBe('Done');
+    expect(states.Done!.Type).toBe('Succeed');
+  });
+
+  it('each Lambda gets only what it calls: the driver runtime, the runs table and spill, the event bus, and the data key', () => {
+    const policies = ofType(built.carrier, 'AWS::IAM::Policy').map(([id, r]) => [id, JSON.stringify(r.Properties!.PolicyDocument)] as const);
+    const of = (prefix: string) => policies.filter(([id]) => id.startsWith(prefix)).map(([, d]) => d).join('\n');
+    expect(of('InvokeDriverRole')).toContain('bedrock-agentcore:InvokeAgentRuntime');
+    expect(of('InvokeDriverRole')).toContain('/runtime-endpoint/*');
+    expect(of('InvokeDriverRole')).not.toMatch(/dynamodb|s3:|kms:/);
+    for (const a of ['dynamodb:GetItem', 'dynamodb:PutItem', 's3:GetObject', 'kms:Decrypt', 'kms:GenerateDataKey']) expect(of('AwaitGateRole'), a).toContain(a);
+    expect(of('AwaitGateRole')).not.toMatch(/dynamodb:DeleteItem|dynamodb:\*|s3:PutObject|states:/);
+    expect(of('PublishEndRole')).toContain('events:PutEvents');
+    expect(of('PublishEndRole')).toContain(':event-bus/default');
+    expect(of('PublishEndRole')).not.toMatch(/dynamodb|s3:|kms:/);
+    built.carrier.hasResourceProperties('AWS::Lambda::Function', { Environment: { Variables: { GF_DRIVER_RUNTIME_ARN: Match.anyValue() } } });
+    built.carrier.hasResourceProperties('AWS::Lambda::Function', { Environment: { Variables: { GF_RUNS_TABLE: Match.anyValue(), GF_SESSIONS_BUCKET: Match.anyValue() } } });
+  });
+
+  it('every resource anchored', () => {
+    for (const [id, r] of Object.entries(resources(built.carrier))) {
+      expect(r.Metadata?.[ANCHOR_TAG], `${id} (${r.Type})`).toMatch(/^(support|([SDL]-\d+)( [SDL]-\d+)*)$/);
+    }
+    // The gate wait carries D-7; the state machine the carrier's D-1.
+    const [, sm] = ofType(built.carrier, 'AWS::StepFunctions::StateMachine')[0]!;
+    expect(String(sm.Metadata?.[ANCHOR_TAG])).toContain('D-1');
+    expect(exampleConfig().prefix).toBe('gf');
+  });
+});

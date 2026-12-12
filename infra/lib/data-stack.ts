@@ -56,6 +56,21 @@ export function repoFunction(scope: Construct, id: string, entry: string, enviro
   });
 }
 
+/** Why every function of this app stays on Node 22 (cdk-nag AwsSolutions-L1). */
+export const NODE22_REASON = 'The functions run on Node 22, the line the whole runtime is built and tested for (engines >=22, esbuild target node22, the agent images); a newer Lambda runtime moves with that line, not alone.';
+
+/**
+ * Acknowledges a `repoFunction`'s cdk-nag findings where they arise: its runtime line (L1) on the function, and each
+ * `[id, reason]` on its role's policy.
+ */
+export function acknowledgeFunction(fn: NodejsFunction, policyAcks: [string, string][]): void {
+  Validations.of(fn.node.defaultChild!).acknowledge({ id: 'AwsSolutions-L1', reason: NODE22_REASON });
+  if (policyAcks.length === 0) return;
+  const policy = fn.role!.node.tryFindChild('DefaultPolicy');
+  if (policy === undefined) throw new Error(`${fn.node.path}: no role policy to acknowledge on`);
+  for (const [id, reason] of policyAcks) Validations.of(policy).acknowledge({ id, reason });
+}
+
 export class DataStack extends Stack {
   readonly key: Key;
   readonly treesBucket: Bucket;

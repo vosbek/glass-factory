@@ -52,6 +52,14 @@ export function runtimeName(prefix: string, key: string): string {
   return name;
 }
 
+/**
+ * About how many characters `GF_RUNTIME_MAP` takes once deployed: each entry's key, its ARN (at most ~80 characters
+ * plus the runtime name) and the JSON around it.
+ */
+export function runtimeMapSize(prefix: string, plan: InfraPlan): number {
+  return 2 + plan.runtimes.reduce((n, rt) => n + rt.key.length + runtimeName(prefix, rt.key).length + 90, 0);
+}
+
 export interface AgentsStackProps extends StackProps {
   config: DeployConfig;
   plan: InfraPlan;
@@ -73,6 +81,11 @@ export class AgentsStack extends Stack {
   readonly runtimeMapJson: string;
   /** The staged build context of each image: `driver`, and each runner by runtime key. */
   readonly imageContexts: Record<string, string> = {};
+  /**
+   * The export name of the driver's runtime ARN (`<prefix>-driver-runtime-arn`): the carrier imports it by this name,
+   * so the carrier's IAM finding on the driver's endpoints reads the same in every synth.
+   */
+  readonly driverArnExport: string;
   /** One VPC per egress policy that needs enforcing, by policy key. */
   readonly networks: Record<string, EgressVpc> = {};
 
@@ -84,6 +97,8 @@ export class AgentsStack extends Stack {
     const common = {
       GF_PREFIX: config.prefix, AWS_REGION: Aws.REGION, GF_RUNS_TABLE: data.runsTable.tableName, GF_LEDGER_TABLE: data.ledgerTable.tableName,
       GF_TREES_BUCKET: data.treesBucket.bucketName, GF_SESSIONS_BUCKET: data.sessionsBucket.bucketName,
+      // The deployment's cost caps: both hosts' ledgers apply them under each tree's own limits (M-14).
+      GF_CAPS: JSON.stringify({ runUsd: config.caps.runUsd, dayUsd: config.caps.dayUsd, totalUsd: config.caps.totalUsd }),
     };
 
     for (const rt of plan.runtimes) {
@@ -111,7 +126,7 @@ export class AgentsStack extends Stack {
     }
 
     // One ARN is at most ~80 characters plus the runtime name: refuse a map AgentCore would refuse at deploy.
-    const estimate = 2 + plan.runtimes.reduce((n, rt) => n + rt.key.length + runtimeName(config.prefix, rt.key).length + 90, 0);
+    const estimate = runtimeMapSize(config.prefix, plan);
     if (estimate > ENV_VALUE_MAX) {
       throw new Error(`agents: GF_RUNTIME_MAP for ${plan.runtimes.length} runtimes would be about ${estimate} characters, over AgentCore's ${ENV_VALUE_MAX} per variable; deploy fewer runtimes per stack`);
     }
@@ -131,7 +146,8 @@ export class AgentsStack extends Stack {
     anchor(this.driver, ['D-1']);
     this.driverPolicy(this.driver, config, data);
 
-    new CfnOutput(this, 'DriverRuntimeArn', { value: this.driver.agentRuntimeArn, description: 'GF_DRIVER_RUNTIME_ARN of the invoke-driver Lambda' });
+    this.driverArnExport = `${config.prefix}-driver-runtime-arn`;
+    new CfnOutput(this, 'DriverRuntimeArn', { value: this.driver.agentRuntimeArn, exportName: this.driverArnExport, description: 'GF_DRIVER_RUNTIME_ARN of the invoke-driver Lambda' });
     new CfnOutput(this, 'RuntimeMap', { value: this.runtimeMapJson, description: 'GF_RUNTIME_MAP: runtime key to runner runtime ARN' });
   }
 

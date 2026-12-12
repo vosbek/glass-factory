@@ -67,6 +67,14 @@ describe('deploy config', () => {
     expect(() => load({ ...example(), network: { azIds: ['use1-az1', 'use1-az1'] } })).toThrow(/network\.azIds/);
   });
 
+  it('limits.gateWaitDays is optional, 7 days (D-1) by default, and never above it', () => {
+    expect(load(example()).limits).toEqual({ gateWaitDays: DEFAULT_LIMITS.gateWaitDays });
+    expect(load({ ...example(), limits: { gateWaitDays: 2 } }).limits.gateWaitDays).toBe(2);
+    expect(() => load({ ...example(), limits: { gateWaitDays: DEFAULT_LIMITS.gateWaitDays + 1 } })).toThrow(/limits\.gateWaitDays.*D-1/);
+    expect(() => load({ ...example(), limits: { gateWaitDays: 0 } })).toThrow(/limits\.gateWaitDays/);
+    expect(() => load({ ...example(), limits: { maxTurns: 3 } })).toThrow(/limits\.maxTurns/);
+  });
+
   it('a file that is not JSON is refused with its path', () => {
     const file = join(mkdtempSync(join(tmpdir(), 'gf-config-')), 'deploy.config.json');
     writeFileSync(file, '{ not json');

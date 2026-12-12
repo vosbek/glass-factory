@@ -1,5 +1,5 @@
 // The deploy configuration: everything environment-specific about one deployment (prefix, region, trees, caps,
-// budget, model sources, model route, GitHub names), in one JSON file checked against deploy.config.schema.json.
+// limits, budget, model sources, model route, GitHub names), in one JSON file checked against deploy.config.schema.json.
 // @anchor support: loads and checks the deploy configuration against its schema and the D-1 caps
 import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
@@ -21,6 +21,8 @@ export interface DeployConfig {
   models: Record<string, { copyFrom: string }>;
   modelRoute: 'direct';
   github: { owner: string; runtimeRepo: string; treesRepo: string };
+  /** Run limits the carrier applies: `gateWaitDays` (default and maximum: the D-1 default, 7). Always set once parsed. */
+  limits: { gateWaitDays: number };
   /** Where VPC-mode runtimes run: two availability zone IDs AgentCore supports in the region (`azIdsFor`). */
   network?: { azIds?: string[] };
 }
@@ -80,10 +82,12 @@ export function parseDeployConfig(raw: unknown, baseDir: string, source = 'deplo
     for (const k of ['runUsd', 'dayUsd', 'totalUsd'] as const) {
       if (caps[k] > DEFAULT_LIMITS[k]) problems.push(`caps.${k} is ${caps[k]}, above its D-1 default of ${DEFAULT_LIMITS[k]}`);
     }
+    const wait = (raw as { limits?: { gateWaitDays?: number } }).limits?.gateWaitDays;
+    if (wait !== undefined && wait > DEFAULT_LIMITS.gateWaitDays) problems.push(`limits.gateWaitDays is ${wait}, above its D-1 default of ${DEFAULT_LIMITS.gateWaitDays}`);
   }
   if (problems.length > 0) throw new Error(`config.invalid: ${source}: ${[...new Set(problems)].join('; ')}`);
-  const c = structuredClone(raw) as DeployConfig;
-  return { ...c, trees: { ...c.trees, dir: resolve(baseDir, c.trees.dir) } };
+  const c = structuredClone(raw) as DeployConfig & { limits?: { gateWaitDays?: number } };
+  return { ...c, trees: { ...c.trees, dir: resolve(baseDir, c.trees.dir) }, limits: { gateWaitDays: c.limits?.gateWaitDays ?? DEFAULT_LIMITS.gateWaitDays } };
 }
 
 /** Reads and checks `file` (`parseDeployConfig`); a file that is not JSON is refused with its path. */

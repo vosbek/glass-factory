@@ -1,4 +1,5 @@
 import { cpSync, mkdtempSync, readFileSync, readdirSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { App, Validations } from 'aws-cdk-lib';
@@ -7,21 +8,26 @@ import type { IConstruct } from 'constructs';
 import { describe, expect, it } from 'vitest';
 import { anchor, ANCHOR_TAG } from '../lib/anchors.ts';
 import { buildApp, planFromConfig } from '../lib/app.ts';
-import { DRIVER_DOCKERFILE, exampleConfig, fakeDist, minimalPlan, planOf, runtime } from './support.ts';
+import { DRIVER_DOCKERFILE, exampleConfig, fakeDist, minimalPlan, planOf, REPO, runtime, TEST_COMMITS } from './support.ts';
 
 type Resource = { Type: string; Properties?: Record<string, unknown>; Metadata?: Record<string, unknown> };
 
-/** A full app (all three stacks, cdk-nag on) for a plan with every network mode, synthesized into a fresh folder. */
+/** A full app (all five stacks, cdk-nag on) for a plan with every network mode, a schedule and a webhook, synthesized into a fresh folder. */
 function synthAll() {
   const outdir = mkdtempSync(join(tmpdir(), 'gf-cdk-'));
   const app = new App({ outdir, analyticsReporting: false, context: { 'aws:cdk:bundling-stacks': [] } });
-  const plan = planOf([
-    ...minimalPlan().runtimes, runtime({ runner: 'open', policy: null, arch: 'x86_64' }), runtime({ runner: 'allow', policy: { allowedHosts: ['api.github.com'] } }),
-    runtime({ runner: 'deny', policy: { deniedHosts: ['evil.example'] } }),
-  ]);
-  const stacks = buildApp(app, { config: exampleConfig(), plan, driverDockerfile: DRIVER_DOCKERFILE, agentHostDist: fakeDist(), nag: true });
+  const plan = {
+    ...planOf([
+      ...minimalPlan().runtimes, runtime({ runner: 'open', policy: null, arch: 'x86_64' }), runtime({ runner: 'allow', policy: { allowedHosts: ['api.github.com'] } }),
+      runtime({ runner: 'deny', policy: { deniedHosts: ['evil.example'] } }),
+    ]),
+    schedules: [{ tree: 'minimal', automation: 'nightly', schedule: null, cron: '0 3 * * *', timezone: 'UTC' }],
+    webhooks: [{ tree: 'minimal', name: 'alerts', authMode: 'token', secretName: 'alerts-token', enabled: true }],
+  };
+  const stacks = buildApp(app, { config: exampleConfig(), plan, driverDockerfile: DRIVER_DOCKERFILE, agentHostDist: fakeDist(), nag: true, commits: TEST_COMMITS });
   return { app, outdir, stacks };
 }
+const all = (s: ReturnType<typeof synthAll>['stacks']) => [s.data, s.models, s.agents, s.carrier, s.api];
 
 /** Every acknowledgement recorded under a construct, with its path. */
 function acknowledgements(root: IConstruct): { path: string; id: string; reason: string }[] {
@@ -53,7 +59,7 @@ describe('the app', () => {
     const { app, outdir, stacks } = synthAll();
     app.synth();
     let count = 0;
-    for (const stack of [stacks.data, stacks.models, stacks.agents]) {
+    for (const stack of all(stacks)) {
       const t = JSON.parse(readFileSync(join(outdir, `${stack.stackName}.template.json`), 'utf8')) as { Resources: Record<string, Resource> };
       for (const [id, r] of Object.entries(t.Resources)) {
         count++;
@@ -65,7 +71,7 @@ describe('the app', () => {
         else if (tags !== undefined && typeof tags === 'object') expect((tags as Record<string, unknown>)[ANCHOR_TAG], `${stack.stackName}/${id}`).toBe(anchor);
       }
     }
-    expect(count).toBeGreaterThan(50);
+    expect(count).toBeGreaterThan(100);
   });
 
   it('no cdk-nag error without an acknowledgement', () => {
@@ -85,7 +91,7 @@ describe('the app', () => {
       expect(a.reason, `${a.path} ${a.id}`).not.toMatch(/^(n\/a|todo|not needed|false positive)\.?$/i);
     }
     // No stack-wide acknowledgement of IAM wildcards: each is on the resource that needs it.
-    for (const stack of [stacks.data, stacks.models, stacks.agents]) {
+    for (const stack of all(stacks)) {
       const own = acknowledgements(stack).filter((a) => a.path === stack.node.path);
       expect(own.filter((a) => a.id.includes('AwsSolutions-IAM5')), stack.stackName).toEqual([]);
     }
@@ -96,5 +102,13 @@ describe('the app', () => {
     // A bucket with no encryption, logging or TLS policy, acknowledged nowhere.
     anchor(new Bucket(stacks.data, 'Unchecked'), 'support');
     expect(() => app.synth()).toThrow();
+  });
+
+  it('Lambdas bundle with the esbuild the repo pins (agent-host\'s), found where aws-cdk-lib looks for it', () => {
+    const cdkRequire = createRequire(createRequire(import.meta.url).resolve('aws-cdk-lib'));
+    const pinned = (JSON.parse(readFileSync(join(REPO, 'packages', 'agent-host', 'package.json'), 'utf8')) as { devDependencies: Record<string, string> }).devDependencies.esbuild;
+    const root = (JSON.parse(readFileSync(join(REPO, 'package.json'), 'utf8')) as { devDependencies: Record<string, string> }).devDependencies.esbuild;
+    expect(root).toBe(pinned);
+    expect((cdkRequire('esbuild/package.json') as { version: string }).version).toBe(pinned);
   });
 });

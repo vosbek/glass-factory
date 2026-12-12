@@ -4,7 +4,7 @@ import { parseRuntimeMap } from '@glass-factory/aws';
 import { loadConfig, MANAGED_SETTINGS, MANAGED_SETTINGS_PATH, renderRunnerDockerfile } from '@glass-factory/agent-host';
 import { describe, expect, it } from 'vitest';
 import { RUNTIME_NAME, runtimeName } from '../lib/agents-stack.ts';
-import { build, DRIVER_DOCKERFILE, minimalPlan, ofType, planOf, runtime } from './support.ts';
+import { build, DRIVER_DOCKERFILE, exampleConfig, minimalPlan, ofType, planOf, runtime } from './support.ts';
 import type { Built } from './support.ts';
 
 type Props = Record<string, unknown>;
@@ -144,6 +144,8 @@ describe('agents stack', () => {
     expect(env.GF_ROLE).toBe('driver');
     const cfg = loadConfig(Object.fromEntries(Object.entries(env).map(([k, v]) => [k, k === 'GF_RUNTIME_MAP' ? '{"k":"arn"}' : typeof v === 'string' ? v : 'token'])), { parseRuntimeMap });
     expect(cfg.role).toBe('driver');
+    // The deployment caps reach the ledger (M-14).
+    expect(cfg.caps).toEqual(exampleConfig().caps);
     const staged = b.stacks.agents.imageContexts.driver!;
     expect(readFileSync(join(staged, 'Dockerfile.driver'), 'utf8')).toBe(readFileSync(DRIVER_DOCKERFILE, 'utf8'));
     expect(existsSync(join(staged, 'dist', 'main.js'))).toBe(true);
@@ -167,6 +169,7 @@ describe('agents stack', () => {
     expect(env.GF_RUNTIME_MAP).toBeUndefined();
     const cfg = loadConfig(Object.fromEntries(Object.entries(env).map(([k, v]) => [k, typeof v === 'string' ? v : 'token'])), { parseRuntimeMap });
     expect(cfg.role).toBe('runner');
+    expect(cfg.caps).toEqual(exampleConfig().caps);
   });
 
   it('open uses public mode; allow-list allows its hosts; deny-list blocks only its hosts (VPC mode, no catch-all)', () => {

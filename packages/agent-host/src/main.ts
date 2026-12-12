@@ -21,7 +21,7 @@ import { egressHook, fenceHook, Ledger, limitsFor, RemoteHarness } from '@glass-
 import type { EngineDeps, StepRequest } from '@glass-factory/runtime';
 import { loadTree } from '@glass-factory/tree';
 import type { Tree } from '@glass-factory/tree';
-import { loadConfig } from './config.ts';
+import { capLimits, loadConfig } from './config.ts';
 import type { HostConfig } from './config.ts';
 import { DriverOps, guardProcess } from './driver-ops.ts';
 import { runnerOps } from './runner-ops.ts';
@@ -91,9 +91,11 @@ function driver(cfg: HostConfig, aws: Aws): HostHandlers {
     const { tree } = await trees(name, commit);
     const clock = () => new Date();
     const secrets = new SecretsManagerSecrets(cfg.prefix, tree.name, aws.secrets);
+    // The tree's limits under the deployment's caps (GF_CAPS, M-14): a tree may lower a cap, never raise it.
+    const limits = capLimits(limitsFor(tree).limits, cfg.caps);
     return {
-      tree, treeCommit: commit, runtimeCommit: RUNTIME_COMMIT, specCommit: SPEC_COMMIT, store, sinks: [sink], clock,
-      ledger: new Ledger(ledgerStore, limitsFor(tree).limits, clock),
+      tree, treeCommit: commit, runtimeCommit: RUNTIME_COMMIT, specCommit: SPEC_COMMIT, store, sinks: [sink], clock, limits,
+      ledger: new Ledger(ledgerStore, limits, clock),
       newId: () => randomUUID(),
       secrets: () => secrets.all(),
       // Each worker's sessions run on its runner's runtime; a step's AgentCore session is the engine session's
@@ -142,7 +144,7 @@ async function runner(cfg: HostConfig, aws: Aws): Promise<HostHandlers> {
           query, models, archive, workdir: cfg.workdir, region: cfg.region, treeDir: dir, secrets: (names) => secrets.values(names),
         });
         return new WorkerHost({
-          driver, hooks: () => [fenceHook(tree), egressHook()], ledger: new Ledger(ledgerStore, limitsFor(tree).limits, clock),
+          driver, hooks: () => [fenceHook(tree), egressHook()], ledger: new Ledger(ledgerStore, capLimits(limitsFor(tree).limits, cfg.caps), clock),
           secrets: () => secrets.all(), clock,
         });
       })();

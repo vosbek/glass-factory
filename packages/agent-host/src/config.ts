@@ -1,6 +1,8 @@
 // The container's configuration, from the variables CDK sets on each AgentCore runtime. The runtime map's format and
 // the runtime key live in packages/aws (`parseRuntimeMap`, `runtimeKey`); the container entry passes the parser in.
 // @anchor support: the agent host's configuration from its environment
+import { DEFAULT_LIMITS } from '@glass-factory/runtime';
+import type { Limits } from '@glass-factory/runtime';
 
 export type HostRole = 'driver' | 'runner';
 
@@ -19,6 +21,44 @@ export interface HostConfig {
   runtimes: Record<string, string>;
   /** Where a runner's sessions work (`GF_WORKDIR`). Default: `/work`. */
   workdir: string;
+  /** The deployment's cost caps (`GF_CAPS`, from the deploy config), each at most its D-1 default; null when not set. */
+  caps: Caps | null;
+}
+
+/** The cost caps a deployment sets (deploy config `caps`): a tree's own limits may lower them, never raise them. */
+export type Caps = Pick<Limits, 'runUsd' | 'dayUsd' | 'totalUsd'>;
+const CAP_KEYS = ['runUsd', 'dayUsd', 'totalUsd'] as const;
+
+/**
+ * `GF_CAPS`: a JSON object of exactly `runUsd`, `dayUsd` and `totalUsd`, each a positive number no higher than its D-1
+ * default (the deploy config refuses higher ones too). Anything else is refused (`config.bad-caps`).
+ */
+function parseCaps(text: string): Caps {
+  const bad = (why: string) => new Error(`config.bad-caps: GF_CAPS ${why}`);
+  let v: unknown;
+  try {
+    v = JSON.parse(text);
+  } catch {
+    throw bad('is not JSON');
+  }
+  if (v === null || typeof v !== 'object' || Array.isArray(v)) throw bad('is not a JSON object');
+  const o = v as Record<string, unknown>;
+  const keys = Object.keys(o).sort();
+  if (keys.join() !== [...CAP_KEYS].sort().join()) throw bad(`must have exactly ${CAP_KEYS.join(', ')}; it has ${keys.join(', ') || 'none'}`);
+  for (const k of CAP_KEYS) {
+    const n = o[k];
+    if (typeof n !== 'number' || !Number.isFinite(n) || n <= 0) throw bad(`${k} must be a positive number`);
+    if (n > DEFAULT_LIMITS[k]) throw bad(`${k} is ${n}, above its D-1 default of ${DEFAULT_LIMITS[k]}`);
+  }
+  return { runUsd: o.runUsd as number, dayUsd: o.dayUsd as number, totalUsd: o.totalUsd as number };
+}
+
+/** A tree's limits under the deployment's caps: each cost limit is the lower of the two; the other limits stay the tree's. */
+export function capLimits(limits: Limits, caps: Caps | null): Limits {
+  if (caps === null) return { ...limits };
+  const out = { ...limits };
+  for (const k of CAP_KEYS) out[k] = Math.min(limits[k], caps[k]);
+  return out;
 }
 
 const COMMON = ['GF_PREFIX', 'GF_ROLE', 'AWS_REGION', 'GF_RUNS_TABLE', 'GF_LEDGER_TABLE', 'GF_TREES_BUCKET', 'GF_SESSIONS_BUCKET'] as const;
@@ -27,7 +67,7 @@ const DRIVER = ['GF_EVENTS_QUEUE_URL', 'GF_RUNTIME_MAP'] as const;
 /**
  * Reads the configuration. A variable that is missing or blank is refused by name (`config.missing`); so is a role
  * other than driver or runner (`config.bad-role`), and a runtime map `parseRuntimeMap` refuses (the aws package's, which
- * the container entry passes). Only the driver reads the events queue and the runtime map.
+ * the container entry passes). Only the driver reads the events queue and the runtime map. `GF_CAPS` is optional (`parseCaps`).
  */
 export function loadConfig(
   env: Record<string, string | undefined>,
@@ -49,8 +89,9 @@ export function loadConfig(
     runtimes = opts.parseRuntimeMap(get('GF_RUNTIME_MAP'));
   }
   const workdir = env.GF_WORKDIR?.trim() ? env.GF_WORKDIR : '/work';
+  const caps = env.GF_CAPS?.trim() ? parseCaps(env.GF_CAPS) : null;
   return {
     prefix: get('GF_PREFIX'), role, region: get('AWS_REGION'), runsTable: get('GF_RUNS_TABLE'), ledgerTable: get('GF_LEDGER_TABLE'),
-    treesBucket: get('GF_TREES_BUCKET'), sessionsBucket: get('GF_SESSIONS_BUCKET'), eventsQueueUrl, runtimes, workdir,
+    treesBucket: get('GF_TREES_BUCKET'), sessionsBucket: get('GF_SESSIONS_BUCKET'), eventsQueueUrl, runtimes, workdir, caps,
   };
 }
