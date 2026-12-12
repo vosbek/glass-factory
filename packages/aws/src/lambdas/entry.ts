@@ -1,0 +1,180 @@
+// The entry Lambda (`POST /runs`, and the start the webhook and schedule Lambdas reuse): match an entry against the
+// tree at its published commit, refuse a run that needs a runtime this deployment lacks (Review Focus 5), and start
+// one carrier execution per matched automation, named after the run id. The driver creates the run state when its
+// `driver.start` op runs (the first save is version 1), so `GET /runs/{run}` answers 404 until then.
+// @anchor support: the run entry Lambda: matches an entry on the published tree, checks the runtimes and starts the carrier
+import { randomUUID } from 'node:crypto';
+import { S3Client } from '@aws-sdk/client-s3';
+import { SFNClient, StartExecutionCommand } from '@aws-sdk/client-sfn';
+import { GetParameterCommand, SSMClient } from '@aws-sdk/client-ssm';
+import { runtimeKey } from '@glass-factory/agent-host';
+import { explainMatch, matchEntry, sessionSpecFor } from '@glass-factory/runtime';
+import type { Entry, Match } from '@glass-factory/runtime';
+import type { Tree } from '@glass-factory/tree';
+import { bootHttp, consoleLog, guarded, isObj, jsonBody, need, note, parseRuntimeMap, Refusal, reply, s3TreeLoader } from './common.ts';
+import type { Env, HttpEvent, HttpResult, Log, TreeLoader } from './common.ts';
+
+export interface EntryDeps {
+  /** The deployment prefix: the published commit of a tree is SSM `/<prefix>/trees/<tree>/commit`. */
+  prefix: string;
+  ssm: SSMClient;
+  sfn: SFNClient;
+  /** The carrier state machine. */
+  stateMachineArn: string;
+  /** The deployed runtime map (`GF_RUNTIME_MAP`, the driver's): runtime key to runtime ARN. */
+  runtimes: Record<string, string>;
+  trees: TreeLoader;
+  /** Default: a random UUID. */
+  newId?: () => string;
+  log?: Log;
+}
+
+/** What a start answers: the run (the first, when several automations matched) and every run it started. */
+export interface Started {
+  run: string;
+  status: 'running';
+  runs: string[];
+}
+
+/** An entry refused before any run started: `status` is the HTTP status, `rule` the error. */
+export class EntryRefused extends Refusal {
+  constructor(status: number, rule: string, message: string, extra: Record<string, unknown> = {}) {
+    super(status, rule, message, extra);
+    this.name = 'EntryRefused';
+  }
+}
+
+/** A tree name is one plain path segment (it names an SSM parameter and a snapshot prefix). */
+const TREE_NAME = /^[A-Za-z0-9._-]+$/;
+const isTreeName = (s: string): boolean => TREE_NAME.test(s) && s !== '.' && s !== '..';
+
+const strs = (v: unknown): v is string[] => Array.isArray(v) && v.every((x) => typeof x === 'string');
+const person = (v: unknown): v is { id: string; name: string } => isObj(v) && typeof v.id === 'string' && typeof v.name === 'string';
+
+const bad = (message: string) => new EntryRefused(400, 'request.bad-body', message);
+
+/** The entry as `matchEntry` takes it, with nothing else carried along. */
+export function parseEntry(v: unknown): Entry {
+  if (!isObj(v)) throw bad('"entry" must be an object');
+  const { provider, event, fields, schedule, text, requester, excerpt } = v;
+  if (typeof provider !== 'string' || provider === '' || typeof event !== 'string' || event === '') throw bad('"entry" needs "provider" and "event" as non-empty strings');
+  if (!isObj(fields) || Object.values(fields).some((x) => typeof x !== 'string')) throw bad('"entry.fields" must be an object of strings');
+  const out: Entry = { provider, event, fields: { ...(fields as Record<string, string>) } };
+  if (schedule !== undefined) {
+    if (typeof schedule !== 'string') throw bad('"entry.schedule" must be a string');
+    out.schedule = schedule;
+  }
+  if (text !== undefined) {
+    if (typeof text !== 'string') throw bad('"entry.text" must be a string');
+    out.text = text;
+  }
+  if (requester !== undefined) {
+    if (!person(requester)) throw bad('"entry.requester" must be { id, name }');
+    out.requester = { id: requester.id, name: requester.name };
+  }
+  if (excerpt !== undefined) {
+    if (!strs(excerpt)) throw bad('"entry.excerpt" must be a list of strings');
+    out.excerpt = [...excerpt];
+  }
+  return out;
+}
+
+/**
+ * The runtimes a run of `match` needs that `runtimes` lacks, one line each. The engine gives the run's driving worker
+ * (a worker-targeted automation's worker) the settings the automation resolves, and every other worker its own
+ * (`sessionSpecFor`); any worker may get a session as the run goes, so each is checked now, not mid-run.
+ */
+function missingRuntimes(tree: Tree, match: Match, runtimes: Record<string, string>): string[] {
+  const driving = match.target.kind === 'worker' ? match.target.worker : null;
+  const out: string[] = [];
+  for (const worker of Object.keys(tree.workers).sort()) {
+    const spec = sessionSpecFor(tree, worker, worker === driving ? match.automation : undefined);
+    const key = runtimeKey(tree.name, spec.runner, spec.networkPolicy);
+    if (!Object.hasOwn(runtimes, key)) {
+      out.push(`worker "${worker}" needs runtime "${key}" (runner "${spec.runner ?? 'default'}")`);
+    }
+  }
+  return out;
+}
+
+async function publishedCommit(deps: EntryDeps, tree: string): Promise<string> {
+  const name = `/${deps.prefix}/trees/${tree}/commit`;
+  try {
+    const res = await deps.ssm.send(new GetParameterCommand({ Name: name }));
+    const v = res.Parameter?.Value;
+    if (v === undefined || v === '') throw new EntryRefused(404, 'tree.unpublished', `tree "${tree}" has no published commit (${name} is empty)`);
+    return v;
+  } catch (e) {
+    if ((e as { name?: unknown } | null)?.name === 'ParameterNotFound') {
+      throw new EntryRefused(404, 'tree.unpublished', `tree "${tree}" is not published in this deployment (no ${name})`);
+    }
+    throw e;
+  }
+}
+
+/**
+ * Starts the runs of an entry: reads the tree's published commit, loads the tree there and matches the entry (with
+ * `requester`, when given, as its requester). Refuses, with `EntryRefused` and before starting anything: a tree name
+ * that is not one segment (400 `request.bad-body`), a tree never published (404 `tree.unpublished`), no matching
+ * automation (422 `entry.no-match`, with `explainMatch` as `explain` and in the message), and a run needing a runtime
+ * the deployment lacks (409 `run.infra-stale`, naming each worker, runner and runtime key). Otherwise starts one
+ * carrier execution per match, named after its new run id, with the `driver.start` payload as its input.
+ */
+export async function startRunFromEntry(deps: EntryDeps, tree: string, entry: Entry, requester?: { id: string; name: string }): Promise<Started> {
+  if (!isTreeName(tree)) throw bad(`"${tree}" is not a tree name`);
+  const e: Entry = requester === undefined ? entry : { ...entry, requester };
+  const commit = await publishedCommit(deps, tree);
+  const t = await deps.trees(tree, commit);
+  const matches = matchEntry(t, e);
+  if (matches.length === 0) {
+    const explain = explainMatch(t, e);
+    const lines = explain.map((x) => `${x.automation}: ${x.reason}`).join('\n');
+    throw new EntryRefused(422, 'entry.no-match', `no automation of tree "${tree}" matches ${e.provider}/${e.event}:\n${lines}`, { explain });
+  }
+  const missing = [...new Set(matches.flatMap((m) => missingRuntimes(t, m, deps.runtimes)))];
+  if (missing.length > 0) {
+    throw new EntryRefused(
+      409, 'run.infra-stale',
+      `${missing.join('; ')}, which this deployment does not have; redeploy the infrastructure for tree "${tree}"`,
+    );
+  }
+  const newId = deps.newId ?? randomUUID;
+  const runs: string[] = [];
+  for (const match of matches) {
+    const run = newId();
+    const input = { op: 'driver.start', run, tree, treeCommit: commit, match, mode: null, entry: e };
+    await deps.sfn.send(new StartExecutionCommand({ stateMachineArn: deps.stateMachineArn, name: run, input: JSON.stringify(input) }));
+    note(deps.log, { lambda: 'entry', run, tree, treeCommit: commit, automation: match.automation, started: true });
+    runs.push(run);
+  }
+  return { run: runs[0]!, status: 'running', runs };
+}
+
+/** `POST /runs` with `{ tree, entry, requester? }`: 202 with `Started`, or the refusal's status and `{ error, message }`. */
+export function makeEntry(deps: EntryDeps): (e: HttpEvent) => Promise<HttpResult> {
+  return guarded('entry', deps.log, async (ev) => {
+    const body = jsonBody(ev);
+    if (typeof body.tree !== 'string') throw bad('"tree" must be a string');
+    const entry = parseEntry(body.entry);
+    if (body.requester !== undefined && !person(body.requester)) throw bad('"requester" must be { id, name }');
+    const requester = body.requester === undefined ? undefined : { id: body.requester.id, name: body.requester.name };
+    return reply(202, await startRunFromEntry(deps, body.tree, entry, requester));
+  });
+}
+
+/**
+ * The entry's deps from its environment: `AWS_REGION`, `GF_PREFIX`, `GF_TREES_BUCKET`, `GF_STATE_MACHINE_ARN` and
+ * `GF_RUNTIME_MAP` (the driver's map, R4). Webhook and schedule Lambdas build theirs with it too.
+ */
+export function entryDepsFromEnv(env: Env): EntryDeps {
+  const region = { region: need(env, 'AWS_REGION') };
+  const prefix = need(env, 'GF_PREFIX');
+  const bucket = need(env, 'GF_TREES_BUCKET');
+  const stateMachineArn = need(env, 'GF_STATE_MACHINE_ARN');
+  const runtimes = parseRuntimeMap(need(env, 'GF_RUNTIME_MAP'));
+  return {
+    prefix, stateMachineArn, runtimes, ssm: new SSMClient(region), sfn: new SFNClient(region), trees: s3TreeLoader(bucket, new S3Client(region)), log: consoleLog,
+  };
+}
+
+export const handler = bootHttp(() => makeEntry(entryDepsFromEnv(process.env)));

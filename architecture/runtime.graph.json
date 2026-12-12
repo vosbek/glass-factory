@@ -337,6 +337,70 @@
       }
     },
     {
+      "id": "rt:module:packages/aws/src/lambdas/answer-gate.ts",
+      "kind": "module",
+      "label": "packages/aws/src/lambdas/answer-gate.ts",
+      "source": {
+        "file": "packages/aws/src/lambdas/answer-gate.ts"
+      }
+    },
+    {
+      "id": "rt:module:packages/aws/src/lambdas/await-gate.ts",
+      "kind": "module",
+      "label": "packages/aws/src/lambdas/await-gate.ts",
+      "source": {
+        "file": "packages/aws/src/lambdas/await-gate.ts"
+      }
+    },
+    {
+      "id": "rt:module:packages/aws/src/lambdas/common.ts",
+      "kind": "module",
+      "label": "packages/aws/src/lambdas/common.ts",
+      "source": {
+        "file": "packages/aws/src/lambdas/common.ts"
+      }
+    },
+    {
+      "id": "rt:module:packages/aws/src/lambdas/entry.ts",
+      "kind": "module",
+      "label": "packages/aws/src/lambdas/entry.ts",
+      "source": {
+        "file": "packages/aws/src/lambdas/entry.ts"
+      }
+    },
+    {
+      "id": "rt:module:packages/aws/src/lambdas/gate-tokens.ts",
+      "kind": "module",
+      "label": "packages/aws/src/lambdas/gate-tokens.ts",
+      "source": {
+        "file": "packages/aws/src/lambdas/gate-tokens.ts"
+      }
+    },
+    {
+      "id": "rt:module:packages/aws/src/lambdas/invoke-driver.ts",
+      "kind": "module",
+      "label": "packages/aws/src/lambdas/invoke-driver.ts",
+      "source": {
+        "file": "packages/aws/src/lambdas/invoke-driver.ts"
+      }
+    },
+    {
+      "id": "rt:module:packages/aws/src/lambdas/publish-end.ts",
+      "kind": "module",
+      "label": "packages/aws/src/lambdas/publish-end.ts",
+      "source": {
+        "file": "packages/aws/src/lambdas/publish-end.ts"
+      }
+    },
+    {
+      "id": "rt:module:packages/aws/src/lambdas/runs-api.ts",
+      "kind": "module",
+      "label": "packages/aws/src/lambdas/runs-api.ts",
+      "source": {
+        "file": "packages/aws/src/lambdas/runs-api.ts"
+      }
+    },
+    {
       "id": "rt:module:packages/aws/src/ledger-store.ts",
       "kind": "module",
       "label": "packages/aws/src/ledger-store.ts",
@@ -1310,6 +1374,478 @@
       "label": "agentcoreSessionId",
       "source": {
         "file": "packages/aws/src/invoker.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/aws/src/lambdas/answer-gate.ts#AnswerGateDeps",
+      "kind": "symbol",
+      "label": "AnswerGateDeps",
+      "source": {
+        "file": "packages/aws/src/lambdas/answer-gate.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/aws/src/lambdas/answer-gate.ts#answerGateDepsFromEnv",
+      "kind": "symbol",
+      "label": "answerGateDepsFromEnv",
+      "source": {
+        "file": "packages/aws/src/lambdas/answer-gate.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/aws/src/lambdas/answer-gate.ts#approverOf",
+      "kind": "symbol",
+      "label": "approverOf",
+      "source": {
+        "file": "packages/aws/src/lambdas/answer-gate.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/aws/src/lambdas/answer-gate.ts#handler",
+      "kind": "symbol",
+      "label": "handler",
+      "source": {
+        "file": "packages/aws/src/lambdas/answer-gate.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/aws/src/lambdas/answer-gate.ts#makeAnswerGate",
+      "kind": "symbol",
+      "label": "makeAnswerGate",
+      "source": {
+        "file": "packages/aws/src/lambdas/answer-gate.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/aws/src/lambdas/await-gate.ts#GateDeps",
+      "kind": "symbol",
+      "label": "GateDeps",
+      "source": {
+        "file": "packages/aws/src/lambdas/await-gate.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/aws/src/lambdas/await-gate.ts#gateDepsFromEnv",
+      "kind": "symbol",
+      "label": "gateDepsFromEnv",
+      "source": {
+        "file": "packages/aws/src/lambdas/await-gate.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/aws/src/lambdas/await-gate.ts#handler",
+      "kind": "symbol",
+      "label": "handler",
+      "source": {
+        "file": "packages/aws/src/lambdas/await-gate.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/aws/src/lambdas/await-gate.ts#makeAwaitGate",
+      "kind": "symbol",
+      "label": "makeAwaitGate",
+      "source": {
+        "file": "packages/aws/src/lambdas/await-gate.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/aws/src/lambdas/common.ts#Env",
+      "kind": "symbol",
+      "label": "Env",
+      "source": {
+        "file": "packages/aws/src/lambdas/common.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/aws/src/lambdas/common.ts#HttpEvent",
+      "kind": "symbol",
+      "label": "HttpEvent",
+      "source": {
+        "file": "packages/aws/src/lambdas/common.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/aws/src/lambdas/common.ts#HttpResult",
+      "kind": "symbol",
+      "label": "HttpResult",
+      "source": {
+        "file": "packages/aws/src/lambdas/common.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/aws/src/lambdas/common.ts#Log",
+      "kind": "symbol",
+      "label": "Log",
+      "source": {
+        "file": "packages/aws/src/lambdas/common.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/aws/src/lambdas/common.ts#Refusal",
+      "kind": "symbol",
+      "label": "Refusal",
+      "source": {
+        "file": "packages/aws/src/lambdas/common.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/aws/src/lambdas/common.ts#TreeLoader",
+      "kind": "symbol",
+      "label": "TreeLoader",
+      "source": {
+        "file": "packages/aws/src/lambdas/common.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/aws/src/lambdas/common.ts#boot",
+      "kind": "symbol",
+      "label": "boot",
+      "source": {
+        "file": "packages/aws/src/lambdas/common.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/aws/src/lambdas/common.ts#bootHttp",
+      "kind": "symbol",
+      "label": "bootHttp",
+      "source": {
+        "file": "packages/aws/src/lambdas/common.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/aws/src/lambdas/common.ts#callerArn",
+      "kind": "symbol",
+      "label": "callerArn",
+      "source": {
+        "file": "packages/aws/src/lambdas/common.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/aws/src/lambdas/common.ts#consoleLog",
+      "kind": "symbol",
+      "label": "consoleLog",
+      "source": {
+        "file": "packages/aws/src/lambdas/common.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/aws/src/lambdas/common.ts#guarded",
+      "kind": "symbol",
+      "label": "guarded",
+      "source": {
+        "file": "packages/aws/src/lambdas/common.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/aws/src/lambdas/common.ts#isObj",
+      "kind": "symbol",
+      "label": "isObj",
+      "source": {
+        "file": "packages/aws/src/lambdas/common.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/aws/src/lambdas/common.ts#jsonBody",
+      "kind": "symbol",
+      "label": "jsonBody",
+      "source": {
+        "file": "packages/aws/src/lambdas/common.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/aws/src/lambdas/common.ts#need",
+      "kind": "symbol",
+      "label": "need",
+      "source": {
+        "file": "packages/aws/src/lambdas/common.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/aws/src/lambdas/common.ts#note",
+      "kind": "symbol",
+      "label": "note",
+      "source": {
+        "file": "packages/aws/src/lambdas/common.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/aws/src/lambdas/common.ts#parseRuntimeMap",
+      "kind": "symbol",
+      "label": "parseRuntimeMap",
+      "source": {
+        "file": "packages/aws/src/lambdas/common.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/aws/src/lambdas/common.ts#pathParam",
+      "kind": "symbol",
+      "label": "pathParam",
+      "source": {
+        "file": "packages/aws/src/lambdas/common.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/aws/src/lambdas/common.ts#refuse",
+      "kind": "symbol",
+      "label": "refuse",
+      "source": {
+        "file": "packages/aws/src/lambdas/common.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/aws/src/lambdas/common.ts#reply",
+      "kind": "symbol",
+      "label": "reply",
+      "source": {
+        "file": "packages/aws/src/lambdas/common.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/aws/src/lambdas/common.ts#s3TreeLoader",
+      "kind": "symbol",
+      "label": "s3TreeLoader",
+      "source": {
+        "file": "packages/aws/src/lambdas/common.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/aws/src/lambdas/entry.ts#EntryDeps",
+      "kind": "symbol",
+      "label": "EntryDeps",
+      "source": {
+        "file": "packages/aws/src/lambdas/entry.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/aws/src/lambdas/entry.ts#EntryRefused",
+      "kind": "symbol",
+      "label": "EntryRefused",
+      "source": {
+        "file": "packages/aws/src/lambdas/entry.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/aws/src/lambdas/entry.ts#Started",
+      "kind": "symbol",
+      "label": "Started",
+      "source": {
+        "file": "packages/aws/src/lambdas/entry.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/aws/src/lambdas/entry.ts#entryDepsFromEnv",
+      "kind": "symbol",
+      "label": "entryDepsFromEnv",
+      "source": {
+        "file": "packages/aws/src/lambdas/entry.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/aws/src/lambdas/entry.ts#handler",
+      "kind": "symbol",
+      "label": "handler",
+      "source": {
+        "file": "packages/aws/src/lambdas/entry.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/aws/src/lambdas/entry.ts#makeEntry",
+      "kind": "symbol",
+      "label": "makeEntry",
+      "source": {
+        "file": "packages/aws/src/lambdas/entry.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/aws/src/lambdas/entry.ts#parseEntry",
+      "kind": "symbol",
+      "label": "parseEntry",
+      "source": {
+        "file": "packages/aws/src/lambdas/entry.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/aws/src/lambdas/entry.ts#startRunFromEntry",
+      "kind": "symbol",
+      "label": "startRunFromEntry",
+      "source": {
+        "file": "packages/aws/src/lambdas/entry.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/aws/src/lambdas/gate-tokens.ts#GateToken",
+      "kind": "symbol",
+      "label": "GateToken",
+      "source": {
+        "file": "packages/aws/src/lambdas/gate-tokens.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/aws/src/lambdas/gate-tokens.ts#GateTokens",
+      "kind": "symbol",
+      "label": "GateTokens",
+      "source": {
+        "file": "packages/aws/src/lambdas/gate-tokens.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/aws/src/lambdas/gate-tokens.ts#gateTokenKey",
+      "kind": "symbol",
+      "label": "gateTokenKey",
+      "source": {
+        "file": "packages/aws/src/lambdas/gate-tokens.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/aws/src/lambdas/invoke-driver.ts#DRIVER_OPS",
+      "kind": "symbol",
+      "label": "DRIVER_OPS",
+      "source": {
+        "file": "packages/aws/src/lambdas/invoke-driver.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/aws/src/lambdas/invoke-driver.ts#DriverInvokeError",
+      "kind": "symbol",
+      "label": "DriverInvokeError",
+      "source": {
+        "file": "packages/aws/src/lambdas/invoke-driver.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/aws/src/lambdas/invoke-driver.ts#DriverRefused",
+      "kind": "symbol",
+      "label": "DriverRefused",
+      "source": {
+        "file": "packages/aws/src/lambdas/invoke-driver.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/aws/src/lambdas/invoke-driver.ts#InvokeDriverDeps",
+      "kind": "symbol",
+      "label": "InvokeDriverDeps",
+      "source": {
+        "file": "packages/aws/src/lambdas/invoke-driver.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/aws/src/lambdas/invoke-driver.ts#handler",
+      "kind": "symbol",
+      "label": "handler",
+      "source": {
+        "file": "packages/aws/src/lambdas/invoke-driver.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/aws/src/lambdas/invoke-driver.ts#invokeDriverDepsFromEnv",
+      "kind": "symbol",
+      "label": "invokeDriverDepsFromEnv",
+      "source": {
+        "file": "packages/aws/src/lambdas/invoke-driver.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/aws/src/lambdas/invoke-driver.ts#makeInvokeDriver",
+      "kind": "symbol",
+      "label": "makeInvokeDriver",
+      "source": {
+        "file": "packages/aws/src/lambdas/invoke-driver.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/aws/src/lambdas/publish-end.ts#EVENT_SOURCE",
+      "kind": "symbol",
+      "label": "EVENT_SOURCE",
+      "source": {
+        "file": "packages/aws/src/lambdas/publish-end.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/aws/src/lambdas/publish-end.ts#PublishEndDeps",
+      "kind": "symbol",
+      "label": "PublishEndDeps",
+      "source": {
+        "file": "packages/aws/src/lambdas/publish-end.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/aws/src/lambdas/publish-end.ts#handler",
+      "kind": "symbol",
+      "label": "handler",
+      "source": {
+        "file": "packages/aws/src/lambdas/publish-end.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/aws/src/lambdas/publish-end.ts#makePublishEnd",
+      "kind": "symbol",
+      "label": "makePublishEnd",
+      "source": {
+        "file": "packages/aws/src/lambdas/publish-end.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/aws/src/lambdas/publish-end.ts#publishEndDepsFromEnv",
+      "kind": "symbol",
+      "label": "publishEndDepsFromEnv",
+      "source": {
+        "file": "packages/aws/src/lambdas/publish-end.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/aws/src/lambdas/runs-api.ts#Conformance",
+      "kind": "symbol",
+      "label": "Conformance",
+      "source": {
+        "file": "packages/aws/src/lambdas/runs-api.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/aws/src/lambdas/runs-api.ts#PAGE",
+      "kind": "symbol",
+      "label": "PAGE",
+      "source": {
+        "file": "packages/aws/src/lambdas/runs-api.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/aws/src/lambdas/runs-api.ts#RunsApiDeps",
+      "kind": "symbol",
+      "label": "RunsApiDeps",
+      "source": {
+        "file": "packages/aws/src/lambdas/runs-api.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/aws/src/lambdas/runs-api.ts#handler",
+      "kind": "symbol",
+      "label": "handler",
+      "source": {
+        "file": "packages/aws/src/lambdas/runs-api.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/aws/src/lambdas/runs-api.ts#makeRunsApi",
+      "kind": "symbol",
+      "label": "makeRunsApi",
+      "source": {
+        "file": "packages/aws/src/lambdas/runs-api.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/aws/src/lambdas/runs-api.ts#parseConformance",
+      "kind": "symbol",
+      "label": "parseConformance",
+      "source": {
+        "file": "packages/aws/src/lambdas/runs-api.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/aws/src/lambdas/runs-api.ts#runsApiDepsFromEnv",
+      "kind": "symbol",
+      "label": "runsApiDepsFromEnv",
+      "source": {
+        "file": "packages/aws/src/lambdas/runs-api.ts"
       }
     },
     {
@@ -4799,6 +5335,416 @@
       "kind": "imports"
     },
     {
+      "from": "rt:module:packages/aws/src/lambdas/answer-gate.ts",
+      "to": "rt:symbol:packages/aws/src/lambdas/answer-gate.ts#AnswerGateDeps",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/aws/src/lambdas/answer-gate.ts",
+      "to": "rt:symbol:packages/aws/src/lambdas/answer-gate.ts#answerGateDepsFromEnv",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/aws/src/lambdas/answer-gate.ts",
+      "to": "rt:symbol:packages/aws/src/lambdas/answer-gate.ts#approverOf",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/aws/src/lambdas/answer-gate.ts",
+      "to": "rt:symbol:packages/aws/src/lambdas/answer-gate.ts#handler",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/aws/src/lambdas/answer-gate.ts",
+      "to": "rt:symbol:packages/aws/src/lambdas/answer-gate.ts#makeAnswerGate",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/aws/src/lambdas/answer-gate.ts",
+      "to": "rt:module:packages/aws/src/lambdas/await-gate.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/aws/src/lambdas/answer-gate.ts",
+      "to": "rt:module:packages/aws/src/lambdas/common.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/aws/src/lambdas/answer-gate.ts",
+      "to": "rt:module:packages/aws/src/lambdas/gate-tokens.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/aws/src/lambdas/answer-gate.ts",
+      "to": "rt:package:runtime",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/aws/src/lambdas/answer-gate.ts",
+      "to": "spec:deviation:D-15",
+      "kind": "realizes"
+    },
+    {
+      "from": "rt:module:packages/aws/src/lambdas/answer-gate.ts",
+      "to": "spec:deviation:D-7",
+      "kind": "realizes"
+    },
+    {
+      "from": "rt:module:packages/aws/src/lambdas/await-gate.ts",
+      "to": "rt:symbol:packages/aws/src/lambdas/await-gate.ts#GateDeps",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/aws/src/lambdas/await-gate.ts",
+      "to": "rt:symbol:packages/aws/src/lambdas/await-gate.ts#gateDepsFromEnv",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/aws/src/lambdas/await-gate.ts",
+      "to": "rt:symbol:packages/aws/src/lambdas/await-gate.ts#handler",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/aws/src/lambdas/await-gate.ts",
+      "to": "rt:symbol:packages/aws/src/lambdas/await-gate.ts#makeAwaitGate",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/aws/src/lambdas/await-gate.ts",
+      "to": "rt:module:packages/aws/src/lambdas/common.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/aws/src/lambdas/await-gate.ts",
+      "to": "rt:module:packages/aws/src/lambdas/gate-tokens.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/aws/src/lambdas/await-gate.ts",
+      "to": "rt:module:packages/aws/src/run-store.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/aws/src/lambdas/await-gate.ts",
+      "to": "rt:package:runtime",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/aws/src/lambdas/await-gate.ts",
+      "to": "spec:deviation:D-7",
+      "kind": "realizes"
+    },
+    {
+      "from": "rt:module:packages/aws/src/lambdas/common.ts",
+      "to": "rt:symbol:packages/aws/src/lambdas/common.ts#Env",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/aws/src/lambdas/common.ts",
+      "to": "rt:symbol:packages/aws/src/lambdas/common.ts#HttpEvent",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/aws/src/lambdas/common.ts",
+      "to": "rt:symbol:packages/aws/src/lambdas/common.ts#HttpResult",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/aws/src/lambdas/common.ts",
+      "to": "rt:symbol:packages/aws/src/lambdas/common.ts#Log",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/aws/src/lambdas/common.ts",
+      "to": "rt:symbol:packages/aws/src/lambdas/common.ts#Refusal",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/aws/src/lambdas/common.ts",
+      "to": "rt:symbol:packages/aws/src/lambdas/common.ts#TreeLoader",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/aws/src/lambdas/common.ts",
+      "to": "rt:symbol:packages/aws/src/lambdas/common.ts#boot",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/aws/src/lambdas/common.ts",
+      "to": "rt:symbol:packages/aws/src/lambdas/common.ts#bootHttp",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/aws/src/lambdas/common.ts",
+      "to": "rt:symbol:packages/aws/src/lambdas/common.ts#callerArn",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/aws/src/lambdas/common.ts",
+      "to": "rt:symbol:packages/aws/src/lambdas/common.ts#consoleLog",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/aws/src/lambdas/common.ts",
+      "to": "rt:symbol:packages/aws/src/lambdas/common.ts#guarded",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/aws/src/lambdas/common.ts",
+      "to": "rt:symbol:packages/aws/src/lambdas/common.ts#isObj",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/aws/src/lambdas/common.ts",
+      "to": "rt:symbol:packages/aws/src/lambdas/common.ts#jsonBody",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/aws/src/lambdas/common.ts",
+      "to": "rt:symbol:packages/aws/src/lambdas/common.ts#need",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/aws/src/lambdas/common.ts",
+      "to": "rt:symbol:packages/aws/src/lambdas/common.ts#note",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/aws/src/lambdas/common.ts",
+      "to": "rt:symbol:packages/aws/src/lambdas/common.ts#parseRuntimeMap",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/aws/src/lambdas/common.ts",
+      "to": "rt:symbol:packages/aws/src/lambdas/common.ts#pathParam",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/aws/src/lambdas/common.ts",
+      "to": "rt:symbol:packages/aws/src/lambdas/common.ts#refuse",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/aws/src/lambdas/common.ts",
+      "to": "rt:symbol:packages/aws/src/lambdas/common.ts#reply",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/aws/src/lambdas/common.ts",
+      "to": "rt:symbol:packages/aws/src/lambdas/common.ts#s3TreeLoader",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/aws/src/lambdas/common.ts",
+      "to": "rt:module:packages/aws/src/trees.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/aws/src/lambdas/common.ts",
+      "to": "rt:package:tree",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/aws/src/lambdas/entry.ts",
+      "to": "rt:symbol:packages/aws/src/lambdas/entry.ts#EntryDeps",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/aws/src/lambdas/entry.ts",
+      "to": "rt:symbol:packages/aws/src/lambdas/entry.ts#EntryRefused",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/aws/src/lambdas/entry.ts",
+      "to": "rt:symbol:packages/aws/src/lambdas/entry.ts#Started",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/aws/src/lambdas/entry.ts",
+      "to": "rt:symbol:packages/aws/src/lambdas/entry.ts#entryDepsFromEnv",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/aws/src/lambdas/entry.ts",
+      "to": "rt:symbol:packages/aws/src/lambdas/entry.ts#handler",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/aws/src/lambdas/entry.ts",
+      "to": "rt:symbol:packages/aws/src/lambdas/entry.ts#makeEntry",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/aws/src/lambdas/entry.ts",
+      "to": "rt:symbol:packages/aws/src/lambdas/entry.ts#parseEntry",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/aws/src/lambdas/entry.ts",
+      "to": "rt:symbol:packages/aws/src/lambdas/entry.ts#startRunFromEntry",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/aws/src/lambdas/entry.ts",
+      "to": "rt:module:packages/aws/src/lambdas/common.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/aws/src/lambdas/entry.ts",
+      "to": "rt:package:agent-host",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/aws/src/lambdas/entry.ts",
+      "to": "rt:package:runtime",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/aws/src/lambdas/entry.ts",
+      "to": "rt:package:tree",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/aws/src/lambdas/gate-tokens.ts",
+      "to": "rt:symbol:packages/aws/src/lambdas/gate-tokens.ts#GateToken",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/aws/src/lambdas/gate-tokens.ts",
+      "to": "rt:symbol:packages/aws/src/lambdas/gate-tokens.ts#GateTokens",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/aws/src/lambdas/gate-tokens.ts",
+      "to": "rt:symbol:packages/aws/src/lambdas/gate-tokens.ts#gateTokenKey",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/aws/src/lambdas/invoke-driver.ts",
+      "to": "rt:symbol:packages/aws/src/lambdas/invoke-driver.ts#DRIVER_OPS",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/aws/src/lambdas/invoke-driver.ts",
+      "to": "rt:symbol:packages/aws/src/lambdas/invoke-driver.ts#DriverInvokeError",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/aws/src/lambdas/invoke-driver.ts",
+      "to": "rt:symbol:packages/aws/src/lambdas/invoke-driver.ts#DriverRefused",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/aws/src/lambdas/invoke-driver.ts",
+      "to": "rt:symbol:packages/aws/src/lambdas/invoke-driver.ts#InvokeDriverDeps",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/aws/src/lambdas/invoke-driver.ts",
+      "to": "rt:symbol:packages/aws/src/lambdas/invoke-driver.ts#handler",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/aws/src/lambdas/invoke-driver.ts",
+      "to": "rt:symbol:packages/aws/src/lambdas/invoke-driver.ts#invokeDriverDepsFromEnv",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/aws/src/lambdas/invoke-driver.ts",
+      "to": "rt:symbol:packages/aws/src/lambdas/invoke-driver.ts#makeInvokeDriver",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/aws/src/lambdas/invoke-driver.ts",
+      "to": "rt:module:packages/aws/src/invoker.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/aws/src/lambdas/invoke-driver.ts",
+      "to": "rt:module:packages/aws/src/lambdas/common.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/aws/src/lambdas/publish-end.ts",
+      "to": "rt:symbol:packages/aws/src/lambdas/publish-end.ts#EVENT_SOURCE",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/aws/src/lambdas/publish-end.ts",
+      "to": "rt:symbol:packages/aws/src/lambdas/publish-end.ts#PublishEndDeps",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/aws/src/lambdas/publish-end.ts",
+      "to": "rt:symbol:packages/aws/src/lambdas/publish-end.ts#handler",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/aws/src/lambdas/publish-end.ts",
+      "to": "rt:symbol:packages/aws/src/lambdas/publish-end.ts#makePublishEnd",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/aws/src/lambdas/publish-end.ts",
+      "to": "rt:symbol:packages/aws/src/lambdas/publish-end.ts#publishEndDepsFromEnv",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/aws/src/lambdas/publish-end.ts",
+      "to": "rt:module:packages/aws/src/lambdas/common.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/aws/src/lambdas/runs-api.ts",
+      "to": "rt:symbol:packages/aws/src/lambdas/runs-api.ts#Conformance",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/aws/src/lambdas/runs-api.ts",
+      "to": "rt:symbol:packages/aws/src/lambdas/runs-api.ts#PAGE",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/aws/src/lambdas/runs-api.ts",
+      "to": "rt:symbol:packages/aws/src/lambdas/runs-api.ts#RunsApiDeps",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/aws/src/lambdas/runs-api.ts",
+      "to": "rt:symbol:packages/aws/src/lambdas/runs-api.ts#handler",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/aws/src/lambdas/runs-api.ts",
+      "to": "rt:symbol:packages/aws/src/lambdas/runs-api.ts#makeRunsApi",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/aws/src/lambdas/runs-api.ts",
+      "to": "rt:symbol:packages/aws/src/lambdas/runs-api.ts#parseConformance",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/aws/src/lambdas/runs-api.ts",
+      "to": "rt:symbol:packages/aws/src/lambdas/runs-api.ts#runsApiDepsFromEnv",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/aws/src/lambdas/runs-api.ts",
+      "to": "rt:module:packages/aws/src/lambdas/common.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/aws/src/lambdas/runs-api.ts",
+      "to": "rt:module:packages/aws/src/run-store.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/aws/src/lambdas/runs-api.ts",
+      "to": "rt:package:runtime",
+      "kind": "imports"
+    },
+    {
       "from": "rt:module:packages/aws/src/ledger-store.ts",
       "to": "rt:symbol:packages/aws/src/ledger-store.ts#DynamoLedgerStore",
       "kind": "contains"
@@ -7766,6 +8712,46 @@
     {
       "from": "rt:package:aws",
       "to": "rt:module:packages/aws/src/invoker.ts",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:aws",
+      "to": "rt:module:packages/aws/src/lambdas/answer-gate.ts",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:aws",
+      "to": "rt:module:packages/aws/src/lambdas/await-gate.ts",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:aws",
+      "to": "rt:module:packages/aws/src/lambdas/common.ts",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:aws",
+      "to": "rt:module:packages/aws/src/lambdas/entry.ts",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:aws",
+      "to": "rt:module:packages/aws/src/lambdas/gate-tokens.ts",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:aws",
+      "to": "rt:module:packages/aws/src/lambdas/invoke-driver.ts",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:aws",
+      "to": "rt:module:packages/aws/src/lambdas/publish-end.ts",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:aws",
+      "to": "rt:module:packages/aws/src/lambdas/runs-api.ts",
       "kind": "contains"
     },
     {

@@ -2,7 +2,7 @@
 // They understand only the condition expressions the adapters write.
 import { ConditionalCheckFailedException, DynamoDBClient, TransactionCanceledException } from '@aws-sdk/client-dynamodb';
 import { DeleteObjectCommand, GetObjectCommand, NoSuchKey, PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
-import { BatchGetCommand, DynamoDBDocumentClient, GetCommand, PutCommand, QueryCommand, ScanCommand, TransactWriteCommand } from '@aws-sdk/lib-dynamodb';
+import { BatchGetCommand, DeleteCommand, DynamoDBDocumentClient, GetCommand, PutCommand, QueryCommand, ScanCommand, TransactWriteCommand } from '@aws-sdk/lib-dynamodb';
 import { marshall } from '@aws-sdk/util-dynamodb';
 import { mockClient } from 'aws-sdk-client-mock';
 
@@ -61,6 +61,13 @@ export function fakeTable(name: string, pageSize = 2) {
       throw failed(i, i.Item);
     }
     return { Attributes: i.ReturnValues === 'ALL_OLD' ? copy(old) : undefined };
+  });
+  mock.on(DeleteCommand).callsFake(async (i) => {
+    named(i.TableName);
+    const old = items.get(i.Key.pk);
+    if (!holds(old, i.ConditionExpression, i.ExpressionAttributeNames, i.ExpressionAttributeValues)) throw failed(i, old);
+    items.delete(i.Key.pk);
+    return {};
   });
   mock.on(BatchGetCommand).callsFake(async (i) => {
     await beforeRead();
