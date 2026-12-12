@@ -1,5 +1,5 @@
 // `gf smoke`: one run of a published tree on a deployed stack, from the deploy machine. It starts the run with
-// `POST /runs` (or, with `--run`, follows one already started), then every 5 seconds for up to 15 minutes reads the
+// `POST /runs` (or, with `--run`, follows one already started; with `--no-follow`, only starts it), then every 5 seconds for up to 15 minutes reads the
 // run's new events (printing each kind) and `GET /runs/{run}`, answering each open gate with `--answer` when given. Every request is SigV4-signed with the
 // default credential chain (or `--profile`). Exit 0 completed, 1 stopped (or the API refused the run), 2 a usage
 // error, 3 no end within 15 minutes. `--conformance` instead compares `GET /conformance` with this checkout.
@@ -19,6 +19,8 @@ import { deviationStatuses } from '../conformance/deviations.ts';
 export const POLL_MS = 5_000;
 /** How long the smoke waits for the run to end. */
 export const TIMEOUT_MS = 15 * 60_000;
+/** How long one request may take, so a hung request cannot stretch `TIMEOUT_MS`. */
+export const REQUEST_MS = 30_000;
 
 export const EXIT_COMPLETED = 0;
 export const EXIT_STOPPED = 1;
@@ -50,7 +52,7 @@ export interface SmokeDeps {
 }
 
 const USAGE = [
-  'usage: gf smoke --api <url> --tree <name> [--answer <output>] [--entry <provider/event>] [--field <key=value>...] [--text <text> | --text-file <file>] [--profile <name>] [--region <region>]',
+  'usage: gf smoke --api <url> --tree <name> [--answer <output> | --no-follow] [--entry <provider/event>] [--field <key=value>...] [--text <text> | --text-file <file>] [--profile <name>] [--region <region>]',
   '       gf smoke --api <url> --run <run id> [--answer <output>] [--profile <name>] [--region <region>]',
   '       gf smoke --api <url> --conformance [--profile <name>] [--region <region>]',
 ].join('\n');
@@ -84,14 +86,14 @@ export async function runSmoke(args: string[], deps: SmokeDeps): Promise<number>
   };
   let values: {
     api?: string; tree?: string; run?: string; answer?: string; entry?: string; field?: string[]; text?: string; 'text-file'?: string; profile?: string; region?: string;
-    conformance?: boolean;
+    conformance?: boolean; 'no-follow'?: boolean;
   };
   try {
     ({ values } = parseArgs({
       args,
       options: {
         api: { type: 'string' }, tree: { type: 'string' }, run: { type: 'string' }, answer: { type: 'string' }, 'text-file': { type: 'string' }, entry: { type: 'string' }, field: { type: 'string', multiple: true },
-        text: { type: 'string' }, profile: { type: 'string' }, region: { type: 'string' }, conformance: { type: 'boolean' },
+        text: { type: 'string' }, profile: { type: 'string' }, region: { type: 'string' }, conformance: { type: 'boolean' }, 'no-follow': { type: 'boolean' },
       },
     }));
   } catch (e) {
@@ -112,9 +114,10 @@ export async function runSmoke(args: string[], deps: SmokeDeps): Promise<number>
   const signed = signedFetch({ region, credentials: deps.credentials(values.profile), transport: deps.fetch });
   const call: Call = async (method, path, body, headers = {}) => {
     const url = new URL(path.replace(/^\//, ''), api).href;
+    const signal = AbortSignal.timeout(REQUEST_MS);
     const init = body === undefined
-      ? { method, headers }
-      : { method, headers: { 'content-type': 'application/json', ...headers }, body: JSON.stringify(body) };
+      ? { method, headers, signal }
+      : { method, headers: { 'content-type': 'application/json', ...headers }, body: JSON.stringify(body), signal };
     const res = await signed(url, init);
     const text = await res.text();
     let json: unknown = null;
@@ -131,6 +134,7 @@ export async function runSmoke(args: string[], deps: SmokeDeps): Promise<number>
     return conformance(call, deps.local ?? localConformance, deps.out, err);
   }
 
+  if (values['no-follow'] && (values.run !== undefined || values.answer !== undefined)) return usage('--no-follow only starts a run: it takes no --run or --answer');
   if (values.run !== undefined) {
     if (values.tree !== undefined || values.entry !== undefined || values.field !== undefined || values.text !== undefined || values['text-file'] !== undefined) {
       return usage('--run follows a run already started: it takes no --tree, --entry, --field or text');
@@ -158,10 +162,10 @@ export async function runSmoke(args: string[], deps: SmokeDeps): Promise<number>
     }
   }
   const entry = { provider, event, fields, text };
-  return smokeRun(call, { tree: values.tree, entry, answer: values.answer }, deps, err);
+  return smokeRun(call, { tree: values.tree, entry, answer: values.answer, follow: !values['no-follow'] }, deps, err);
 }
 
-async function smokeRun(call: Call, o: { tree: string; entry: Record<string, unknown>; answer: string | undefined }, deps: SmokeDeps, err: (l: string) => void): Promise<number> {
+async function smokeRun(call: Call, o: { tree: string; entry: Record<string, unknown>; answer: string | undefined; follow: boolean }, deps: SmokeDeps, err: (l: string) => void): Promise<number> {
   let started: Reply;
   try {
     started = await call('POST', '/runs', { tree: o.tree, entry: o.entry }, { 'idempotency-key': `smoke-${randomUUID()}` });
@@ -177,6 +181,10 @@ async function smokeRun(call: Call, o: { tree: string; entry: Record<string, unk
   deps.out(`started run ${run} (tree ${o.tree})`);
   const others = Array.isArray(started.body?.runs) ? started.body.runs.filter((r) => r !== run) : [];
   if (others.length > 0) deps.out(`also started (not followed): ${others.join(', ')}`);
+  if (!o.follow) {
+    deps.out(`run ${run}: started; follow it with gf smoke --api <url> --run ${run}`);
+    return EXIT_COMPLETED;
+  }
   return follow(call, run, o.answer, deps, err);
 }
 
@@ -218,6 +226,7 @@ async function follow(call: Call, run: string, answer: string | undefined, deps:
         return false;
       }
       const events = Array.isArray(r.body?.events) ? r.body.events : [];
+      const from = after;
       for (const e of events) {
         if (!isObj(e) || typeof e.seq !== 'number' || e.seq <= after) continue;
         const kind = typeof e.kind === 'string' ? e.kind : '?';
@@ -225,7 +234,9 @@ async function follow(call: Call, run: string, answer: string | undefined, deps:
         after = e.seq;
         lastKind = kind;
       }
-      if (typeof r.body?.next !== 'number' || events.length === 0) return true;
+      // Go on from `next` at least, and stop when a page moved nothing, so a malformed page cannot spin.
+      if (typeof r.body?.next === 'number') after = Math.max(after, r.body.next);
+      if (typeof r.body?.next !== 'number' || events.length === 0 || after === from) return true;
     }
   };
 

@@ -483,12 +483,18 @@ defaults: model calls go through the model gateway (`modelRoute: gateway`), with
 - the values step 4 asks for: a short prefix for every resource name, the email for the budget alarm, a monthly
   budget, and the cost caps (each at most the defaults: $20 a run, $100 a day, $500 in total).
 
-Four things only you do:
+Five things only you do:
 
 1. Confirm that the account step 2 shows is the sandbox account.
-2. Read and approve the IAM changes the deploy lists, in your own terminal (step 5).
-3. Type each secret value yourself, in your own terminal (step 6). Claude Code never sees, prints or stores one.
-4. Bring the report block of step 11 back to the build.
+2. Approve the CDK bootstrap, if the account and region need one (step 5): it creates the shared `CDKToolkit` stack,
+   whose deploy role may change anything in the account.
+3. Read and approve the IAM changes the deploy lists, in your own terminal (step 5).
+4. Type each secret value yourself, in your own terminal (step 6, and three sandbox checks). Claude Code never sees,
+   prints or stores one.
+5. Bring the report block of step 11 back to the build.
+
+Claude Code writes each block you run to a file in the working folder and asks you to run `bash <file>` in your own
+terminal. The files hold no secret.
 
 The prompt for part 2 starts below.
 
@@ -498,21 +504,35 @@ You are deploying Glass Factory into the owner's AWS sandbox account from the `g
 then checking it. Work step by step, show the owner each command's result, and stop and ask when a step fails. Never
 weaken, skip or disable a check, a policy or a setting to get past a failure; find the cause and tell the owner.
 
-Run every block as in part 1: a POSIX shell (Git Bash on Windows), each block whole, `set -euo pipefail` first.
+The blocks assume bash: Git Bash on Windows, or bash on macOS or Linux. Run each block whole, as in part 1, with
+`set -euo pipefail` first.
+
+#### How to run part 2
+
+- **Long blocks.** Steps 4, 8 and 10, and every check that calls `gf smoke`, can take longer than a Bash tool call
+  may (10 minutes at most). Run them with the Bash tool's `run_in_background` (or its maximum timeout), wait for them
+  to finish, then read the result. Never read a half-finished result as a failure.
+- **Blocks the owner runs** (marked "owner-run", each with a file name). Write the block to that file in `$WORK`,
+  with the variable lines of step 2 (and `P=` from step 4) first, filled in. Ask the owner to run
+  `bash "$WORK/<file>"` in their own terminal and to tell you what it printed. Never ask them to paste a block into
+  an interactive shell: `set -e` would close their terminal on the first error. Never put a secret in a file you write.
+- **Variables.** If your shell keeps no variables between blocks, put the variable lines of step 2, and `P=` from
+  step 4, first in every block.
 
 #### Rules for part 2
 
 - Everything from part 1's rules still holds. Call the employer "your work organisation" and the account "the
   sandbox account"; never write a company name anywhere.
-- **Secrets.** The owner types every secret value in their own terminal (`read -s`); it goes to Secrets Manager from
-  a temporary file only the owner can read (mode 0600), with `--secret-string file://…`, and the file is deleted at
-  once. Never put a value on a command line, in a variable you print, in a file you keep, or in a message. Never read
-  a secret back.
+- **Secrets.** The owner types every secret value in their own terminal (`read -s`, in an owner-run file); it goes
+  to Secrets Manager from a temporary file only the owner can read (mode 0600), with `--secret-string file://…`, and
+  the file is deleted right after the call. Never put a value on a command line, in a variable you print, in a file
+  you keep, or in a message. Never read a secret back.
 - **Account ids and ARNs** may appear on screen when the owner must confirm them. Never write one into a repo file,
   a commit, or the report: the report shows `<acct>` for an account id and `<arn>` for an ARN.
 - `infra/deploy.config.json` holds the deployment's values, the budget email among them. It is git-ignored; never
   commit it or copy it into a repo.
-- Change nothing in the account outside the deployment, except what a step says (the optional worker role).
+- Change nothing in the account outside the deployment, except what a step says (the CDK bootstrap the owner
+  approves, the optional worker role) and the hand changes a sandbox check names, each undone at once.
 - Model ids: use the logical names (`claude-haiku-5-5`, `claude-sonnet-5-5`, `claude-opus-5-5`) everywhere you
   write; the Bedrock profile ids come from the account in step 3 and go only into `infra/deploy.config.json`.
 
@@ -529,8 +549,10 @@ node -e 'process.exit(Number(process.versions.node.split(".")[0]) >= 22 ? 0 : 1)
 
 #### 2. Identity and region
 
-Ask the owner for the sandbox profile's name and the region, and define them with `WORK` (the folder of part 1).
-If your shell keeps no variables between blocks, put these lines, and `P=` from step 4, first in every block:
+Ask the owner for the sandbox profile's name and the region. These are the variable lines every later block (and
+every owner-run file) starts with. On Git Bash, the `case` line matters: without it, Git Bash rewrites every argument
+that starts with `/` (an SSM parameter name, a log group) before `aws` sees it, and a `/c/…` path in a config file
+means nothing to Node.
 
 ```
 set -euo pipefail
@@ -538,6 +560,7 @@ WORK="<the working folder of part 1>"
 export AWS_PROFILE="<the sandbox profile>"
 export AWS_REGION="<the region>"
 export AWS_PAGER=""
+case "$(uname -s)" in MINGW*|MSYS*) WORK=$(cygpath -m "$WORK"); export MSYS_NO_PATHCONV=1 ;; esac
 aws sts get-caller-identity --query '[Account, Arn]' --output text
 echo "region: $AWS_REGION"
 ```
@@ -577,7 +600,8 @@ the owner the exact error, and let them decide; do not change an account setting
 
 Ask the owner for: the prefix (lowercase letters, digits and hyphens, at most 16 characters; `gf` if they have no
 preference), the budget email, the monthly budget in USD, and the three caps (at most 20, 100 and 500). Then write
-`infra/deploy.config.json` from the example, check it, and synthesize it once without deploying:
+`infra/deploy.config.json` from the example, check it, and synthesize it once without deploying (in the background:
+the build and synth take minutes):
 
 ```
 set -euo pipefail
@@ -604,17 +628,35 @@ fs.writeFileSync("infra/deploy.config.json", JSON.stringify(c, null, 2) + "\n");
 npm run build -w @glass-factory/agent-host
 (cd infra && npx tsx bin/app.ts --config deploy.config.json --out "$WORK/cdk-check.out")
 npm run gf -- infra-plan --trees "$WORK/glass-factory-trees/minimal"
-git status --porcelain
+dirty=$(git status --porcelain)
+[ -z "$dirty" ] || { echo "STOP: the checkout changed:" >&2; echo "$dirty" >&2; exit 1; }
 ```
 
 The synth must print the five stacks (`<prefix>-data`, `-models`, `-agents`, `-carrier`, `-api`); `infra-plan` must
-end with `refusals (0)`; `git status` must show nothing. `modelGateway` is left out, so the gateway interceptor is
-off (the default). The network zones default to `use1-az1` and `use1-az2` in us-east-1; another region needs
-`network.azIds` (ask the owner which two zone ids AgentCore Runtime supports there).
+end with `refusals (0)`. `modelGateway` is left out, so the gateway interceptor is off (the default). The network
+zones default to `use1-az1` and `use1-az2` in us-east-1; another region needs `network.azIds` (ask the owner which
+two zone ids AgentCore Runtime supports there).
 
 #### 5. Bootstrap and deploy
 
-Bootstrap CDK in the account and region (once per account and region), with the pinned CDK CLI:
+CDK needs its `CDKToolkit` stack in the account and region. Look first; never bootstrap over an existing one:
+
+```
+set -euo pipefail
+: "${AWS_PROFILE:?}" "${AWS_REGION:?}"
+export AWS_PAGER=""
+if aws cloudformation describe-stacks --stack-name CDKToolkit --query "Stacks[0].[StackStatus, Outputs[?OutputKey=='BootstrapVersion'].OutputValue | [0]]" --output text 2>/dev/null; then
+  echo "CDKToolkit exists: skip the bootstrap"
+else
+  echo "no CDKToolkit stack in $AWS_REGION"
+fi
+```
+
+- **It exists:** show the owner its status and bootstrap version, and skip the bootstrap. If the deploy later says
+  the version is too old, stop and ask the owner; do not upgrade it yourself.
+- **It does not exist:** stop and ask. Tell the owner what `cdk bootstrap` creates: the `CDKToolkit` stack with an
+  S3 bucket and an ECR repository for assets, and roles for publishing, lookups and deploys, where the deploy role
+  CloudFormation uses has `AdministratorAccess` in the account (CDK's default). Only after the owner says yes, run:
 
 ```
 set -euo pipefail
@@ -624,11 +666,10 @@ cd "$WORK/glass-factory/infra"
 npx --yes aws-cdk@2.1150.0 bootstrap "aws://$(aws sts get-caller-identity --query Account --output text)/$AWS_REGION"
 ```
 
-The deploy asks the owner to approve every IAM change, and that prompt needs a keyboard. Ask the owner to run this
-block in their own terminal, with the variable lines of step 2 first, to read the changes it lists before answering
-`y`, and to tell you how it ended. It builds the driver and runner images with Docker on this machine, so the first
-deploy takes a while. If Docker Hub refuses a base image pull (a rate limit), the owner runs `docker login` and runs
-the block again.
+The deploy asks the owner to approve every IAM change, and that prompt needs a keyboard: owner-run, file
+`gf-deploy.sh`. It builds the driver and runner images with Docker on this machine, so the first deploy takes a
+while. If Docker Hub refuses a base image pull (a rate limit), the owner runs `docker login` and runs the file again.
+Ask the owner to read the changes it lists before answering `y`:
 
 ```
 set -euo pipefail
@@ -655,30 +696,38 @@ done
 If a stack failed, show the owner its first failed event
 (`aws cloudformation describe-stack-events --stack-name <stack> --query "StackEvents[?contains(ResourceStatus, 'FAILED')]|[-1].[LogicalResourceId,ResourceStatusReason]" --output text`)
 and look it up in `docs/sandbox-verification.md`: several checks name a deploy failure and its fix (zones: RN-2;
-the budget: DK-3). Make a fix there only when the owner agrees.
+the budget: DK-3). Make a fix there only when the owner agrees. A stack whose first deploy failed is left in
+`ROLLBACK_COMPLETE`, which cannot be updated: ask the owner, then
+`aws cloudformation delete-stack --stack-name <stack>` and
+`aws cloudformation wait stack-delete-complete --stack-name <stack>` before deploying again. (Its retained buckets,
+tables and log groups stay; a second deploy may then fail on a name already taken: show the owner that error.)
 
 #### 6. Secrets
 
-List the secrets the trees need. Each is held as `<prefix>/<tree>/<name>`:
+The trees to deploy are `TREES` in the folder `TREES_DIR`: `minimal` in the trees repo now; the sandbox checks use
+other values. List the secrets they need. Each is held as `<prefix>/<tree>/<name>`:
 
 ```
 set -euo pipefail
 : "${WORK:?}"
+TREES_DIR="${TREES_DIR:-$WORK/glass-factory-trees}"
+TREES="${TREES:-minimal}"
 cd "$WORK/glass-factory"
-npm run --silent gf -- infra-plan --trees "$WORK/glass-factory-trees/minimal" --json \
+dirs=$(for t in $TREES; do printf '%s ' "$TREES_DIR/$t"; done)
+npm run --silent gf -- infra-plan --trees $dirs --json \
   | node -e 'let s = ""; process.stdin.on("data", (d) => (s += d)).on("end", () => { for (const x of JSON.parse(s).secrets) console.log(`${x.tree}/${x.name}`); })'
 ```
 
-If it lists none (as for `minimal`), go on to step 7. For each one, ask the owner to run this block in their own
-terminal, with the variable lines of step 2 and `P=` first and the name filled in, and to tell you the name it printed.
-It prompts for the value without showing it, writes it to a file only the owner can read, sends the file and
-deletes it:
+If it lists none (as for `minimal`), go on to step 7. Otherwise the owner sets each one with an owner-run file,
+`gf-secret.sh`, which takes the secret's name (`<prefix>/<tree>/<name>`) as its argument:
+`bash "$WORK/gf-secret.sh" "<prefix>/<tree>/<name>"`, once per secret. It prompts for the value without showing it,
+writes it to a file only the owner can read, sends the file, and deletes it right after the call:
 
 ```
 set -euo pipefail
-: "${WORK:?}" "${P:?}" "${AWS_PROFILE:?}" "${AWS_REGION:?}"
+: "${WORK:?}" "${AWS_PROFILE:?}" "${AWS_REGION:?}"
 export AWS_PAGER=""
-name="$P/<tree>/<name>"
+name="${1:?usage: bash gf-secret.sh <prefix>/<tree>/<name>}"
 cd "$WORK"
 umask 077
 tmp=$(mktemp ./gf-secret.XXXXXX)
@@ -693,6 +742,7 @@ if aws secretsmanager describe-secret --secret-id "$name" >/dev/null 2>&1; then
 else
   aws secretsmanager create-secret --name "$name" --secret-string "file://$tmp" --query Name --output text
 fi
+rm -f "$tmp"
 ```
 
 #### 7. Publish the trees
@@ -703,29 +753,32 @@ Write each tree's snapshot, upload them to the trees bucket, then point `/<prefi
 set -euo pipefail
 : "${WORK:?}" "${P:?}" "${AWS_PROFILE:?}" "${AWS_REGION:?}"
 export AWS_PAGER=""
+TREES_DIR="${TREES_DIR:-$WORK/glass-factory-trees}"
+TREES="${TREES:-minimal}"
 cd "$WORK/glass-factory"
 out() { aws cloudformation describe-stacks --stack-name "$1" --query "Stacks[0].Outputs[?OutputKey=='$2'].OutputValue" --output text; }
 bucket=$(out "$P-data" TreesBucketName)
 pub="$WORK/published"
 rm -rf "$pub"
-trees="minimal"
-for tree in $trees; do
-  npm run gf -- publish-tree --tree "$WORK/glass-factory-trees/$tree" --out "$pub"
+for tree in $TREES; do
+  npm run gf -- publish-tree --tree "$TREES_DIR/$tree" --out "$pub"
   [ "$(ls "$pub/$tree" | wc -l)" -eq 1 ] || { echo "STOP: expected one snapshot of $tree" >&2; exit 1; }
 done
 aws s3 sync "$pub" "s3://$bucket/" --only-show-errors
-for tree in $trees; do
+for tree in $TREES; do
   aws ssm put-parameter --name "/$P/trees/$tree/commit" --type String --value "$(ls "$pub/$tree")" --overwrite --query Version --output text
 done
 ```
 
-The commit a tree is published under is its git commit when the tree folder is clean (part 1 left it so).
+A tree is published under its git commit when its folder is clean (part 1 left `minimal` so), and under a hash of
+its files otherwise (the check trees).
 
 #### 8. Smoke run
 
 `gf smoke` starts the `minimal` tree's `ask` automation through the API, signed with the profile's credentials, and
 follows the run: it prints each event's kind as it arrives, and ends with the run's status. Exit 0 completed, 1
-stopped (or the API refused the run), 2 a usage error, 3 no end within 15 minutes. It prints no credential.
+stopped (or the API refused the run), 2 a usage error, 3 no end within 15 minutes. It prints no credential. Run this
+block in the background (the first run includes the runtimes' cold starts):
 
 ```
 set -euo pipefail
@@ -763,7 +816,8 @@ differs is not a failure (a commit made after the deploy moves HEAD); a differen
 
 #### 10. Drift check
 
-Nothing may have changed the stacks outside CloudFormation:
+Nothing may have changed the stacks outside CloudFormation. Run it in the background; each stack takes a minute or
+two, and the loop gives up on one after 10 minutes:
 
 ```
 set -euo pipefail
@@ -772,19 +826,24 @@ export AWS_PAGER=""
 fail=0
 for s in data models agents carrier api; do
   id=$(aws cloudformation detect-stack-drift --stack-name "$P-$s" --query StackDriftDetectionId --output text)
-  while [ "$(aws cloudformation describe-stack-drift-detection-status --stack-drift-detection-id "$id" --query DetectionStatus --output text)" = DETECTION_IN_PROGRESS ]; do
+  for _ in $(seq 1 60); do
+    state=$(aws cloudformation describe-stack-drift-detection-status --stack-drift-detection-id "$id" --query DetectionStatus --output text)
+    [ "$state" = DETECTION_IN_PROGRESS ] || break
     sleep 10
   done
   drift=$(aws cloudformation describe-stack-drift-detection-status --stack-drift-detection-id "$id" --query StackDriftStatus --output text)
-  echo "$P-$s $drift"
-  [ "$drift" = IN_SYNC ] || fail=1
+  echo "$P-$s $state $drift"
+  [ "$state" = DETECTION_COMPLETE ] && [ "$drift" = IN_SYNC ] || fail=1
 done
 [ "$fail" -eq 0 ]
 ```
 
-Every stack must be `IN_SYNC`. For one that is not, list what drifted
+Every stack must be `DETECTION_COMPLETE IN_SYNC`. For `DETECTION_FAILED`, show the owner the reason
+(`--query DetectionStatusReason`): some resources may not support drift detection, which the owner records. For a
+stack that drifted, list what drifted
 (`aws cloudformation describe-stack-resource-drifts --stack-name <stack> --stack-resource-drift-status-filters MODIFIED DELETED --query 'StackResourceDrifts[].[LogicalResourceId,StackResourceDriftStatus]' --output text`)
-and tell the owner; do not change the resource back by hand.
+and tell the owner; do not change the resource back by hand. The one exception is the undo a sandbox check gives for
+its own hand change.
 
 #### 10a. Optional: a worker role
 
@@ -820,18 +879,20 @@ cat > "$trust" <<JSON
 JSON
 aws iam create-role --role-name "$role" --assume-role-policy-document "file://$trust" \
   --tags Key=glass-factory:worker-role,Value=true --query Role.RoleName --output text
+rm -f "$trust"
 ```
 
 The `checks` tree that names this role (`cloudProviders.aws.roleArn`) is made as `docs/sandbox-verification.md`
-("Check trees") says: outside every repo, never committed, because it holds the account id. Delete the role when the
-owner is done with the checks: `aws iam delete-role --role-name "$P-sandbox-worker"`.
+("Check trees") says, with `ACCT` set: outside every repo, never committed, because it holds the account id. Delete
+the role when the owner is done with the checks: `aws iam delete-role --role-name "$P-sandbox-worker"`.
 
 #### 10b. The sandbox checks
 
 Open `docs/sandbox-verification.md`. Run its setup block, then every **core** check in order. Show the owner the list
 of **optional** checks and run only the ones they pick; several need a check tree, a redeploy or a long wait, and the
-document says which. Record each check's id as `pass`, `fail` or `skipped`, with the error text of a failure. A check
-that ends with a redeploy or a console change must end with step 10's drift check passing again.
+document says which. Owner-run checks follow "How to run part 2". Record each check's id as `pass`, `fail` or
+`skipped`, with the error text of a failure. A check that redeploys, or makes and undoes a hand change, must end with
+step 10's drift check passing again.
 
 #### 11. Report back
 
@@ -843,7 +904,7 @@ company name, no personal path. Keep run ids, check ids, error rules and stack n
 GF-SANDBOX REPORT
 commit: <first 12 characters of git rev-parse HEAD in glass-factory>
 region: <region>   route: <gateway | direct>   interceptor: <on | off>
-steps: 1=<pass|fail> 2= 3= 4= 5= 6=<pass|fail|none needed> 7= 8= 9= 10= 10a=<pass|fail|skipped>
+steps: 1=<pass|fail> 2= 3= 4= 5=<pass|fail; bootstrap: existing | new | refused> 6=<pass|fail|none needed> 7= 8= 9= 10= 10a=<pass|fail|skipped>
 models (step 3): haiku=<ok | error>  sonnet=  opus=
 smoke (step 8): exit <code>; run <run id>; last event <kind>; stop reason <reason or none>
 conformance (step 9): <matches | differs: what differs>
@@ -854,5 +915,5 @@ checks:
 anything surprising:
 ```
 
-Once the owner has the block, `$WORK/published` and `$WORK/cdk-check.out` can be deleted. Leave the deployment
-running unless the owner asks to remove it.
+Once the owner has the block, `$WORK/published`, `$WORK/cdk-check.out` and the `gf-*.sh` files can be deleted. Leave
+the deployment running unless the owner asks to remove it.

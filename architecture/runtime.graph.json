@@ -7633,6 +7633,14 @@
       }
     },
     {
+      "id": "rt:symbol:tools/infra/smoke.ts#REQUEST_MS",
+      "kind": "symbol",
+      "label": "REQUEST_MS",
+      "source": {
+        "file": "tools/infra/smoke.ts"
+      }
+    },
+    {
       "id": "rt:symbol:tools/infra/smoke.ts#SmokeDeps",
       "kind": "symbol",
       "label": "SmokeDeps",
@@ -14388,6 +14396,11 @@
     {
       "from": "rt:module:tools/infra/smoke.ts",
       "to": "rt:symbol:tools/infra/smoke.ts#POLL_MS",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/infra/smoke.ts",
+      "to": "rt:symbol:tools/infra/smoke.ts#REQUEST_MS",
       "kind": "contains"
     },
     {

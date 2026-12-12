@@ -192,6 +192,39 @@ describe('gf smoke', () => {
     }
   });
 
+  it('--no-follow starts the run, prints its id and exits 0 without reading it', async () => {
+    const h = harness(runRoute(['running'], [{ seq: 1, kind: 'run.started' }]));
+    expect(await runSmoke([...ARGS, '--no-follow'], h.deps)).toBe(0);
+    expect(h.calls.map((c) => `${c.method} ${new URL(c.url).pathname}`)).toEqual(['POST /runs']);
+    expect(h.out).toEqual(['started run r-1 (tree minimal)', 'run r-1: started; follow it with gf smoke --api <url> --run r-1']);
+    expect(h.sleeps).toEqual([]);
+  });
+
+  it('gives every request its own time limit, and a page that moves nothing does not spin', async () => {
+    let eventReads = 0;
+    const h = harness((c) => {
+      const u = new URL(c.url);
+      if (c.method === 'POST') return { status: 202, body: { run: 'r-1', status: 'running', runs: ['r-1'] } };
+      if (u.pathname === '/runs/r-1/events') {
+        eventReads++;
+        // A page of items with no usable seq, still pointing further on.
+        return { status: 200, body: { events: [{ kind: 'x' }], next: 7 } };
+      }
+      return { status: 200, body: { status: 'completed', gates: [] } };
+    });
+    const signals: unknown[] = [];
+    const inner = h.deps.fetch;
+    h.deps.fetch = async (url, init) => {
+      signals.push(init.signal);
+      return inner(url, init);
+    };
+    expect(await runSmoke(ARGS, h.deps)).toBe(0);
+    expect(signals.every((sig) => sig instanceof AbortSignal)).toBe(true);
+    // Each read moves `after` to the page's `next` at least, so the reads end: one page to 7, one more from 7, per poll.
+    expect(eventReads).toBeLessThan(10);
+    expect(h.calls.filter((c) => c.url.includes('/events')).map((c) => new URL(c.url).searchParams.get('after'))).toContain('7');
+  });
+
   it('exits 2 on a usage error', async () => {
     for (const args of [
       [],
@@ -204,6 +237,7 @@ describe('gf smoke', () => {
       ['--api', API, '--tree', 'minimal', '--run', 'r-1'],
       ['--api', API, '--run', 'r 1'],
       ['--api', API, '--tree', 'minimal', '--text', 'x', '--text-file', 'f'],
+      ['--api', API, '--run', 'r-1', '--no-follow'],
     ]) {
       const h = harness(() => ({ status: 500, body: {} }));
       expect(await runSmoke(args, h.deps), args.join(' ')).toBe(2);

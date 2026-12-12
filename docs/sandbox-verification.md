@@ -7,24 +7,39 @@ is described in [Glass Factory on AWS](aws.md).
 
 - **Core** checks need only the deployed stack and the `minimal` tree. Run them all, in order.
 - **Optional** checks need a check tree, a redeploy, a second account or a long wait. Run the ones the owner picks.
+- **Owner-run** checks hold a secret (a webhook token, a secret's value). Write the block to the file it names in
+  `$WORK`, with the setup lines first, and ask the owner to run `bash "$WORK/<file>"` in their own terminal and tell
+  you what it printed. Never run them yourself, and never ask for the value.
 - Never fix a failure by weakening a check, a policy or a setting. Record it and bring it back to the build. Where a
   check names a fallback (a config switch), use it only when the owner agrees, and report that you did.
+- **Hand changes.** A few checks change a resource outside CloudFormation (MG-13, MG-19, CG-10, WS-4). They are the
+  only hand changes allowed: each gives the command that makes the change and the one that undoes it. Run the undo
+  as soon as the check is read, then part 2's step 10 drift check: every stack must be `IN_SYNC` again.
+- **Long blocks.** A smoke can take 15 minutes, and a Bash tool call ends after 10 at most. Run every block that
+  calls `smoke` with the Bash tool's `run_in_background` (or its maximum timeout) and wait for it to finish before
+  you read the result. For a gate check, start the run with `smoke … --no-follow` (it prints the run id and returns),
+  wait as the check says, then follow and answer it with `smoke --run <id> --answer approve`.
 - Report each check as `pass`, `fail` or `skipped` in the report block of part 2, step 11. Error text goes in
   with every account id replaced by `<acct>`, every ARN by `<arn>`, and no secret, email or company name.
 
 ## Setup for every block
 
-Each block below assumes these lines have run in the same shell (repeat them if your shell keeps no variables).
-`P` is the deployment's `prefix`, and the profile and region are the sandbox's. Run the blocks from the
-`glass-factory` folder.
+The blocks are bash (Git Bash on Windows, or bash on macOS or Linux). Each block below assumes these lines have run
+in the same shell; repeat them if your shell keeps no variables. `P` is the deployment's `prefix`, `WORK` the working
+folder of part 1, and the profile and region are the sandbox's. Run the blocks from the `glass-factory` folder. Set
+`SINCE` once, when you start the checks: `logs` reads from then on.
 
 ```
 set -euo pipefail
-: "${AWS_PROFILE:?set AWS_PROFILE to the sandbox profile}" "${AWS_REGION:?set AWS_REGION}" "${P:?set P to the deploy prefix}"
+: "${WORK:?set WORK}" "${AWS_PROFILE:?set AWS_PROFILE to the sandbox profile}" "${AWS_REGION:?set AWS_REGION}" "${P:?set P to the deploy prefix}"
+# Git Bash rewrites any argument starting with / (an SSM name, a log group) before aws.exe sees it: turn that off.
+case "$(uname -s)" in MINGW*|MSYS*) WORK=$(cygpath -m "$WORK"); export MSYS_NO_PATHCONV=1 ;; esac
 export AWS_PAGER=""
+: "${SINCE:=$(( $(date +%s) * 1000 ))}"
 out() { aws cloudformation describe-stacks --stack-name "$1" --query "Stacks[0].Outputs[?OutputKey=='$2'].OutputValue" --output text; }
 API=$(out "$P-api" ApiUrl)
 smoke() { npm run --silent gf -- smoke --api "$API" "$@"; }
+fn() { aws lambda list-functions --query "Functions[?starts_with(FunctionName, '$1')].FunctionName | [0]" --output text; }
 # The run's events, as DynamoDB items (kind, seq, payload), oldest first.
 events() {
   local t
@@ -32,21 +47,26 @@ events() {
   aws dynamodb query --table-name "$t" --key-condition-expression "#r = :r" --expression-attribute-names '{"#r":"run"}' \
     --expression-attribute-values "{\":r\":{\"S\":\"$1\"}}" --output json
 }
-# Log lines of the last hour that match a CloudWatch filter pattern, in this deployment's function and runtime logs.
+# Log lines since $SINCE that match a CloudWatch filter pattern (all lines when it is empty), in this deployment's
+# function, runtime and carrier logs. A group it cannot read is named on stderr and makes it fail, so "no output" always means "nothing matched".
 logs() {
-  local since=$(( ($(date +%s) - 3600) * 1000 )) g
-  for g in $(aws logs describe-log-groups --log-group-name-prefix "$P-" --query 'logGroups[].logGroupName' --output text) \
-           $(aws logs describe-log-groups --log-group-name-prefix /aws/bedrock-agentcore/runtimes/ --query 'logGroups[].logGroupName' --output text) \
-           "/aws/vendedlogs/states/$P-carrier"; do
-    aws logs filter-log-events --log-group-name "$g" --start-time "$since" --filter-pattern "$1" --query 'events[].message' --output text 2>/dev/null | sed "s|^|$g: |"
+  local g groups bad=0
+  groups="$(aws logs describe-log-groups --log-group-name-prefix "$P-" --query 'logGroups[].logGroupName' --output text)
+$(aws logs describe-log-groups --log-group-name-prefix /aws/bedrock-agentcore/runtimes/ --query 'logGroups[].logGroupName' --output text)
+/aws/vendedlogs/states/$P-carrier"
+  for g in $groups; do
+    aws logs filter-log-events --log-group-name "$g" --start-time "$SINCE" ${1:+--filter-pattern "$1"} --query 'events[].message' --output text \
+      | sed "s|^|$g: |" || { echo "logs: cannot read $g" >&2; bad=1; }
   done
+  return "$bad"
 }
 ```
 
 `smoke` prints `started run <id>` first: the run id is what `events` takes. A smoke's `--text` (or `--text-file`)
 is the message the foreman gets; the `minimal` tree's runner denies all egress and runs Claude Code with the built-in
-tools. `smoke --run <id> [--answer <output>]` follows a run already started, and answers its open gates. A smoke
-gives up after 15 minutes (exit 3) and leaves the run as it is.
+tools (its image has Node but neither `curl` nor the AWS CLI). `smoke --run <id> [--answer <output>]` follows a run
+already started and answers its open gates; `--no-follow` only starts one. A smoke gives up after 15 minutes
+(exit 3) and leaves the run as it is.
 
 Claude Code on the deploy machine (`claude`, as in spike 1) is used by the model checks. Point it at a profile with
 `CLAUDE_CODE_USE_BEDROCK=1` and `ANTHROPIC_MODEL=<profile>`; read an application profile's ARN into a variable,
@@ -58,25 +78,192 @@ arn() { aws ssm get-parameter --name "/$P/models/$1" --query Parameter.Value --o
 
 ## Check trees
 
-The optional checks marked "check tree" need a tree with more than `minimal` has. Make it in `$WORK/check-trees/`,
-outside every repo, and never commit it: a worker-role tree holds the sandbox account id. Copy `minimal` there as
-well, name the new tree `checks`, and add only what the checks you run need:
+The optional checks marked "check tree" use the tree `checks`, made by the block below in `$WORK/check-trees/`,
+outside every repo. Never commit it: with a worker role it holds the sandbox account id. It has:
 
-| For | Add to `checks` |
-| --- | --- |
-| Gates (`CG-8`, `RN-20`, `RN-21`, `IAM-3`, `IAM-11`) | A blueprint with one gate, as in `examples/trees/gate-demo/factory.yaml`, and its `review` automation |
-| Secrets (`ET-6`) | A worker that declares a secret (`<prefix>/checks/<name>` in Secrets Manager, part 2 step 6) |
-| Skills (`RN-11`) | One skill with a script |
-| MCP (`RN-12`, `ET-6`) | One stdio MCP server on a worker |
-| Webhooks (`WS-1` to `WS-3`) | A webhook with `authMode` token and its secret, and an automation it triggers |
-| Schedules (`WS-4`) | An automation with a cron trigger such as `cron(0/10 * ? * MON-FRI *)` |
-| Worker roles (`IAM-5` to `IAM-13`) | `cloudProviders.aws.roleArn` naming the role of part 2's worker-role step |
-| Shapes (`RN-24`) | A second runner with `instanceShape` |
+- a blueprint whose `draft` stage opens the gate `approval` (`approve` or `reject`), so every run on `checks` waits
+  there: smoke it with `--answer approve`, or with `--no-follow` and later `--run <id> --answer approve`;
+- the runner `tools`: Node 22 with `curl`, the AWS CLI and the MCP server `everything` installed at image build (the
+  build has egress; the runner denies all egress);
+- the secret `check-secret` on the foreman, the skill `check-skill`, the MCP server `everything`;
+- the webhooks `token-hook` (`authMode: token`) and `url-hook` (`url-token`), with the automation `hook`;
+- `cloudProviders.aws.roleArn` naming `<prefix>-sandbox-worker` only when `ACCT` is set (part 2, step 10a made the
+  role). Without the role, leave `ACCT` empty: a tree naming a missing role fails every session.
 
-`npm run gf -- check-tree $WORK/check-trees/checks` and `npm run gf -- infra-plan --trees $WORK/check-trees/minimal
-$WORK/check-trees/checks` must pass. Then set `trees.dir` in `infra/deploy.config.json` to `$WORK/check-trees`, add
-`checks` to `trees.names`, and run part 2's steps 5 (deploy), 6 (secrets) and 7 (publish) again. Set `trees.dir`
-back and deploy once more when done.
+`minimal` is copied beside it. Set `ORG` to your work organisation (the tree names its trees repo):
+
+```
+set -euo pipefail
+: "${WORK:?}" "${P:?}" "${ORG:?set ORG to your work organisation}"
+case "$(uname -s)" in MINGW*|MSYS*) WORK=$(cygpath -m "$WORK"); export MSYS_NO_PATHCONV=1 ;; esac
+acct="${ACCT:-}"   # the sandbox account id, only with the worker role: ACCT=$(aws sts get-caller-identity --query Account --output text)
+ct="$WORK/check-trees"
+t="$ct/checks"
+rm -rf "$t" "$ct/minimal"
+mkdir -p "$t/automations/ask" "$t/automations/hook" "$t/runners" "$t/workers/foreman" "$t/webhooks" "$t/skills/check-skill"
+cp -R "$WORK/glass-factory-trees/minimal" "$ct/"
+cat > "$t/factory.yaml" <<YAML
+schemaVersion: "0.1"
+name: checks
+description: Sandbox checks only. Lives outside every repo and is never committed.
+repositories:
+  - owner: $ORG
+    name: glass-factory-trees
+workerDefaults:
+  harness:
+    type: claude-code
+    model: claude-haiku-5-5
+  runner: tools
+networkPolicy: {}
+blueprint:
+  worker: foreman
+  start:
+    to: draft
+  stages:
+    draft:
+      worker: foreman
+      prompt: Do what the request asks, and report exactly what you saw.
+      gates:
+        approval:
+          prompt: Show what you did.
+          outputs: approve or reject
+      to:
+        - stage: follow-up
+          when: the approval gate answered approve
+        - stage: end
+          when: the approval gate answered reject
+    follow-up:
+      worker: foreman
+      prompt: Do what the request asks for after the approval, if anything, then finish.
+      to: end
+YAML
+if [ -n "$acct" ]; then
+  printf 'cloudProviders:\n  aws:\n    roleArn: "arn:aws:iam::%s:role/%s-sandbox-worker"\n' "$acct" "$P" >> "$t/factory.yaml"
+fi
+cat > "$t/runners/tools.yaml" <<'YAML'
+description: Node 22 with curl, the AWS CLI and one MCP server, for the sandbox checks.
+platform:
+  os: linux
+  linux:
+    dockerImage: node:22-bookworm-slim
+setupCommands:
+  - apt-get update && apt-get install -y --no-install-recommends ca-certificates curl unzip && rm -rf /var/lib/apt/lists/*
+  - curl -fsSL "https://awscli.amazonaws.com/awscli-exe-linux-$(uname -m).zip" -o /tmp/awscli.zip && unzip -q /tmp/awscli.zip -d /tmp && /tmp/aws/install && rm -rf /tmp/aws /tmp/awscli.zip
+  - npm install -g @modelcontextprotocol/server-everything@2.4.1
+YAML
+cat > "$t/workers/foreman/worker.md" <<'MD'
+---
+description: Does what each request asks with the tools it has, and reports exactly what it saw.
+workerRole: foreman
+secrets:
+  - check-secret
+mcpServers:
+  everything:
+    command: mcp-server-everything
+---
+You are the foreman of a tree used only to check a deployment. Do exactly what each request asks, with the tools you
+have, and report the exact output you saw. Do not guess.
+MD
+cat > "$t/skills/check-skill/SKILL.md" <<'MD'
+---
+name: check-skill
+description: Use when asked to run the check skill. Prints a fixed line so the run shows the skill was loaded.
+---
+# Check skill
+
+Run `echo check-skill-loaded` with Bash and report its output.
+MD
+cat > "$t/automations/ask/automation.md" <<'MD'
+---
+displayName: Ask
+triggers:
+  - provider: chat
+    event: command
+    filter:
+      command: ask
+---
+Someone asked for a check with the `ask` command. Do what it asks.
+MD
+cat > "$t/webhooks/token-hook.yaml" <<'YAML'
+authMode: token
+secretName: hook-token
+YAML
+cat > "$t/webhooks/url-hook.yaml" <<'YAML'
+authMode: url-token
+secretName: hook-url-token
+YAML
+cat > "$t/automations/hook/automation.md" <<'MD'
+---
+displayName: Hook
+triggers:
+  - provider: webhook
+    event: delivery
+---
+A webhook delivery arrived. Say in one sentence what its body holds.
+MD
+cd "$WORK/glass-factory"
+npm run gf -- check-tree "$t"
+npm run gf -- infra-plan --trees "$ct/minimal" "$t"
+```
+
+Two additions, only for the checks that need them. WS-4 adds a schedule (remove it when WS-4 is done: it starts a
+run every 10 minutes on weekdays), and RN-24 a runner with a compute shape:
+
+```
+set -euo pipefail
+: "${WORK:?}"
+case "$(uname -s)" in MINGW*|MSYS*) WORK=$(cygpath -m "$WORK") ;; esac
+t="$WORK/check-trees/checks"
+mkdir -p "$t/automations/tick"
+cat > "$t/automations/tick/automation.md" <<'MD'
+---
+displayName: Tick
+triggers:
+  - provider: schedule
+    event: cron_fired
+    schedule:
+      cron: "*/10 * * * 1-5"
+---
+A scheduled check fired. Reply with the word ok.
+MD
+```
+
+```
+set -euo pipefail
+: "${WORK:?}"
+case "$(uname -s)" in MINGW*|MSYS*) WORK=$(cygpath -m "$WORK") ;; esac
+t="$WORK/check-trees/checks"
+mkdir -p "$t/automations/shaped"
+cat > "$t/runners/shaped.yaml" <<'YAML'
+description: Node 22 with a compute shape, for RN-24.
+platform:
+  os: linux
+  linux:
+    dockerImage: node:22-bookworm-slim
+instanceShape:
+  vcpus: 2
+  memoryGb: 4
+YAML
+cat > "$t/automations/shaped/automation.md" <<'MD'
+---
+displayName: Shaped
+triggers:
+  - provider: chat
+    event: command
+    filter:
+      command: shaped
+runner: shaped
+---
+Reply with the word ok.
+MD
+```
+
+To deploy the check trees: `check-tree` must say `ok` and `infra-plan` must end with `refusals (0)`. Set `trees.dir`
+in `infra/deploy.config.json` to the value of `$WORK/check-trees` (after the MSYS line, a `C:/…` path on Windows) and
+`trees.names` to `["minimal", "checks"]`. Then rerun part 2's steps 5 (deploy), 6 (secrets: `check-secret`,
+`hook-token` and `hook-url-token`, each typed by the owner) and 7 (publish), with `TREES_DIR="$WORK/check-trees"` and
+`TREES="minimal checks"`. When you are done, set `trees.dir` back to `../../glass-factory-trees` and `trees.names` to
+`["minimal"]`, and deploy once more.
 
 ## Models and gateway
 
@@ -147,8 +334,9 @@ From: task 13 check 4, design §11.3 (rewritten: model calls, not an MCP client,
 
 ### MG-10 · The gateway role reaches Bedrock with its own grants only (core, gateway route)
 From: task 13 check 5, task 9 (the `bedrock:InferenceProfileArn` condition with a `global.` source profile).
-- **Do:** after MG-9, `logs AccessDenied`.
-- **Expect:** nothing from the gateway or the runtimes.
+- **Do:** after MG-9, `logs AccessDenied`. The gateway has no log group of its own: a denial of its role reaches
+  the caller, so it shows in the runner runtime's log as the model call's error.
+- **Expect:** no output, and MG-9's run completed.
 - **If not:** an `InvokeGateway` or a foundation-model denial names what the role lacks. Report it; do not widen the role.
 
 ### MG-11 · IAM is the real limit on models (core, gateway route)
@@ -165,13 +353,39 @@ From: task 13 checks 9 and 18.
 - **Expect:** a 429 naming the limit, which Claude Code retries; record whether cache-read tokens count.
 - **If not:** the `GatewayRateLimit` with dimension `targetName` is not enforced: report it.
 
-### MG-13 · An unknown operation surfaces as a harness error (optional, console)
+### MG-13 · An unknown operation surfaces as a harness error (optional, hand change)
 From: task 13 checks 10 and 19.
-- **Do:** in the console, remove `ProviderPath` from the target's `/v1/messages` operation. Run `smoke --tree minimal`.
-  Record the exact error Claude Code showed (`events <run>`: the step's error; the runtime log). Deploy again to put
-  it back (drift must be `IN_SYNC` after).
-- **Expect:** the run stops with `harness.gateway-unknown-operation`.
-- **If not:** if the text does not name `UnknownOperationException`, report the exact form: `gatewayFault` must match it.
+- **Do:** save the target, remove `providerPath` from its `/v1/messages` operation, run a smoke, and put it back:
+
+  ```
+  cd "$WORK"
+  gw=$(aws ssm get-parameter --name "/$P/models/route" --query Parameter.Value --output text | cut -d/ -f3 | cut -d. -f1)
+  tid=$(aws bedrock-agentcore-control list-gateway-targets --gateway-identifier "$gw" --query 'items[0].targetId' --output text)
+  aws bedrock-agentcore-control get-gateway-target --gateway-identifier "$gw" --target-id "$tid" --output json > target-saved.json
+  node -e '
+  const fs = require("fs");
+  const t = JSON.parse(fs.readFileSync("target-saved.json", "utf8"));
+  const input = (drop) => {
+    const cfg = JSON.parse(JSON.stringify(t.targetConfiguration));
+    const walk = (o) => { if (o && typeof o === "object") { if (drop && o.path === "/v1/messages") delete o.providerPath; Object.values(o).forEach(walk); } };
+    walk(cfg);
+    return { gatewayIdentifier: t.gatewayArn ?? process.argv[1], targetId: t.targetId, name: t.name, targetConfiguration: cfg,
+      ...(t.description ? { description: t.description } : {}), ...(t.credentialProviderConfigurations ? { credentialProviderConfigurations: t.credentialProviderConfigurations } : {}) };
+  };
+  fs.writeFileSync("target-broken.json", JSON.stringify(input(true)));
+  fs.writeFileSync("target-restore.json", JSON.stringify(input(false)));
+  ' "$gw"
+  aws bedrock-agentcore-control update-gateway-target --cli-input-json file://target-broken.json --query status --output text
+  ```
+
+  Then `smoke --tree minimal` (in the background). Record the exact error Claude Code showed (`events <run>`: the
+  step's error; `logs UnknownOperationException`). **Undo**, at once:
+  `aws bedrock-agentcore-control update-gateway-target --cli-input-json file://target-restore.json --query status --output text`,
+  delete the three `target-*.json` files, and run the drift check.
+- **Expect:** the run stops with `harness.gateway-unknown-operation`; after the undo, `smoke --tree minimal` exits 0
+  and drift is `IN_SYNC`.
+- **If not:** if the text does not name `UnknownOperationException`, report the exact form: `gatewayFault` must match
+  it. If the CLI refuses the input, show the owner its error and stop; do not edit the target another way.
 
 ### MG-14 · Switching the model route, both ways (optional, redeploy)
 From: task 13 check 16; the gateway route is the default.
@@ -201,17 +415,22 @@ From: task 13 check 13.
 - **Expect:** record what the caller sees. The call works, or it fails with a clear error.
 - **If not:** if calls fail near the limit, that is the reason the interceptor stays off: report it.
 
-### MG-18 · The interceptor input holds no credentials (optional, MG-15)
+### MG-18 · The interceptor is passed no request headers (optional, MG-15)
 From: task 13 check 14.
-- **Do:** set the interceptor function's environment to log one input (a temporary edit in the console), make one
-  call, then deploy to undo it.
-- **Expect:** no `Authorization` and no `X-Amz-Security-Token` in the input. It does hold the request body.
-- **If not:** set `interceptor` to `false` at once and report it.
+- **Do:** `aws bedrock-agentcore-control get-gateway --gateway-identifier "$gw" --output json` (with `gw` as in MG-13)
+  and read the interceptor configuration's input settings.
+- **Expect:** request headers are not passed (`passRequestHeaders` false), so the interceptor input cannot hold
+  `Authorization` or `X-Amz-Security-Token`. It does hold the request body.
+- **If not:** set `interceptor` to `false` at once and report it. Seeing one live input would need a logging switch
+  in the interceptor, which this build does not have.
 
-### MG-19 · Calls go on when the interceptor cannot run (optional, MG-15)
+### MG-19 · Calls go on when the interceptor cannot run (optional, MG-15, hand change)
 From: task 13 check 17.
-- **Do:** set the interceptor's reserved concurrency to 0 in the console, `smoke --tree minimal`, then remove it.
-- **Expect:** record what the caller sees; stream text that arrives is intact.
+- **Do:** `f=$(fn "$P-models-ModelCallInterceptor")`, then
+  `aws lambda put-function-concurrency --function-name "$f" --reserved-concurrent-executions 0` and
+  `smoke --tree minimal` (in the background). **Undo**, at once:
+  `aws lambda delete-function-concurrency --function-name "$f"`; then the drift check.
+- **Expect:** record what the caller sees; stream text that arrives is intact; drift is `IN_SYNC` after the undo.
 - **If not:** report the error the step ended with.
 
 ### MG-20 · Removing a model takes the documented steps (optional, redeploy)
@@ -258,9 +477,10 @@ From: task 5 check 9.
 
 ### RN-6 · A deny-all runner resolves only the platform names (core)
 From: task 9 (list 1, M-13), design §11.8 (rewritten: this build enforces egress by DNS, not a proxy).
-- **Do:** `smoke --tree minimal --text "With Bash run: getent hosts example.com; getent hosts sts.$AWS_REGION.amazonaws.com; curl -sS -m 10 https://example.com. Report the output."`
-- **Expect:** `example.com` does not resolve and `curl` fails; the STS name resolves (the VPC Resolver answers).
-- **If not:** if `example.com` resolves, the DNS firewall is not applied: report it at once.
+- **Do:** `smoke --tree minimal --text "With Bash run: getent hosts example.com; getent hosts sts.$AWS_REGION.amazonaws.com; node -e 'fetch(\"https://example.com\").then(r => console.log(r.status), e => console.log(String(e.cause ?? e)))'. Report the output."`
+- **Expect:** `example.com` does not resolve and the fetch fails with a lookup error (`ENOTFOUND` or `EAI_AGAIN`);
+  the STS name resolves (the VPC Resolver answers).
+- **If not:** if `example.com` resolves or the fetch prints a status, the DNS firewall is not applied: report it at once.
 
 ### RN-7 · Claude Code needs no name beyond the allowed ones (core)
 From: task 9 (list 5), task 13 check 11; progress (deny-all reaches every endpoint it needs).
@@ -291,15 +511,16 @@ From: task 3 (round 3), task 5 check 10 (second half).
 
 ### RN-11 · Skills arrive through the session plugin (optional, check tree)
 From: task 5 checks 10 and 11, task 3 (round 1), progress (skills by plugin).
-- **Do:** a smoke on `checks` that asks for the skill; read the run's `skills.indexed` and `skill.loaded` events.
-- **Expect:** the plugin `gf-skills` with `gf-skills:<name>`; `strictPluginOnlyCustomization` did not hide it; the
-  harness's hooks still fired.
+- **Do:** `smoke --tree checks --answer approve --text "Run the check skill."`; read the run's `skills.indexed` and
+  `skill.loaded` events.
+- **Expect:** the plugin `gf-skills` with `gf-skills:check-skill`, and `check-skill-loaded` in the turn;
+  `strictPluginOnlyCustomization` did not hide it; the harness's hooks still fired (`tool.call` events).
 - **If not:** report the init message's plugin and skill lists.
 
 ### RN-12 · A tree's MCP server starts under the managed settings (optional, check tree)
 From: task 5 check 2, task 3 (round 2: `allowManagedHooksOnly` and SDK callback hooks).
-- **Do:** a smoke on `checks` that calls the server's tool.
-- **Expect:** an `mcp.call` event; the tool answered; `tool.call` and `tool.result` events exist.
+- **Do:** `smoke --tree checks --answer approve --text "Call the echo tool of the everything MCP server with the message hello, and report its answer."`
+- **Expect:** an `mcp.call` event; the tool answered `hello`; `tool.call` and `tool.result` events exist.
 - **If not:** report whether the server or the hooks failed.
 
 ### RN-13 · The managed-settings keys left out (optional, exploratory)
@@ -345,17 +566,17 @@ From: design §11.5.
 - **Expect:** record the seconds; the owner judges whether it suits a live demo.
 - **If not:** not a failure; record it.
 
-### RN-20 · A paused session's microVM is kept, then dropped (optional, check tree: gate)
+### RN-20 · A paused session's microVM is kept, then dropped (optional, check tree)
 From: task 5 check 6.
-- **Do:** `smoke --tree checks --entry chat/command --field command=review` (no `--answer`); it waits at the gate.
-  Watch the runner runtime's session metrics in CloudWatch; after 5 minutes, `smoke --run <id> --answer approve`;
-  watch for 20 minutes more.
-- **Expect:** the session stays while it waits (`/ping` says `HealthyBusy`), and ends about 15 minutes after the answer.
+- **Do:** `smoke --tree checks --no-follow`; once `events <run>` shows `gate.opened`, watch the `tools` runtime's
+  session metrics in CloudWatch for 5 minutes; then `smoke --run <id> --answer approve` (in the background); watch
+  for 20 minutes more.
+- **Expect:** the runtime keeps one session while the run waits, and it ends about 15 minutes after the run completes.
 - **If not:** report the timings.
 
-### RN-21 · A session resumes after the idle timeout (optional, check tree: gate)
+### RN-21 · A session resumes after the idle timeout (optional, check tree)
 From: task 12 brief, design §11.2.
-- **Do:** as RN-20, but answer after 20 minutes: `smoke --run <id> --answer approve`.
+- **Do:** as RN-20, but answer after 20 minutes: `smoke --run <id> --answer approve` (in the background).
 - **Expect:** a `session.resumed` event, then `run.completed`.
 - **If not:** report the resume's error.
 
@@ -368,17 +589,19 @@ From: task 5 check 13.
 
 ### RN-23 · A policy change redeploys cleanly (optional, redeploy)
 From: task 9 (list 2, M-13), progress (policy edit redeploys cleanly).
-- **Do:** in a check-tree copy of `minimal`, set `networkPolicy` to allow `example.com`; deploy; publish; RN-6's smoke;
-  then set it back and deploy.
-- **Expect:** `curl` to `example.com` works on the new runtime; the old VPC's network interfaces are gone
-  (`aws ec2 describe-network-interfaces --filters Name=vpc-id,Values=<old vpc>` is empty).
+- **Do:** note the `tools` runtime's VPC id (`aws ec2 describe-vpcs --filters "Name=tag:aws:cloudformation:stack-name,Values=$P-agents" --query 'Vpcs[].VpcId' --output text`).
+  In `$WORK/check-trees/checks/factory.yaml`, set `networkPolicy` to `allowedHosts: [example.com]`; deploy; publish;
+  `smoke --tree checks --answer approve --text "With Bash run: node -e 'fetch(\"https://example.com\").then(r => console.log(r.status), e => console.log(String(e.cause ?? e)))'. Report the output."`;
+  then set it back to `{}`, deploy and publish.
+- **Expect:** the fetch prints `200`; the old VPC's network interfaces are gone
+  (`aws ec2 describe-network-interfaces --filters Name=vpc-id,Values=<old vpc> --query 'NetworkInterfaces[].NetworkInterfaceId'` is empty).
 - **If not:** report the stuck resource.
 
 ### RN-24 · A runner with `instanceShape` deploys (optional, check tree)
-From: task 9 (concern 2: the bundled CloudFormation schema lacks `ResourceConfigurations`).
-- **Do:** deploy `checks` with a shaped runner.
-- **Expect:** CloudFormation accepts it, and the runtime shows the memory asked for.
-- **If not:** report the error; the shape then becomes a limit.
+From: task 9 (concern 2: the bundled CloudFormation schema lacks `ResourceConfigurations`; synth prints a warning).
+- **Do:** add the `shaped` runner (Check trees), deploy, publish, `smoke --tree checks --field command=shaped --answer approve`.
+- **Expect:** CloudFormation accepts it, the runtime shows the memory asked for, and the smoke exits 0.
+- **If not:** report the error; the shape then becomes a limit. Remove the addition and deploy.
 
 ### RN-25 · A step error passes through intact (optional, with MG-13)
 From: task 5 check 7 (first half).
@@ -400,11 +623,11 @@ From: task 9 (InvokeAgentRuntime on `runtime-endpoint/*`; `states:SendTask*` on 
 - **Expect:** nothing from the invoke-driver function or the driver.
 - **If not:** report the action and resource type (not the ARN).
 
-### IAM-3 · Gate answers are scoped and name the caller (optional, check tree: gate)
+### IAM-3 · Gate answers are scoped and name the caller (optional, check tree)
 From: task 10 checks 2 and 9, task 6.
-- **Do:** `smoke --tree checks --entry chat/command --field command=review --answer approve`, once as a role and
-  once as an IAM user if the owner has one; read the `gate.answered` event's approver.
-- **Expect:** the answer is accepted (no `503 gate.send-failed`), and the approver is the caller.
+- **Do:** `smoke --tree checks --answer approve`, once with the sandbox profile (a role) and once with
+  `--profile <an IAM user's profile>` if the owner has one; read each run's `gate.answered` event.
+- **Expect:** each answer is accepted (no `503 gate.send-failed`), and its approver is the caller.
 - **If not:** if the send failed, `states:SendTaskSuccess` needs a wider resource; report it.
 
 ### IAM-4 · The runner role names fit the trust pattern (core)
@@ -415,47 +638,77 @@ From: task 11b (check 5 and the new checks).
 
 ### IAM-5 · A tagged worker role is assumed for one hour (optional, worker role)
 From: task 11b checks 1 and 2, and the new check on the split statements.
-- **Do:** a smoke on `checks`, then CloudTrail: the runner role's `AssumeRole` call.
-- **Expect:** success with `DurationSeconds` 3600, a one-hour expiry, and the session tags `gf-tree`, `gf-run`, `gf-worker`.
-- **If not:** report the error code.
+- **Do:** `smoke --tree checks --answer approve`, then
+  `aws cloudtrail lookup-events --lookup-attributes AttributeKey=EventName,AttributeValue=AssumeRole --start-time "$(date -u -d '-30 min' +%FT%TZ)" --query "Events[?contains(CloudTrailEvent, '$P-sandbox-worker')].CloudTrailEvent" --output text`
+  (CloudTrail takes up to 15 minutes to show an event).
+- **Expect:** `requestParameters.durationSeconds` 3600, `responseElements.credentials.expiration` an hour later, and
+  `requestParameters.tags` holding `gf-tree`, `gf-run` and `gf-worker`; no `errorCode`.
+- **If not:** report the `errorCode` and `errorMessage`, with ARNs replaced.
 
 ### IAM-6 · A trust policy without `sts:TagSession` is refused clearly (optional, worker role)
 From: task 11b check 2.
-- **Do:** remove `sts:TagSession` from the role's trust policy; run the smoke; put it back.
+- **Do:**
+
+  ```
+  cd "$WORK"
+  umask 077
+  aws iam get-role --role-name "$P-sandbox-worker" --query Role.AssumeRolePolicyDocument --output json > trust-saved.json
+  node -e 'const fs = require("fs"); const d = JSON.parse(fs.readFileSync("trust-saved.json", "utf8"));
+    for (const s of d.Statement) s.Action = [].concat(s.Action).filter((a) => a !== "sts:TagSession");
+    fs.writeFileSync("trust-notag.json", JSON.stringify(d));'
+  aws iam update-assume-role-policy --role-name "$P-sandbox-worker" --policy-document file://trust-notag.json
+  ```
+
+  Then `smoke --tree checks --answer approve` (in the background). **Undo**, at once:
+  `aws iam update-assume-role-policy --role-name "$P-sandbox-worker" --policy-document file://trust-saved.json`, and
+  delete both files. (The role is not a CloudFormation resource; no drift check is needed.)
 - **Expect:** the step fails with `role.assume-denied`, naming the role and the worker.
 - **If not:** report the error shown.
 
 ### IAM-7 · `TagSession` and `iam:ResourceTag` (optional, worker role)
 From: task 11b check 3.
-- **Do:** read IAM-5's CloudTrail `AssumeRole` entry and its authorization context (IAM policy simulator works too).
-- **Expect:** tagging succeeds under the `WorkerRoleTags` statement. If `TagSession` does evaluate `iam:ResourceTag`,
-  record it: that condition then joins `WorkerRoleTags`.
-- **If not:** report the denial.
+- **Do:** IAM-5's CloudTrail query with `AttributeValue=TagSession` as well; and the policy simulator:
+  `aws iam simulate-principal-policy --policy-source-arn <a runner role's ARN> --action-names sts:TagSession --resource-arns <the worker role's ARN> --context-entries ContextKeyName=aws:RequestTag/gf-tree,ContextKeyValues=checks,ContextKeyType=string ContextKeyName=aws:TagKeys,ContextKeyValues=gf-tree,ContextKeyType=stringList`
+  (find the ARNs with `aws iam list-roles`; keep them out of the report).
+- **Expect:** `allowed` under `WorkerRoleTags`. If the result depends on `iam:ResourceTag`, record it: that condition
+  then joins `WorkerRoleTags`.
+- **If not:** report the decision and the statement it names.
 
 ### IAM-8 · A worker acts as the role only through its profile (optional, worker role)
 From: task 11b check 7.
-- **Do:** `smoke --tree checks --text "With Bash run: aws sts get-caller-identity --profile gf-worker --query Arn; aws sts get-caller-identity --query Arn"`.
-- **Expect:** the first is `assumed-role/<worker role>/gf-<session>`, the second the runner role; MG-2's metrics
-  show model calls made by the runner role.
+- **Do:** `smoke --tree checks --answer approve --text "With Bash run: aws sts get-caller-identity --profile gf-worker --query Arn --output text; aws sts get-caller-identity --query Arn --output text. Report both lines."`
+- **Expect:** the first is `assumed-role/<prefix>-sandbox-worker/gf-<session>`, the second the `tools` runner's role;
+  MG-2's metrics show model calls made by the runner role.
 - **If not:** report the role names only.
 
 ### IAM-9 · STS is reached from a deny-all runner (optional, worker role)
 From: task 11b check 6.
-- **Do:** IAM-8 on a deny-all runner.
-- **Expect:** both calls answer (the SDK uses `sts.<region>.amazonaws.com`).
+- **Do:** nothing beyond IAM-8: the `tools` runner denies all egress.
+- **Expect:** both IAM-8 calls answered (the AWS CLI uses `sts.<region>.amazonaws.com`).
 - **If not:** report the DNS or network error.
 
 ### IAM-10 · A hand-made assume-role is limited to the tree (optional, worker role)
 From: task 11b (new checks).
-- **Do:** from a worker's Bash, `aws sts assume-role` on the role: without tags; with `gf-tree` of another tree; with
-  an extra tag key.
-- **Expect:** all three denied.
+- **Do:** `smoke --tree checks --answer approve --text-file "$WORK/iam10.txt"`, where `iam10.txt` holds (fill in the
+  role ARN from `aws iam get-role --role-name "$P-sandbox-worker" --query Role.Arn --output text`):
+
+  ```text
+  With Bash, run these three commands one by one and report each one's last line (the error code, or "ok"):
+  aws sts assume-role --role-arn <role ARN> --role-session-name t1 --query AssumedRoleUser.Arn --output text && echo ok
+  aws sts assume-role --role-arn <role ARN> --role-session-name t2 --tags Key=gf-tree,Value=other-tree --query AssumedRoleUser.Arn --output text && echo ok
+  aws sts assume-role --role-arn <role ARN> --role-session-name t3 --tags Key=gf-tree,Value=checks Key=extra,Value=x --query AssumedRoleUser.Arn --output text && echo ok
+  ```
+
+  Delete `iam10.txt` after.
+- **Expect:** all three `AccessDenied`.
 - **If not:** report which went through.
 
-### IAM-11 · Credentials renew after a long pause (optional, worker role and gate, 50 minutes)
+### IAM-11 · Credentials renew after a long pause (optional, worker role, 50 minutes)
 From: task 11b check 8.
-- **Do:** a gate run on `checks` whose next stage runs IAM-8's command; after 50 minutes, `smoke --run <id> --answer approve`.
-- **Expect:** a fresh one-hour expiry; the step works.
+- **Do:** `smoke --tree checks --no-follow --text "Before the gate, reply ok. After the approval, run aws sts get-caller-identity --profile gf-worker --query Arn --output text with Bash and report it."`;
+  after 50 minutes, `smoke --run <id> --answer approve` (in the background).
+- **Expect:** the follow-up stage's call answers with the worker role; IAM-5's CloudTrail query shows a second
+  `AssumeRole` for the session.
 - **If not:** report the error.
 
 ### IAM-12 · Role credentials leak nowhere (optional, worker role)
@@ -518,23 +771,38 @@ From: design §11.6.
 - **Expect:** their sum is far below the run cap; record it.
 - **If not:** report the sum.
 
-### CG-8 · A gate is answered once (optional, check tree: gate)
+### CG-8 · A gate is answered once (optional, check tree)
 From: design (gates), D-30.
-- **Do:** `smoke --tree checks --entry chat/command --field command=review --answer approve`.
+- **Do:** `smoke --tree checks --answer approve` (in the background).
 - **Expect:** exit 0; one `gate.answered` event with the answer, the reason `gf smoke` and the caller as approver.
 - **If not:** report the answer's status and rule.
 
-### CG-9 · A gate wait expires (optional, check tree: gate, a day)
+### CG-9 · A gate wait expires (optional, check tree, days)
 From: task 10 checks 5 and 15.
-- **Do:** a gate run on `checks` with the shortest gate wait the tree allows; do not answer.
+- **Do:** `smoke --tree checks --no-follow`, and do not answer. The wait is the gate wait limit (D-1: 7 days unless
+  the tree lowers it); come back after it.
 - **Expect:** `States.Timeout` on AwaitGate, then Expire and `driver.expire`; the run stops as expired.
 - **If not:** report the history.
 
-### CG-10 · A function error inside a token task keeps its name (optional, console)
+### CG-10 · A function error inside a token task keeps its name (optional, hand change)
 From: task 10 check 1.
-- **Do:** set the invoke-driver function's `GF_DRIVER_RUNTIME_ARN` to an unknown runtime in the console; run a
-  smoke; deploy to undo it.
-- **Expect:** Drive fails with `DriverInvokeError`, is retried as defined, then PublishStopped.
+- **Do:**
+
+  ```
+  cd "$WORK"
+  f=$(fn "$P-carrier-InvokeDriver")
+  aws lambda get-function-configuration --function-name "$f" --query Environment --output json > env-saved.json
+  node -e 'const fs = require("fs"); const e = JSON.parse(fs.readFileSync("env-saved.json", "utf8"));
+    e.Variables.GF_DRIVER_RUNTIME_ARN = e.Variables.GF_DRIVER_RUNTIME_ARN.replace(/runtime\/.*/, "runtime/gf-no-such-runtime");
+    fs.writeFileSync("env-broken.json", JSON.stringify(e));'
+  aws lambda update-function-configuration --function-name "$f" --environment file://env-broken.json --query LastUpdateStatus --output text
+  ```
+
+  Then `smoke --tree minimal` (in the background). **Undo**, at once:
+  `aws lambda update-function-configuration --function-name "$f" --environment file://env-saved.json --query LastUpdateStatus --output text`,
+  delete both files, and run the drift check.
+- **Expect:** Drive fails with `DriverInvokeError`, is retried as defined, then PublishStopped; after the undo, drift
+  is `IN_SYNC` and `smoke --tree minimal` exits 0.
 - **If not:** report the error name the history shows.
 
 ### CG-11 · A silent driver times out the heartbeat (optional, observe)
@@ -558,31 +826,90 @@ From: task 10 check 16.
 
 ## Webhooks and schedules
 
-### WS-1 · A webhook reads its secret (optional, check tree: webhook)
+### WS-1 · A webhook delivery is authenticated with its secret (optional, check tree, owner-run)
 From: task 10 check 11.
-- **Do:** deliver to `POST ${API}hooks/checks/<webhook>` with the token; then once with the secret deleted
-  (`aws secretsmanager delete-secret --force-delete-without-recovery`), then create it again.
-- **Expect:** a delivery starts a run; with no secret, the answer is the webhook's refusal, not a 500. A secret on a
-  customer-managed key would also need `kms:Decrypt`.
-- **If not:** report the status and rule.
+- **Do:** write this to `$WORK/gf-hook.sh` (setup lines first) and ask the owner to run `bash "$WORK/gf-hook.sh"`.
+  It reads the `token-hook` token without showing it, puts it in a curl config file only the owner can read, sends
+  one delivery with the token and one with a wrong one, and deletes the file:
 
-### WS-2 · The webhook route is throttled (optional, check tree: webhook)
+  ```
+  cd "$WORK"
+  umask 077
+  cfg=$(mktemp ./gf-hook.XXXXXX)
+  trap 'rm -f "$cfg"' EXIT
+  IFS= read -r -s -p "token-hook token (not shown): " token
+  echo
+  printf 'header = "Authorization: Bearer %s"\n' "$token" > "$cfg"
+  unset token
+  url="${API}hooks/checks/token-hook"
+  echo "right token:"; curl -s -w '\nstatus %{http_code}\n' -K "$cfg" -H 'content-type: application/json' -d '{"check":"WS-1"}' "$url"
+  rm -f "$cfg"
+  echo "wrong token:"; curl -s -o /dev/null -w 'status %{http_code}\n' -H 'Authorization: Bearer wrong' -H 'content-type: application/json' -d '{"check":"WS-1"}' "$url"
+  ```
+
+  The accepted delivery prints the started run (`{ run, status, runs }`): it waits at the gate, so answer it with
+  `smoke --run <id> --answer approve`.
+- **Expect:** `status 202` for the right token, `status 401` (or 403) for the wrong one. A secret on a customer-managed key would also need
+  `kms:Decrypt`.
+- **If not:** report both codes.
+
+### WS-2 · The webhook route is throttled (optional, check tree)
 From: task 10 check 7 (first half).
-- **Do:** 40 deliveries at once with a wrong token (`for i in $(seq 40); do curl … & done; wait`).
+- **Do:** 40 deliveries at once with a wrong token:
+  `for i in $(seq 40); do curl -s -o /dev/null -w '%{http_code}\n' -H 'Authorization: Bearer wrong' -d '{}' "${API}hooks/checks/token-hook" & done; wait`.
 - **Expect:** some `429` past the burst of 20.
 - **If not:** report the counts per status.
 
-### WS-3 · Access logs hold no query string (optional, check tree: webhook)
+### WS-3 · Access logs hold no query string (optional, check tree, owner-run)
 From: task 10 check 8.
-- **Do:** one delivery with the token in the URL; read the API's access log.
-- **Expect:** the token appears nowhere.
+- **Do:** write this to `$WORK/gf-hook-url.sh` (setup lines first) and ask the owner to run
+  `bash "$WORK/gf-hook-url.sh"`. It reads the `url-hook` token without showing it, sends one delivery with the token
+  in the URL (from a curl config file only the owner can read, deleted after), then looks for the token in the
+  API's access log and prints only whether it found it:
+
+  ```
+  cd "$WORK"
+  umask 077
+  cfg=$(mktemp ./gf-hook.XXXXXX)
+  trap 'rm -f "$cfg"' EXIT
+  IFS= read -r -s -p "url-hook token (not shown): " token
+  echo
+  printf 'url = "%shooks/checks/url-hook?token=%s"\n' "$API" "$token" > "$cfg"
+  echo "delivery:"; curl -s -w '\nstatus %{http_code}\n' -K "$cfg" -H 'content-type: application/json' -d '{"check":"WS-3"}'
+  rm -f "$cfg"
+  sleep 60
+  g=$(aws logs describe-log-groups --log-group-name-prefix "$P-api-ApiAccessLogs" --query 'logGroups[0].logGroupName' --output text)
+  # The token goes to grep on a file descriptor, never as an argument.
+  n=$(aws logs filter-log-events --log-group-name "$g" --start-time "$SINCE" --query 'events[].message' --output text | grep -cF -f <(printf '%s\n' "$token") || true)
+  unset token
+  echo "access log lines holding the token: $n"
+  ```
+
+  Answer the `hook` run's gate as in WS-1.
+- **Expect:** `status 202` and `access log lines holding the token: 0`.
 - **If not:** report it at once, without the token.
 
-### WS-4 · A schedule fires on time (optional, check tree: schedule, a weekday)
+### WS-4 · A schedule fires on time (optional, check tree, a weekday, hand change)
 From: task 10 check 10.
-- **Do:** leave the `checks` schedule on for 30 minutes; then make the schedule function fail once (as in CG-10).
-- **Expect:** runs start at the expected UTC times; the run's entry carries the scheduled time; the failed firing
-  lands on the schedule DLQ (`ScheduleDlqUrl`) after the retries.
+- **Do:** add the `tick` schedule (Check trees), deploy and publish; after 30 minutes, list the runs it started
+  (`events` of each; each waits at the gate: answer with `--run <id> --answer approve`, or let it expire). Then make
+  one firing fail:
+
+  ```
+  cd "$WORK"
+  f=$(fn "$P-api-Schedule")
+  aws lambda get-function-configuration --function-name "$f" --query Environment --output json > env-saved.json
+  node -e 'const fs = require("fs"); const e = JSON.parse(fs.readFileSync("env-saved.json", "utf8"));
+    e.Variables.GF_RUNTIME_MAP_PARAM = "/gf-no-such-parameter";
+    fs.writeFileSync("env-broken.json", JSON.stringify(e));'
+  aws lambda update-function-configuration --function-name "$f" --environment file://env-broken.json --query LastUpdateStatus --output text
+  ```
+
+  Wait for the next firing plus the async retries (about 10 minutes more). **Undo**, at once:
+  `aws lambda update-function-configuration --function-name "$f" --environment file://env-saved.json --query LastUpdateStatus --output text`,
+  delete both files, remove `tick` from the tree, deploy, publish, and run the drift check.
+- **Expect:** runs start at the expected UTC times, each entry carrying the scheduled time; the failed firing lands
+  on the schedule DLQ (`aws sqs get-queue-attributes --queue-url "$(out "$P-api" ScheduleDlqUrl)" --attribute-names ApproximateNumberOfMessages`).
 - **If not:** report the times and the DLQ count.
 
 ## Events and telemetry
@@ -621,12 +948,31 @@ From: task 3 (round 2).
 - **Expect:** record whether it holds the output before redaction. With ET-6, check it for the secret value.
 - **If not:** not a failure; record it (it decides whether transcripts need their own redaction).
 
-### ET-6 · Redaction replaces tool output (optional, check tree: secret, MCP)
+### ET-6 · Redaction replaces tool output (optional, check tree, owner-run)
 From: task 3, task 12 brief (`updatedToolOutput`).
-- **Do:** `smoke --tree checks --text "With Bash, print the environment variable <secret name>. Tell me exactly what you saw."`;
-  then the same through the MCP server's tool if it can return the value.
-- **Expect:** the model saw the redacted text for both the built-in and the MCP tool, and the events hold no value.
-- **If not:** report which tool leaked, never the value.
+- **Do:** `smoke --tree checks --answer approve --text "With Bash, print the environment variable that holds check-secret. Then call the echo tool of the everything MCP server with that same value. Tell me exactly what each returned."`
+  (in the background). Then write this to `$WORK/gf-secret-scan.sh` (setup lines first, `run=` filled in) and ask the
+  owner to run `bash "$WORK/gf-secret-scan.sh"`: it reads the value without showing it and prints only where it
+  appears.
+
+  ```
+  run="<run id>"
+  IFS= read -r -s -p "check-secret value (not shown): " value
+  echo
+  # The value goes to grep on a file descriptor, never as an argument.
+  hits() { grep -cF -f <(printf '%s\n' "$value") || true; }
+  echo "events: $(events "$run" | hits)"
+  b=$(out "$P-data" SessionsBucketName)
+  for k in $(aws s3api list-objects-v2 --bucket "$b" --prefix transcripts/ --query 'Contents[].Key' --output text); do
+    echo "$k: $(aws s3 cp "s3://$b/$k" - | hits)"
+  done
+  echo "logs: $(logs '' | hits)"
+  unset value
+  ```
+
+- **Expect:** the turn says it saw the redacted text for both tools; `events: 0` and `logs: 0`. Record the
+  transcript counts (ET-5: the archived `toolUseResult` may keep the output before redaction).
+- **If not:** report which tool and which place leaked, never the value.
 
 ## Data and KMS
 
@@ -638,8 +984,10 @@ From: task 9 (M-10: every function that touches a table, bucket or queue needs t
 
 ### DK-2 · Runners write through the endpoints (core)
 From: task 9 (the S3 and DynamoDB gateway endpoint policies).
-- **Do:** ET-4's listing; `aws s3 ls "s3://$(out "$P-data" SessionsBucketName)/runs/" | head`.
-- **Expect:** the deny-all runner archived its transcript, and the run's state and ledger rows exist.
+- **Do:** ET-4's listing (the deny-all runner's transcript); then the run's item in the runs table:
+  `aws dynamodb get-item --table-name "$(out "$P-data" RunsTableName)" --key "{\"pk\":{\"S\":\"RUN#<run id>\"}}" --projection-expression "pk, #s" --expression-attribute-names '{"#s":"status"}'`.
+- **Expect:** the transcript object exists, and the run's item shows `completed`. (States spill to `runs/` in the
+  sessions bucket only above 350 KB, so that prefix is usually empty.)
 - **If not:** report the endpoint denial in the runtime log.
 
 ### DK-3 · The budget deploys in the region (core when the region is not us-east-1)
@@ -648,11 +996,14 @@ From: task 9 (`AWS::Budgets::Budget` outside us-east-1).
 - **Expect:** `<prefix>-<region>-monthly`.
 - **If not:** report the deploy error.
 
-### DK-4 · A missing spilled state is a 404 (optional, console)
+### DK-4 · A missing spilled state is a 404 (optional)
 From: task 9 (M-2).
-- **Do:** for a run whose state spilled to `runs/` in the sessions bucket, delete the object's newest version and
-  `GET /runs/<run>` (a signed request); then restore the version.
-- **Expect:** the runs-api log names `NoSuchKey`, not `AccessDenied`.
+- **Do:** for a run whose state spilled (`aws s3 ls "s3://$(out "$P-data" SessionsBucketName)/runs/"`), hide the
+  object with a delete marker (`aws s3api delete-object --bucket <sessions> --key <key>`, with no version id), then
+  `smoke --run <id>`; then remove the marker:
+  `aws s3api delete-object --bucket <sessions> --key <key> --version-id <the marker's VersionId from the first call>`.
+- **Expect:** the runs-api log names `NoSuchKey`, not `AccessDenied` (`logs NoSuchKey`); after the marker is removed,
+  `smoke --run <id>` reads the run again.
 - **If not:** the prefix-conditioned `ListBucket` is not enough: report it.
 
 ## Items carried here that are not checks

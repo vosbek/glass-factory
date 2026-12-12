@@ -17,6 +17,8 @@ export interface FetchInit {
   method: string;
   headers: Record<string, string>;
   body?: string;
+  /** Aborts the request (a time limit). */
+  signal?: AbortSignal;
 }
 export interface FetchAnswer {
   status: number;
@@ -61,7 +63,9 @@ export function signedFetch(opts: { region: string; credentials: CredentialsProv
       ...(u.port !== '' ? { port: Number(u.port) } : {}), ...(init.body !== undefined ? { body: init.body } : {}),
     });
     const { host: _host, ...sent } = signed.headers;
-    return transport(url, { method: init.method, headers: sent, ...(init.body !== undefined ? { body: init.body } : {}) });
+    return transport(url, {
+      method: init.method, headers: sent, ...(init.body !== undefined ? { body: init.body } : {}), ...(init.signal !== undefined ? { signal: init.signal } : {}),
+    });
   };
 }
 
