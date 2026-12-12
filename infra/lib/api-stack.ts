@@ -19,7 +19,7 @@ import { Queue, QueueEncryption } from 'aws-cdk-lib/aws-sqs';
 import type { Construct } from 'constructs';
 import { BY_START_SUMMARY_INDEX } from '@glass-factory/aws';
 import type { InfraPlan } from '../../tools/infra/plan.ts';
-import { runtimeMapSize } from './agents-stack.ts';
+import { runtimeMapParameter } from './agents-stack.ts';
 import type { AgentsStack } from './agents-stack.ts';
 import { anchor } from './anchors.ts';
 import { nagSpillObjects, SPILL_ACK_REASON, spillObjects } from './carrier-stack.ts';
@@ -36,6 +36,8 @@ const TOKEN_ESTIMATE = 256;
 /** The webhook route: no gateway auth (the Lambda authenticates each delivery), and its own throttle. */
 export const HOOKS_ROUTE = 'POST /hooks/{tree}/{webhook}';
 export const HOOKS_THROTTLE = { rateLimit: 10, burstLimit: 20 };
+/** The stage's default throttle, for the IAM routes: a signed caller is held well below the account's own limit (M-8). */
+export const API_THROTTLE = { rateLimit: 50, burstLimit: 100 };
 /** How Scheduler retries a firing the schedule Lambda could not take, and how long a firing stays worth delivering. */
 const SCHEDULE_RETRIES = 3;
 const SCHEDULE_EVENT_AGE = Duration.hours(1);
@@ -64,9 +66,8 @@ export class ApiStack extends Stack {
     super(scope, id, props);
     const { config, plan, data, agents, carrier } = props;
     anchor(this, 'support');
-    const mapSize = runtimeMapSize(config.prefix, plan);
     const fn = (fid: string, file: string, env: Record<string, string>) => {
-      checkEnvironment(fid, env, { GF_RUNTIME_MAP: mapSize });
+      checkEnvironment(fid, env);
       return repoFunction(this, fid, `packages/aws/src/lambdas/${file}`, env);
     };
     const add = (f: NodejsFunction, s: PolicyStatement) => f.addToRolePolicy(s);
@@ -74,8 +75,11 @@ export class ApiStack extends Stack {
     // What startRunFromEntry reads (entryDepsFromEnv), for the entry, webhook and schedule Lambdas (R4).
     const startEnv = {
       GF_PREFIX: config.prefix, GF_TREES_BUCKET: data.treesBucket.bucketName, GF_STATE_MACHINE_ARN: carrier.stateMachine.stateMachineArn,
-      GF_RUNTIME_MAP: agents.runtimeMapJson,
+      // The runtime map by its parameter, read once per container: no export from the agents stack to import (I-3).
+      GF_RUNTIME_MAP_PARAM: runtimeMapParameter(config.prefix),
     };
+    this.addStackDependency(agents, 'the runtime map parameter the entry Lambdas read');
+    const runtimeMapArn = this.formatArn({ service: 'ssm', resource: 'parameter', resourceName: runtimeMapParameter(config.prefix).slice(1) });
     const treeObjects = `arn:${Aws.PARTITION}:s3:::${dataBucketName(config.prefix, 'trees', config.region)}/*`;
     const nagTreeObjects = `arn:<AWS::Partition>:s3:::${config.prefix}-trees-<AWS::AccountId>-${config.region}/*`;
     const commitParameters = this.formatArn({ service: 'ssm', resource: 'parameter', resourceName: `${config.prefix}/trees/*/commit` });
@@ -87,6 +91,7 @@ export class ApiStack extends Stack {
     ];
     const starts = (f: NodejsFunction) => {
       add(f, new PolicyStatement({ sid: 'TreeCommits', actions: ['ssm:GetParameter'], resources: [commitParameters] }));
+      add(f, new PolicyStatement({ sid: 'RuntimeMap', actions: ['ssm:GetParameter'], resources: [runtimeMapArn] }));
       add(f, new PolicyStatement({ sid: 'TreeSnapshots', actions: ['s3:GetObject'], resources: [treeObjects] }));
       carrier.stateMachine.grantStartExecution(f);
     };
@@ -174,7 +179,7 @@ export class ApiStack extends Stack {
 
     const accessLogs = new LogGroup(this, 'ApiAccessLogs', { retention: RetentionDays.ONE_YEAR, removalPolicy: RemovalPolicy.RETAIN });
     const stage = new HttpStage(this, 'DefaultStage', {
-      httpApi: this.api, stageName: '$default', autoDeploy: true,
+      httpApi: this.api, stageName: '$default', autoDeploy: true, throttle: API_THROTTLE,
       // Ids, the declared route key, status and length only: never the path or query (a url-token sits there), headers or bodies.
       accessLogSettings: {
         destination: new LogGroupLogDestination(accessLogs),

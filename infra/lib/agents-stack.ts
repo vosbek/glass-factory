@@ -1,6 +1,7 @@
 // The agents stack: the driver's AgentCore runtime and one runner runtime per planned runtime (InfraPlan.runtimes), each
 // with its image, network mode, execution role and the environment `loadConfig` reads; the driver gets the runtime map
-// (`GF_RUNTIME_MAP`), keyed by the plan's runtime keys.
+// (`GF_RUNTIME_MAP`), keyed by the plan's runtime keys, and the same map is the SSM parameter `/<prefix>/runtime-map` the
+// entry Lambdas read (no cross-stack export: a runner a tree change replaces blocks no deploy).
 // @anchor support: the AgentCore runtimes of the driver and the runners, their images, networks, roles and environment
 import { createHash } from 'node:crypto';
 import { ArnFormat, Aws, CfnElement, CfnOutput, Duration, Size, Stack, Stage, Validations } from 'aws-cdk-lib';
@@ -8,6 +9,7 @@ import type { StackProps } from 'aws-cdk-lib';
 import { AgentRuntimeArtifact, PlatformVersion, ProtocolType, Runtime, RuntimeNetworkConfiguration } from 'aws-cdk-lib/aws-bedrockagentcore';
 import { Platform } from 'aws-cdk-lib/aws-ecr-assets';
 import { PolicyStatement } from 'aws-cdk-lib/aws-iam';
+import { ParameterTier, StringParameter } from 'aws-cdk-lib/aws-ssm';
 import type { Construct } from 'constructs';
 import { SPILL_PREFIX, TRANSCRIPTS_PREFIX } from '@glass-factory/aws';
 import type { InfraPlan, PlannedRuntime } from '../../tools/infra/plan.ts';
@@ -24,6 +26,8 @@ import { EgressVpc, enforced } from './network.ts';
 export const RUNTIME_NAME = /^[a-zA-Z][a-zA-Z0-9_]{0,47}$/;
 /** AgentCore takes an environment variable value of at most this many characters. */
 export const ENV_VALUE_MAX = 2048;
+/** The SSM parameter holding the runtime map, which the entry, webhook and schedule Lambdas read (`GF_RUNTIME_MAP_PARAM`). */
+export const runtimeMapParameter = (prefix: string): string => `/${prefix}/runtime-map`;
 /** Sessions idle this long end; no session lives longer than the maximum. */
 export const IDLE_TIMEOUT = Duration.minutes(15);
 export const MAX_LIFETIME = Duration.hours(8);
@@ -75,7 +79,7 @@ export class AgentsStack extends Stack {
   readonly driver: Runtime;
   /** Runtime key (`InfraPlan.runtimes[].key`) to its runner runtime. */
   readonly runners: Record<string, Runtime> = {};
-  /** Runtime key to runtime ARN (tokens): the driver's `GF_RUNTIME_MAP`, and the entry Lambda's (Task 10, R4). */
+  /** Runtime key to runtime ARN (tokens): the driver's `GF_RUNTIME_MAP`, and the entry Lambdas' parameter (Task 10, R4). */
   readonly runtimeMap: Record<string, string> = {};
   /** The JSON of `runtimeMap` (a token), as the driver gets it. */
   readonly runtimeMapJson: string;
@@ -131,6 +135,11 @@ export class AgentsStack extends Stack {
       throw new Error(`agents: GF_RUNTIME_MAP for ${plan.runtimes.length} runtimes would be about ${estimate} characters, over AgentCore's ${ENV_VALUE_MAX} per variable; deploy fewer runtimes per stack`);
     }
     this.runtimeMapJson = this.toJsonString(this.runtimeMap);
+    // Standard tier: the map is held to ENV_VALUE_MAX (2048) characters above, well inside the tier's 4 KB.
+    new StringParameter(this, 'RuntimeMapParameter', {
+      parameterName: runtimeMapParameter(config.prefix), stringValue: this.runtimeMapJson, tier: ParameterTier.STANDARD,
+      description: 'GF_RUNTIME_MAP: runtime key to runner runtime ARN, for the entry, webhook and schedule Lambdas',
+    });
 
     const driverName = runtimeName(config.prefix, 'driver');
     this.imageContexts.driver = stageDriverContext(outdir, props.driverDockerfile, props.agentHostDist);

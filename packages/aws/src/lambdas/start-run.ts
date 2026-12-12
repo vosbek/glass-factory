@@ -43,12 +43,55 @@ export interface EntryDeps {
   sfn: SFNClient;
   /** The carrier state machine. */
   stateMachineArn: string;
-  /** The deployed runtime map (`GF_RUNTIME_MAP`, the driver's): runtime key to runtime ARN. */
-  runtimes: Record<string, string>;
+  /**
+   * The deployed runtime map (the driver's `GF_RUNTIME_MAP`): runtime key to runtime ARN; or how to read it (from its
+   * SSM parameter, once per container: `ssmRuntimeMap`).
+   */
+  runtimes: Record<string, string> | (() => Promise<Record<string, string>>);
   trees: TreeLoader;
   /** Default: a random UUID. */
   newId?: () => string;
   log?: Log;
+}
+
+/** The deps' runtime map, read when it is read lazily. */
+export async function runtimeMapOf(deps: Pick<EntryDeps, 'runtimes'>): Promise<Record<string, string>> {
+  return typeof deps.runtimes === 'function' ? deps.runtimes() : deps.runtimes;
+}
+
+/**
+ * The runtime map in SSM parameter `name` (the agents stack writes `/<prefix>/runtime-map`): read at once (at cold start,
+ * when the deps are built) and kept for the container's life. A read that failed is made again by the next call: a
+ * missing parameter is `config.runtime-map`, a malformed map `config.bad-runtime-map`, any other error is passed on.
+ */
+export function ssmRuntimeMap(ssm: SSMClient, name: string): () => Promise<Record<string, string>> {
+  const read = async (): Promise<Record<string, string>> => {
+    let value: string | undefined;
+    try {
+      value = (await ssm.send(new GetParameterCommand({ Name: name }))).Parameter?.Value;
+    } catch (e) {
+      if ((e as { name?: unknown } | null)?.name !== 'ParameterNotFound') throw e;
+    }
+    if (value === undefined || value === '') throw new Error(`config.runtime-map: the runtime map parameter ${name} is missing or empty; deploy the agents stack first`);
+    return parseRuntimeMap(value);
+  };
+  const start = () => {
+    const p = read();
+    // Read now; a failure is met (and the read retried) by the call that awaits it.
+    p.catch(() => undefined);
+    return p;
+  };
+  let kept: Promise<Record<string, string>> | null = start();
+  return async () => {
+    kept ??= start();
+    const p = kept;
+    try {
+      return await p;
+    } catch (e) {
+      if (kept === p) kept = null;
+      throw e;
+    }
+  };
 }
 
 /** What a start answers: the run (the first, when several automations matched) and every run it started. */
@@ -204,7 +247,8 @@ export async function startRunFromEntry(
     const lines = explain.map((x) => `${x.automation}: ${x.reason}`).join('\n');
     throw new EntryRefused(422, 'entry.no-match', `no automation of tree "${tree}" matches ${e.provider}/${e.event}:\n${lines}`, { explain });
   }
-  const missing = [...new Set(matches.flatMap((m) => missingRuntimes(t, m, deps.runtimes)))];
+  const runtimes = await runtimeMapOf(deps);
+  const missing = [...new Set(matches.flatMap((m) => missingRuntimes(t, m, runtimes)))];
   if (missing.length > 0) {
     throw new EntryRefused(
       409, 'run.infra-stale',
@@ -254,15 +298,17 @@ export async function startRunFromEntry(
 
 /**
  * The entry's deps from its environment: `AWS_REGION`, `GF_PREFIX`, `GF_TREES_BUCKET`, `GF_STATE_MACHINE_ARN` and
- * `GF_RUNTIME_MAP` (the driver's map, R4). Webhook and schedule Lambdas build theirs with it too.
+ * `GF_RUNTIME_MAP_PARAM`, the SSM parameter of the driver's runtime map (R4), read from here, at cold start
+ * (`ssmRuntimeMap`). Webhook and schedule Lambdas build theirs with it too.
  */
 export function entryDepsFromEnv(env: Env): EntryDeps {
   const region = { region: need(env, 'AWS_REGION') };
   const prefix = need(env, 'GF_PREFIX');
   const bucket = need(env, 'GF_TREES_BUCKET');
   const stateMachineArn = need(env, 'GF_STATE_MACHINE_ARN');
-  const runtimes = parseRuntimeMap(need(env, 'GF_RUNTIME_MAP'));
+  const mapParam = need(env, 'GF_RUNTIME_MAP_PARAM');
+  const ssm = new SSMClient(region);
   return {
-    prefix, stateMachineArn, runtimes, ssm: new SSMClient(region), sfn: new SFNClient(region), trees: s3TreeLoader(bucket, new S3Client(region)), log: consoleLog,
+    prefix, stateMachineArn, runtimes: ssmRuntimeMap(ssm, mapParam), ssm, sfn: new SFNClient(region), trees: s3TreeLoader(bucket, new S3Client(region)), log: consoleLog,
   };
 }

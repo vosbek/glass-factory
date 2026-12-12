@@ -2,7 +2,7 @@
 // token. The op acks at once; the engine call runs in the background (the host is HealthyBusy meanwhile), heartbeats the
 // token, and ends by reporting the run's status to the token, or the engine's error. A dying process fails its tokens.
 // @anchor deviation D-1: the driver ops that run the engine for the carrier, including the gate expiry its timer sends
-import { answerGate, expireRun, resumeRun, RunConflict, RunRefused, startRun } from '@glass-factory/runtime';
+import { answerGate, expireRun, limitsFor, resumeRun, RunConflict, RunRefused, startRun } from '@glass-factory/runtime';
 import type { DriverResult, EngineDeps, Entry, Match, RunState, RunStore, TaskCallback } from '@glass-factory/runtime';
 import { OpRefused } from './server.ts';
 import type { OpHandler } from './server.ts';
@@ -73,7 +73,30 @@ function describe(err: unknown): string {
   return err instanceof Error ? `${err.name}: ${err.message}` : String(err);
 }
 
-const resultOf = (st: RunState): DriverResult => (st.stopReason === undefined ? { status: st.status } : { status: st.status, stopReason: st.stopReason });
+/** Step Functions' largest `TimeoutSeconds`. */
+export const SFN_TIMEOUT_MAX = 99_999_999;
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * The seconds left of a waiting run's gate wait: from its earliest open gate's `openedAt` plus the tree's `gateWaitDays`
+ * (the deps' limits), at least 1 and at most Step Functions' maximum; null when no open gate says when it opened.
+ */
+export function gateSecondsLeft(st: RunState, deps: EngineDeps): number | null {
+  const opened = st.gates.filter((g) => g.status === 'open').map((g) => Date.parse(g.openedAt ?? g.at ?? '')).filter(Number.isFinite);
+  if (opened.length === 0) return null;
+  const wait = (deps.limits ?? limitsFor(deps.tree).limits).gateWaitDays * DAY_MS;
+  const left = Math.ceil((Math.min(...opened) + wait - deps.clock().getTime()) / 1000);
+  return Math.min(SFN_TIMEOUT_MAX, Math.max(1, left));
+}
+
+/** What an op reports of a run: its status and stop reason, and for a waiting run its gate's time left (when its deps were made). */
+function resultOf(st: RunState, deps: EngineDeps | undefined): DriverResult {
+  const out: DriverResult = { status: st.status };
+  if (st.stopReason !== undefined) out.stopReason = st.stopReason;
+  const left = st.status === 'waiting' && deps !== undefined ? gateSecondsLeft(st, deps) : null;
+  if (left !== null) out.gateTimeoutSeconds = left;
+  return out;
+}
 /** A wait that does not keep the process alive. */
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms).unref?.());
 
@@ -101,7 +124,8 @@ async function within<T>(p: Promise<T>, ms: number): Promise<T | typeof LATE> {
  * - `driver.resume {}` picks it up after a restart; `driver.expire {}` ends it when the carrier's gate timer ran out.
  *
  * A body the op cannot act on is refused (`OpRefused`, 400) before anything runs. Otherwise the op answers
- * `{ accepted: true }` and the engine call runs in the background. It ends with `success(token, { status, stopReason? })`;
+ * `{ accepted: true }` and the engine call runs in the background. It ends with
+ * `success(token, { status, stopReason?, gateTimeoutSeconds? })` (the last for a waiting run: its gate's wait left);
  * a `RunConflict` (another engine instance saved the run first) writes no event from this one (Review Focus 1) and
  * reports the status the winner leaves the run in, read from the store until it is no longer `running` (or
  * `superseded` past `supersededWaitMs`); a `RunRefused` ends with `failure(token, rule, message)`; any other failure with
@@ -109,7 +133,8 @@ async function within<T>(p: Promise<T>, ms: number): Promise<T | typeof LATE> {
  *
  * A token already in flight, or lately finished, is acked and starts nothing. While an op runs its token is heartbeaten
  * every `heartbeatMs`; a heartbeat that finds the task gone ends the op's reporting. `terminate` fails every token in
- * flight with `driver.terminated` (the carrier resumes the run).
+ * flight with `driver.terminated`: the carrier re-sends the op that was in flight. A re-sent start meets the saved run as a
+ * `RunConflict`; a re-sent answer whose gate is no longer open goes on as `driver.resume`.
  */
 export class DriverOps {
   private readonly jobs = new Map<string, Job>();
@@ -128,7 +153,8 @@ export class DriverOps {
         const mode = b.mode === undefined || b.mode === null ? null : str(b, op, 'mode');
         if (b.entry !== undefined && !isObj(b.entry)) throw new OpRefused('op.bad-body', 'driver.start takes "entry" only as an object');
         const entry = b.entry as Entry | undefined;
-        return this.launch(op, run, token, async () => startRun(await this.o.engine(tree, commit), match, mode, entry, { id: run }));
+        // A start re-sent after the driver died (the carrier replays its last op) meets the saved run as a RunConflict.
+        return this.launch(op, run, token, () => this.o.engine(tree, commit), (d) => startRun(d, match, mode, entry, { id: run }));
       },
       'driver.answer': async (b) => {
         const op = 'driver.answer';
@@ -141,17 +167,27 @@ export class DriverOps {
         const a = b.approver;
         if (!isObj(a) || typeof a.id !== 'string' || typeof a.name !== 'string') throw new OpRefused('op.bad-body', 'driver.answer needs "approver" as { id, name }');
         const approver = { id: a.id, name: a.name };
-        return this.launch(op, run, token, async () => answerGate(await this.depsOf(run), run, stage, gate, { text: answer, approver, reason }));
+        return this.launch(op, run, token, () => this.depsOf(run), async (d) => {
+          try {
+            return await answerGate(d, run, stage, gate, { text: answer, approver, reason });
+          } catch (err) {
+            // The carrier re-sends an answer whose driver died (driver.terminated, a heartbeat timeout): when the answer
+            // was already taken, or the gate is otherwise closed, the run goes on as a resume instead of failing.
+            if (!(err instanceof RunRefused) || err.rule !== 'gate.not-open') throw err;
+            this.note({ op, run, replay: 'resume' });
+            return resumeRun(d, run);
+          }
+        });
       },
       'driver.resume': async (b) => {
         const run = str(b, 'driver.resume', 'run');
         const token = str(b, 'driver.resume', 'taskToken');
-        return this.launch('driver.resume', run, token, async () => resumeRun(await this.depsOf(run), run));
+        return this.launch('driver.resume', run, token, () => this.depsOf(run), (d) => resumeRun(d, run));
       },
       'driver.expire': async (b) => {
         const run = str(b, 'driver.expire', 'run');
         const token = str(b, 'driver.expire', 'taskToken');
-        return this.launch('driver.expire', run, token, async () => expireRun(await this.depsOf(run), run));
+        return this.launch('driver.expire', run, token, () => this.depsOf(run), (d) => expireRun(d, run));
       },
     };
   }
@@ -208,7 +244,9 @@ export class DriverOps {
     return this.o.engine(st.tree, st.treeCommit);
   }
 
-  private async launch(op: string, run: string, token: string, work: () => Promise<RunState>): Promise<{ accepted: true }> {
+  private async launch(
+    op: string, run: string, token: string, deps: () => Promise<EngineDeps>, work: (deps: EngineDeps) => Promise<RunState>,
+  ): Promise<{ accepted: true }> {
     // A redelivered token (a retried invoke) is the same op: it is already running, or already reported.
     if (this.jobs.has(token) || this.done.has(token)) {
       this.note({ op, run, duplicate: true });
@@ -216,7 +254,7 @@ export class DriverOps {
     }
     const job: Job = { op, run, token, state: 'running' };
     this.jobs.set(token, job);
-    job.done = this.settle(job, work).finally(() => {
+    job.done = this.settle(job, deps, work).finally(() => {
       this.jobs.delete(token);
       this.done.add(token);
       if (this.done.size > DONE_TOKENS) this.done.delete(this.done.values().next().value!);
@@ -246,14 +284,14 @@ export class DriverOps {
    * The status the winner of a conflict leaves the run in, once it is no longer `running`; `superseded` past the bound
    * (a read that hangs is cut there too). Reading stops once the heartbeat found the task gone: nobody waits.
    */
-  private async afterConflict(job: Job): Promise<DriverResult> {
+  private async afterConflict(job: Job, deps: EngineDeps | undefined): Promise<DriverResult> {
     const until = Date.now() + (this.o.supersededWaitMs ?? SUPERSEDED_WAIT_MS);
     let wait = this.o.pollMs ?? POLL_FIRST_MS;
     for (;;) {
       if (gone(job)) return { status: 'superseded' };
       try {
         const st = await within(this.o.runs.load(job.run), Math.max(0, until - Date.now()));
-        if (st !== LATE && st !== null && st.status !== 'running') return resultOf(st);
+        if (st !== LATE && st !== null && st.status !== 'running') return resultOf(st, deps);
       } catch {
         // A failed read is read again: the bound still holds.
       }
@@ -264,21 +302,23 @@ export class DriverOps {
     }
   }
 
-  private async settle(job: Job, work: () => Promise<RunState>): Promise<void> {
+  private async settle(job: Job, deps: () => Promise<EngineDeps>, work: (deps: EngineDeps) => Promise<RunState>): Promise<void> {
     const { op, run, token } = job;
     // Let the ack go out before the engine call starts its work.
     await Promise.resolve();
     const stop = this.beat(job);
     let report: () => Promise<void>;
     let outcome: Record<string, unknown>;
+    let d: EngineDeps | undefined;
     try {
       try {
-        const out = resultOf(await work());
+        d = await deps();
+        const out = resultOf(await work(d), d);
         report = () => this.o.tasks.success(token, out);
         outcome = { ...out };
       } catch (err) {
         if (err instanceof RunConflict) {
-          const out = await this.afterConflict(job);
+          const out = await this.afterConflict(job, d);
           report = () => this.o.tasks.success(token, out);
           outcome = { ...out, conflict: true };
         } else if (err instanceof RunRefused) {

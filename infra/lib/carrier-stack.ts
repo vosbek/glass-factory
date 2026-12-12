@@ -14,6 +14,7 @@ import type { TaskStateBase } from 'aws-cdk-lib/aws-stepfunctions';
 import { LambdaInvoke } from 'aws-cdk-lib/aws-stepfunctions-tasks';
 import { Construct } from 'constructs';
 import { SPILL_PREFIX } from '@glass-factory/aws';
+import { DEFAULT_LIMITS } from '@glass-factory/runtime';
 import type { AgentsStack } from './agents-stack.ts';
 import { anchor } from './anchors.ts';
 import type { DeployConfig } from './config.ts';
@@ -22,12 +23,17 @@ import type { DataStack } from './data-stack.ts';
 
 /** The Drive task's heartbeat: the driver beats every 5 minutes (agent-host HEARTBEAT_MS), so four missed beats end it. */
 export const DRIVE_HEARTBEAT_SECONDS = 1200;
-/** How many times in all a run is resumed after its driver was terminated (or went silent) mid-op; the next one stops it. */
+/** How many times in all the op in flight is sent again after its driver was terminated (or went silent); the next one stops the run. */
 export const TERMINATED_RESUMES = 2;
 /** How many `superseded` reports in a row are resumed; the next one stops the run (a loop the driver's bound missed). */
 export const SUPERSEDED_RESUMES = 3;
 /** How many `gate.none-open` in a row are resumed; the next one stops the run (a driver that says waiting with no gate). */
 export const NO_GATE_RESUMES = 2;
+
+/** Step Functions' largest TimeoutSeconds: AwaitGate's timer is clamped to it. */
+export const GATE_TIMEOUT_MAX = 99_999_999;
+/** AwaitGate's timer when the driver reports no gate wait: the D-1 default, the most a tree may have. */
+export const GATE_TIMEOUT_FALLBACK = DEFAULT_LIMITS.gateWaitDays * 86400;
 
 /** Why a function may read every spilled run state (its cdk-nag IAM5 acknowledgement). */
 export const SPILL_ACK_REASON = `Run states too large for their item spill to content-addressed keys ${SPILL_PREFIX}/<run>/v<version>-<sha256>.json.gz of the sessions bucket; only that prefix is readable (GetObject only).`;
@@ -88,7 +94,7 @@ export class CarrierStack extends Stack {
     acknowledgeFunction(this.publishEnd, []);
 
     // The states (in a scope of their own: their ids are the state names). Variables: $run, $tree (the execution's),
-    // the three resume counters, and the run's failure.
+    // $op (the op Drive sends: the start, a resume, an expiry or a gate answer), the three counters, and the run's failure.
     const states = new Construct(this, 'States');
     const transient = (t: TaskStateBase) => t.addRetry({ errors: LAMBDA_TRANSIENT, maxAttempts: 2, interval: Duration.seconds(2), backoffRate: 2 });
 
@@ -115,21 +121,24 @@ export class CarrierStack extends Stack {
     publishEnd.next(done);
 
     const drive = LambdaInvoke.jsonata(states, 'Drive', {
-      comment: 'One driver op with its task token; the driver acks, heartbeats, and reports { status, stopReason? } to the token',
+      comment: 'The op in $op with a task token; the driver acks, heartbeats, and reports { status, stopReason?, gateTimeoutSeconds? } to the token',
       lambdaFunction: this.invokeDriver, integrationPattern: IntegrationPattern.WAIT_FOR_TASK_TOKEN, retryOnServiceExceptions: false,
-      payload: TaskInput.fromText('{% $merge([$states.input, {"taskToken": $states.context.Task.Token}]) %}'),
+      payload: TaskInput.fromText('{% $merge([$op, {"taskToken": $states.context.Task.Token}]) %}'),
       heartbeatTimeout: Timeout.duration(Duration.seconds(DRIVE_HEARTBEAT_SECONDS)),
       assign: { superseded: '{% $states.result.status = "superseded" ? $superseded + 1 : 0 %}' },
     });
-    const resume = Pass.jsonata(states, 'Resume', { comment: 'Pick the run up again: driver.resume', outputs: { op: 'driver.resume', run: '{% $run %}' } });
+    const resume = Pass.jsonata(states, 'Resume', { comment: 'Pick the run up again: driver.resume', assign: { op: '{% {"op": "driver.resume", "run": $run} %}' } });
     resume.next(drive);
-    const expire = Pass.jsonata(states, 'Expire', { comment: 'The gate wait ran out: driver.expire', outputs: { op: 'driver.expire', run: '{% $run %}' } });
+    const expire = Pass.jsonata(states, 'Expire', { comment: 'The gate wait ran out: driver.expire', assign: { op: '{% {"op": "driver.expire", "run": $run} %}' } });
     expire.next(drive);
 
-    const terminated = Choice.jsonata(states, 'Terminated', { comment: `driver.terminated or a silent driver: resume, ${TERMINATED_RESUMES} times in all` })
-      .when(Condition.jsonata(`{% $terminated <= ${TERMINATED_RESUMES} %}`), resume)
+    // The op in flight is sent again as it was ($op is unchanged): a start, an answer, a resume or an expiry is not lost.
+    const terminated = Choice.jsonata(states, 'Terminated', { comment: `driver.terminated or a silent driver: send the op again, ${TERMINATED_RESUMES} times in all` })
+      .when(Condition.jsonata(`{% $terminated <= ${TERMINATED_RESUMES} %}`), drive)
       .otherwise(publishStopped);
-    drive.addRetry({ errors: ['DriverInvokeError', ...LAMBDA_TRANSIENT], maxAttempts: 2, interval: Duration.seconds(2), backoffRate: 2 });
+    // An invoke past invoke-driver's timeout (a slow cold start) is retried too (M-9): a token the driver has is deduped, and an
+    // op under a new one meets the first as a RunConflict (superseded, resumed) or, for an answer, a gate no longer open.
+    drive.addRetry({ errors: ['DriverInvokeError', 'Sandbox.Timedout', 'Lambda.Unknown', ...LAMBDA_TRANSIENT], maxAttempts: 2, interval: Duration.seconds(2), backoffRate: 2 });
     drive.addCatch(terminated, {
       errors: ['driver.terminated', 'States.HeartbeatTimeout', 'States.Timeout'], assign: { terminated: '{% $terminated + 1 %}', ...keepFailure },
     });
@@ -139,9 +148,12 @@ export class CarrierStack extends Stack {
       comment: 'Keep a task token where the gate answer finds it; the answer is the next op, driver.answer',
       lambdaFunction: this.awaitGate, integrationPattern: IntegrationPattern.WAIT_FOR_TASK_TOKEN, retryOnServiceExceptions: false,
       payload: TaskInput.fromObject({ run: '{% $run %}', taskToken: '{% $states.context.Task.Token %}' }),
-      taskTimeout: Timeout.duration(Duration.seconds(Math.round(config.limits.gateWaitDays * 86400))),
-      outputs: '{% {"op": "driver.answer", "run": $run, "stage": $states.result.stage, "gate": $states.result.gate, "answer": $states.result.answer, "approver": $states.result.approver, "reason": $states.result.reason} %}',
-      assign: { noGate: 0 },
+      // The seconds left of the gate's wait, as the driver reports them from the tree (D-1): its only source.
+      taskTimeout: Timeout.jsonata(`{% $type($states.input.gateTimeoutSeconds) = "number" ? $max([1, $min([${GATE_TIMEOUT_MAX}, $ceil($states.input.gateTimeoutSeconds)])]) : ${GATE_TIMEOUT_FALLBACK} %}`),
+      assign: {
+        op: '{% {"op": "driver.answer", "run": $run, "stage": $states.result.stage, "gate": $states.result.gate, "answer": $states.result.answer, "approver": $states.result.approver, "reason": $states.result.reason} %}',
+        noGate: 0,
+      },
     });
     awaitGate.next(drive);
     const noGate = Choice.jsonata(states, 'NoOpenGate', { comment: `No open gate to wait on: resume, ${NO_GATE_RESUMES} times in a row` })
@@ -175,7 +187,7 @@ export class CarrierStack extends Stack {
 
     const begin = Pass.jsonata(states, 'Begin', {
       comment: 'The execution input is the driver.start op the entry built',
-      assign: { run: '{% $states.input.run %}', tree: '{% $states.input.tree %}', terminated: 0, superseded: 0, noGate: 0, failError: '', failCause: '' },
+      assign: { op: '{% $states.input %}', run: '{% $states.input.run %}', tree: '{% $states.input.tree %}', terminated: 0, superseded: 0, noGate: 0, failError: '', failCause: '' },
     });
     begin.next(drive);
 

@@ -1,7 +1,7 @@
 import { Match } from 'aws-cdk-lib/assertions';
 import { describe, expect, it } from 'vitest';
 import { ANCHOR_TAG } from '../lib/anchors.ts';
-import { DRIVE_HEARTBEAT_SECONDS, SUPERSEDED_RESUMES, TERMINATED_RESUMES } from '../lib/carrier-stack.ts';
+import { DRIVE_HEARTBEAT_SECONDS, GATE_TIMEOUT_MAX, SUPERSEDED_RESUMES, TERMINATED_RESUMES } from '../lib/carrier-stack.ts';
 import { simulate } from './sfn-sim.ts';
 import type { TaskAnswer, TaskCall } from './sfn-sim.ts';
 import { build, definitionOf, exampleConfig, minimalPlan, ofType, resources } from './support.ts';
@@ -48,6 +48,8 @@ describe('carrier stack', () => {
     const transient = retry.find((r) => r.ErrorEquals.includes('Lambda.ServiceException'))!;
     expect(transient.MaxAttempts).toBe(2);
     expect(transient.ErrorEquals).toEqual(expect.arrayContaining(['DriverInvokeError', 'Lambda.TooManyRequestsException']));
+    // An invoke past the function timeout is retried too (M-9).
+    expect(transient.ErrorEquals).toEqual(expect.arrayContaining(['Sandbox.Timedout', 'Lambda.Unknown']));
     // A refused op, or the driver's own failure, is never retried as it is.
     for (const name of ['DriverRefused', 'driver.terminated', 'engine.error', 'States.ALL', 'States.TaskFailed']) {
       expect(retry.some((r) => r.ErrorEquals.includes(name) && r.MaxAttempts > 0), name).toBe(false);
@@ -87,20 +89,30 @@ describe('carrier stack', () => {
     expect(r.calls[2]!.payload).toEqual({ op, run: 'run-1', stage, gate, answer, approver, reason, taskToken: expect.any(String) });
   });
 
-  it('the state machine\'s AwaitGate times out after gateWaitDays and routes to Drive expire', async () => {
+  it('AwaitGate times out after the gate wait the driver reports (gateTimeoutSeconds, from the tree), and routes to Drive expire', async () => {
     const gate = states.AwaitGate!;
     expect(String(gate.Resource)).toMatch(/:states:::lambda:invoke\.waitForTaskToken$/);
-    expect(gate.TimeoutSeconds).toBe(7 * 86400);
-    const shorter = definitionOf(build(minimalPlan(), { limits: { gateWaitDays: 2 } }).carrier);
-    expect(shorter.States.AwaitGate!.TimeoutSeconds).toBe(2 * 86400);
+    // A tree with a 1-day gate gets a 1-day timer; a gate armed again gets only what is left of it.
     const r = await run([
-      ['Drive', { result: { status: 'waiting' } }],
+      ['Drive', { result: { status: 'waiting', gateTimeoutSeconds: 86400 } }],
+      ['AwaitGate', { error: 'gate.none-open' }],
+      ['Drive', { result: { status: 'waiting', gateTimeoutSeconds: 3600 } }],
       ['AwaitGate', { error: 'States.Timeout' }],
       ['Drive', { result: { status: 'stopped', stopReason: 'gate.expired' } }],
       ['PublishEnd', { result: {} }],
     ]);
-    expect(r.calls[2]!.payload).toEqual({ op: 'driver.expire', run: 'run-1', taskToken: expect.any(String) });
+    expect(r.calls[1]!.timeoutSeconds).toBe(86400);
+    expect(r.calls[3]!.timeoutSeconds).toBe(3600);
+    expect(r.calls[4]!.payload).toEqual({ op: 'driver.expire', run: 'run-1', taskToken: expect.any(String) });
     expect(r.status).toBe('SUCCEEDED');
+    // Clamped to what Step Functions takes; no value (or not a number) falls back to the D-1 default of 7 days.
+    for (const [sent, timer] of [[0, 1], [-5, 1], [0.2, 1], [1e12, GATE_TIMEOUT_MAX], [undefined, 7 * 86400], ['soon', 7 * 86400]] as const) {
+      const t = await run([['Drive', { result: { status: 'waiting', gateTimeoutSeconds: sent } }], ['AwaitGate', { error: 'gate.bad-input' }], ['PublishStopped', { result: {} }]]);
+      expect(t.calls[1]!.timeoutSeconds, String(sent)).toBe(timer);
+    }
+    expect(GATE_TIMEOUT_MAX).toBe(99999999);
+    // The deployment no longer sets its own wait: the tree's is the only source.
+    expect(JSON.stringify(gate.TimeoutSeconds)).toContain('gateTimeoutSeconds');
   });
 
   it('await-gate errors route by name: gate.none-open resumes (bounded), gate.bad-input stops the run, throttles are retried', async () => {
@@ -129,7 +141,7 @@ describe('carrier stack', () => {
     expect(bad).toMatchObject({ status: 'FAILED', error: 'gate.bad-input' });
   });
 
-  it(`driver.terminated and a heartbeat timeout resume the run, ${TERMINATED_RESUMES} times in all, then stop it`, async () => {
+  it(`driver.terminated and a heartbeat timeout re-send the op that was in flight, ${TERMINATED_RESUMES} times in all, then stop the run`, async () => {
     expect(TERMINATED_RESUMES).toBe(2);
     const r = await run([
       ['Drive', { error: 'driver.terminated', cause: 'SIGTERM' }],
@@ -137,8 +149,10 @@ describe('carrier stack', () => {
       ['Drive', { error: 'driver.terminated', cause: 'crash' }],
       ['PublishStopped', { result: {} }],
     ]);
-    expect(r.calls[1]!.payload).toEqual({ op: 'driver.resume', run: 'run-1', taskToken: expect.any(String) });
-    expect(r.calls[2]!.payload.op).toBe('driver.resume');
+    // A start that died is sent again as the same start (the driver meets a saved run as superseded, or starts it).
+    expect(r.calls[1]!.payload).toEqual({ ...START, taskToken: expect.any(String) });
+    expect(r.calls[2]!.payload).toEqual({ ...START, taskToken: expect.any(String) });
+    expect(new Set(r.calls.slice(0, 3).map((c) => c.payload.taskToken)).size).toBe(3);
     expect(r).toMatchObject({ status: 'FAILED', error: 'driver.terminated', cause: 'crash' });
     expect(r.calls.at(-1)!.payload).toEqual({ run: 'run-1', tree: 'acme', status: 'stopped', stopReason: 'driver.terminated' });
     // In all: a report in between does not give the run more resumes.
@@ -147,6 +161,42 @@ describe('carrier stack', () => {
       ['Drive', { error: 'driver.terminated' }], ['Drive', { error: 'driver.terminated' }], ['PublishStopped', { result: {} }],
     ]);
     expect(spread).toMatchObject({ status: 'FAILED', error: 'driver.terminated' });
+  });
+
+  it('a gate answer whose driver died is sent again, not dropped for a resume', async () => {
+    const r = await run([
+      ['Drive', { result: { status: 'waiting', gateTimeoutSeconds: 600 } }],
+      ['AwaitGate', { result: ANSWER }],
+      ['Drive', { error: 'States.HeartbeatTimeout' }],
+      ['Drive', { result: { status: 'completed' } }],
+      ['PublishEnd', { result: {} }],
+    ]);
+    expect(r.status).toBe('SUCCEEDED');
+    const { op, stage, gate, answer, approver, reason } = ANSWER;
+    const sent = { op, run: 'run-1', stage, gate, answer, approver, reason, taskToken: expect.any(String) };
+    expect(r.calls[2]!.payload).toEqual(sent);
+    expect(r.calls[3]!.payload).toEqual(sent);
+    expect(r.calls[3]!.payload.taskToken).not.toBe(r.calls[2]!.payload.taskToken);
+  });
+
+  it('a resume or an expiry whose driver died is sent again as itself', async () => {
+    const resumed = await run([
+      ['Drive', { result: { status: 'superseded' } }],
+      ['Drive', { error: 'driver.terminated' }],
+      ['Drive', { result: { status: 'completed' } }],
+      ['PublishEnd', { result: {} }],
+    ]);
+    expect(resumed.calls[1]!.payload).toEqual({ op: 'driver.resume', run: 'run-1', taskToken: expect.any(String) });
+    expect(resumed.calls[2]!.payload).toEqual({ op: 'driver.resume', run: 'run-1', taskToken: expect.any(String) });
+    const expired = await run([
+      ['Drive', { result: { status: 'waiting' } }],
+      ['AwaitGate', { error: 'States.Timeout' }],
+      ['Drive', { error: 'driver.terminated' }],
+      ['Drive', { result: { status: 'stopped', stopReason: 'gate.expired' } }],
+      ['PublishEnd', { result: {} }],
+    ]);
+    expect(expired.calls[2]!.payload).toEqual({ op: 'driver.expire', run: 'run-1', taskToken: expect.any(String) });
+    expect(expired.calls[3]!.payload).toEqual({ op: 'driver.expire', run: 'run-1', taskToken: expect.any(String) });
   });
 
   it(`superseded resumes the run, never fails or ends it, up to ${SUPERSEDED_RESUMES} times in a row`, async () => {

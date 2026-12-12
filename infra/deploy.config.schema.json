@@ -67,14 +67,6 @@
         "treesRepo": { "type": "string", "pattern": "^[A-Za-z0-9._-]+$", "maxLength": 100 }
       }
     },
-    "limits": {
-      "description": "Run limits the carrier applies. Optional; each may not exceed its D-1 default (checked in code).",
-      "type": "object",
-      "additionalProperties": false,
-      "properties": {
-        "gateWaitDays": { "description": "How long the carrier waits for a gate answer before it expires the gate. Default 7 (D-1).", "type": "number", "exclusiveMinimum": 0 }
-      }
-    },
     "network": {
       "description": "Where VPC-mode runtimes run. Optional: the region's default applies when one is known (us-east-1).",
       "type": "object",

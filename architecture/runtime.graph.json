@@ -1265,6 +1265,14 @@
       }
     },
     {
+      "id": "rt:symbol:infra/lib/agents-stack.ts#runtimeMapParameter",
+      "kind": "symbol",
+      "label": "runtimeMapParameter",
+      "source": {
+        "file": "infra/lib/agents-stack.ts"
+      }
+    },
+    {
       "id": "rt:symbol:infra/lib/agents-stack.ts#runtimeMapSize",
       "kind": "symbol",
       "label": "runtimeMapSize",
@@ -1310,6 +1318,14 @@
       "label": "anchorOf",
       "source": {
         "file": "infra/lib/anchors.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:infra/lib/api-stack.ts#API_THROTTLE",
+      "kind": "symbol",
+      "label": "API_THROTTLE",
+      "source": {
+        "file": "infra/lib/api-stack.ts"
       }
     },
     {
@@ -1420,6 +1436,22 @@
       "id": "rt:symbol:infra/lib/carrier-stack.ts#DRIVE_HEARTBEAT_SECONDS",
       "kind": "symbol",
       "label": "DRIVE_HEARTBEAT_SECONDS",
+      "source": {
+        "file": "infra/lib/carrier-stack.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:infra/lib/carrier-stack.ts#GATE_TIMEOUT_FALLBACK",
+      "kind": "symbol",
+      "label": "GATE_TIMEOUT_FALLBACK",
+      "source": {
+        "file": "infra/lib/carrier-stack.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:infra/lib/carrier-stack.ts#GATE_TIMEOUT_MAX",
+      "kind": "symbol",
+      "label": "GATE_TIMEOUT_MAX",
       "source": {
         "file": "infra/lib/carrier-stack.ts"
       }
@@ -1833,6 +1865,14 @@
       }
     },
     {
+      "id": "rt:symbol:packages/agent-host/src/driver-ops.ts#SFN_TIMEOUT_MAX",
+      "kind": "symbol",
+      "label": "SFN_TIMEOUT_MAX",
+      "source": {
+        "file": "packages/agent-host/src/driver-ops.ts"
+      }
+    },
+    {
       "id": "rt:symbol:packages/agent-host/src/driver-ops.ts#SUPERSEDED_WAIT_MS",
       "kind": "symbol",
       "label": "SUPERSEDED_WAIT_MS",
@@ -1844,6 +1884,14 @@
       "id": "rt:symbol:packages/agent-host/src/driver-ops.ts#TERMINATE_GRACE_MS",
       "kind": "symbol",
       "label": "TERMINATE_GRACE_MS",
+      "source": {
+        "file": "packages/agent-host/src/driver-ops.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/agent-host/src/driver-ops.ts#gateSecondsLeft",
+      "kind": "symbol",
+      "label": "gateSecondsLeft",
       "source": {
         "file": "packages/agent-host/src/driver-ops.ts"
       }
@@ -2780,6 +2828,22 @@
       "id": "rt:symbol:packages/aws/src/lambdas/start-run.ts#parseEntry",
       "kind": "symbol",
       "label": "parseEntry",
+      "source": {
+        "file": "packages/aws/src/lambdas/start-run.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/aws/src/lambdas/start-run.ts#runtimeMapOf",
+      "kind": "symbol",
+      "label": "runtimeMapOf",
+      "source": {
+        "file": "packages/aws/src/lambdas/start-run.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/aws/src/lambdas/start-run.ts#ssmRuntimeMap",
+      "kind": "symbol",
+      "label": "ssmRuntimeMap",
       "source": {
         "file": "packages/aws/src/lambdas/start-run.ts"
       }
@@ -6237,6 +6301,11 @@
     },
     {
       "from": "rt:module:infra/lib/agents-stack.ts",
+      "to": "rt:symbol:infra/lib/agents-stack.ts#runtimeMapParameter",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:infra/lib/agents-stack.ts",
       "to": "rt:symbol:infra/lib/agents-stack.ts#runtimeMapSize",
       "kind": "contains"
     },
@@ -6303,6 +6372,11 @@
     {
       "from": "rt:module:infra/lib/anchors.ts",
       "to": "rt:symbol:infra/lib/anchors.ts#anchorOf",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:infra/lib/api-stack.ts",
+      "to": "rt:symbol:infra/lib/api-stack.ts#API_THROTTLE",
       "kind": "contains"
     },
     {
@@ -6467,6 +6541,16 @@
     },
     {
       "from": "rt:module:infra/lib/carrier-stack.ts",
+      "to": "rt:symbol:infra/lib/carrier-stack.ts#GATE_TIMEOUT_FALLBACK",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:infra/lib/carrier-stack.ts",
+      "to": "rt:symbol:infra/lib/carrier-stack.ts#GATE_TIMEOUT_MAX",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:infra/lib/carrier-stack.ts",
       "to": "rt:symbol:infra/lib/carrier-stack.ts#NO_GATE_RESUMES",
       "kind": "contains"
     },
@@ -6518,6 +6602,11 @@
     {
       "from": "rt:module:infra/lib/carrier-stack.ts",
       "to": "rt:package:aws",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:infra/lib/carrier-stack.ts",
+      "to": "rt:package:runtime",
       "kind": "imports"
     },
     {
@@ -6817,12 +6906,22 @@
     },
     {
       "from": "rt:module:packages/agent-host/src/driver-ops.ts",
+      "to": "rt:symbol:packages/agent-host/src/driver-ops.ts#SFN_TIMEOUT_MAX",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/agent-host/src/driver-ops.ts",
       "to": "rt:symbol:packages/agent-host/src/driver-ops.ts#SUPERSEDED_WAIT_MS",
       "kind": "contains"
     },
     {
       "from": "rt:module:packages/agent-host/src/driver-ops.ts",
       "to": "rt:symbol:packages/agent-host/src/driver-ops.ts#TERMINATE_GRACE_MS",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/agent-host/src/driver-ops.ts",
+      "to": "rt:symbol:packages/agent-host/src/driver-ops.ts#gateSecondsLeft",
       "kind": "contains"
     },
     {
@@ -7783,6 +7882,16 @@
     {
       "from": "rt:module:packages/aws/src/lambdas/start-run.ts",
       "to": "rt:symbol:packages/aws/src/lambdas/start-run.ts#parseEntry",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/aws/src/lambdas/start-run.ts",
+      "to": "rt:symbol:packages/aws/src/lambdas/start-run.ts#runtimeMapOf",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/aws/src/lambdas/start-run.ts",
+      "to": "rt:symbol:packages/aws/src/lambdas/start-run.ts#ssmRuntimeMap",
       "kind": "contains"
     },
     {

@@ -3,7 +3,7 @@ import { Match } from 'aws-cdk-lib/assertions';
 import { describe, expect, it } from 'vitest';
 import { deviationStatuses } from '../../tools/conformance/deviations.ts';
 import { ANCHOR_TAG } from '../lib/anchors.ts';
-import { LAMBDA_ENV_MAX } from '../lib/api-stack.ts';
+import { API_THROTTLE, HOOKS_THROTTLE, LAMBDA_ENV_MAX } from '../lib/api-stack.ts';
 import { build, minimalPlan, ofType, resources, TEST_COMMITS } from './support.ts';
 import type { InfraPlan } from '../../tools/infra/plan.ts';
 
@@ -58,6 +58,9 @@ describe('api stack', () => {
     const stage = stages[0]![1].Properties!;
     expect(stage.StageName).toBe('$default');
     expect(stage.AutoDeploy).toBe(true);
+    // Every IAM route has the stage's default throttle (M-8); hooks has its own, lower one.
+    expect(stage.DefaultRouteSettings).toEqual({ ThrottlingRateLimit: API_THROTTLE.rateLimit, ThrottlingBurstLimit: API_THROTTLE.burstLimit });
+    expect(API_THROTTLE.rateLimit).toBeGreaterThan(HOOKS_THROTTLE.rateLimit);
     expect(stage.RouteSettings).toEqual({ 'POST /hooks/{tree}/{webhook}': { ThrottlingRateLimit: 10, ThrottlingBurstLimit: 20 } });
   });
 
@@ -109,12 +112,25 @@ describe('api stack', () => {
     expect(() => build(bad)).toThrow(/schedule\.cron: .*"0 9 1 \* 1".*minimal\/nightly/);
   });
 
-  it('entry, webhook and schedule get the runtime map and what startRunFromEntry reads (R4)', () => {
+  it('entry, webhook and schedule get the runtime map\'s parameter and what startRunFromEntry reads (R4)', () => {
     for (const name of ['Entry', 'Webhook', 'Schedule']) {
       const env = envOf(fn(api, name));
-      for (const v of ['GF_PREFIX', 'GF_TREES_BUCKET', 'GF_STATE_MACHINE_ARN', 'GF_RUNTIME_MAP']) expect(env[v], `${name} ${v}`).toBeDefined();
+      for (const v of ['GF_PREFIX', 'GF_TREES_BUCKET', 'GF_STATE_MACHINE_ARN']) expect(env[v], `${name} ${v}`).toBeDefined();
+      // The map is read from SSM once per container, never passed in the environment (I-3).
+      expect(env.GF_RUNTIME_MAP_PARAM, name).toBe('/gf/runtime-map');
+      expect(env.GF_RUNTIME_MAP, name).toBeUndefined();
       expect(env.AWS_REGION, name).toBeUndefined();
+      const doc = policyOf(`${name}Role`);
+      expect(doc, name).toContain(':parameter/gf/runtime-map"');
     }
+    for (const name of ['RunsApiRole', 'AnswerGateRole']) expect(policyOf(name), name).not.toContain('runtime-map');
+    // Only the parameter itself: no wildcard reaches it.
+    const statements = ofType(api, 'AWS::IAM::Policy').flatMap(([, r]) => (r.Properties!.PolicyDocument as { Statement: { Sid?: string; Action: unknown; Resource: unknown }[] }).Statement);
+    for (const st of statements.filter((x) => x.Sid === 'RuntimeMap')) {
+      expect(st.Action).toBe('ssm:GetParameter');
+      expect(JSON.stringify(st.Resource)).not.toContain('*');
+    }
+    expect(statements.filter((x) => x.Sid === 'RuntimeMap')).toHaveLength(3);
     expect(envOf(fn(api, 'Webhook')).GF_DELIVERIES_TABLE).toBeDefined();
     for (const name of ['Entry', 'Webhook', 'Schedule']) {
       const doc = policyOf(`${name}Role`);
@@ -130,6 +146,13 @@ describe('api stack', () => {
     expect(policyOf('WebhookRole')).toContain('gf/minimal/alerts-token');
     expect(policyOf('WebhookRole')).toContain('gf/minimal/off-token');
     expect(policyOf('EntryRole')).not.toContain('secretsmanager');
+  });
+
+  it('imports nothing from the agents stack: a runner runtime replaced by a tree change blocks no deploy (I-3)', () => {
+    const text = JSON.stringify(api.toJSON());
+    const imports = [...text.matchAll(/"Fn::ImportValue":"([^"]+)"/g)].map((m) => m[1]!);
+    expect(imports.filter((i) => /^gf-agents:|AgentRuntimeArn|Runner/.test(i))).toEqual([]);
+    expect(text).not.toMatch(/ExportsOutputFnGetAttRunner/);
   });
 
   it('answer-gate may send only task success to the carrier; nothing else may answer it', () => {

@@ -3,7 +3,7 @@ import { GetParameterCommand, ParameterNotFound, SSMClient } from '@aws-sdk/clie
 import { mockClient } from 'aws-sdk-client-mock';
 import { describe, expect, it } from 'vitest';
 import { makeEntry } from '../../src/lambdas/entry.ts';
-import { entryDepsFromEnv, EntryRefused, RUN_ID_NAMESPACE, startRunFromEntry, uuidV5 } from '../../src/lambdas/start-run.ts';
+import { entryDepsFromEnv, EntryRefused, RUN_ID_NAMESPACE, runtimeMapOf, startRunFromEntry, uuidV5 } from '../../src/lambdas/start-run.ts';
 import type { EntryDeps } from '../../src/lambdas/start-run.ts';
 import { runtimeKey } from '../../src/index.ts';
 import { OFFLINE } from '../fakes.ts';
@@ -216,10 +216,44 @@ describe('entry', () => {
     expect(l.text()).not.toContain('Dana');
   });
 
-  it('refuses a missing or malformed environment by name', () => {
+  it('refuses a missing environment by name', () => {
     expect(() => entryDepsFromEnv({})).toThrow(/^config\.missing: /);
-    const env = { AWS_REGION: 'test-region-1', GF_PREFIX: 'gf', GF_TREES_BUCKET: 'trees', GF_STATE_MACHINE_ARN: 'arn:example:carrier', GF_RUNTIME_MAP: '[]' };
-    expect(() => entryDepsFromEnv(env)).toThrow(/^config\.bad-runtime-map: /);
-    expect(entryDepsFromEnv({ ...env, GF_RUNTIME_MAP: JSON.stringify({ [BOSS]: ARN(BOSS) }) }).runtimes).toEqual({ [BOSS]: ARN(BOSS) });
+    const env = { AWS_REGION: 'test-region-1', GF_PREFIX: 'gf', GF_TREES_BUCKET: 'trees', GF_STATE_MACHINE_ARN: 'arn:example:carrier' };
+    expect(() => entryDepsFromEnv(env)).toThrow(/^config\.missing: GF_RUNTIME_MAP_PARAM/);
+  });
+
+  it('reads the runtime map from the GF_RUNTIME_MAP_PARAM parameter once per container, from cold start; a failed read is tried again', async () => {
+    const env = { AWS_REGION: 'test-region-1', GF_PREFIX: 'gf', GF_TREES_BUCKET: 'trees', GF_STATE_MACHINE_ARN: 'arn:example:carrier', GF_RUNTIME_MAP_PARAM: '/gf/runtime-map' };
+    const ssmMock = mockClient(SSMClient);
+    try {
+      let answer: () => unknown = () => ({ Parameter: { Value: JSON.stringify({ [BOSS]: ARN(BOSS) }) } });
+      ssmMock.on(GetParameterCommand, { Name: '/gf/runtime-map' }).callsFake(async () => answer());
+      const deps = entryDepsFromEnv(env);
+      // The read starts at boot, before any request.
+      expect(ssmMock.commandCalls(GetParameterCommand)).toHaveLength(1);
+      expect(await runtimeMapOf(deps)).toEqual({ [BOSS]: ARN(BOSS) });
+      expect(await runtimeMapOf(deps)).toEqual({ [BOSS]: ARN(BOSS) });
+      expect(ssmMock.commandCalls(GetParameterCommand)).toHaveLength(1);
+      // A malformed map is refused by name; a missing parameter too; the next call reads again.
+      answer = () => ({ Parameter: { Value: '[]' } });
+      const bad = entryDepsFromEnv(env);
+      await expect(runtimeMapOf(bad)).rejects.toThrow(/^config\.bad-runtime-map: /);
+      answer = () => {
+        throw new ParameterNotFound({ message: 'not found', $metadata: {} });
+      };
+      await expect(runtimeMapOf(bad)).rejects.toThrow(/^config\.runtime-map: .*\/gf\/runtime-map/);
+      answer = () => ({ Parameter: { Value: JSON.stringify({ [BIG]: ARN(BIG) }) } });
+      expect(await runtimeMapOf(bad)).toEqual({ [BIG]: ARN(BIG) });
+    } finally {
+      ssmMock.restore();
+    }
+  });
+
+  it('a runtime map read from its parameter is what the runtime check uses', async () => {
+    const { deps } = rig();
+    let reads = 0;
+    const lazy: EntryDeps = { ...deps, runtimes: async () => (++reads, { [BOSS]: ARN(BOSS) }) };
+    await expect(startRunFromEntry(lazy, 'acme-tree', ship)).rejects.toMatchObject({ rule: 'run.infra-stale' });
+    expect(reads).toBe(1);
   });
 });

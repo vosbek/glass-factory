@@ -67,12 +67,9 @@ describe('deploy config', () => {
     expect(() => load({ ...example(), network: { azIds: ['use1-az1', 'use1-az1'] } })).toThrow(/network\.azIds/);
   });
 
-  it('limits.gateWaitDays is optional, 7 days (D-1) by default, and never above it', () => {
-    expect(load(example()).limits).toEqual({ gateWaitDays: DEFAULT_LIMITS.gateWaitDays });
-    expect(load({ ...example(), limits: { gateWaitDays: 2 } }).limits.gateWaitDays).toBe(2);
-    expect(() => load({ ...example(), limits: { gateWaitDays: DEFAULT_LIMITS.gateWaitDays + 1 } })).toThrow(/limits\.gateWaitDays.*D-1/);
-    expect(() => load({ ...example(), limits: { gateWaitDays: 0 } })).toThrow(/limits\.gateWaitDays/);
-    expect(() => load({ ...example(), limits: { maxTurns: 3 } })).toThrow(/limits\.maxTurns/);
+  it('takes no gate wait: the tree\'s (x-glass-factory.limits.gateWaitDays, at most D-1\'s 7 days) is the only source', () => {
+    expect(load(example())).not.toHaveProperty('limits');
+    expect(() => load({ ...example(), limits: { gateWaitDays: 2 } })).toThrow(/config\.invalid: .*limits/);
   });
 
   it('a file that is not JSON is refused with its path', () => {

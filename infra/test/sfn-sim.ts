@@ -2,6 +2,9 @@
 // state, evaluating Arguments, Output, Assign and Choice conditions with the jsonata package (the language Step
 // Functions evaluates), and asks the test what each Task returns. Retries are not simulated: a Task's answer is what is
 // left after its Retry. It proves the routing and the variables; the real service behaviour is on the sandbox list.
+// Two known gaps (M-5): a field whose expression is undefined is dropped here, where Step Functions may raise
+// States.QueryEvaluationError; and States.ALL here catches every error, where Step Functions leaves some (States.Runtime,
+// States.DataLimitExceeded) uncaught.
 import jsonata from 'jsonata';
 
 type Def = { QueryLanguage?: string; StartAt: string; States: Record<string, Record<string, unknown>> };
@@ -9,11 +12,12 @@ type Def = { QueryLanguage?: string; StartAt: string; States: Record<string, Rec
 /** What a Task answers: its result, or an error (`States.Timeout`, `driver.terminated`, a Lambda's errorType, ...). */
 export type TaskAnswer = { result: unknown } | { error: string; cause?: string };
 
-/** One Task call: the state, its evaluated `Arguments.Payload` (or the Arguments), and whether it waits for a token. */
+/** One Task call: the state, its evaluated `Arguments.Payload` (or the Arguments), whether it waits for a token, and its evaluated `TimeoutSeconds`. */
 export interface TaskCall {
   state: string;
   payload: Record<string, unknown>;
   callback: boolean;
+  timeoutSeconds?: unknown;
 }
 
 export interface SimResult {
@@ -99,6 +103,7 @@ export async function simulate(def: Def, input: unknown, answer: (call: TaskCall
         const args = (await evaluate(s.Arguments, bind({}))) as Record<string, unknown>;
         const callback = String(s.Resource).endsWith('.waitForTaskToken');
         const call: TaskCall = { state: name, payload: (args.Payload ?? args) as Record<string, unknown>, callback };
+        if (s.TimeoutSeconds !== undefined) call.timeoutSeconds = await evaluate(s.TimeoutSeconds, bind({}));
         calls.push(call);
         const a = answer(call);
         if ('result' in a) {

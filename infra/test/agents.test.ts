@@ -132,6 +132,15 @@ describe('agents stack', () => {
     expect(map).toContain(`\\"${rt.key}\\":\\"`);
     const [runner] = runtimes(b).filter((r) => r.AgentRuntimeName !== driver.AgentRuntimeName);
     expect(map).toContain(runner!.id);
+    // The same map as /<prefix>/runtime-map, which the entry, webhook and schedule Lambdas read (no cross-stack export).
+    const params = ofType(b.agents, 'AWS::SSM::Parameter').filter(([, r]) => r.Properties!.Name === '/gf/runtime-map');
+    expect(params).toHaveLength(1);
+    const param = params[0]![1].Properties!;
+    expect(JSON.stringify(param.Value)).toBe(map);
+    // Standard tier (4 KB): the map is held to AgentCore's 2048 characters per variable, as the driver gets it too.
+    expect(param.Type).toBe('String');
+    expect(param.Tier ?? 'Standard').toBe('Standard');
+    expect(ofType(b.agents, 'AWS::SSM::Parameter')[0]![1].Metadata?.['glass-factory:anchor']).toBeDefined();
   });
 
   it('the driver: Dockerfile.driver image on ARM64, public network, idle 15 minutes, life 8 hours, and the variables loadConfig reads', () => {

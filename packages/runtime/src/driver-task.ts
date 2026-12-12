@@ -10,6 +10,11 @@ import type { RunState } from './run-state.ts';
 export interface DriverResult {
   status: RunState['status'] | 'superseded';
   stopReason?: string;
+  /**
+   * For a `waiting` run: the seconds left until its open gate's wait (D-1 `gateWaitDays`, the tree's) runs out, counted
+   * from the gate's `openedAt`. The carrier's gate timer uses it, so the tree's wait is its only source.
+   */
+  gateTimeoutSeconds?: number;
 }
 
 /** The carrier's waiting task (Step Functions `SendTaskSuccess` / `SendTaskFailure` / `SendTaskHeartbeat`). */

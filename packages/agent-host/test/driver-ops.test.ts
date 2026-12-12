@@ -17,6 +17,8 @@ const GATE = join(ROOT, 'examples', 'trees', 'gate-demo');
 const GATE_SCRIPT = loadScript(join(ROOT, 'examples', 'scripts', 'gate-approve.yaml'));
 const DAY = 24 * 60 * 60 * 1000;
 const T0 = Date.parse('2026-12-11T10:00:00.000Z');
+/** A run just stopped at its gate reports the whole of the tree's gate wait (D-1 default: 7 days) to the carrier's timer. */
+const WAITING = { status: 'waiting', gateTimeoutSeconds: 7 * 86400 };
 
 const match: Match = {
   automation: 'review', target: { kind: 'worker', worker: 'foreman' }, prompt: 'Draft it.\n',
@@ -68,11 +70,14 @@ interface RigOpts {
   /** Wraps the recording task callback (a send held mid-flight, say). */
   tasks?: (inner: TaskCallback) => TaskCallback;
   sendGraceMs?: number;
+  /** The tree's own gate wait (`x-glass-factory.limits.gateWaitDays`). */
+  gateWaitDays?: number;
 }
 
 /** A driver host and a runner host in process: the driver's RemoteHarness reaches the runner's WorkerHost through a LocalInvoker. */
 function rig(opts: RigOpts = {}) {
   const tree = loadTree(GATE);
+  if (opts.gateWaitDays !== undefined) (tree.factory as Record<string, unknown>)['x-glass-factory'] = { limits: { gateWaitDays: opts.gateWaitDays } };
   let now = T0;
   const clock = () => new Date(now);
   const ledger = new Ledger(new MemoryLedgerStore(), DEFAULT_LIMITS, clock);
@@ -134,7 +139,7 @@ describe('DriverOps', () => {
     release();
     await r.ops.idle();
     expect(await ping()).toBe('Healthy');
-    expect(r.calls).toEqual([{ token: 'token-start', ok: true, output: { status: 'waiting' } }]);
+    expect(r.calls).toEqual([{ token: 'token-start', ok: true, output: WAITING }]);
   });
 
   it('driver.start acks immediately and calls SendTaskSuccess with the final status', async () => {
@@ -145,7 +150,7 @@ describe('DriverOps', () => {
     expect(r.ops.busy).toBe(true);
     await r.ops.idle();
     expect(r.ops.busy).toBe(false);
-    expect(r.calls).toEqual([{ token: 'token-start', ok: true, output: { status: 'waiting' } }]);
+    expect(r.calls).toEqual([{ token: 'token-start', ok: true, output: WAITING }]);
     expect(r.engines).toEqual([{ tree: TREE, commit: 'tc' }]);
     const st = (await r.store.load(RUN))!;
     expect(st).toMatchObject({ id: RUN, status: 'waiting', tree: TREE, treeCommit: 'tc' });
@@ -207,7 +212,7 @@ describe('DriverOps', () => {
     expect(await r.ops.ops['driver.start']!(startBody())).toEqual({ accepted: true });
     await r.ops.idle();
     expect(r.engines).toHaveLength(1);
-    expect(r.calls).toEqual([{ token: 'token-start', ok: true, output: { status: 'waiting' } }]);
+    expect(r.calls).toEqual([{ token: 'token-start', ok: true, output: WAITING }]);
   });
 
   it('heartbeats the task while the op runs, and stops once it reported', async () => {
@@ -262,7 +267,7 @@ describe('DriverOps', () => {
     expect(ended).toBe(false);
     release();
     await term;
-    expect(r.calls).toEqual([{ token: 'token-start', ok: true, output: { status: 'waiting' } }]);
+    expect(r.calls).toEqual([{ token: 'token-start', ok: true, output: WAITING }]);
   });
 
   it('terminate stops waiting for a send that hangs once sendGraceMs has passed', async () => {
@@ -344,7 +349,7 @@ describe('DriverOps', () => {
     await r.ops.ops['driver.start']!(startBody());
     await r.ops.idle();
     expect(r.ops.busy).toBe(false);
-    expect(r.calls).toEqual([{ token: 'token-start', ok: true, output: { status: 'waiting' } }]);
+    expect(r.calls).toEqual([{ token: 'token-start', ok: true, output: WAITING }]);
   });
 
   it('a lost step ends the run with harness.error', async () => {
@@ -381,11 +386,94 @@ describe('DriverOps', () => {
     await r.ops.idle();
     await r.ops.ops['driver.resume']!({ op: 'driver.resume', run: RUN, taskToken: 'token-resume' });
     await r.ops.idle();
-    expect(r.calls[1]).toEqual({ token: 'token-resume', ok: true, output: { status: 'waiting' } });
+    expect(r.calls[1]).toEqual({ token: 'token-resume', ok: true, output: WAITING });
     r.advance(8 * DAY);
     await r.ops.ops['driver.expire']!({ op: 'driver.expire', run: RUN, taskToken: 'token-expire' });
     await r.ops.idle();
     expect(r.calls[2]).toEqual({ token: 'token-expire', ok: true, output: { status: 'stopped', stopReason: 'gate.expired' } });
+  });
+
+  it('a waiting run reports the seconds left of its open gate\'s wait, from the tree: a 1-day gate gets 1 day, a gate armed again only what is left', async () => {
+    const r = rig({ gateWaitDays: 1 });
+    await r.ops.ops['driver.start']!(startBody());
+    await r.ops.idle();
+    expect(r.calls[0]!.output).toEqual({ status: 'waiting', gateTimeoutSeconds: 86400 });
+    // Six hours on, a resume (after a restart) arms the timer again for the 18 hours left.
+    r.advance(6 * 60 * 60 * 1000);
+    await r.ops.ops['driver.resume']!({ op: 'driver.resume', run: RUN, taskToken: 'token-resume' });
+    await r.ops.idle();
+    expect(r.calls[1]!.output).toEqual({ status: 'waiting', gateTimeoutSeconds: 18 * 3600 });
+    // A refused answer (no approver) keeps the gate open: 12 hours left.
+    r.advance(6 * 60 * 60 * 1000);
+    await r.ops.ops['driver.answer']!({ ...answerBody('token-refused'), approver: { id: ' ', name: ' ' } });
+    await r.ops.idle();
+    expect(r.calls[2]!.output).toEqual({ status: 'waiting', gateTimeoutSeconds: 12 * 3600 });
+    // A timer that fired early: the run waits on, for the rest of the wait.
+    r.advance(11 * 60 * 60 * 1000 + 59 * 60 * 1000 + 30_000);
+    await r.ops.ops['driver.expire']!({ op: 'driver.expire', run: RUN, taskToken: 'token-early' });
+    await r.ops.idle();
+    expect(r.calls[3]!.output).toEqual({ status: 'waiting', gateTimeoutSeconds: 30 });
+    // Past the tree's day the expiry stops it.
+    r.advance(31_000);
+    await r.ops.ops['driver.expire']!({ op: 'driver.expire', run: RUN, taskToken: 'token-expire' });
+    await r.ops.idle();
+    expect(r.calls[4]!.output).toEqual({ status: 'stopped', stopReason: 'gate.expired' });
+  });
+
+  it('a replayed driver.answer (the carrier re-sends it after driver.terminated) whose gate is no longer open goes on as a resume', async () => {
+    const r = rig();
+    await r.ops.ops['driver.start']!(startBody());
+    await r.ops.idle();
+    await r.ops.ops['driver.answer']!(answerBody('token-answer'));
+    await r.ops.idle();
+    expect(r.calls[1]!.output).toEqual({ status: 'completed' });
+    const answered = r.sink.events.filter((e) => e.kind === 'gate.answered').length;
+    // The same answer again, under the token of the next Drive: no failure, no second answer; the run's status.
+    await r.ops.ops['driver.answer']!(answerBody('token-replay'));
+    await r.ops.idle();
+    expect(r.calls[2]).toEqual({ token: 'token-replay', ok: true, output: { status: 'completed' } });
+    expect(r.sink.events.filter((e) => e.kind === 'gate.answered')).toHaveLength(answered);
+    expect(r.logs).toContainEqual(expect.objectContaining({ op: 'driver.answer', run: RUN, replay: 'resume' }));
+  });
+
+  it('a replayed driver.answer whose answer was saved before the driver died picks the run up and finishes it', async () => {
+    const r = rig();
+    await r.ops.ops['driver.start']!(startBody());
+    await r.ops.idle();
+    expect(r.calls[0]!.output).toEqual(WAITING);
+    // The answer is saved and the run is running again when the driver goes away; the engine's result is never sent.
+    const st = (await r.store.load(RUN))!;
+    const gate = st.gates.find((g) => g.status === 'open')!;
+    Object.assign(gate, { status: 'answered', answer: 'approve', approver: { id: 'p1', name: 'Grace' }, reason: 'Looks right.', at: new Date(T0).toISOString() });
+    st.status = 'running';
+    st.version += 1;
+    await r.store.save(st);
+    await r.ops.ops['driver.answer']!(answerBody('token-replay'));
+    await r.ops.idle();
+    expect(r.calls[1]).toEqual({ token: 'token-replay', ok: true, output: { status: 'completed' } });
+  });
+
+  it('a replayed driver.start of a run already saved reports the status the run is in (the superseded path); a start with no saved run starts it', async () => {
+    const r = rig();
+    // No saved run: it starts.
+    await r.ops.ops['driver.start']!(startBody('token-a'));
+    await r.ops.idle();
+    expect(r.calls[0]).toEqual({ token: 'token-a', ok: true, output: WAITING });
+    expect(r.sink.events.filter((e) => e.kind === 'run.started')).toHaveLength(1);
+    // The same start re-sent after the driver died: nothing starts twice; the carrier learns the run waits at its gate.
+    await r.ops.ops['driver.start']!(startBody('token-b'));
+    await r.ops.idle();
+    expect(r.calls[1]).toEqual({ token: 'token-b', ok: true, output: WAITING });
+    expect(r.sink.events.filter((e) => e.kind === 'run.started')).toHaveLength(1);
+    // A run still running past the bound (its driver died mid-op): superseded, which the carrier resumes.
+    const st = (await r.store.load(RUN))!;
+    st.status = 'running';
+    st.version += 1;
+    await r.store.save(st);
+    const s = rig({ store: r.store, supersededWaitMs: 20 });
+    await s.ops.ops['driver.start']!(startBody('token-c'));
+    await s.ops.idle();
+    expect(s.calls[0]).toEqual({ token: 'token-c', ok: true, output: { status: 'superseded' } });
   });
 
   it('an engine refusal ends with SendTaskFailure naming its rule', async () => {
