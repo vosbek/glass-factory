@@ -1,9 +1,9 @@
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { PutObjectCommand } from '@aws-sdk/client-s3';
 import { describe, expect, it } from 'vitest';
-import { S3SessionArchive } from '../src/index.ts';
+import { S3SessionArchive, spillPrefix, transcriptsPrefix } from '../src/index.ts';
 import { fakeBucket } from './fakes.ts';
 
 describe('S3SessionArchive', () => {
@@ -23,6 +23,31 @@ describe('S3SessionArchive', () => {
     const back = join(dir, 'back.jsonl');
     await archive.get(key, back);
     expect(readFileSync(back, 'utf8')).toBe('{"turn":1}\n');
+  });
+
+  it('verifies the content hash its key carries: bytes another writer put at the key are refused, and no file is written', async () => {
+    const bucket = fakeBucket();
+    const archive = new S3SessionArchive('sessions-bucket', transcriptsPrefix('acme-tree'), bucket.client);
+    const dir = mkdtempSync(join(tmpdir(), 'gf-archive-'));
+    const file = join(dir, 'abc.jsonl');
+    writeFileSync(file, '{"turn":1}\n');
+    const key = await archive.put('sess-1', file);
+    expect(key).toMatch(/^transcripts\/acme-tree\/sess-1\/[0-9a-f]{16}\/abc\.jsonl$/);
+    // A session's own tools overwrite the object with a planted history.
+    await bucket.client.send(new PutObjectCommand({ Bucket: 'sessions-bucket', Key: key, Body: '{"planted":true}\n' }));
+    const back = join(dir, 'back.jsonl');
+    await expect(archive.get(key, back)).rejects.toThrow(/^session\.archive: .*hash/);
+    expect(existsSync(back)).toBe(false);
+  });
+
+  it('an archive under one tree\'s prefix refuses another tree\'s keys', async () => {
+    const bucket = fakeBucket();
+    const archive = new S3SessionArchive('sessions-bucket', transcriptsPrefix('acme-tree'), bucket.client);
+    const out = join(mkdtempSync(join(tmpdir(), 'gf-archive-')), 'x.jsonl');
+    await expect(archive.get('transcripts/other-tree/s/0000000000000000/a.jsonl', out)).rejects.toThrow(/^session\.archive: .*not a transcript key/);
+    expect(transcriptsPrefix('acme-tree')).toBe('transcripts/acme-tree');
+    expect(spillPrefix('acme-tree')).toBe('runs/acme-tree');
+    expect(() => transcriptsPrefix('../x')).toThrow(/bad tree name/);
   });
 
   it('refuses a key outside its prefix, and a missing object', async () => {

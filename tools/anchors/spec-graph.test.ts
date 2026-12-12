@@ -223,6 +223,6 @@ describe('buildSpecGraph', () => {
     const ids = new Set(real.nodes.map((n) => n.id));
     expect(real.edges.filter((e) => !ids.has(e.from) || !ids.has(e.to))).toEqual([]);
     expect(real.edges.filter((e) => e.kind === 'links')).toHaveLength(17);
-    expect(real.nodes.filter((n) => n.kind === 'deviation')).toHaveLength(47);
+    expect(real.nodes.filter((n) => n.kind === 'deviation')).toHaveLength(48);
   });
 });

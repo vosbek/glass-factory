@@ -43,7 +43,7 @@ The main ones:
 | Resource | Carries |
 |---|---|
 | Runner runtimes | S-069, S-092, S-093, S-096, S-098; one runtime per runner and policy (D-22); memory only, up to 8 vCPU and 32 GB (L-13) |
-| Runner roles | S-041 (secrets by name); S-046 (assume the tree's tagged worker role, D-27: [worker roles](aws-worker-roles.md)) |
+| Runner roles | S-041 (secrets by name); S-046 (assume the tree's tagged worker role, D-27: [worker roles](aws-worker-roles.md)); spilled states and transcripts of the runner's own tree only; held by the session's own tools too (L-20) |
 | Egress VPC, DNS Firewall | S-042, S-044; names, not addresses (L-12) |
 | Model gateway, its target and token limit | D-25 (every model call through one gateway, no cross-model fallback) |
 | Driver runtime | D-1 (caps and limits), D-22 (the step protocol) |
@@ -152,6 +152,10 @@ does not stop anything. The cost caps above do stop runs.
   need, and refuses what this deployment cannot give, in plain words (L-1, L-3, L-6 to L-8, L-13, L-14, L-16).
 - `npm run synth -w @glass-factory/infra` builds the templates without AWS credentials, into `infra/cdk.out`.
 - `DEVIATIONS.md` lists every limit and gap-fill above.
+- **Untrusted input waits for L-20.** A session's own tools sign with the runner's role, which can write the ledger
+  (and so reset the D-1 caps) and read every run's item. Keep every tree on the owner's own input: no webhook from a
+  sender you do not control, and no allow-list egress that lets a session read outside content, until the
+  down-scoped model credentials of L-20 exist.
 
 ## After a deploy
 

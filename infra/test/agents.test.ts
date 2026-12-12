@@ -294,7 +294,10 @@ describe('agents stack', () => {
     for (const [rt, scope] of [[runner, 'minimal/'], [driver, '']] as const) {
       const st = statementsOf(b, rt);
       const list = st.find((s) => actionsOf(s).includes('s3:ListBucket'))!;
-      expect(list.Condition).toEqual({ StringLike: { 's3:prefix': ['runs/', 'runs/*'] } });
+      // Spilled run states and transcripts are keyed by tree: a runner reaches its own tree's only (I-2).
+      expect(list.Condition).toEqual({ StringLike: { 's3:prefix': [`runs/${scope}`, `runs/${scope}*`] } });
+      const spill = st.find((s) => s.Sid === 'SpillObjects')!;
+      expect([spill.Resource].flat().map(text)).toEqual([`arn:<AWS::Partition>:s3:::gf-sessions-<AWS::AccountId>-us-east-1/runs/${scope}*`]);
       expect(st.flatMap(actionsOf).filter((a) => /^(s3|dynamodb|sqs|kms|secretsmanager|bedrock):\*$/.test(a) || a === '*')).toEqual([]);
       const secrets = st.find((s) => actionsOf(s).includes('secretsmanager:GetSecretValue'))!;
       expect([secrets.Resource].flat().map(text)).toEqual([`arn:<AWS::Partition>:secretsmanager:us-east-1:<AWS::AccountId>:secret:gf/${scope}*`]);
@@ -302,6 +305,9 @@ describe('agents stack', () => {
       expect([trees.Resource].flat().map(text)).toEqual([`arn:<AWS::Partition>:s3:::gf-trees-<AWS::AccountId>-us-east-1/${scope}*`]);
     }
     const rst = statementsOf(b, runner);
+    const transcripts = rst.find((s) => s.Sid === 'Transcripts')!;
+    expect([transcripts.Resource].flat().map(text)).toEqual(['arn:<AWS::Partition>:s3:::gf-sessions-<AWS::AccountId>-us-east-1/transcripts/minimal/*']);
+    expect(statementsOf(b, driver).find((s) => s.Sid === 'Transcripts')).toBeUndefined();
     const invoke = rst.find((s) => actionsOf(s).includes('bedrock:InvokeModel') && JSON.stringify(s.Resource).includes('Fn::ImportValue'))!;
     expect(actionsOf(invoke).sort()).toEqual(['bedrock:GetInferenceProfile', 'bedrock:InvokeModel', 'bedrock:InvokeModelWithResponseStream']);
     // Foundation models and the source system profiles only through our own profiles (a single-valued key: StringEquals).

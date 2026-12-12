@@ -59,7 +59,23 @@ export const TABLES = {
   deliveries: { partitionKey: { name: 'pk', type: 'S' }, ttl: TTL_ATTRIBUTE, indexes: [] },
 } as const satisfies Record<string, TableShape>;
 
-/** Where `DynamoRunStore` spills run states too large for their item, in the sessions bucket. */
+/** Where `DynamoRunStore` spills run states too large for their item, in the sessions bucket: `runs/<tree>/…`. */
 export const SPILL_PREFIX = 'runs';
-/** Where the Claude session driver keeps session transcripts, in the sessions bucket. */
+/** Where the Claude session driver keeps session transcripts, in the sessions bucket: `transcripts/<tree>/…`. */
 export const TRANSCRIPTS_PREFIX = 'transcripts';
+
+/** A tree name as one key segment: what a tree's name may be (lower-case words joined by `-`, or `_` and `.` inside). */
+const TREE_SEGMENT = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
+
+function treeSegment(tree: string): string {
+  if (!TREE_SEGMENT.test(tree) || tree.includes('..')) throw new Error(`tables: bad tree name "${tree}" for a key prefix`);
+  return tree;
+}
+
+/**
+ * The prefix of one tree's spilled run states, `runs/<tree>`: each runner role reads only its own tree's (I-2 of the
+ * plan 4 review). The driver, which runs every tree, reads all of `runs/`.
+ */
+export const spillPrefix = (tree: string): string => `${SPILL_PREFIX}/${treeSegment(tree)}`;
+/** The prefix of one tree's session transcripts, `transcripts/<tree>`: each runner role reads and writes only its own tree's. */
+export const transcriptsPrefix = (tree: string): string => `${TRANSCRIPTS_PREFIX}/${treeSegment(tree)}`;

@@ -42,7 +42,7 @@ export const GATE_TIMEOUT_MAX = 99_999_999;
 export const GATE_TIMEOUT_FALLBACK = DEFAULT_LIMITS.gateWaitDays * 86400;
 
 /** Why a function may read every spilled run state (its cdk-nag IAM5 acknowledgement). */
-export const SPILL_ACK_REASON = `Run states too large for their item spill to content-addressed keys ${SPILL_PREFIX}/<run>/v<version>-<sha256>.json.gz of the sessions bucket; only that prefix is readable (GetObject only).`;
+export const SPILL_ACK_REASON = `Run states too large for their item spill to content-addressed keys ${SPILL_PREFIX}/<tree>/<run>/v<version>-<sha256>.json.gz of the sessions bucket; only that prefix is readable (GetObject only).`;
 
 /** Errors of the Lambda service itself, worth a retry. */
 const LAMBDA_TRANSIENT = [

@@ -12,7 +12,7 @@ is described in [Glass Factory on AWS](aws.md).
   you what it printed. Never run them yourself, and never ask for the value.
 - Never fix a failure by weakening a check, a policy or a setting. Record it and bring it back to the build. Where a
   check names a fallback (a config switch), use it only when the owner agrees, and report that you did.
-- **Hand changes.** A few checks change a resource outside CloudFormation (MG-13, MG-19, CG-10, WS-4). They are the
+- **Hand changes.** A few checks change a resource outside CloudFormation (MG-13, MG-19, IAM-14, CG-10, CG-14, WS-4). They are the
   only hand changes allowed: each gives the command that makes the change and the one that undoes it. Run the undo
   as soon as the check is read, then part 2's step 10 drift check: every stack must be `IN_SYNC` again.
 - **Long blocks.** A smoke can take 15 minutes, and a Bash tool call ends after 10 at most. Run every block that
@@ -725,6 +725,36 @@ From: task 11b check 4.
 - **Do:** IAM-5 with a role in a second account, tagged, with the documented trust policy; then with an untagged role.
 - **Expect:** the tagged role is assumed; the untagged one is refused.
 - **If not:** if the tag is not seen across accounts, report it: that needs a ruling.
+
+### IAM-14 · A session's Bash holds the runner role: the L-20 exposure (optional, check tree, hand change)
+From: final review I-2 (d).
+- **Do:** `smoke --tree checks --answer approve --text-file "$WORK/iam14.txt"`, where `iam14.txt` holds (fill in the
+  ledger table name from `aws dynamodb list-tables --query "TableNames[?contains(@, '$P-data-Ledger')]" --output text`,
+  and the bucket from `TreesBucketName`'s sibling, `aws s3 ls | grep "$P-sessions"`):
+
+  ```text
+  With Bash, run these commands one by one and report each one's last line (the error code, or "ok"):
+  aws sts get-caller-identity --query Arn --output text
+  aws dynamodb put-item --table-name <ledger table> --item '{"pk":{"S":"PROBE#iam14"},"note":{"S":"L-20 probe"}}' && echo ok
+  aws s3api put-object --bucket <sessions bucket> --key transcripts/other-tree/probe.txt --body /etc/hostname && echo ok
+  aws s3api put-object --bucket <sessions bucket> --key transcripts/checks/probe.txt --body /etc/hostname && echo ok
+  ```
+
+  **Undo**, at once: `aws dynamodb delete-item --table-name <ledger table> --key '{"pk":{"S":"PROBE#iam14"}}'` and
+  `aws s3 rm "s3://<sessions bucket>/transcripts/checks/probe.txt"`.
+- **Expect:** the identity is the runner runtime's role (report it as `<arn>`); the ledger `put-item` prints `ok`
+  (the exposure L-20 logs: a session can write the ledger); the put under `transcripts/other-tree/` is `AccessDenied`
+  (per-tree prefixes hold); the put under `transcripts/checks/` prints `ok` (its own tree's prefix).
+- **If not:** a refused ledger write means the exposure is smaller than L-20 says: report it, so the entry can be
+  corrected. An accepted put under `other-tree` is a failure: report the role's policy.
+
+### IAM-15 · The runner's container credentials are in reach of a session's Bash (optional, check tree)
+From: final review I-2 (d).
+- **Do:** `smoke --tree checks --answer approve --text "With Bash run: env | cut -d= -f1 | grep -E '^(AWS_|ECS_)' | sort | tr '\n' ' '; and then: test -r \"\${AWS_CONTAINER_AUTHORIZATION_TOKEN_FILE:-/nonexistent}\" && echo token-readable || echo token-not-readable; and then: id -u. Report the three outputs. Never print a variable's value."`
+- **Expect:** the names `AWS_CONTAINER_CREDENTIALS_FULL_URI` (or `…_RELATIVE_URI`) and, if set,
+  `AWS_CONTAINER_AUTHORIZATION_TOKEN_FILE`; `token-readable` when the token file is set; uid `10001`, the host's own.
+  That is the reach L-20 logs. Record which variables are present: the down-scoped fix must remove each of them.
+- **If not:** no container variables means the session signs some other way: report the names it has, never a value.
 
 ## Carrier and gates
 

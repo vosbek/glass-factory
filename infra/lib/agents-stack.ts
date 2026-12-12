@@ -204,11 +204,12 @@ export class AgentsStack extends Stack {
     const add = (s: PolicyStatement) => rt.addToRolePolicy(s);
     if (runItems.length > 0) add(new PolicyStatement({ sid: 'RunItems', actions: runItems.map((a) => `dynamodb:${a}`), resources: [data.runsTable.tableArn] }));
     add(new PolicyStatement({ sid: 'LedgerItems', actions: ['dynamodb:BatchGetItem', 'dynamodb:PutItem', 'dynamodb:ConditionCheckItem'], resources: [data.ledgerTable.tableArn] }));
-    add(new PolicyStatement({ sid: 'SpillObjects', actions: spill.map((a) => `s3:${a}`), resources: [this.objects(config, 'sessions', `${SPILL_PREFIX}/*`)] }));
+    // Spilled states are keyed by tree (runs/<tree>/…): a runner reads only its own tree's, the driver every tree's (I-2).
+    add(new PolicyStatement({ sid: 'SpillObjects', actions: spill.map((a) => `s3:${a}`), resources: [this.objects(config, 'sessions', `${SPILL_PREFIX}/${tree}*`)] }));
     // A missing spill object answers 404, not 403, only with ListBucket; it is limited to the spill prefix (Task 4, M-2).
     add(new PolicyStatement({
       sid: 'SpillListing', actions: ['s3:ListBucket'], resources: [data.sessionsBucket.bucketArn],
-      conditions: { StringLike: { 's3:prefix': [`${SPILL_PREFIX}/`, `${SPILL_PREFIX}/*`] } },
+      conditions: { StringLike: { 's3:prefix': [`${SPILL_PREFIX}/${tree}`, `${SPILL_PREFIX}/${tree}*`] } },
     }));
     add(new PolicyStatement({ sid: 'TreeSnapshots', actions: ['s3:GetObject'], resources: [this.objects(config, 'trees', `${tree}*`)] }));
     add(new PolicyStatement({ sid: 'DataKey', actions: ['kms:Decrypt', 'kms:Encrypt', 'kms:GenerateDataKey', 'kms:DescribeKey'], resources: [data.key.keyArn] }));
@@ -239,8 +240,8 @@ export class AgentsStack extends Stack {
         `Tree secrets are created by the owner at deploy time as ${config.prefix}/<tree>/<name> (with a suffix Secrets Manager adds); the grant names the secrets of ${which}, not each secret.`],
       [`AwsSolutions-IAM5[Resource::${AgentsStack.nagObjects(config, 'trees', `${tree}*`)}]`,
         `Tree snapshots are read-only objects at <tree>/<commit>/… published by gf publish-tree; any published commit may be pinned by a run, so the snapshots of ${which} are readable (GetObject only).`],
-      [`AwsSolutions-IAM5[Resource::${AgentsStack.nagObjects(config, 'sessions', `${SPILL_PREFIX}/*`)}]`,
-        `Run states too large for their item spill to content-addressed keys ${SPILL_PREFIX}/<run>/v<version>-<sha256>.json.gz of the sessions bucket; only that prefix is granted.`],
+      [`AwsSolutions-IAM5[Resource::${AgentsStack.nagObjects(config, 'sessions', `${SPILL_PREFIX}/${tree}*`)}]`,
+        `Run states too large for their item spill to content-addressed keys ${SPILL_PREFIX}/<tree>/<run>/v<version>-<sha256>.json.gz of the sessions bucket; only the spilled states of ${which} are granted.`],
     ];
   }
 
@@ -248,7 +249,9 @@ export class AgentsStack extends Stack {
     const tree = `${planned.tree}/`;
     this.shared(rt, config, data, ['GetItem'], ['GetObject'], tree);
     const add = (s: PolicyStatement) => rt.addToRolePolicy(s);
-    add(new PolicyStatement({ sid: 'Transcripts', actions: ['s3:GetObject', 's3:PutObject'], resources: [this.objects(config, 'sessions', `${TRANSCRIPTS_PREFIX}/*`)] }));
+    // Transcripts are keyed by tree (transcripts/<tree>/…): a runner reaches only its own tree's sessions' (I-2). The runs
+    // table's GetItem cannot be narrowed the same way: its key is RUN#<run>, which names no tree (L-20).
+    add(new PolicyStatement({ sid: 'Transcripts', actions: ['s3:GetObject', 's3:PutObject'], resources: [this.objects(config, 'sessions', `${TRANSCRIPTS_PREFIX}/${tree}*`)] }));
     const profiles = models.profileArns;
     const viaGateway = config.modelRoute === 'gateway';
     if (viaGateway) {
@@ -284,8 +287,8 @@ export class AgentsStack extends Stack {
     }));
     this.acknowledgeRuntimeRole(rt, [
       ...AgentsStack.sharedAcks(config, '', tree),
-      [`AwsSolutions-IAM5[Resource::${AgentsStack.nagObjects(config, 'sessions', `${TRANSCRIPTS_PREFIX}/*`)}]`,
-        `Session transcripts are written and read at content-addressed keys ${TRANSCRIPTS_PREFIX}/<session>/<hash>/<file> of the sessions bucket; only that prefix is granted.`],
+      [`AwsSolutions-IAM5[Resource::${AgentsStack.nagObjects(config, 'sessions', `${TRANSCRIPTS_PREFIX}/${tree}*`)}]`,
+        `Session transcripts are written and read at content-addressed keys ${TRANSCRIPTS_PREFIX}/<tree>/<session>/<hash>/<file> of the sessions bucket; only tree ${planned.tree}'s are granted.`],
       ...(viaGateway ? [] : models.profileAcks()),
       ['AwsSolutions-IAM5[Resource::arn:<AWS::Partition>:iam::*:role/*]',
         `S-046: a runner may assume only roles tagged ${WORKER_ROLE_TAG}=true (condition iam:ResourceTag), in this account or another, and tag the session only with its own tree (aws:RequestTag/gf-tree) and the runtime's three keys (aws:TagKeys); which roles carry the tag, and which trust the runner, is the role owner's choice, so they cannot be listed at synth.`],

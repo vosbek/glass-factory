@@ -60,7 +60,8 @@ describe('DynamoRunStore', () => {
     await store.save(s1);
     const item = table.items.get('RUN#r1')!;
     expect(item.state).toBeUndefined();
-    expect(item.stateRef).toMatch(/^runs\/r1\/v1-[0-9a-f]{64}\.json\.gz$/);
+    // Under the run's tree (runs/<tree>/…): a runner role reads only its own tree's spilled states (I-2).
+    expect(item.stateRef).toMatch(/^runs\/acme-tree\/r1\/v1-[0-9a-f]{64}\.json\.gz$/);
     expect(bucket.objects.has(`sessions-bucket/${String(item.stateRef)}`)).toBe(true);
     expect(await other.load('r1')).toEqual(s1);
 
@@ -150,7 +151,7 @@ describe('DynamoRunStore', () => {
       { TableName: 'runs', Key: { pk: 'RUN#r1' }, ConsistentRead: true }, { TableName: 'runs', Key: { pk: 'RUN#r1' }, ConsistentRead: true },
     ]);
     bucket.objects.clear();
-    await expect(store.load('r1')).rejects.toThrow(/^run store: the state object of RUN#r1 \(runs\/r1\/v2-[0-9a-f]+\.json\.gz\) is missing/);
+    await expect(store.load('r1')).rejects.toThrow(/^run store: the state object of RUN#r1 \(runs\/acme-tree\/r1\/v2-[0-9a-f]+\.json\.gz\) is missing/);
   });
 
   it('caps the summary attributes of the item; the full values stay in the state', async () => {

@@ -7,7 +7,7 @@ import { DeleteObjectCommand, GetObjectCommand, PutObjectCommand, type S3Client 
 import { GetCommand, PutCommand, QueryCommand, type DynamoDBDocumentClient } from '@aws-sdk/lib-dynamodb';
 import { unmarshall } from '@aws-sdk/util-dynamodb';
 import { RunConflict, type RunState, type RunStore } from '@glass-factory/runtime';
-import { BY_START_INDEX, SPILL_PREFIX } from './tables.ts';
+import { BY_START_INDEX, spillPrefix } from './tables.ts';
 
 /** Above this many bytes of gzipped state, the state goes to S3 and the item keeps a pointer (items hold 400 KB). */
 export const SPILL_BYTES = 350 * 1024;
@@ -52,7 +52,7 @@ function checkId(id: string): string {
 /**
  * One item per run in `table`: `{ pk: 'RUN#<id>', version, writer, status, tree, automation, stopReason?, startedAt,
  * gsi1pk: 'RUN', gsi1sk: '<startedAt>#<id>' }` plus the state as gzipped JSON, either inline (`state`, binary) or, when the gzipped state is
- * over `SPILL_BYTES`, in S3 at `runs/<id>/v<version>-<sha256>.json.gz` (`stateRef`, with `stateSha256`).
+ * over `SPILL_BYTES`, in S3 at `runs/<tree>/<id>/v<version>-<sha256>.json.gz` (`stateRef`, with `stateSha256`).
  *
  * `save` is one conditional put: version 1 only where no item exists, any later version only over the version before
  * it. A put has no idempotency token, so the SDK may retry one DynamoDB already applied (a lost response) and meet
@@ -88,7 +88,8 @@ export class DynamoRunStore implements RunStore {
     if (s.stopReason !== undefined) item.stopReason = capped(s.stopReason, SUMMARY_CAPS.stopReason);
     if (body.length > SPILL_BYTES) {
       const hash = sha256(body);
-      const key = `${SPILL_PREFIX}/${id}/v${v}-${hash}.json.gz`;
+      // Under the run's tree: a runner role reads only its own tree's spilled states (I-2).
+      const key = `${spillPrefix(s.tree)}/${id}/v${v}-${hash}.json.gz`;
       await this.spill.s3.send(new PutObjectCommand({ Bucket: this.spill.bucket, Key: key, Body: body, ContentType: 'application/gzip' }));
       item.stateRef = key;
       item.stateSha256 = hash;

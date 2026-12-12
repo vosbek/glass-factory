@@ -16,7 +16,7 @@ import { STSClient } from '@aws-sdk/client-sts';
 import { DynamoDBDocumentClient } from '@aws-sdk/lib-dynamodb';
 import {
   AgentCoreInvoker, DynamoLedgerStore, DynamoRunStore, parseRuntimeMap, runtimeArnFor, S3SessionArchive, S3TreeSource,
-  refuseUnserved, SecretsManagerSecrets, SfnTaskCallback, SqsFifoSink, SsmModelResolver, TRANSCRIPTS_PREFIX, workerRoleCreds,
+  refuseUnserved, SecretsManagerSecrets, SfnTaskCallback, SqsFifoSink, SsmModelResolver, transcriptsPrefix, workerRoleCreds,
 } from '@glass-factory/aws';
 import { egressHook, fenceHook, Ledger, limitsFor, RemoteHarness } from '@glass-factory/runtime';
 import type { EngineDeps, StepRequest } from '@glass-factory/runtime';
@@ -125,7 +125,6 @@ async function runner(cfg: HostConfig, aws: Aws): Promise<HostHandlers> {
   const store = runStore(cfg, aws);
   const ledgerStore = new DynamoLedgerStore(cfg.ledgerTable, aws.doc);
   const models = new SsmModelResolver(cfg.prefix, new SSMClient({ region: cfg.region }));
-  const archive = new S3SessionArchive(cfg.sessionsBucket, TRANSCRIPTS_PREFIX, aws.s3);
   // One try per call: assumeWorkerRole retries throttling and network errors itself.
   const sts = new STSClient({ region: cfg.region, maxAttempts: 1 });
   const hostFor = runnerHosts<WorkerHost>({
@@ -136,6 +135,8 @@ async function runner(cfg: HostConfig, aws: Aws): Promise<HostHandlers> {
     make: (tree, dir) => {
       const clock = () => new Date();
       const secrets = new SecretsManagerSecrets(cfg.prefix, tree.name, aws.secrets);
+      // The tree's own transcripts (transcripts/<tree>/…), the only ones this runner's role reaches (I-2).
+      const archive = new S3SessionArchive(cfg.sessionsBucket, transcriptsPrefix(tree.name), aws.s3);
       // Each worker session of a tree with cloudProviders.aws.roleArn assumes that role, as its gf-worker profile (S-046, D-27).
       const driver = new ClaudeSessionDriver({
         query, models, archive, workdir: cfg.workdir, region: cfg.region, treeDir: dir, secrets: (names) => secrets.values(names),

@@ -5177,6 +5177,22 @@
       }
     },
     {
+      "id": "rt:symbol:packages/aws/src/tables.ts#spillPrefix",
+      "kind": "symbol",
+      "label": "spillPrefix",
+      "source": {
+        "file": "packages/aws/src/tables.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/aws/src/tables.ts#transcriptsPrefix",
+      "kind": "symbol",
+      "label": "transcriptsPrefix",
+      "source": {
+        "file": "packages/aws/src/tables.ts"
+      }
+    },
+    {
       "id": "rt:symbol:packages/aws/src/tasks.ts#CALLBACK_RETRY_MS",
       "kind": "symbol",
       "label": "CALLBACK_RETRY_MS",
@@ -10380,6 +10396,11 @@
       "kind": "imports"
     },
     {
+      "from": "rt:module:packages/aws/src/archive.ts",
+      "to": "spec:deviation:L-20",
+      "kind": "realizes"
+    },
+    {
       "from": "rt:module:packages/aws/src/index.ts",
       "to": "rt:module:packages/aws/src/archive.ts",
       "kind": "imports"
@@ -11562,6 +11583,16 @@
     {
       "from": "rt:module:packages/aws/src/tables.ts",
       "to": "rt:symbol:packages/aws/src/tables.ts#TableShape",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/aws/src/tables.ts",
+      "to": "rt:symbol:packages/aws/src/tables.ts#spillPrefix",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/aws/src/tables.ts",
+      "to": "rt:symbol:packages/aws/src/tables.ts#transcriptsPrefix",
       "kind": "contains"
     },
     {

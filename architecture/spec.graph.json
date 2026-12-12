@@ -1047,6 +1047,21 @@
       }
     },
     {
+      "id": "spec:deviation:L-20",
+      "kind": "deviation",
+      "label": "A session's own tools hold the runner's role",
+      "source": {
+        "file": "DEVIATIONS.md",
+        "line": 383
+      },
+      "data": {
+        "class": [
+          "limit"
+        ],
+        "status": "approved"
+      }
+    },
+    {
       "id": "spec:deviation:L-3",
       "kind": "deviation",
       "label": "GCP workload identity federation",
