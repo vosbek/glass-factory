@@ -1,5 +1,6 @@
+import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -41,11 +42,25 @@ function write(dir: string, files: Record<string, string | Uint8Array>): void {
 function stagedTree(): string {
   const dir = temp('tree');
   write(dir, {
-    'factory.yaml': 'schemaVersion: "0.1"\nname: staged\nrepositories:\n  - owner: example\n    name: x\nblueprint:\n  worker: boss\n  start:\n    to: draft\n  stages:\n    draft:\n      worker: boss\n      promptFile: stages/draft.md\n      to: end\n',
+    'factory.yaml': 'schemaVersion: "0.1"\nname: staged\nrepositories:\n  - owner: example\n    name: x\nworkerDefaults:\n  model: claude-haiku-5-5\nblueprint:\n  worker: boss\n  start:\n    to: draft\n  stages:\n    draft:\n      worker: boss\n      prompt:\n        file: stages/draft.md\n      to: end\n',
     'stages/draft.md': 'Draft the change.\r\nKeep it short.\r\n',
     'workers/boss/worker.md': '---\nworkerRole: foreman\n---\nBoss.\n',
     'workers/boss/skills/notes/SKILL.md': '---\nname: notes\ndescription: Notes.\n---\nTake notes.\n',
   });
+  return dir;
+}
+
+const git = (dir: string, ...args: string[]): string =>
+  execFileSync('git', ['-C', dir, '-c', 'user.name=Test', '-c', 'user.email=test@example.com', '-c', 'commit.gpgsign=false', ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+
+/** The staged tree as the only content of a fresh git repository, committed; `config` is set before the commit. */
+function committedTree(config: Record<string, string> = {}, extra: Record<string, string> = {}): string {
+  const dir = stagedTree();
+  write(dir, extra);
+  git(dir, 'init', '-q');
+  for (const [k, v] of Object.entries({ 'core.autocrlf': 'false', ...config })) git(dir, 'config', k, v);
+  git(dir, 'add', '-A');
+  git(dir, 'commit', '-q', '-m', 'tree');
   return dir;
 }
 
@@ -120,6 +135,66 @@ describe('publishTree', () => {
     expect(loaded.name).toBe('minimal');
     expect(loaded.files).toEqual(original.files);
     for (const f of original.files) expect(readFileSync(path.join(dest, f))).toEqual(readFileSync(path.join(MINIMAL, f)));
+  });
+
+  it('refuses a symlink or junction anywhere in the layout, and leaves no snapshot', (ctx) => {
+    const tree = stagedTree();
+    const outside = temp('outside');
+    write(outside, { 'secret.txt': 'not part of the tree\n' });
+    try {
+      symlinkSync(outside, path.join(tree, 'workers', 'boss', 'linked'), 'junction');
+    } catch (e) {
+      // Creating a link needs a privilege some platforms withhold; the refusal is then untestable here.
+      console.warn(`skipped: cannot create a symlink or junction here (${e instanceof Error ? e.message : String(e)})`);
+      ctx.skip();
+    }
+    const out = temp('out');
+    expect(() => publishTree(tree, out)).toThrow(/^tree\.snapshot-symlink: "workers\/boss\/linked"/);
+    expect(readdirSync(out)).toEqual([]);
+  });
+
+  it('a clean commit is published from git: an ignored .env is not published', () => {
+    const tree = committedTree({}, { '.gitignore': '.env\n' });
+    write(tree, { 'workers/boss/.env': 'TOKEN=do-not-publish\n' });
+    const m = publishTree(tree, temp('out'));
+    expect(m.treeCommit).toMatch(/^[0-9a-f]{40}$/);
+    expect(m.files.map((f) => f.path)).toEqual(['factory.yaml', 'stages/draft.md', 'workers/boss/skills/notes/SKILL.md', 'workers/boss/worker.md']);
+  });
+
+  it('a clean commit is published with its committed bytes, even when a CRLF checkout differs from them', () => {
+    const tree = committedTree({ 'core.autocrlf': 'true' }, { 'workers/boss/worker.md': '---\nworkerRole: foreman\n---\nBoss.\nSecond line.\n' });
+    const committed = git(tree, 'cat-file', 'blob', 'HEAD:workers/boss/worker.md');
+    // A fresh checkout with autocrlf writes CRLF, and git still sees the file as unchanged.
+    rmSync(path.join(tree, 'workers', 'boss', 'worker.md'));
+    git(tree, 'checkout', '--', 'workers/boss/worker.md');
+    expect(readFileSync(path.join(tree, 'workers', 'boss', 'worker.md'), 'utf8')).toBe(committed.replace(/\n/g, '\r\n'));
+    expect(git(tree, 'status', '--porcelain')).toBe('');
+    const out = temp('out');
+    const m = publishTree(tree, out);
+    expect(m.treeCommit).toMatch(/^[0-9a-f]{40}$/);
+    expect(m.files.find((f) => f.path === 'workers/boss/worker.md')!.sha256).toBe(sha(committed));
+    expect(readFileSync(path.join(out, 'staged', m.treeCommit, 'files', 'workers', 'boss', 'worker.md'), 'utf8')).toBe(committed);
+  });
+
+  it('refuses a committed symlink, and leaves no snapshot', () => {
+    // With core.symlinks off, git checks a link out as a small file naming its target, and the tree stays clean.
+    const tree = committedTree({ 'core.symlinks': 'false' });
+    const blob = execFileSync('git', ['-C', tree, 'hash-object', '-w', '--stdin'], { input: '../../outside', encoding: 'utf8' }).trim();
+    git(tree, 'update-index', '--add', '--cacheinfo', `120000,${blob},skills/shared`);
+    git(tree, 'commit', '-q', '-m', 'link');
+    git(tree, 'checkout', '--', 'skills/shared');
+    expect(git(tree, 'status', '--porcelain')).toBe('');
+    const out = temp('out');
+    expect(() => publishTree(tree, out)).toThrow(/^tree\.snapshot-symlink: "skills\/shared"/);
+    expect(readdirSync(out)).toEqual([]);
+  });
+
+  it('refuses a tree that fails validation, and leaves no snapshot', () => {
+    const tree = stagedTree();
+    write(tree, { 'workers/boss/worker.md': '---\nworkerRole: foreman\nmodel: 42\n---\nBoss.\n' });
+    const out = temp('out');
+    expect(() => publishTree(tree, out)).toThrow(/^tree\.invalid: /);
+    expect(readdirSync(out)).toEqual([]);
   });
 
   it('refuses a layout path that S3TreeSource could not load, and leaves no snapshot', () => {

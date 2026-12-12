@@ -4,7 +4,7 @@
 // @anchor support: the tree pin rule (treeCommit) and the SPEC.md §2 layout files it covers, shared by local runs and tree publishing
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { lstatSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 
 /** `git -C <dir> <args…>`'s output, or null when git fails or is missing. */
@@ -16,30 +16,39 @@ export const git = (dir: string, ...args: string[]): string | null => {
   }
 };
 
-/** The tree layout of SPEC.md §2: only these paths are a tree's content. Anything else in its folder (a state dir) is not. */
+/**
+ * The top-level entries of the SPEC.md §2 layout: only these paths are a tree's content. Anything else in its folder
+ * (a state dir, a README) is not. Every file under one of these directories counts, whether or not the loader reads it.
+ */
 export const LAYOUT: readonly string[] = ['factory.yaml', 'stages', 'workers', 'skills', 'automations', 'runners', 'webhooks', 'scorers', 'benchmarks'];
 
 /**
- * The tree's layout files: every regular file under the SPEC.md §2 layout paths (symlinks are not followed), by its
- * tree-relative path with `/`, sorted.
+ * The tree's layout, read without following links (SPEC.md §2): `files`, every regular file under the layout entries,
+ * and `links`, every symlink or junction there; both by tree-relative path with `/`, sorted. A link is listed, never
+ * entered, so nothing outside the tree folder is reached.
  */
-export function layoutFiles(dir: string): string[] {
+export function walkLayout(dir: string): { files: string[]; links: string[] } {
   const files: string[] = [];
+  const links: string[] = [];
+  const visit = (rel: string, e: { isFile(): boolean; isDirectory(): boolean; isSymbolicLink(): boolean }) => {
+    if (e.isSymbolicLink()) links.push(rel);
+    else if (e.isDirectory()) for (const c of readdirSync(path.join(dir, ...rel.split('/')), { withFileTypes: true })) visit(`${rel}/${c.name}`, c);
+    else if (e.isFile()) files.push(rel);
+  };
   for (const top of LAYOUT) {
-    const p = path.join(dir, top);
-    let isDir: boolean;
+    let st;
     try {
-      isDir = statSync(p).isDirectory();
+      st = lstatSync(path.join(dir, top));
     } catch {
       continue;
     }
-    if (!isDir) files.push(top);
-    else
-      for (const e of readdirSync(p, { recursive: true, withFileTypes: true }))
-        if (e.isFile()) files.push(path.relative(dir, path.join(e.parentPath, e.name)).split(path.sep).join('/'));
+    visit(top, st);
   }
-  return files.sort();
+  return { files: files.sort(), links: links.sort() };
 }
+
+/** The tree's layout files (`walkLayout`'s `files`): links are neither followed nor counted. */
+export const layoutFiles = (dir: string): string[] => walkLayout(dir).files;
 
 /** The first 12 hex digits of a SHA-256 over the layout files' tree-relative paths and contents, in path order. */
 function layoutHash(dir: string): string {

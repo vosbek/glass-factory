@@ -5,7 +5,7 @@
 // `allowedHosts` / `deniedHosts` are carried as written (S-044). Also: one schedule per cron trigger, the webhooks,
 // the secret names, the logical models, and, in plain words, what this deployment cannot provide (refusals).
 // The plan is sorted and holds no path of this machine, so it is byte-identical on every run and every OS.
-// @anchor deviation L-6 L-7 L-8: plans one runtime per runner and network policy of a tree, its schedules, webhooks, secrets and models, and refuses the runner features this deployment does not offer
+// @anchor deviation L-1 L-6 L-7 L-8: plans one runtime per runner and network policy of a tree, its schedules, webhooks, secrets and models, and refuses the harness and runner features this deployment does not offer
 import { policyKey, runtimeKey } from '@glass-factory/aws';
 import { sessionSpecFor } from '@glass-factory/runtime';
 import type { SessionSpec } from '@glass-factory/runtime';
@@ -46,8 +46,12 @@ export interface InfraPlan {
   refusals: { rule: string; where: string; message: string }[];
 }
 
-/** The image of a runtime for workers with no runner (SPEC.md §4 leaves the default environment to the runtime). */
-export const DEFAULT_RUNNER_IMAGE = 'node:22-bookworm-slim';
+/**
+ * The image of a runtime for workers with no runner (SPEC.md §4 leaves the default environment to the runtime):
+ * node:22-bookworm-slim pinned by the digest of its image index, the base `Dockerfile.driver` builds on, so a redeploy
+ * of the same tree builds the same default runtime.
+ */
+export const DEFAULT_RUNNER_IMAGE = 'node:22-bookworm-slim@sha256:bb1bfa8eeb0ecbb463fc52f1b689d147b73f53cc57ab6cf0d22eb27504e27070';
 /** The largest runtime AgentCore Runtime offers (L-13). */
 export const MAX_SHAPE = { vcpus: 8, memoryGb: 32 } as const;
 /** A logical model no deployment provisions (L-16). */
@@ -185,6 +189,14 @@ export function planInfra(trees: Tree[]): InfraPlan {
           message: `${who} uses model ${model}, which is not provisioned in this deployment (limit L-16); choose another model`,
         });
       }
+      const auth = spec.harness.auth;
+      if (isObj(auth) && auth.source === 'secret') {
+        const who = automation === undefined ? `worker "${worker}"` : `worker "${worker}" under automation "${automation}"`;
+        plan.refusals.push({
+          rule: 'L-1', where: fileOf(t, spec.sources['harness.auth'], worker, automation),
+          message: `${who} takes its harness credentials from a managed secret; this deployment reaches models through Bedrock with the runtime's role and offers no such secret (limit L-1); remove harness.auth`,
+        });
+      }
       const runner = spec.runner;
       if (runner !== null && !Object.hasOwn(tree.runners, runner)) {
         plan.refusals.push({
@@ -221,17 +233,24 @@ export function planInfra(trees: Tree[]): InfraPlan {
   }
 
   const sortedRuntimes = [...runtimes.values()].sort(by((r) => r.key)).map(({ from: _from, ...r }) => ({ ...r, workers: r.workers.sort(cmp) }));
-  const refusals = plan.refusals.sort(by((r) => r.where, (r) => r.rule, (r) => r.message));
-  const seen = new Set<string>();
-  return {
+  return withRefusals({
     runtimes: sortedRuntimes,
     schedules: plan.schedules.sort(by((s) => s.tree, (s) => s.automation, (s) => s.schedule ?? '')),
     webhooks: plan.webhooks.sort(by((w) => w.tree, (w) => w.name)),
     secrets: plan.secrets.sort(by((s) => s.tree, (s) => s.name)),
     models: [...models].sort(cmp),
-    refusals: refusals.filter((r) => {
-      const k = JSON.stringify(r);
-      return seen.has(k) ? false : (seen.add(k), true);
-    }),
-  };
+    refusals: [],
+  }, plan.refusals);
+}
+
+/**
+ * The plan with `more` refusals added (a tree's validation errors, say), sorted and de-duplicated as `planInfra` does.
+ */
+export function withRefusals(plan: InfraPlan, more: InfraPlan['refusals']): InfraPlan {
+  const seen = new Set<string>();
+  const refusals = [...plan.refusals, ...more].sort(by((r) => r.where, (r) => r.rule, (r) => r.message)).filter((r) => {
+    const k = JSON.stringify(r);
+    return seen.has(k) ? false : (seen.add(k), true);
+  });
+  return { ...plan, refusals };
 }

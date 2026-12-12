@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -241,6 +241,37 @@ describe('planInfra', () => {
     expect(planInfra([again, loadTree(again.root)]).refusals.map((r) => r.rule)).toEqual(['infra.duplicate-tree']);
   });
 
+  it('a worker policy of null inherits the factory {} (deny-all, the same key); x- keys alone deny all; an empty deniedHosts is open', () => {
+    const t = tree('inherit', {
+      'factory.yaml': 'schemaVersion: "0.1"\nname: inherit\nrepositories:\n  - owner: example\n    name: x\nnetworkPolicy: {}\n',
+      'runners/box.yaml': linux(),
+      'workers/boss/worker.md': worker('workerRole: foreman\nrunner: box\nnetworkPolicy: null'),
+      'workers/noted/worker.md': worker('networkPolicy:\n  x-note: kept out of the key'),
+      'workers/blank/worker.md': worker('runner: box\nnetworkPolicy:\n  deniedHosts: []'),
+    });
+    const of = (w: string) => planInfra([t]).runtimes.find((r) => r.workers.includes(w))!;
+    expect(of('boss')).toMatchObject({ key: runtimeKey('inherit', 'box', {}), policy: { key: policyKey({}), mode: 'deny-all' } });
+    expect(of('noted')).toMatchObject({ key: runtimeKey('inherit', null, {}), policy: { key: policyKey({}), mode: 'deny-all' } });
+    expect(of('blank').policy).toEqual({ key: policyKey({ deniedHosts: [] }), mode: 'open', allowedHosts: [], deniedHosts: [] });
+  });
+
+  it('refuses harness credentials from a managed secret as L-1', () => {
+    const t = tree('keyed', {
+      'workers/boss/worker.md': worker('workerRole: foreman\nharness:\n  type: claude-code\n  model: claude-sonnet-5-5\n  auth:\n    source: secret\n    secretName: KEY'),
+      'workers/plain/worker.md': worker('model: claude-haiku-5-5'),
+    });
+    expect(planInfra([t]).refusals).toEqual([{
+      rule: 'L-1', where: 'keyed/workers/boss/worker.md',
+      message: expect.stringMatching(/worker "boss" takes its harness credentials from a managed secret; this deployment reaches models through Bedrock with the runtime's role and offers no such secret \(limit L-1\)/),
+    }]);
+  });
+
+  it('the default runtime image is pinned by the digest Dockerfile.driver builds on', () => {
+    expect(DEFAULT_RUNNER_IMAGE).toContain('@sha256:');
+    const driver = readFileSync(path.join(HERE, '..', '..', 'packages', 'agent-host', 'Dockerfile.driver'), 'utf8');
+    expect(driver).toContain(`FROM --platform=linux/arm64 ${DEFAULT_RUNNER_IMAGE}\n`);
+  });
+
   it('refuses a runner that the tree does not have', () => {
     const t = tree('lost', { 'workers/boss/worker.md': worker('workerRole: foreman\nrunner: ghost') });
     const plan = planInfra([t]);
@@ -266,8 +297,22 @@ describe('gf infra-plan', () => {
     expect(JSON.parse(one.out)).toEqual(planInfra([loadTree(MINIMAL)]));
   });
 
+  it('refuses a tree that fails validation, naming each error, and exits 1', async () => {
+    const nameless = writeTree('nameless', {
+      'factory.yaml': 'schemaVersion: "0.1"\nrepositories:\n  - owner: example\n    name: x\n',
+      'workers/boss/worker.md': worker('workerRole: foreman\nmodel: 42') });
+    const r = await gf('infra-plan', '--trees', nameless, '--json');
+    expect(r.code).toBe(1);
+    const plan = JSON.parse(r.out) as { refusals: { rule: string; where: string; message: string }[] };
+    expect(plan.refusals.length).toBeGreaterThan(0);
+    expect(plan.refusals.every((x) => x.where.startsWith(`${path.basename(nameless)}/`))).toBe(true);
+    expect(plan.refusals.some((x) => x.where.endsWith('/workers/boss/worker.md'))).toBe(true);
+  });
+
   it('exits 1 when anything is refused, and 2 on a usage error or a folder that is no tree', async () => {
-    const mac = writeTree('macs', { 'runners/mac.yaml': 'platform:\n  os: macos\n', 'workers/boss/worker.md': worker('workerRole: foreman\nrunner: mac') });
+    const mac = writeTree('macs', {
+      'factory.yaml': 'schemaVersion: "0.1"\nname: macs\nrepositories:\n  - owner: example\n    name: x\nworkerDefaults:\n  model: claude-haiku-5-5\n',
+      'runners/mac.yaml': 'platform:\n  os: macos\n', 'workers/boss/worker.md': worker('workerRole: foreman\nrunner: mac') });
     const r = await gf('infra-plan', '--trees', mac, MINIMAL);
     expect(r.code).toBe(1);
     expect(r.out).toContain('refusals (1)\n  L-6 macs/runners/mac.yaml: ');

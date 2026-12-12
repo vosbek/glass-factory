@@ -1,12 +1,12 @@
-// `gf infra-plan --trees <dirs…> [--json]` prints what a deployment of the trees needs and exits 1 when the
-// deployment cannot provide some of it; `gf publish-tree --tree <dir> --out <dir>` writes a tree snapshot to upload.
-// Neither makes an AWS call.
+// `gf infra-plan --trees <dirs…> [--json]` prints what a deployment of the trees needs and exits 1 when a tree fails
+// validation or the deployment cannot provide some of it; `gf publish-tree --tree <dir> --out <dir>` writes a tree
+// snapshot to upload. Neither makes an AWS call.
 // @anchor support: the infra-plan and publish-tree commands over the infra plan and tree snapshots
 import { parseArgs } from 'node:util';
-import { loadTree } from '@glass-factory/tree';
+import { checkTree, loadVocabulary } from '@glass-factory/tree';
 import type { Tree } from '@glass-factory/tree';
 import { register } from '../gf.ts';
-import { planInfra } from './plan.ts';
+import { planInfra, withRefusals } from './plan.ts';
 import type { InfraPlan } from './plan.ts';
 import { publishTree } from './publish.ts';
 
@@ -48,16 +48,23 @@ register('infra-plan', async (args) => {
     process.stderr.write('usage: gf infra-plan --trees <dir...> [--json]\n');
     return 2;
   }
+  // The deploy check: a tree that fails validation is refused, each error as a refusal.
+  const vocabulary = loadVocabulary();
   const trees: Tree[] = [];
+  const invalid: InfraPlan['refusals'] = [];
   for (const dir of dirs) {
     try {
-      trees.push(loadTree(dir));
+      const { tree, findings } = checkTree(dir, vocabulary);
+      trees.push(tree);
+      for (const f of findings) {
+        if (f.level === 'error') invalid.push({ rule: f.rule, where: `${tree.name}/${f.file}`, message: `${f.message}${f.path !== undefined ? ` [${f.path}]` : ''} (the tree fails validation; see gf check-tree)` });
+      }
     } catch (e) {
       process.stderr.write(`cannot load tree ${dir}: ${message(e)}\n`);
       return 2;
     }
   }
-  const plan = planInfra(trees);
+  const plan = withRefusals(planInfra(trees), invalid);
   process.stdout.write(values.json ? `${JSON.stringify(plan, null, 2)}\n` : formatPlan(plan));
   return plan.refusals.length > 0 ? 1 : 0;
 });

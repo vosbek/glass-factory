@@ -4497,6 +4497,14 @@
       }
     },
     {
+      "id": "rt:symbol:tools/infra/plan.ts#withRefusals",
+      "kind": "symbol",
+      "label": "withRefusals",
+      "source": {
+        "file": "tools/infra/plan.ts"
+      }
+    },
+    {
       "id": "rt:symbol:tools/infra/publish.ts#publishTree",
       "kind": "symbol",
       "label": "publishTree",
@@ -4644,6 +4652,14 @@
       "id": "rt:symbol:tools/run/tree-pin.ts#treeCommitOf",
       "kind": "symbol",
       "label": "treeCommitOf",
+      "source": {
+        "file": "tools/run/tree-pin.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/run/tree-pin.ts#walkLayout",
+      "kind": "symbol",
+      "label": "walkLayout",
       "source": {
         "file": "tools/run/tree-pin.ts"
       }
@@ -9107,6 +9123,11 @@
     },
     {
       "from": "rt:module:tools/infra/plan.ts",
+      "to": "rt:symbol:tools/infra/plan.ts#withRefusals",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/infra/plan.ts",
       "to": "rt:package:aws",
       "kind": "imports"
     },
@@ -9119,6 +9140,11 @@
       "from": "rt:module:tools/infra/plan.ts",
       "to": "rt:package:tree",
       "kind": "imports"
+    },
+    {
+      "from": "rt:module:tools/infra/plan.ts",
+      "to": "spec:deviation:L-1",
+      "kind": "realizes"
     },
     {
       "from": "rt:module:tools/infra/plan.ts",
@@ -9303,6 +9329,11 @@
     {
       "from": "rt:module:tools/run/tree-pin.ts",
       "to": "rt:symbol:tools/run/tree-pin.ts#treeCommitOf",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/run/tree-pin.ts",
+      "to": "rt:symbol:tools/run/tree-pin.ts#walkLayout",
       "kind": "contains"
     },
     {
