@@ -80,7 +80,7 @@
           <li><a class="gf-ev gf-ev--quiet" id="e9" href="#e9"><span class="gf-ev__seq">9</span><span class="gf-ev__time">10:18:35.012</span><span class="gf-ev__dot"></span><span class="gf-ev__body"><span class="gf-ev__kind">tool.result</span><span class="gf-ev__text"><code>enter_scope</code> ok</span></span><span></span></a></li>
           <li><a class="gf-ev gf-ev--quiet" id="e10" href="#e10"><span class="gf-ev__seq">10</span><span class="gf-ev__time">10:18:35.012</span><span class="gf-ev__dot"></span><span class="gf-ev__body"><span class="gf-ev__kind">tool.call</span><span class="gf-ev__text"><code>dispatch_stage</code> draft</span> <span class="gf-ev__reason">· “The draft comes first.”</span></span><span></span></a></li>
 
-          <li class="gf-stage"><span class="gf-stage__label">draft</span><span class="gf-muted">stage key · no <code>displayName</code> set</span><span class="gf-small gf-muted gf-num">seq 11–32</span></li>
+          <li class="gf-stage"><span class="gf-stage__label">Draft</span><code class="gf-stagekey">draft</code><span class="gf-muted">label from <code>displayName</code>, identity is the key (S-082)</span><span class="gf-small gf-muted gf-num">seq 11–32</span></li>
           <li><a class="gf-ev gf-ev--decision" id="e11" href="#e11"><span class="gf-ev__seq">11</span><span class="gf-ev__time">10:18:35.014</span><span class="gf-ev__dot"></span><span class="gf-ev__body"><span class="gf-ev__kind">dispatch.validated</span><span class="gf-ev__text">draft</span> <span class="gf-ev__reason">· “The draft comes first.”</span></span><span></span></a></li>
           <li><a class="gf-ev gf-ev--phase" id="e12" href="#e12"><span class="gf-ev__seq">12</span><span class="gf-ev__time">10:18:35.014</span><span class="gf-ev__dot"></span><span class="gf-ev__body"><span class="gf-ev__kind">stage.inline</span><span class="gf-ev__text">draft runs inline in the foreman’s session</span> <span class="gf-ev__reason">· “Draft the change.”</span></span><span></span></a></li>
           <li><a class="gf-ev gf-ev--quiet" id="e13" href="#e13"><span class="gf-ev__seq">13</span><span class="gf-ev__time">10:18:35.019</span><span class="gf-ev__dot"></span><span class="gf-ev__body"><span class="gf-ev__kind">tool.result</span><span class="gf-ev__text"><code>dispatch_stage</code> ok</span></span><span></span></a></li>
@@ -126,7 +126,7 @@
               <dl class="gf-kv">
                 <dt>Stated reason</dt><dd>“Approved, so it ships.”</dd>
               </dl>
-              <div class="gf-tablewrap">
+              <div class="gf-tablewrap" role="region" tabindex="0" aria-label="Outgoing edges of draft">
                 <table class="gf-edges">
                   <caption class="gf-sr">Outgoing edges of draft, in order</caption>
                   <thead><tr><th scope="col">Edge</th><th scope="col">To</th><th scope="col"><code>when</code></th><th scope="col">Verdict</th><th scope="col">Reason given</th></tr></thead>
@@ -143,7 +143,7 @@
           <li><a class="gf-ev gf-ev--quiet" id="e31" href="#e31"><span class="gf-ev__seq">31</span><span class="gf-ev__time">10:18:36.500</span><span class="gf-ev__dot"></span><span class="gf-ev__body"><span class="gf-ev__kind">tool.result</span><span class="gf-ev__text"><code>transition</code> ok · now at stage ship</span></span><span></span></a></li>
           <li><a class="gf-ev gf-ev--quiet" id="e32" href="#e32"><span class="gf-ev__seq">32</span><span class="gf-ev__time">10:18:36.500</span><span class="gf-ev__dot"></span><span class="gf-ev__body"><span class="gf-ev__kind">tool.call</span><span class="gf-ev__text"><code>dispatch_stage</code> ship</span> <span class="gf-ev__reason">· “Ship the change.”</span></span><span></span></a></li>
 
-          <li class="gf-stage"><span class="gf-stage__label">ship</span><span class="gf-muted">stage key · no <code>displayName</code> set</span><span class="gf-small gf-muted gf-num">seq 33–42</span></li>
+          <li class="gf-stage"><span class="gf-stage__label">ship</span><span class="gf-muted">no <code>displayName</code>, so the key is the label</span><span class="gf-small gf-muted gf-num">seq 33–42</span></li>
           <li><a class="gf-ev gf-ev--decision" id="e33" href="#e33"><span class="gf-ev__seq">33</span><span class="gf-ev__time">10:18:36.501</span><span class="gf-ev__dot"></span><span class="gf-ev__body"><span class="gf-ev__kind">dispatch.validated</span><span class="gf-ev__text">ship</span> <span class="gf-ev__reason">· “Ship the change.”</span></span><span></span></a></li>
           <li><a class="gf-ev gf-ev--phase" id="e34" href="#e34"><span class="gf-ev__seq">34</span><span class="gf-ev__time">10:18:36.501</span><span class="gf-ev__dot"></span><span class="gf-ev__body"><span class="gf-ev__kind">stage.inline</span><span class="gf-ev__text">ship runs inline in the foreman’s session</span> <span class="gf-ev__reason">· “Do this stage.”</span></span><span></span></a></li>
           <li><a class="gf-ev gf-ev--quiet" id="e35" href="#e35"><span class="gf-ev__seq">35</span><span class="gf-ev__time">10:18:36.504</span><span class="gf-ev__dot"></span><span class="gf-ev__body"><span class="gf-ev__kind">tool.result</span><span class="gf-ev__text"><code>dispatch_stage</code> ok</span></span><span></span></a></li>
@@ -196,8 +196,8 @@ Runtime note: you move this run only with the runtime tools you are given. Every
             <span class="gf-role">Message from the runtime</span>
             <pre class="gf-code">Continue the run.
 
-Gate "approval" of stage "draft" was answered by Ana Lima (Ana Lima): "approve". Their reason: The label matches the export menu.</pre>
-            <span class="gf-small gf-muted">The run holds the handle; the surface shows the name.</span>
+Gate "approval" of stage "draft" was answered by Ana Lima: "approve". Their reason: The label matches the export menu.</pre>
+            <span class="gf-small gf-muted">The run holds the member’s handle twice, as id and name; the surface shows the name once.</span>
             <span class="gf-role">Said</span>
             <p class="gf-muted">Nothing; the turn only called tools.</p>
             <span class="gf-role">Tool calls · 3</span>
@@ -230,7 +230,9 @@ Gate "approval" of stage "draft" was answered by Ana Lima (Ana Lima): "approve".
           <div class="gf-teach__sec">
             <span class="gf-teach__q">Tree file and lines that caused it</span>
             <div class="gf-teach__links"><a href="factory.html">examples/trees/gate-demo/factory.yaml · lines 16–19</a></div>
-            <ol class="gf-codeview gf-codeview--excerpt" aria-label="factory.yaml lines 13 to 20">
+            <span class="gf-small gf-muted">Located from stage <code>draft</code>, gate <code>approval</code>: this event carries no tree reference of its own.</span>
+            <div class="gf-codewrap gf-codewrap--excerpt" role="region" tabindex="0" aria-label="factory.yaml, lines 13 to 20">
+            <ol class="gf-codeview gf-codeview--excerpt">
               <li class="gf-line"><span class="gf-line__no">13</span><span class="gf-line__code">    <span class="gf-k">draft</span>:</span></li>
               <li class="gf-line"><span class="gf-line__no">14</span><span class="gf-line__code">      <span class="gf-k">worker</span>: foreman</span></li>
               <li class="gf-line"><span class="gf-line__no">15</span><span class="gf-line__code">      <span class="gf-k">prompt</span>: Draft the change.</span></li>
@@ -240,6 +242,7 @@ Gate "approval" of stage "draft" was answered by Ana Lima (Ana Lima): "approve".
               <li class="gf-line is-hl"><span class="gf-line__no">19</span><span class="gf-line__code">          <span class="gf-k">outputs</span>: approve or reject</span></li>
               <li class="gf-line"><span class="gf-line__no">20</span><span class="gf-line__code">      <span class="gf-k">to</span>:</span></li>
             </ol>
+            </div>
           </div>
           <div class="gf-teach__sec">
             <span class="gf-teach__q">Runtime component that carried it</span>

@@ -62,7 +62,8 @@
     <section class="dp-panel dp-panel--titled" aria-labelledby="file-title">
       <div class="dp-panel__head"><h2 id="file-title" class="gf-h3"><code>factory.yaml</code></h2><span class="gf-panel-meta">28 lines · 26 keys linked to the spec</span></div>
       <div class="gf-toolbar"><span class="dp-pill dp-pill--info">Lines 16–19</span><span class="gf-small">highlighted from event 15 of <a class="gf-ref" href="run.html#e15">r-20261212101834-f8fd</a></span><span class="gf-panel-meta"><button class="dp-chip" type="button" aria-pressed="true">Spec fields</button></span></div>
-      <ol class="gf-codeview" aria-label="factory.yaml with spec annotations">
+      <div class="gf-codewrap" role="region" tabindex="0" aria-label="factory.yaml with spec annotations">
+      <ol class="gf-codeview">
         <li class="gf-line"><span class="gf-line__no">1</span><span class="gf-line__code"><span class="gf-k">schemaVersion</span>: <span class="gf-s">"0.1"</span></span><span class="gf-line__anno"><a href="architecture.html#field-factory-properties-schemaVersion">factory.schemaVersion</a></span></li>
         <li class="gf-line"><span class="gf-line__no">2</span><span class="gf-line__code"><span class="gf-k">name</span>: case</span><span class="gf-line__anno"><a href="architecture.html#field-factory-properties-name">factory.name</a></span></li>
         <li class="gf-line"><span class="gf-line__no">3</span><span class="gf-line__code"><span class="gf-k">repositories</span>:</span><span class="gf-line__anno"><a href="architecture.html#field-factory-properties-repositories">factory.repositories</a></span></li>
@@ -92,7 +93,8 @@
         <li class="gf-line"><span class="gf-line__no">27</span><span class="gf-line__code">      <span class="gf-k">prompt</span>: Do this stage.</span><span class="gf-line__anno"><a href="architecture.html#field-factory-defs-blueprintStage-properties-prompt">blueprintStage.prompt</a></span></li>
         <li class="gf-line"><span class="gf-line__no">28</span><span class="gf-line__code">      <span class="gf-k">to</span>: end</span><span class="gf-line__anno"><a href="architecture.html#field-factory-defs-blueprintStage-properties-to">blueprintStage.to</a></span></li>
       </ol>
-      <div class="gf-panel-foot"><span>Stages <code>draft</code> and <code>ship</code> set no <code>displayName</code>, so the timeline labels them by key (S-082).</span></div>
+      </div>
+      <div class="gf-panel-foot"><span>Stage labels (S-082): <b>Draft</b> <code class="gf-stagekey">draft</code> from <code>displayName</code> · <code class="gf-stagekey">ship</code> has none, so its key is its label</span></div>
     </section>
 
     <div class="gf-stack">
@@ -124,7 +126,7 @@
           <span class="gf-muted">Starts worker foreman · <a href="factory.html">automations/review/automation.md</a></span>
         </article>
         <div class="dp-panel__body">
-          <div class="gf-empty"><b>No supervised, twilight or dark automations.</b>A mode is the <code>displayName</code> suffix after “ · ”, such as <code>Review · supervised</code>.</div>
+          <div class="gf-empty"><b>No supervised, twilight or dark automations.</b>A mode is the last part of an automation’s <code>displayName</code>, as in <code>Review · supervised</code>.</div>
         </div>
       </section>
     </div>
