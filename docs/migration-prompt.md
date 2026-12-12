@@ -512,12 +512,15 @@ The blocks assume bash: Git Bash on Windows, or bash on macOS or Linux. Run each
 - **Long blocks.** Steps 4, 8 and 10, and every check that calls `gf smoke`, can take longer than a Bash tool call
   may (10 minutes at most). Run them with the Bash tool's `run_in_background` (or its maximum timeout), wait for them
   to finish, then read the result. Never read a half-finished result as a failure.
+- **Every block starts with `source "$WORK/env.sh"`** (after `set -euo pipefail`), and so does every other Bash
+  call you make that runs `aws`, `npm` or `gf`. Step 2 writes that file: the profile, the region, the working folder,
+  and the Git Bash guard (without it, Git Bash rewrites any argument starting with `/`, such as an SSM parameter name
+  or a log group, before `aws` sees it); step 4 adds `P`. The Bash tool keeps no variables between calls, so write
+  `$WORK` in that line as the folder's full path (`source "C:/work/env.sh"`); the file sets `WORK` for the rest.
 - **Blocks the owner runs** (marked "owner-run", each with a file name). Write the block to that file in `$WORK`,
-  with the variable lines of step 2 (and `P=` from step 4) first, filled in. Ask the owner to run
+  starting with the same `source` line, the path written out. Ask the owner to run
   `bash "$WORK/<file>"` in their own terminal and to tell you what it printed. Never ask them to paste a block into
   an interactive shell: `set -e` would close their terminal on the first error. Never put a secret in a file you write.
-- **Variables.** If your shell keeps no variables between blocks, put the variable lines of step 2, and `P=` from
-  step 4, first in every block.
 
 #### Rules for part 2
 
@@ -549,18 +552,25 @@ node -e 'process.exit(Number(process.versions.node.split(".")[0]) >= 22 ? 0 : 1)
 
 #### 2. Identity and region
 
-Ask the owner for the sandbox profile's name and the region. These are the variable lines every later block (and
-every owner-run file) starts with. On Git Bash, the `case` line matters: without it, Git Bash rewrites every argument
-that starts with `/` (an SSM parameter name, a log group) before `aws` sees it, and a `/c/…` path in a config file
-means nothing to Node.
+Ask the owner for the sandbox profile's name and the region, then write `$WORK/env.sh`, the file every later block
+(and every owner-run file) sources first. It holds no secret. On Git Bash, `cygpath -m` turns the folder into a
+`C:/…` path that Node and `aws` both read (a `/c/…` path in a config file means nothing to Node), and
+`MSYS_NO_PATHCONV=1` stops Git Bash rewriting arguments that start with `/`:
 
 ```
 set -euo pipefail
 WORK="<the working folder of part 1>"
+case "$(uname -s)" in MINGW*|MSYS*) WORK=$(cygpath -m "$WORK") ;; esac
+cat > "$WORK/env.sh" <<ENV
+# Glass Factory, part 2: sourced first by every block. No secret goes here.
+WORK="$WORK"
 export AWS_PROFILE="<the sandbox profile>"
 export AWS_REGION="<the region>"
 export AWS_PAGER=""
-case "$(uname -s)" in MINGW*|MSYS*) WORK=$(cygpath -m "$WORK"); export MSYS_NO_PATHCONV=1 ;; esac
+case "\$(uname -s)" in MINGW*|MSYS*) export MSYS_NO_PATHCONV=1 ;; esac
+ENV
+source "$WORK/env.sh"
+echo "env: $WORK/env.sh"
 aws sts get-caller-identity --query '[Account, Arn]' --output text
 echo "region: $AWS_REGION"
 ```
@@ -576,8 +586,7 @@ check that it is `ACTIVE`, and call it once:
 
 ```
 set -euo pipefail
-: "${AWS_PROFILE:?}" "${AWS_REGION:?}"
-export AWS_PAGER=""
+source "$WORK/env.sh"
 for m in claude-haiku-5-5 claude-sonnet-5-5 claude-opus-5-5; do
   ids=$(aws bedrock list-inference-profiles --type-of-inference-profile SYSTEM_DEFINED \
     --query "inferenceProfileSummaries[?contains(inferenceProfileId, '$m')].inferenceProfileId" --output text)
@@ -605,8 +614,9 @@ the build and synth take minutes):
 
 ```
 set -euo pipefail
-: "${WORK:?}" "${AWS_REGION:?}"
-P="<prefix>"
+source "$WORK/env.sh"
+echo 'P="<prefix>"' >> "$WORK/env.sh"   # the last P= in env.sh wins
+source "$WORK/env.sh"
 cd "$WORK/glass-factory"
 git check-ignore -q infra/deploy.config.json || { echo "STOP: infra/deploy.config.json is not git-ignored" >&2; exit 1; }
 GF_P="$P" GF_EMAIL="<budget email>" GF_BUDGET="<monthly USD>" GF_RUN="<run cap>" GF_DAY="<day cap>" GF_TOTAL="<total cap>" \
@@ -643,25 +653,31 @@ CDK needs its `CDKToolkit` stack in the account and region. Look first; never bo
 
 ```
 set -euo pipefail
-: "${AWS_PROFILE:?}" "${AWS_REGION:?}"
-export AWS_PAGER=""
-if aws cloudformation describe-stacks --stack-name CDKToolkit --query "Stacks[0].[StackStatus, Outputs[?OutputKey=='BootstrapVersion'].OutputValue | [0]]" --output text 2>/dev/null; then
-  echo "CDKToolkit exists: skip the bootstrap"
-else
+source "$WORK/env.sh"
+trap 'rm -f "$WORK/cdk-toolkit.err"' EXIT
+if found=$(aws cloudformation describe-stacks --stack-name CDKToolkit --query "Stacks[0].[StackStatus, Outputs[?OutputKey=='BootstrapVersion'].OutputValue | [0]]" --output text 2>"$WORK/cdk-toolkit.err"); then
+  echo "CDKToolkit exists: $found; skip the bootstrap"
+elif grep -q 'ValidationError.*does not exist' "$WORK/cdk-toolkit.err"; then
   echo "no CDKToolkit stack in $AWS_REGION"
+else
+  # An expired login, a denial, a network failure: not an answer about the stack.
+  echo "STOP: cannot tell whether CDKToolkit exists:" >&2
+  cat "$WORK/cdk-toolkit.err" >&2
+  exit 1
 fi
 ```
 
+- **STOP:** show the owner the error (a login to renew, a permission the profile lacks) and wait. Never bootstrap on
+  an error.
 - **It exists:** show the owner its status and bootstrap version, and skip the bootstrap. If the deploy later says
   the version is too old, stop and ask the owner; do not upgrade it yourself.
-- **It does not exist:** stop and ask. Tell the owner what `cdk bootstrap` creates: the `CDKToolkit` stack with an
+- **It does not exist** (only the `ValidationError` "Stack with id CDKToolkit does not exist" means that): stop and ask. Tell the owner what `cdk bootstrap` creates: the `CDKToolkit` stack with an
   S3 bucket and an ECR repository for assets, and roles for publishing, lookups and deploys, where the deploy role
   CloudFormation uses has `AdministratorAccess` in the account (CDK's default). Only after the owner says yes, run:
 
 ```
 set -euo pipefail
-: "${WORK:?}" "${AWS_PROFILE:?}" "${AWS_REGION:?}"
-export AWS_PAGER=""
+source "$WORK/env.sh"
 cd "$WORK/glass-factory/infra"
 npx --yes aws-cdk@2.1150.0 bootstrap "aws://$(aws sts get-caller-identity --query Account --output text)/$AWS_REGION"
 ```
@@ -673,7 +689,7 @@ Ask the owner to read the changes it lists before answering `y`:
 
 ```
 set -euo pipefail
-: "${WORK:?}" "${AWS_PROFILE:?}" "${AWS_REGION:?}"
+source "$WORK/env.sh"
 cd "$WORK/glass-factory"
 npm run build -w @glass-factory/agent-host
 cd infra
@@ -684,8 +700,8 @@ Then check the stacks:
 
 ```
 set -euo pipefail
-: "${AWS_PROFILE:?}" "${AWS_REGION:?}" "${P:?}"
-export AWS_PAGER=""
+source "$WORK/env.sh"
+: "${P:?run step 4 first}"
 for s in data models agents carrier api; do
   st=$(aws cloudformation describe-stacks --stack-name "$P-$s" --query 'Stacks[0].StackStatus' --output text)
   echo "$P-$s $st"
@@ -709,7 +725,7 @@ other values. List the secrets they need. Each is held as `<prefix>/<tree>/<name
 
 ```
 set -euo pipefail
-: "${WORK:?}"
+source "$WORK/env.sh"
 TREES_DIR="${TREES_DIR:-$WORK/glass-factory-trees}"
 TREES="${TREES:-minimal}"
 cd "$WORK/glass-factory"
@@ -725,8 +741,7 @@ writes it to a file only the owner can read, sends the file, and deletes it righ
 
 ```
 set -euo pipefail
-: "${WORK:?}" "${AWS_PROFILE:?}" "${AWS_REGION:?}"
-export AWS_PAGER=""
+source "$WORK/env.sh"
 name="${1:?usage: bash gf-secret.sh <prefix>/<tree>/<name>}"
 cd "$WORK"
 umask 077
@@ -751,8 +766,8 @@ Write each tree's snapshot, upload them to the trees bucket, then point `/<prefi
 
 ```
 set -euo pipefail
-: "${WORK:?}" "${P:?}" "${AWS_PROFILE:?}" "${AWS_REGION:?}"
-export AWS_PAGER=""
+source "$WORK/env.sh"
+: "${P:?run step 4 first}"
 TREES_DIR="${TREES_DIR:-$WORK/glass-factory-trees}"
 TREES="${TREES:-minimal}"
 cd "$WORK/glass-factory"
@@ -777,13 +792,16 @@ its files otherwise (the check trees).
 
 `gf smoke` starts the `minimal` tree's `ask` automation through the API, signed with the profile's credentials, and
 follows the run: it prints each event's kind as it arrives, and ends with the run's status. Exit 0 completed, 1
-stopped (or the API refused the run), 2 a usage error, 3 no end within 15 minutes. It prints no credential. Run this
+stopped (or the API refused the run), 2 a usage error, 3 no end within 15 minutes. It prints no credential. A
+`POST /runs` that times out or answers 5xx is tried again, up to 3 times, with the same idempotency key: the run id
+derives from the key, so a retry answers the same run, or 409 `run.duplicate` naming it, which the smoke follows as
+the run already started. Run this
 block in the background (the first run includes the runtimes' cold starts):
 
 ```
 set -euo pipefail
-: "${WORK:?}" "${P:?}" "${AWS_PROFILE:?}" "${AWS_REGION:?}"
-export AWS_PAGER=""
+source "$WORK/env.sh"
+: "${P:?run step 4 first}"
 cd "$WORK/glass-factory"
 API=$(aws cloudformation describe-stacks --stack-name "$P-api" --query "Stacks[0].Outputs[?OutputKey=='ApiUrl'].OutputValue" --output text)
 code=0
@@ -803,8 +821,8 @@ owner, then look for the cause in the function and runtime logs (the `logs` help
 
 ```
 set -euo pipefail
-: "${WORK:?}" "${P:?}" "${AWS_PROFILE:?}" "${AWS_REGION:?}"
-export AWS_PAGER=""
+source "$WORK/env.sh"
+: "${P:?run step 4 first}"
 cd "$WORK/glass-factory"
 API=$(aws cloudformation describe-stacks --stack-name "$P-api" --query "Stacks[0].Outputs[?OutputKey=='ApiUrl'].OutputValue" --output text)
 npm run --silent gf -- smoke --api "$API" --conformance
@@ -821,8 +839,8 @@ two, and the loop gives up on one after 10 minutes:
 
 ```
 set -euo pipefail
-: "${P:?}" "${AWS_PROFILE:?}" "${AWS_REGION:?}"
-export AWS_PAGER=""
+source "$WORK/env.sh"
+: "${P:?run step 4 first}"
 fail=0
 for s in data models agents carrier api; do
   id=$(aws cloudformation detect-stack-drift --stack-name "$P-$s" --query StackDriftDetectionId --output text)
@@ -854,8 +872,8 @@ none. The trust policy is written to a file only the owner can read and deleted 
 
 ```
 set -euo pipefail
-: "${WORK:?}" "${P:?}" "${AWS_PROFILE:?}" "${AWS_REGION:?}"
-export AWS_PAGER=""
+source "$WORK/env.sh"
+: "${P:?run step 4 first}"
 role="$P-sandbox-worker"
 tree="checks"
 acct=$(aws sts get-caller-identity --query Account --output text)

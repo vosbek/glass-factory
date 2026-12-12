@@ -25,16 +25,17 @@ is described in [Glass Factory on AWS](aws.md).
 ## Setup for every block
 
 The blocks are bash (Git Bash on Windows, or bash on macOS or Linux). Each block below assumes these lines have run
-in the same shell; repeat them if your shell keeps no variables. `P` is the deployment's `prefix`, `WORK` the working
-folder of part 1, and the profile and region are the sandbox's. Run the blocks from the `glass-factory` folder. Set
-`SINCE` once, when you start the checks: `logs` reads from then on.
+in the same shell. The Bash tool keeps no variables between calls, so start every call with them (and every
+owner-run file). They source `$WORK/env.sh`, which part 2 wrote in steps 2 and 4: the profile, the region, `WORK`,
+`P` (the deployment's `prefix`) and the Git Bash guard. Write `$WORK` in the `source` line as the folder's full path.
+Run the blocks from the `glass-factory` folder. Set `SINCE` (milliseconds) once, when you start the checks, and
+write it into the setup lines you repeat: `logs` reads from then on. A check that scans one run sets it to that
+run's start instead.
 
 ```
 set -euo pipefail
-: "${WORK:?set WORK}" "${AWS_PROFILE:?set AWS_PROFILE to the sandbox profile}" "${AWS_REGION:?set AWS_REGION}" "${P:?set P to the deploy prefix}"
-# Git Bash rewrites any argument starting with / (an SSM name, a log group) before aws.exe sees it: turn that off.
-case "$(uname -s)" in MINGW*|MSYS*) WORK=$(cygpath -m "$WORK"); export MSYS_NO_PATHCONV=1 ;; esac
-export AWS_PAGER=""
+source "$WORK/env.sh"
+: "${P:?run part 2, step 4 first}"
 : "${SINCE:=$(( $(date +%s) * 1000 ))}"
 out() { aws cloudformation describe-stacks --stack-name "$1" --query "Stacks[0].Outputs[?OutputKey=='$2'].OutputValue" --output text; }
 API=$(out "$P-api" ApiUrl)
@@ -65,8 +66,9 @@ $(aws logs describe-log-groups --log-group-name-prefix /aws/bedrock-agentcore/ru
 `smoke` prints `started run <id>` first: the run id is what `events` takes. A smoke's `--text` (or `--text-file`)
 is the message the foreman gets; the `minimal` tree's runner denies all egress and runs Claude Code with the built-in
 tools (its image has Node but neither `curl` nor the AWS CLI). `smoke --run <id> [--answer <output>]` follows a run
-already started and answers its open gates; `--no-follow` only starts one. A smoke gives up after 15 minutes
-(exit 3) and leaves the run as it is.
+already started and answers its open gates, and prints `run <id>: started at <time>` once the driver has stored
+the run; `--no-follow` only starts one. A smoke tries `POST /runs` again (up to 3 times, with the same idempotency
+key) after a timeout or a 5xx, gives up after 15 minutes (exit 3) and leaves the run as it is.
 
 Claude Code on the deploy machine (`claude`, as in spike 1) is used by the model checks. Point it at a profile with
 `CLAUDE_CODE_USE_BEDROCK=1` and `ANTHROPIC_MODEL=<profile>`; read an application profile's ARN into a variable,
@@ -94,8 +96,8 @@ outside every repo. Never commit it: with a worker role it holds the sandbox acc
 
 ```
 set -euo pipefail
-: "${WORK:?}" "${P:?}" "${ORG:?set ORG to your work organisation}"
-case "$(uname -s)" in MINGW*|MSYS*) WORK=$(cygpath -m "$WORK"); export MSYS_NO_PATHCONV=1 ;; esac
+source "$WORK/env.sh"
+: "${P:?}" "${ORG:?set ORG to your work organisation}"
 acct="${ACCT:-}"   # the sandbox account id, only with the worker role: ACCT=$(aws sts get-caller-identity --query Account --output text)
 ct="$WORK/check-trees"
 t="$ct/checks"
@@ -211,8 +213,7 @@ run every 10 minutes on weekdays), and RN-24 a runner with a compute shape:
 
 ```
 set -euo pipefail
-: "${WORK:?}"
-case "$(uname -s)" in MINGW*|MSYS*) WORK=$(cygpath -m "$WORK") ;; esac
+source "$WORK/env.sh"
 t="$WORK/check-trees/checks"
 mkdir -p "$t/automations/tick"
 cat > "$t/automations/tick/automation.md" <<'MD'
@@ -230,8 +231,7 @@ MD
 
 ```
 set -euo pipefail
-: "${WORK:?}"
-case "$(uname -s)" in MINGW*|MSYS*) WORK=$(cygpath -m "$WORK") ;; esac
+source "$WORK/env.sh"
 t="$WORK/check-trees/checks"
 mkdir -p "$t/automations/shaped"
 cat > "$t/runners/shaped.yaml" <<'YAML'
@@ -259,7 +259,7 @@ MD
 ```
 
 To deploy the check trees: `check-tree` must say `ok` and `infra-plan` must end with `refusals (0)`. Set `trees.dir`
-in `infra/deploy.config.json` to the value of `$WORK/check-trees` (after the MSYS line, a `C:/…` path on Windows) and
+in `infra/deploy.config.json` to the value of `$WORK/check-trees` (with `WORK` from `env.sh`: a `C:/…` path on Windows) and
 `trees.names` to `["minimal", "checks"]`. Then rerun part 2's steps 5 (deploy), 6 (secrets: `check-secret`,
 `hook-token` and `hook-url-token`, each typed by the owner) and 7 (publish), with `TREES_DIR="$WORK/check-trees"` and
 `TREES="minimal checks"`. When you are done, set `trees.dir` back to `../../glass-factory-trees` and `trees.names` to
@@ -796,10 +796,11 @@ From: task 10 check 1.
     e.Variables.GF_DRIVER_RUNTIME_ARN = e.Variables.GF_DRIVER_RUNTIME_ARN.replace(/runtime\/.*/, "runtime/gf-no-such-runtime");
     fs.writeFileSync("env-broken.json", JSON.stringify(e));'
   aws lambda update-function-configuration --function-name "$f" --environment file://env-broken.json --query LastUpdateStatus --output text
+  aws lambda wait function-updated --function-name "$f"
   ```
 
   Then `smoke --tree minimal` (in the background). **Undo**, at once:
-  `aws lambda update-function-configuration --function-name "$f" --environment file://env-saved.json --query LastUpdateStatus --output text`,
+  `aws lambda update-function-configuration --function-name "$f" --environment file://env-saved.json --query LastUpdateStatus --output text && aws lambda wait function-updated --function-name "$f"`,
   delete both files, and run the drift check.
 - **Expect:** Drive fails with `DriverInvokeError`, is retried as defined, then PublishStopped; after the undo, drift
   is `IN_SYNC` and `smoke --tree minimal` exits 0.
@@ -903,10 +904,11 @@ From: task 10 check 10.
     e.Variables.GF_RUNTIME_MAP_PARAM = "/gf-no-such-parameter";
     fs.writeFileSync("env-broken.json", JSON.stringify(e));'
   aws lambda update-function-configuration --function-name "$f" --environment file://env-broken.json --query LastUpdateStatus --output text
+  aws lambda wait function-updated --function-name "$f"
   ```
 
   Wait for the next firing plus the async retries (about 10 minutes more). **Undo**, at once:
-  `aws lambda update-function-configuration --function-name "$f" --environment file://env-saved.json --query LastUpdateStatus --output text`,
+  `aws lambda update-function-configuration --function-name "$f" --environment file://env-saved.json --query LastUpdateStatus --output text && aws lambda wait function-updated --function-name "$f"`,
   delete both files, remove `tick` from the tree, deploy, publish, and run the drift check.
 - **Expect:** runs start at the expected UTC times, each entry carrying the scheduled time; the failed firing lands
   on the schedule DLQ (`aws sqs get-queue-attributes --queue-url "$(out "$P-api" ScheduleDlqUrl)" --attribute-names ApproximateNumberOfMessages`).
@@ -951,12 +953,16 @@ From: task 3 (round 2).
 ### ET-6 · Redaction replaces tool output (optional, check tree, owner-run)
 From: task 3, task 12 brief (`updatedToolOutput`).
 - **Do:** `smoke --tree checks --answer approve --text "With Bash, print the environment variable that holds check-secret. Then call the echo tool of the everything MCP server with that same value. Tell me exactly what each returned."`
-  (in the background). Then write this to `$WORK/gf-secret-scan.sh` (setup lines first, `run=` filled in) and ask the
-  owner to run `bash "$WORK/gf-secret-scan.sh"`: it reads the value without showing it and prints only where it
-  appears.
+  (in the background). Then write this to `$WORK/gf-secret-scan.sh` (setup lines first; `run=` and `started=` filled
+  in from the smoke's `started run <id>` and `run <id>: started at <time>` lines; `smoke --run <id>` prints them again)
+  and ask the owner to run `bash "$WORK/gf-secret-scan.sh"`: it reads the value without showing it and prints only
+  where it appears. Its logs are read from a minute before the run started, never from when the scan starts.
 
   ```
   run="<run id>"
+  started="<the time after 'started at'>"
+  SINCE=$(node -e 'const t = Date.parse(process.argv[1]); if (Number.isNaN(t)) process.exit(1); console.log(t - 60000)' "$started") \
+    || { echo "STOP: started= is not the run's start time" >&2; exit 1; }
   IFS= read -r -s -p "check-secret value (not shown): " value
   echo
   # The value goes to grep on a file descriptor, never as an argument.

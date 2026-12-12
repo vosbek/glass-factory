@@ -225,6 +225,71 @@ describe('gf smoke', () => {
     expect(h.calls.filter((c) => c.url.includes('/events')).map((c) => new URL(c.url).searchParams.get('after'))).toContain('7');
   });
 
+  it('retries POST /runs with the same Idempotency-Key after a timeout or a 5xx', async () => {
+    let posts = 0;
+    const route = runRoute(['completed'], []);
+    const h = harness((c) => {
+      if (c.method === 'POST' && new URL(c.url).pathname === '/runs' && ++posts === 2) return { status: 503, body: { message: 'Service Unavailable' } };
+      return route(c);
+    });
+    const inner = h.deps.fetch;
+    let first = true;
+    h.deps.fetch = async (url, init) => {
+      if (init.method === 'POST' && first) {
+        first = false;
+        posts++;
+        h.calls.push({ method: init.method, url, headers: { ...init.headers } });
+        throw new DOMException('The operation was aborted due to timeout', 'TimeoutError');
+      }
+      return inner(url, init);
+    };
+    expect(await runSmoke(ARGS, h.deps)).toBe(0);
+    const keys = h.calls.filter((c) => c.method === 'POST').map((c) => c.headers['idempotency-key']);
+    expect(keys).toHaveLength(3);
+    expect(new Set(keys).size).toBe(1);
+    expect(keys[0]).toMatch(/^smoke-/);
+    expect(h.text()).toContain('started run r-1 (tree minimal)');
+    expect(h.text()).toContain('run r-1: completed');
+  });
+
+  it('gives up on POST /runs after 3 retries', async () => {
+    const h = harness(() => ({ status: 502, body: { message: 'Bad Gateway' } }));
+    expect(await runSmoke(ARGS, h.deps)).toBe(1);
+    expect(h.calls.filter((c) => c.method === 'POST')).toHaveLength(4);
+    expect(h.text()).toContain('POST /runs answered 502');
+  });
+
+  it('a 409 run.duplicate on a retry is the run already started, followed when it names the run', async () => {
+    let posts = 0;
+    const route = runRoute(['completed'], []);
+    const h = harness((c) => {
+      if (c.method === 'POST' && new URL(c.url).pathname === '/runs') {
+        return ++posts === 1
+          ? { status: 504, body: { message: 'Gateway Timeout' } }
+          : { status: 409, body: { error: 'run.duplicate', message: 'run "r-1" was already started', run: 'r-1', runs: ['r-1'] } };
+      }
+      return route(c);
+    });
+    expect(await runSmoke(ARGS, h.deps)).toBe(0);
+    expect(h.text()).toContain('started run r-1 (tree minimal)');
+    expect(h.text()).toContain('already started by an earlier try');
+    expect(h.text()).toContain('run r-1: completed');
+
+    let tries = 0;
+    const g = harness((c) => (++tries === 1
+      ? { status: 500, body: { message: 'Internal Server Error' } }
+      : { status: 409, body: { error: 'run.duplicate', message: 'already started' } }));
+    expect(await runSmoke(ARGS, g.deps)).toBe(1);
+    expect(g.text()).toContain('no run id');
+  });
+
+  it('prints when the run started, from GET /runs/{run} startedAt, once', async () => {
+    const st = { status: 'running', startedAt: '2026-12-12T08:00:00.000Z' };
+    const h = harness(runRoute([st, st, { ...st, status: 'completed' }], []));
+    expect(await runSmoke(ARGS, h.deps)).toBe(0);
+    expect(h.out.filter((l) => l.startsWith('run r-1: started at '))).toEqual(['run r-1: started at 2026-12-12T08:00:00.000Z']);
+  });
+
   it('exits 2 on a usage error', async () => {
     for (const args of [
       [],

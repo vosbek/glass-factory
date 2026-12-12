@@ -1,5 +1,6 @@
 // `gf smoke`: one run of a published tree on a deployed stack, from the deploy machine. It starts the run with
-// `POST /runs` (or, with `--run`, follows one already started; with `--no-follow`, only starts it), then every 5 seconds for up to 15 minutes reads the
+// `POST /runs` (tried again up to 3 times on a timeout or a 5xx, with the same idempotency key; or, with `--run`,
+// follows one already started; with `--no-follow`, only starts it), then every 5 seconds for up to 15 minutes reads the
 // run's new events (printing each kind) and `GET /runs/{run}`, answering each open gate with `--answer` when given. Every request is SigV4-signed with the
 // default credential chain (or `--profile`). Exit 0 completed, 1 stopped (or the API refused the run), 2 a usage
 // error, 3 no end within 15 minutes. `--conformance` instead compares `GET /conformance` with this checkout.
@@ -21,6 +22,13 @@ export const POLL_MS = 5_000;
 export const TIMEOUT_MS = 15 * 60_000;
 /** How long one request may take, so a hung request cannot stretch `TIMEOUT_MS`. */
 export const REQUEST_MS = 30_000;
+/**
+ * How often `POST /runs` is tried again after a timeout, a network error or a 5xx, with the same `Idempotency-Key`:
+ * the entry's run id derives from the key (UUIDv5, D-29), so a retry answers the same run or 409 `run.duplicate`.
+ */
+export const POST_RETRIES = 3;
+/** The pause before each retry of `POST /runs`, times the retry's number. */
+export const RETRY_MS = 2_000;
 
 export const EXIT_COMPLETED = 0;
 export const EXIT_STOPPED = 1;
@@ -166,19 +174,40 @@ export async function runSmoke(args: string[], deps: SmokeDeps): Promise<number>
 }
 
 async function smokeRun(call: Call, o: { tree: string; entry: Record<string, unknown>; answer: string | undefined; follow: boolean }, deps: SmokeDeps, err: (l: string) => void): Promise<number> {
-  let started: Reply;
-  try {
-    started = await call('POST', '/runs', { tree: o.tree, entry: o.entry }, { 'idempotency-key': `smoke-${randomUUID()}` });
-  } catch (e) {
-    err(`gf smoke: POST /runs failed: ${message(e)}`);
+  // One key for every try, so a retry cannot start a second run.
+  const key = `smoke-${randomUUID()}`;
+  let started: Reply | null = null;
+  let failure = '';
+  for (let attempt = 0; attempt <= POST_RETRIES; attempt++) {
+    if (attempt > 0) {
+      deps.out(`POST /runs: ${failure} (trying again with the same idempotency key)`);
+      await deps.sleep(RETRY_MS * attempt);
+    }
+    try {
+      started = await call('POST', '/runs', { tree: o.tree, entry: o.entry }, { 'idempotency-key': key });
+    } catch (e) {
+      started = null;
+      failure = `failed: ${message(e)}`;
+      continue;
+    }
+    if (started.status < 500) break;
+    failure = `answered ${describe(started)}`;
+  }
+  if (started === null || started.status >= 500) {
+    err(`gf smoke: POST /runs ${failure}`);
     return EXIT_STOPPED;
   }
   const run = started.body?.run;
-  if (started.status !== 202 || typeof run !== 'string') {
-    err(`gf smoke: POST /runs answered ${describe(started)}`);
+  // 409 run.duplicate: an earlier try started the run (or it has ended since), so that run is this smoke's.
+  const again = started.status === 409 && started.body?.error === 'run.duplicate';
+  if (!(again || started.status === 202) || typeof run !== 'string') {
+    err(again
+      ? `gf smoke: POST /runs answered ${describe(started)}, with no run id: an earlier try may have started the run; find it with GET /runs`
+      : `gf smoke: POST /runs answered ${describe(started)}`);
     return EXIT_STOPPED;
   }
   deps.out(`started run ${run} (tree ${o.tree})`);
+  if (again) deps.out(`run ${run} was already started by an earlier try of this request (409 run.duplicate)`);
   const others = Array.isArray(started.body?.runs) ? started.body.runs.filter((r) => r !== run) : [];
   if (others.length > 0) deps.out(`also started (not followed): ${others.join(', ')}`);
   if (!o.follow) {
@@ -199,6 +228,7 @@ async function follow(call: Call, run: string, answer: string | undefined, deps:
   let lastTransient = '';
   const answered = new Set<string>();
   const noted = new Set<string>();
+  let startNoted = false;
 
   /** A failure worth another try (5xx, throttling, the network); anything else ends the smoke. */
   const transient = (what: string): void => {
@@ -250,6 +280,11 @@ async function follow(call: Call, run: string, answer: string | undefined, deps:
     }
     if (r !== null && r.status === 200 && r.body !== null) {
       status = typeof r.body.status === 'string' ? r.body.status : null;
+      if (!startNoted && typeof r.body.startedAt === 'string') {
+        // The scans of a run's logs start here (sandbox check ET-6).
+        out(`run ${run}: started at ${r.body.startedAt}`);
+        startNoted = true;
+      }
       if (status === 'completed' || status === 'stopped') {
         if (!(await readEvents())) return EXIT_STOPPED;
         const reason = typeof r.body.stopReason === 'string' ? ` (${r.body.stopReason})` : '';
