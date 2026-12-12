@@ -330,6 +330,15 @@ describe('DriverOps', () => {
     expect(loads).toBe(n);
   });
 
+  it('a callback that throws synchronously is logged as failed, and the job ends', async () => {
+    const r = rig({ tasks: (inner) => ({ ...inner, success: () => { throw new Error('tasks.callback: no client'); } }) });
+    await r.ops.ops['driver.start']!(startBody());
+    await r.ops.idle();
+    expect(r.ops.busy).toBe(false);
+    expect(r.logs.at(-1)).toMatchObject({ op: 'driver.start', run: RUN, callback: 'failed' });
+    expect(String(r.logs.at(-1)!.message)).toContain('no client');
+  });
+
   it('a log that throws does not take the job down', async () => {
     const r = rig({ log: () => { throw new Error('stderr is gone'); } });
     await r.ops.ops['driver.start']!(startBody());

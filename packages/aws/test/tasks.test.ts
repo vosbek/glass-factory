@@ -71,6 +71,8 @@ describe('SfnTaskCallback', () => {
     await expect(tasks.success('token-6', { status: 'waiting' })).rejects.toThrow(/^tasks\.callback: .*ThrottlingException/);
     // Each wait is cut to what is left of the bound: together they never pass it.
     expect(waits.reduce((a, b) => a + b, 0)).toBe(CALLBACK_RETRY_MS);
+    // No send after the last wait reached the bound: one send before each wait, none after.
+    expect(sfn.commandCalls(SendTaskSuccessCommand)).toHaveLength(waits.length);
   });
 
   it('a callback send that never answers is given up at CALLBACK_RETRY_MS, and its request aborted', async () => {

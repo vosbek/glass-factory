@@ -73,7 +73,10 @@ export class SfnTaskCallback implements TaskCallback {
   private async send(cmd: SendTaskSuccessCommand | SendTaskFailureCommand): Promise<void> {
     const until = this.now() + CALLBACK_RETRY_MS;
     let wait = FIRST_WAIT_MS;
+    let last: unknown;
     for (;;) {
+      // No send once the bound has passed: the last failure stands.
+      if (last !== undefined && this.now() >= until) throw new Error(`tasks.callback: Step Functions refused the task callback: ${describe(last)}`);
       // Each send is raced against what is left of the bound, and aborted there: a send that never answers ends too.
       const abort = new AbortController();
       let timer: ReturnType<typeof setTimeout> | undefined;
@@ -94,6 +97,7 @@ export class SfnTaskCallback implements TaskCallback {
       } catch (e) {
         if (e instanceof Error && e.message.startsWith('tasks.callback: ')) throw e;
         if (gone(e) || this.now() >= until) throw new Error(`tasks.callback: Step Functions refused the task callback: ${describe(e)}`);
+        last = e;
       } finally {
         clearTimeout(timer);
       }

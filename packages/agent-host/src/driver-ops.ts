@@ -314,7 +314,8 @@ export class DriverOps {
       this.note({ op, run, ...outcome, callback: job.state === 'gone' ? 'abandoned' : 'terminated' });
       return;
     }
-    job.sending = report().then(
+    // A callback that throws at once is a failed send too, logged as one.
+    job.sending = new Promise<void>((ok) => ok(report())).then(
       () => this.note({ op, run, ...outcome, callback: 'sent' }),
       (err: unknown) => this.note({ op, run, ...outcome, callback: 'failed', message: describe(err).slice(0, 300) }),
     );
