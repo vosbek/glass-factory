@@ -2581,6 +2581,38 @@
       }
     },
     {
+      "id": "rt:module:packages/surface/src/auth.ts",
+      "kind": "module",
+      "label": "packages/surface/src/auth.ts",
+      "source": {
+        "file": "packages/surface/src/auth.ts"
+      }
+    },
+    {
+      "id": "rt:module:packages/surface/src/index.ts",
+      "kind": "module",
+      "label": "packages/surface/src/index.ts",
+      "source": {
+        "file": "packages/surface/src/index.ts"
+      }
+    },
+    {
+      "id": "rt:module:packages/surface/src/privacy.ts",
+      "kind": "module",
+      "label": "packages/surface/src/privacy.ts",
+      "source": {
+        "file": "packages/surface/src/privacy.ts"
+      }
+    },
+    {
+      "id": "rt:module:packages/surface/src/store.ts",
+      "kind": "module",
+      "label": "packages/surface/src/store.ts",
+      "source": {
+        "file": "packages/surface/src/store.ts"
+      }
+    },
+    {
       "id": "rt:module:packages/tree/src/blueprint.ts",
       "kind": "module",
       "label": "packages/tree/src/blueprint.ts",
@@ -2946,6 +2978,14 @@
       "label": "runtime",
       "source": {
         "file": "packages/runtime/src"
+      }
+    },
+    {
+      "id": "rt:package:surface",
+      "kind": "package",
+      "label": "surface",
+      "source": {
+        "file": "packages/surface/src"
       }
     },
     {
@@ -6730,6 +6770,206 @@
       "label": "RunStore",
       "source": {
         "file": "packages/runtime/src/store.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface/src/auth.ts#Auth",
+      "kind": "symbol",
+      "label": "Auth",
+      "source": {
+        "file": "packages/surface/src/auth.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface/src/auth.ts#COOKIE",
+      "kind": "symbol",
+      "label": "COOKIE",
+      "source": {
+        "file": "packages/surface/src/auth.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface/src/auth.ts#INVITE_DAYS",
+      "kind": "symbol",
+      "label": "INVITE_DAYS",
+      "source": {
+        "file": "packages/surface/src/auth.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface/src/auth.ts#InviteRecord",
+      "kind": "symbol",
+      "label": "InviteRecord",
+      "source": {
+        "file": "packages/surface/src/auth.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface/src/auth.ts#Person",
+      "kind": "symbol",
+      "label": "Person",
+      "source": {
+        "file": "packages/surface/src/auth.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface/src/auth.ts#REFUSALS",
+      "kind": "symbol",
+      "label": "REFUSALS",
+      "source": {
+        "file": "packages/surface/src/auth.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface/src/auth.ts#Refusal",
+      "kind": "symbol",
+      "label": "Refusal",
+      "source": {
+        "file": "packages/surface/src/auth.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface/src/auth.ts#Role",
+      "kind": "symbol",
+      "label": "Role",
+      "source": {
+        "file": "packages/surface/src/auth.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface/src/auth.ts#SESSION_DAYS",
+      "kind": "symbol",
+      "label": "SESSION_DAYS",
+      "source": {
+        "file": "packages/surface/src/auth.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface/src/auth.ts#SessionRecord",
+      "kind": "symbol",
+      "label": "SessionRecord",
+      "source": {
+        "file": "packages/surface/src/auth.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface/src/auth.ts#SurfaceStores",
+      "kind": "symbol",
+      "label": "SurfaceStores",
+      "source": {
+        "file": "packages/surface/src/auth.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface/src/auth.ts#checkName",
+      "kind": "symbol",
+      "label": "checkName",
+      "source": {
+        "file": "packages/surface/src/auth.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface/src/auth.ts#fileStores",
+      "kind": "symbol",
+      "label": "fileStores",
+      "source": {
+        "file": "packages/surface/src/auth.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface/src/auth.ts#makeAuth",
+      "kind": "symbol",
+      "label": "makeAuth",
+      "source": {
+        "file": "packages/surface/src/auth.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface/src/auth.ts#memoryStores",
+      "kind": "symbol",
+      "label": "memoryStores",
+      "source": {
+        "file": "packages/surface/src/auth.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface/src/privacy.ts#EXCERPT_HEADER",
+      "kind": "symbol",
+      "label": "EXCERPT_HEADER",
+      "source": {
+        "file": "packages/surface/src/privacy.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface/src/privacy.ts#EXCERPT_MAX",
+      "kind": "symbol",
+      "label": "EXCERPT_MAX",
+      "source": {
+        "file": "packages/surface/src/privacy.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface/src/privacy.ts#HANDLE",
+      "kind": "symbol",
+      "label": "HANDLE",
+      "source": {
+        "file": "packages/surface/src/privacy.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface/src/privacy.ts#excerptFor",
+      "kind": "symbol",
+      "label": "excerptFor",
+      "source": {
+        "file": "packages/surface/src/privacy.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface/src/privacy.ts#newHandle",
+      "kind": "symbol",
+      "label": "newHandle",
+      "source": {
+        "file": "packages/surface/src/privacy.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface/src/privacy.ts#toHandles",
+      "kind": "symbol",
+      "label": "toHandles",
+      "source": {
+        "file": "packages/surface/src/privacy.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface/src/store.ts#Collection",
+      "kind": "port",
+      "label": "Collection",
+      "source": {
+        "file": "packages/surface/src/store.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface/src/store.ts#FileCollection",
+      "kind": "adapter",
+      "label": "FileCollection",
+      "source": {
+        "file": "packages/surface/src/store.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface/src/store.ts#MemoryCollection",
+      "kind": "adapter",
+      "label": "MemoryCollection",
+      "source": {
+        "file": "packages/surface/src/store.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface/src/store.ts#Mutex",
+      "kind": "symbol",
+      "label": "Mutex",
+      "source": {
+        "file": "packages/surface/src/store.ts"
       }
     },
     {
@@ -13558,6 +13798,161 @@
       "kind": "imports"
     },
     {
+      "from": "rt:module:packages/surface/src/auth.ts",
+      "to": "rt:symbol:packages/surface/src/auth.ts#Auth",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface/src/auth.ts",
+      "to": "rt:symbol:packages/surface/src/auth.ts#COOKIE",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface/src/auth.ts",
+      "to": "rt:symbol:packages/surface/src/auth.ts#INVITE_DAYS",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface/src/auth.ts",
+      "to": "rt:symbol:packages/surface/src/auth.ts#InviteRecord",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface/src/auth.ts",
+      "to": "rt:symbol:packages/surface/src/auth.ts#Person",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface/src/auth.ts",
+      "to": "rt:symbol:packages/surface/src/auth.ts#REFUSALS",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface/src/auth.ts",
+      "to": "rt:symbol:packages/surface/src/auth.ts#Refusal",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface/src/auth.ts",
+      "to": "rt:symbol:packages/surface/src/auth.ts#Role",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface/src/auth.ts",
+      "to": "rt:symbol:packages/surface/src/auth.ts#SESSION_DAYS",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface/src/auth.ts",
+      "to": "rt:symbol:packages/surface/src/auth.ts#SessionRecord",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface/src/auth.ts",
+      "to": "rt:symbol:packages/surface/src/auth.ts#SurfaceStores",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface/src/auth.ts",
+      "to": "rt:symbol:packages/surface/src/auth.ts#checkName",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface/src/auth.ts",
+      "to": "rt:symbol:packages/surface/src/auth.ts#fileStores",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface/src/auth.ts",
+      "to": "rt:symbol:packages/surface/src/auth.ts#makeAuth",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface/src/auth.ts",
+      "to": "rt:symbol:packages/surface/src/auth.ts#memoryStores",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface/src/auth.ts",
+      "to": "rt:module:packages/surface/src/privacy.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/surface/src/auth.ts",
+      "to": "rt:module:packages/surface/src/store.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/surface/src/index.ts",
+      "to": "rt:module:packages/surface/src/auth.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/surface/src/index.ts",
+      "to": "rt:module:packages/surface/src/privacy.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/surface/src/index.ts",
+      "to": "rt:module:packages/surface/src/store.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/surface/src/privacy.ts",
+      "to": "rt:symbol:packages/surface/src/privacy.ts#EXCERPT_HEADER",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface/src/privacy.ts",
+      "to": "rt:symbol:packages/surface/src/privacy.ts#EXCERPT_MAX",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface/src/privacy.ts",
+      "to": "rt:symbol:packages/surface/src/privacy.ts#HANDLE",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface/src/privacy.ts",
+      "to": "rt:symbol:packages/surface/src/privacy.ts#excerptFor",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface/src/privacy.ts",
+      "to": "rt:symbol:packages/surface/src/privacy.ts#newHandle",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface/src/privacy.ts",
+      "to": "rt:symbol:packages/surface/src/privacy.ts#toHandles",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface/src/privacy.ts",
+      "to": "rt:module:packages/surface/src/auth.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/surface/src/store.ts",
+      "to": "rt:symbol:packages/surface/src/store.ts#Collection",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface/src/store.ts",
+      "to": "rt:symbol:packages/surface/src/store.ts#FileCollection",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface/src/store.ts",
+      "to": "rt:symbol:packages/surface/src/store.ts#MemoryCollection",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface/src/store.ts",
+      "to": "rt:symbol:packages/surface/src/store.ts#Mutex",
+      "kind": "contains"
+    },
+    {
       "from": "rt:module:packages/tree/src/blueprint.ts",
       "to": "rt:symbol:packages/tree/src/blueprint.ts#Scope",
       "kind": "contains"
@@ -16418,6 +16813,26 @@
       "kind": "contains"
     },
     {
+      "from": "rt:package:surface",
+      "to": "rt:module:packages/surface/src/auth.ts",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:surface",
+      "to": "rt:module:packages/surface/src/index.ts",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:surface",
+      "to": "rt:module:packages/surface/src/privacy.ts",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:surface",
+      "to": "rt:module:packages/surface/src/store.ts",
+      "kind": "contains"
+    },
+    {
       "from": "rt:package:tools",
       "to": "rt:module:tools/anchors/check.ts",
       "kind": "contains"
@@ -16975,6 +17390,16 @@
     {
       "from": "rt:symbol:packages/runtime/src/store.ts#MemoryRunStore",
       "to": "rt:symbol:packages/runtime/src/store.ts#RunStore",
+      "kind": "implements"
+    },
+    {
+      "from": "rt:symbol:packages/surface/src/store.ts#FileCollection",
+      "to": "rt:symbol:packages/surface/src/store.ts#Collection",
+      "kind": "implements"
+    },
+    {
+      "from": "rt:symbol:packages/surface/src/store.ts#MemoryCollection",
+      "to": "rt:symbol:packages/surface/src/store.ts#Collection",
       "kind": "implements"
     },
     {
