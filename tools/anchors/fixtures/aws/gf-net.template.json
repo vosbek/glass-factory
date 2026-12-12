@@ -1,0 +1,20 @@
+{
+  "Description": "Invented stack for the anchors tests: what a synthesized CDK template holds.",
+  "Resources": {
+    "Vpc8378EB38": {
+      "Type": "AWS::EC2::VPC",
+      "Properties": { "CidrBlock": "10.0.0.0/16" },
+      "Metadata": { "glass-factory:anchor": "S-T1 L-1" }
+    },
+    "RuleGroupF1D33752": {
+      "Type": "AWS::Route53Resolver::FirewallRuleGroup",
+      "Metadata": { "glass-factory:anchor": "S-T1" }
+    },
+    "Bucket83908E77": {
+      "Type": "AWS::S3::Bucket",
+      "Properties": { "Tags": [{ "Key": "glass-factory:anchor", "Value": "support" }] },
+      "Metadata": { "glass-factory:anchor": "support" }
+    }
+  },
+  "Parameters": { "BootstrapVersion": { "Type": "AWS::SSM::Parameter::Value<String>", "Default": "/cdk-bootstrap/hnb659fds/version" } }
+}

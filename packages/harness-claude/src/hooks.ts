@@ -3,7 +3,7 @@
 // the call's inner tool host is this bridge, which the pipeline reaches only when every pre hook allowed it. The
 // PostToolUse hook hands the tool's real output to the bridge, and the post hooks' result (redacted) goes back to
 // the model as `updatedToolOutput`. So the tap's events, verdicts and the hold refusal are exactly the host's own.
-// @anchor deviation D-2: Claude Code's own tool calls pass the worker host's fence, leak and egress hooks through the SDK's PreToolUse and PostToolUse hooks
+// @anchor deviation D-2 L-17: Claude Code's own tool calls pass the worker host's fence, leak and egress hooks through the SDK's PreToolUse and PostToolUse hooks
 import type { HookCallbackMatcher, HookEvent, HookJSONOutput, PostToolUseFailureHookInput, PostToolUseHookInput, PreToolUseHookInput } from '@anthropic-ai/claude-agent-sdk';
 import { isAbsolute, relative, resolve, sep } from 'node:path';
 import { verdictsFor } from '@glass-factory/runtime';

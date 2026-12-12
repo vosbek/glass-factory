@@ -41,6 +41,28 @@ function crlfCopy(from: string, to: string): void {
   }
 }
 
+/** The rt fixture with an invented CDK app (fixtures/aws): infra/cdk.json, infra/lib and two synthesized templates. */
+function awsRepo(name: string): string {
+  const AWS = fileURLToPath(new URL('./fixtures/aws/', import.meta.url));
+  const dir = path.join(tmp, name);
+  fs.cpSync(FIXTURE, dir, { recursive: true });
+  fs.mkdirSync(path.join(dir, 'infra/lib'), { recursive: true });
+  fs.mkdirSync(path.join(dir, 'infra/cdk.out'), { recursive: true });
+  fs.copyFileSync(path.join(AWS, 'cdk.json'), path.join(dir, 'infra/cdk.json'));
+  fs.copyFileSync(path.join(AWS, 'lib/app.ts'), path.join(dir, 'infra/lib/app.ts'));
+  for (const f of ['manifest.json', 'gf-api.template.json', 'gf-net.template.json']) fs.copyFileSync(path.join(AWS, f), path.join(dir, 'infra/cdk.out', f));
+  return dir;
+}
+
+/** Adds a stack to a repo's cloud assembly: its template and its manifest entry. */
+function addStack(repo: string, stack: string, resources: Record<string, unknown>): void {
+  const out = path.join(repo, 'infra/cdk.out');
+  fs.writeFileSync(path.join(out, `${stack}.template.json`), JSON.stringify({ Resources: resources }));
+  const m = JSON.parse(fs.readFileSync(path.join(out, 'manifest.json'), 'utf8')) as { artifacts: Record<string, unknown> };
+  m.artifacts[stack] = { type: 'aws:cloudformation:stack', properties: { templateFile: `${stack}.template.json` } };
+  fs.writeFileSync(path.join(out, 'manifest.json'), JSON.stringify(m));
+}
+
 describe('buildRuntimeGraph', () => {
   it('modules and packages', () => {
     expect(g.name).toBe('runtime');
@@ -255,6 +277,82 @@ describe('buildRuntimeGraph', () => {
     expect(a.graph.nodes.some((n) => n.id === 'rt:module:packages/runtime/src/engine.ts')).toBe(true);
     expect(a.graph.nodes.find((n) => n.id === 'rt:symbol:packages/runtime/src/store.ts#RunStore')?.kind).toBe('port');
     expect(a.graph.nodes.some((n) => n.id.includes('/fixtures/'))).toBe(false);
+  });
+
+  it('the graph has rt:aws nodes with carries edges for S-042', () => {
+    const real = buildRuntimeGraph({ repo: REPO, statementsFile: STATEMENTS_FILE }).graph;
+    const aws = real.nodes.filter((n) => n.kind === 'aws');
+    expect(aws.length).toBeGreaterThan(0);
+    const s042 = real.edges.filter((e) => e.kind === 'carries' && e.to === 'spec:statement:S-042').map((e) => e.from);
+    const firewall = aws.filter((n) => s042.includes(n.id) && n.data?.type === 'AWS::Route53Resolver::FirewallRuleGroup');
+    expect(firewall).toHaveLength(1);
+    expect(firewall[0]!.id).toMatch(/^rt:aws:gf-agents\/Egress[0-9a-f]{8}RuleGroup[0-9A-F]{8}$/);
+    // every AWS node sits in the infra package, and nothing about it depends on the machine or the build
+    const contained = new Set(real.edges.filter((e) => e.kind === 'contains' && e.from === 'rt:package:infra').map((e) => e.to));
+    expect(aws.filter((n) => !contained.has(n.id))).toEqual([]);
+    for (const n of aws) expect(Object.keys(n.data ?? {}).sort(), n.id).toEqual(['anchor', 'type']);
+  });
+
+  it('CDK resources: one rt:aws node each, carries edges for statements, realizes for deviations', () => {
+    const repo = awsRepo('aws-nodes');
+    const a = buildRuntimeGraph(fixtureOpts(repo));
+    const ag = a.graph;
+    const at = (id: string) => ag.nodes.find((n) => n.id === id);
+    const out = (from: string, kind: string) => ag.edges.filter((e) => e.from === from && e.kind === kind).map((e) => e.to);
+    expect(ag.nodes.filter((n) => n.kind === 'aws').map((n) => n.id)).toEqual([
+      'rt:aws:gf-api/Fn9270CBC0',
+      'rt:aws:gf-net/Bucket83908E77',
+      'rt:aws:gf-net/RuleGroupF1D33752',
+      'rt:aws:gf-net/Vpc8378EB38',
+    ]);
+    expect(at('rt:aws:gf-net/Vpc8378EB38')).toEqual({
+      id: 'rt:aws:gf-net/Vpc8378EB38', kind: 'aws', label: 'gf-net/Vpc8378EB38',
+      source: { file: 'infra/cdk.out/gf-net.template.json' }, data: { type: 'AWS::EC2::VPC', anchor: 'S-T1 L-1' },
+    });
+    expect(out('rt:aws:gf-net/Vpc8378EB38', 'carries')).toEqual(['spec:statement:S-T1']);
+    expect(out('rt:aws:gf-net/Vpc8378EB38', 'realizes')).toEqual(['spec:deviation:L-1']);
+    expect(out('rt:aws:gf-api/Fn9270CBC0', 'realizes')).toEqual(['spec:deviation:D-1']);
+    expect(out('rt:aws:gf-net/Bucket83908E77', 'carries').concat(out('rt:aws:gf-net/Bucket83908E77', 'realizes'))).toEqual([]);
+    expect(out('rt:package:infra', 'contains').filter((t) => t.startsWith('rt:aws:'))).toHaveLength(4);
+    // properties (asset hashes, the commit) are never read: the graph does not move when they do
+    const tpl = path.join(repo, 'infra/cdk.out/gf-api.template.json');
+    fs.writeFileSync(tpl, fs.readFileSync(tpl, 'utf8').replace(/0123456789abcdef/g, 'fedcba9876543210'));
+    expect(serialize(buildRuntimeGraph(fixtureOpts(repo)).graph)).toBe(serialize(ag));
+    expect(a.aws).toEqual([
+      { stack: 'gf-api', logicalId: 'Fn9270CBC0', type: 'AWS::Lambda::Function', anchor: 'D-1', file: 'infra/cdk.out/gf-api.template.json' },
+      { stack: 'gf-net', logicalId: 'Bucket83908E77', type: 'AWS::S3::Bucket', anchor: 'support', file: 'infra/cdk.out/gf-net.template.json' },
+      { stack: 'gf-net', logicalId: 'RuleGroupF1D33752', type: 'AWS::Route53Resolver::FirewallRuleGroup', anchor: 'S-T1', file: 'infra/cdk.out/gf-net.template.json' },
+      { stack: 'gf-net', logicalId: 'Vpc8378EB38', type: 'AWS::EC2::VPC', anchor: 'S-T1 L-1', file: 'infra/cdk.out/gf-net.template.json' },
+    ]);
+  });
+
+  it('a resource without the anchor has a node and no edges, and is reported', () => {
+    const repo = awsRepo('aws-untagged');
+    addStack(repo, 'gf-loose', { Queue4A7E3555: { Type: 'AWS::SQS::Queue' }, Topic: { Type: 'AWS::SNS::Topic', Metadata: { 'glass-factory:anchor': '' } } });
+    const a = buildRuntimeGraph(fixtureOpts(repo));
+    expect(a.graph.nodes.find((n) => n.id === 'rt:aws:gf-loose/Queue4A7E3555')).toMatchObject({ kind: 'aws', data: { type: 'AWS::SQS::Queue' } });
+    expect(a.graph.edges.filter((e) => e.from.startsWith('rt:aws:gf-loose/'))).toEqual([]);
+    expect(a.aws.filter((x) => x.stack === 'gf-loose').map((x) => [x.logicalId, x.anchor])).toEqual([['Queue4A7E3555', undefined], ['Topic', '']]);
+  });
+
+  it('only the stacks the cloud assembly lists are read: a stale template left in cdk.out is not', () => {
+    const repo = awsRepo('aws-stale');
+    fs.writeFileSync(path.join(repo, 'infra/cdk.out/gf-old.template.json'), JSON.stringify({ Resources: { Gone: { Type: 'AWS::SQS::Queue' } } }));
+    expect(buildRuntimeGraph(fixtureOpts(repo)).aws.map((x) => x.stack)).not.toContain('gf-old');
+  });
+
+  it('a CDK app without synthesized templates is refused, naming the synth command', () => {
+    const repo = awsRepo('aws-missing');
+    fs.rmSync(path.join(repo, 'infra/cdk.out'), { recursive: true });
+    expect(() => buildRuntimeGraph(fixtureOpts(repo))).toThrow(/^anchors\.cdk-out: infra\/cdk\.out is missing.*npm run synth -w @glass-factory\/infra/);
+    fs.mkdirSync(path.join(repo, 'infra/cdk.out'));
+    expect(() => buildRuntimeGraph(fixtureOpts(repo))).toThrow(/^anchors\.cdk-out: infra\/cdk\.out has no readable manifest\.json/);
+    fs.writeFileSync(path.join(repo, 'infra/cdk.out/manifest.json'), JSON.stringify({ version: '55.0.0', artifacts: {} }));
+    expect(() => buildRuntimeGraph(fixtureOpts(repo))).toThrow(/^anchors\.cdk-out: infra\/cdk\.out lists no stack/);
+    fs.writeFileSync(path.join(repo, 'infra/cdk.out/manifest.json'), JSON.stringify({ artifacts: { 'gf-x': { type: 'aws:cloudformation:stack', properties: { templateFile: 'gf-x.template.json' } } } }));
+    expect(() => buildRuntimeGraph(fixtureOpts(repo))).toThrow(/^anchors\.cdk-out: infra\/cdk\.out\/gf-x\.template\.json is missing/);
+    // a repo with no CDK app reads no templates at all
+    expect(buildRuntimeGraph(fixtureOpts(FIXTURE)).graph.nodes.filter((n) => n.kind === 'aws')).toEqual([]);
   });
 
   it('the real repo resolves every carrier', () => {

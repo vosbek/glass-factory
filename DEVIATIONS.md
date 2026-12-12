@@ -6,7 +6,7 @@ An entry is approved by a commit, not a review: a commit by a code owner (`CODEO
 
 ## D-1 · Cost caps and run limits
 - **Class:** extension, gap-fill
-- **What differs:** The runtime enforces cost caps of $20 per run, $100 per UTC day and $500 in total, `maxTurns` (50 tool calls per session), and a limit of 7 days on how long a gate may stay open. A tree may lower any of them, never raise them, under `x-glass-factory.limits` with the keys `runUsd`, `dayUsd`, `totalUsd`, `maxTurns` and `gateWaitDays`; a higher value, an unknown key or a non-number is ignored with a warning. Each model turn reserves an amount sized by the session's model before it runs and settles its actual cost after; a refused reservation stops the run (`ledger.run-cap`, `ledger.day-cap`, `ledger.total-cap`). Where several processes share one ledger (in AWS), each ledger operation is a compare-and-set on what it read; an operation that meets another writer's change on its first try and on 5 retries is refused with `ledger.busy`: a busy reservation stops the run like a cap, and a busy turn refuses that one tool call. The amounts come from `DEFAULT_PRICING`: $0.25 for a haiku model, $1 for sonnet, $2 for opus, $4 for fable, and $1 for a model it does not know or none; a deployment may pass its own pricing. A reservation is an estimate, not the turn's cost, so a turn that costs more than its reservation can take spend past a cap within that one turn; the next reservation is then refused. A session that reaches `maxTurns` ends the run (`ledger.max-turns`). A run whose turns make no progress stops as `idle`: a turn without a tool call gets one nudge and a second such turn stops it, and so do 3 turns in a row in which every move the session tried was refused. A gate open longer than `gateWaitDays` ends the run: with `gate.expired` when the carrier's gate timer runs out (in AWS, the driver's `driver.expire` op; a timer that fires before the wait has passed changes nothing), and with `gate.wait-expired` when an answer or a resume finds it first. A reservation left open by a crash is settled at $0 when the run is next answered or resumed. Every one of these stops ends the run outside the blueprint graph, not through an edge to `end`.
+- **What differs:** The runtime enforces cost caps of $20 per run, $100 per UTC day and $500 in total, `maxTurns` (50 tool calls per session), and a limit of 7 days on how long a gate may stay open. A tree may lower any of them, never raise them, under `x-glass-factory.limits` with the keys `runUsd`, `dayUsd`, `totalUsd`, `maxTurns` and `gateWaitDays`; a higher value, an unknown key or a non-number is ignored with a warning. A deployment may lower the three cost caps for every tree it runs (`caps` in its deploy config, never above these defaults); the lower of a tree's limit and the deployment's cap applies. Each model turn reserves an amount sized by the session's model before it runs and settles its actual cost after; a refused reservation stops the run (`ledger.run-cap`, `ledger.day-cap`, `ledger.total-cap`). Where several processes share one ledger (in AWS), each ledger operation is a compare-and-set on what it read; an operation that meets another writer's change on its first try and on 5 retries is refused with `ledger.busy`: a busy reservation stops the run like a cap, and a busy turn refuses that one tool call. The amounts come from `DEFAULT_PRICING`: $0.25 for a haiku model, $1 for sonnet, $2 for opus, $4 for fable, and $1 for a model it does not know or none; a deployment may pass its own pricing. A reservation is an estimate, not the turn's cost, so a turn that costs more than its reservation can take spend past a cap within that one turn; the next reservation is then refused. A session that reaches `maxTurns` ends the run (`ledger.max-turns`). A run whose turns make no progress stops as `idle`: a turn without a tool call gets one nudge and a second such turn stops it, and so do 3 turns in a row in which every move the session tried was refused. A gate open longer than `gateWaitDays` ends the run: with `gate.expired` when the carrier's gate timer runs out (in AWS, the driver's `driver.expire` op; a timer that fires before the wait has passed changes nothing), and with `gate.wait-expired` when an answer or a resume finds it first. A reservation left open by a crash is settled at $0 when the run is next answered or resumed. Every one of these stops ends the run outside the blueprint graph, not through an edge to `end`.
 - **Why:** To stop a runaway run or a runaway bill. The spec has none of these fields and does not say how a run ends other than through its edges.
 - **Statements:** S-003, S-072
 - **Status:** approved
@@ -244,6 +244,54 @@ An entry is approved by a commit, not a review: a commit by a code owner (`CODEO
 - **Status:** approved
 - **Approved by:** owner, 2026-12-11, owner instruction: solo training tool, agents may approve and merge
 
+## D-22 · One runtime per runner and network policy, and the step protocol
+- **Class:** gap-fill
+- **What differs:** In a deployment, a tree's worker sessions run on AgentCore Runtime: one runtime for each distinct pair of runner and resolved network policy, keyed `<tree>-<runner>-<policy hash>` (`default` for workers with no runner, whose runtime uses `node:22-bookworm-slim` pinned by digest, on aarch64). The run itself lives in a separate driver runtime, which holds the engine and reaches a session only through the step protocol: one `session.step` call per step, which starts a turn with a message or answers the runtime tool call the last step paused on, and ends at the next runtime tool call (`tool-call`) or at the end of the turn (`turn-end`, with the session's saved state). Runtime tools (the foreman tools and `finish`) run in the driver; a session's other tools run in its sandbox. The driver refuses a tool call it did not offer (`step.forbidden-tool`), a step that runs past 14 minutes fails (`harness.step-timeout`), and a run whose workers need a runtime the deployment lacks is refused at run start (`run.infra-stale`).
+- **Why:** The spec makes runners the sandboxes of worker runs and gives stages of different workers their own runners, but does not say how runs are hosted or how a run reaches a sandbox. A run may wait days on a gate, and one AgentCore call lasts at most 15 minutes, so the run cannot live inside a sandbox call.
+- **Statements:** S-069, S-093
+- **Status:** approved
+- **Approved by:** owner, 2026-12-11, owner instruction: solo training tool, agents may approve and merge
+
+## D-24 · `reasoningLevel` takes the harness's effort levels
+- **Class:** gap-fill
+- **What differs:** `harness.reasoningLevel` takes Claude Code's effort levels as they are: `low`, `medium`, `high`, `xhigh` and `max`. Null or empty leaves the harness's default. Any other value is refused when the session opens (`harness.reasoning-level`), never mapped to a nearby level.
+- **Why:** The spec leaves the values to the harness and model ("supported by the harness/model"). Refusing a value the harness does not know is safer than guessing what it meant.
+- **Statements:** S-029
+- **Status:** approved
+- **Approved by:** owner, 2026-12-11, owner instruction: solo training tool, agents may approve and merge
+
+## D-27 · A worker's role credentials reach its tools as the profile `gf-worker`
+- **Class:** gap-fill
+- **What differs:** When a worker run holds credentials of an assumed role (`cloudProviders.aws`, not offered yet: L-18), the harness never puts them in the session's environment as `AWS_ACCESS_KEY_ID` and its siblings. It writes them to the session's own credentials file as the profile `gf-worker` (`AWS_SHARED_CREDENTIALS_FILE`, `AWS_CONFIG_FILE` and `GF_WORKER_AWS_PROFILE=gf-worker` point at it), selects no profile, and clears `AWS_PROFILE` and `AWS_DEFAULT_PROFILE`. A tool that should act as the worker's role names the profile (`--profile gf-worker`); everything else, Claude Code's own Bedrock calls included, keeps the runtime's role, so model calls are never signed by the worker's role.
+- **Why:** The spec says the federation is "used by worker runs" but not how a run's tools receive it. As plain environment variables the role would also sign the harness's model calls, and would then need Bedrock rights it should not have.
+- **Statements:** S-046
+- **Status:** approved
+- **Approved by:** owner, 2026-12-11, owner instruction: solo training tool, agents may approve and merge
+
+## D-28 · Claude Code sessions load no settings, and skills come in a plugin per session
+- **Class:** gap-fill
+- **What differs:** A Claude Code session loads no settings source (`settingSources: []`, so none of the repository's `.claude/` settings or `CLAUDE.md`) and no MCP configuration but the tree's (`strictMcpConfig`), and writes under its own Claude Code config directory are refused (`fence.config-dir`). The runner image installs root-owned managed settings: only managed and Agent SDK hooks run, a repository's `.mcp.json` servers are never approved, and skills and agents come only from plugins. A worker's skills reach the session as a local plugin made for that session, the only plugin enabled, and Claude Code loads each skill on demand by its description.
+- **Why:** The spec says workers load skills on demand but not where a harness finds them, or whether the repository a worker edits may change its harness. If it could, the repository under work could switch off the runtime's hooks (D-2).
+- **Statements:** S-127
+- **Status:** approved
+- **Approved by:** owner, 2026-12-11, owner instruction: solo training tool, agents may approve and merge
+
+## D-29 · Who answers a gate and who requested a run, in a deployment
+- **Class:** gap-fill
+- **What differs:** In a deployment, the approver of a gate answer (D-7) is the AWS IAM principal that signed the request: its ARN is the approver's id, and the last part of the ARN (a role session name, a user name) its name. Any principal allowed to call the runs API may answer any open gate of any run; there is no check per gate or per person. A run's requester is the `{ id, name }` the `POST /runs` body gives, unverified; a webhook or schedule run has none. Member identities arrive with the Room in plan 3.
+- **Why:** D-7 needs an approver on every answer, and the spec does not say who may answer a gate or how a requester is known. Until there are members, the signed IAM principal is the only identity a deployment can check.
+- **Statements:** S-079
+- **Status:** approved
+- **Approved by:** owner, 2026-12-11, owner instruction: solo training tool, agents may approve and merge
+
+## D-30 · An answer applies only to the gate opening it answers
+- **Class:** gap-fill
+- **What differs:** A gate answer carries the time its gate opened. An answer that reaches the run after that opening has closed (the gate was answered already, or the stage looped back and opened it again) is not applied: the driver drops it (`gate.answer-stale`) and the run goes on as a resume, so a new opening waits for its own answer. The answers API has already replied 202 by then, and the approver is not told; showing a dropped answer arrives with plan 3.
+- **Why:** The spec says a gate pauses its stage until a response satisfies `outputs`, but not what happens to a response that races the gate. Applying an old answer to a new opening would approve something nobody has looked at.
+- **Statements:** S-079
+- **Status:** approved
+- **Approved by:** owner, 2026-12-11, owner instruction: solo training tool, agents may approve and merge
+
 ## L-9 · Local runs use a scripted harness, not a model
 - **Class:** limit
 - **What differs:** Local runs (`gf run`, `gf answer`, `gf resume`) use a scripted harness: a YAML script says what each worker does, turn by turn, in place of a model. Every event it produces carries `source: scripted`, and the CLI prints "(not spec semantics)" beside it. The runtime checks each scripted move against the tree exactly as it would a model's, but the judgements the spec leaves to a worker, such as whether a `when` holds or which skill fits a task, come from the script. Real model sessions arrive with plan 4. A local run is pinned to the tree it started on: for a tree in git, the git tree object of its folder at HEAD, with `-dirty-` and a hash of its files added when it has uncommitted changes; for a tree outside git, `local-` and that hash. Only the files of the SPEC.md §2 layout count, so a commit elsewhere in the repository or a state directory inside the tree folder does not move the pin. `gf answer` and `gf resume` refuse a run whose tree has changed since (`run.tree-changed`). Until the Room brings identities (plan 3), `gf answer` records its `--by` value as both the approver's id and name (D-7).
@@ -273,5 +321,53 @@ An entry is approved by a commit, not a review: a commit by a code owner (`CODEO
 - **What differs:** A webhook with `authMode: signature` is declared and checked like any other, but a deployment answers each of its deliveries with 501 `webhook.signature-later` and starts nothing. Webhooks with `authMode: token` (a bearer token in `Authorization`) and `url-token` (a `?token=` query value) are accepted, each compared in constant time against the webhook's secret.
 - **Why:** Verifying signatures needs one verifier per scheme; the first, GitHub's `github-sha256`, arrives with plan 6, together with the GitHub App.
 - **Statements:** none
+- **Status:** approved
+- **Approved by:** owner, 2026-12-11, owner instruction: solo training tool, agents may approve and merge
+
+## L-12 · Egress policies are enforced at DNS, not by address
+- **Class:** limit
+- **What differs:** A runtime with a network policy (`{}`, `allowedHosts` or `deniedHosts`) runs in a VPC of its own, whose Route 53 Resolver DNS Firewall applies the policy to host names. A connection to a literal IP address is not blocked: outbound traffic leaves through the NAT gateway whatever its address, and the VPC's flow logs record it; an address in `allowedHosts` or `deniedHosts` is not enforced in the network. Under every policy, `{}` included, the platform names stay reachable: the regional endpoints of Bedrock, AgentCore, DynamoDB, SSM, Secrets Manager, STS, CloudWatch Logs, S3 and ECR. Names under those services that other accounts control resolve as well, such as another account's AgentCore gateway or another account's S3 bucket name; the DNS Firewall cannot tell them from this deployment's, and those services are reached with whatever credentials the caller holds. Only S3 and DynamoDB are narrowed further: through their gateway endpoints, S3 in the region reaches only this deployment's trees and sessions buckets (and ECR's image layers), and DynamoDB only its runs and ledger tables. The egress hook still applies the policy to each tool call's `url` and `host` arguments (D-2).
+- **Why:** AgentCore Runtime gives a runtime network control only through VPC mode. Filtering by address as well would need a network firewall in every policy's VPC, an hourly cost this training deployment does not carry.
+- **Statements:** S-042, S-044
+- **Status:** approved
+- **Approved by:** owner, 2026-12-11, owner instruction: solo training tool, agents may approve and merge
+
+## L-13 · Runner sizes AgentCore cannot give
+- **Class:** limit
+- **What differs:** A runner's `instanceShape` sets only its runtime's memory: AgentCore sizes a session by memory, so `vcpus` has no setting and is not applied. A shape above 8 vCPU or 32 GB, the largest AgentCore runtime, is refused at deploy (`gf infra-plan`, rule `L-13`), and the message names the largest size.
+- **Why:** AgentCore Runtime is the only agent host (owner decision), and its resource configuration takes a memory size only.
+- **Statements:** S-097
+- **Status:** approved
+- **Approved by:** owner, 2026-12-11, owner instruction: solo training tool, agents may approve and merge
+
+## L-14 · Private registry images for runners
+- **Class:** limit
+- **What differs:** A runner that names `platform.linux.registryCredentialSecretName` is refused at deploy (`gf infra-plan`, rule `L-14`), and gets no runtime. Runner images are built when the deployment is deployed, on the deploying machine, and pushed to the deployment's own registry: a private base image would need that machine's `docker login`, not a secret the runtime reads. Private registry images are not supported yet.
+- **Why:** The credentials are needed at build time on the deploy machine, not by the runtime, and keeping registry credentials on that machine is left to a later plan.
+- **Statements:** S-095
+- **Status:** approved
+- **Approved by:** owner, 2026-12-11, owner instruction: solo training tool, agents may approve and merge
+
+## L-16 · Claude Fable 5.2 is not provisioned
+- **Class:** limit
+- **What differs:** `claude-fable-5-2` is in the published vocabulary (`conformance/vocabulary.yaml`), but no deployment provisions it: the deploy config refuses it as a model, `gf infra-plan` refuses a worker that names it (`L-16`), and a worker that names it anyway is refused at run start with `model.unknown`, naming L-16. Claude Code's `fable` alias and its subagents stay on the worker's own model.
+- **Why:** Bedrock serves it only under the account-wide `aws_review` data-retention mode, which the owner declined (2026-12-11).
+- **Statements:** none
+- **Status:** approved
+- **Approved by:** owner, 2026-12-11, owner instruction: solo training tool, agents may approve and merge
+
+## L-17 · A failed tool's error text reaches the model unredacted
+- **Class:** limit
+- **What differs:** The leak hook (D-2) removes secret values from a tool's output before the session sees it, but only when the tool succeeds. When a tool fails, Claude Code shows the model the error text as it is. The `tool.result` event the runtime writes is still redacted.
+- **Why:** The Agent SDK lets a hook replace a successful tool's output, but offers no way to rewrite a failure's.
+- **Statements:** none
+- **Status:** approved
+- **Approved by:** owner, 2026-12-11, owner instruction: solo training tool, agents may approve and merge
+
+## L-18 · AWS role federation for worker runs
+- **Class:** limit
+- **What differs:** `cloudProviders.aws.roleArn` is valid in a tree but not offered: worker runs get no credentials for that role. A tree that declares it is refused at deploy (`gf infra-plan`, rule `L-18`), because its workers would otherwise run with the runner runtime's own role in its place. The parts that exist wait for it: runner roles may assume only roles tagged `glass-factory:worker-role=true`, and D-27 says how a session receives the credentials.
+- **Why:** The session spec does not carry the role yet, and the runner has no step that assumes it; both arrive with a later plan.
+- **Statements:** S-046
 - **Status:** approved
 - **Approved by:** owner, 2026-12-11, owner instruction: solo training tool, agents may approve and merge

@@ -17,7 +17,7 @@
 // - by address, anything: a connection to a literal IP address is not blocked (L-12); the VPC's flow logs record it.
 //   The other services above (STS, SSM, Bedrock, …) are reached through the NAT gateway with the caller's own
 //   credentials: a session holding other credentials could use them there.
-// @anchor support: the VPC and DNS firewall that enforce a runtime's egress policy at DNS
+// @anchor deviation L-12: the VPC and DNS firewall that enforce a runtime's egress policy at DNS, not by address
 import { Aws, RemovalPolicy } from 'aws-cdk-lib';
 import { CfnSubnet, FlowLogDestination, FlowLogTrafficType, GatewayVpcEndpointAwsService, SecurityGroup, SubnetType, Vpc } from 'aws-cdk-lib/aws-ec2';
 import type { ISubnet, SubnetSelection } from 'aws-cdk-lib/aws-ec2';

@@ -1,6 +1,6 @@
 // The deploy configuration: everything environment-specific about one deployment (prefix, region, trees, caps,
 // budget, model sources, model route, GitHub names), in one JSON file checked against deploy.config.schema.json.
-// @anchor support: loads and checks the deploy configuration against its schema and the D-1 caps
+// @anchor deviation D-1 L-16: loads and checks the deploy configuration against its schema, the D-1 caps and the models no deployment provisions
 import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';

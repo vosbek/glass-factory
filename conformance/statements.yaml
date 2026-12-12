@@ -532,6 +532,7 @@
   tests:
     - "tools/infra/plan.test.ts::planInfra > minimal plans one deny-all runtime on light/aarch64"
     - "tools/infra/plan.test.ts::planInfra > two workers on one runner with different policies plan two runtimes"
+    - "infra/test/agents.test.ts::agents stack > minimal gives one runner runtime in VPC mode with a DNS firewall that blocks all but the regional endpoints it calls"
   milestone: 4
 - id: S-043
   section: "5.1"
@@ -560,6 +561,7 @@
   carrier: infra.plan
   tests:
     - "tools/infra/plan.test.ts::planInfra > allowedHosts are kept literally, never normalised"
+    - "infra/test/agents.test.ts::agents stack > open uses public mode; allow-list allows its hosts; deny-list blocks only its hosts (VPC mode, no catch-all)"
   milestone: 4
 - id: S-045
   section: "5.1"
@@ -578,12 +580,12 @@
   sources:
     - schemas/factory.schema.json#/$defs/cloudProviders
   quote: Cloud-provider identity federation used by worker runs.
-  summary: "`cloudProviders.aws.roleArn` federates worker runs into AWS."
+  summary: "`cloudProviders.aws.roleArn` federates worker runs into AWS. Not offered yet: a tree that declares it is refused at deploy (L-18), so no worker runs on the runner's own role in its place."
   kind: execution
-  status: planned
-  carrier: harness-claude.env
+  status: limit
+  deviation: L-18
   tests:
-    - "packages/harness-claude/test/env.test.ts::sessionEnv > sessionEnv maps model, secrets and role credentials"
+    - "tools/infra/plan.test.ts::planInfra > refuses cloudProviders.aws as L-18: worker runs cannot assume a role yet, and must not run on the runner role instead"
   milestone: 4
 - id: S-047
   section: "5.1"
@@ -1193,9 +1195,12 @@
   sources:
     - schemas/runner.schema.json#/properties/platform/properties/linux/properties/registryCredentialSecretName
   quote: Optional secret name holding registry credentials for pulling dockerImage.
-  summary: A secret may hold registry credentials for the image.
+  summary: "A secret may hold registry credentials for the image. Not offered yet: a runner that names one is refused at deploy (L-14)."
   kind: execution
-  status: planned
+  status: limit
+  deviation: L-14
+  tests:
+    - "tools/infra/plan.test.ts::planInfra > refuses a runner with registry credentials as L-14"
   milestone: 4
 - id: S-096
   section: "5.5"
@@ -1214,9 +1219,13 @@
   sources:
     - schemas/runner.schema.json#/properties/instanceShape
   quote: Requested compute size for the sandbox. Omit to use the runtime default.
-  summary: "`instanceShape` asks for vCPUs and memory; omitted means the runtime default."
+  summary: "`instanceShape` asks for vCPUs and memory; omitted means the runtime default. AgentCore sizes a session by memory only and up to 8 vCPU and 32 GB, so `vcpus` is not applied and a larger shape is refused at deploy (L-13)."
   kind: execution
-  status: planned
+  status: limit
+  deviation: L-13
+  tests:
+    - "tools/infra/plan.test.ts::planInfra > a macOS runner is refused as L-6 and computerUse as L-8"
+    - "infra/test/agents.test.ts::agents stack > a runner: the generated Dockerfile with the managed settings, and the npm ci lockfile, in its build context; shape sets memory; loadConfig reads its variables"
   milestone: 4
 - id: S-098
   section: "5.5"

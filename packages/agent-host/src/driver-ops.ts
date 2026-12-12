@@ -1,7 +1,7 @@
 // The driver's ops: the carrier (Step Functions) asks the driver to start, answer, resume or expire a run, with a task
 // token. The op acks at once; the engine call runs in the background (the host is HealthyBusy meanwhile), heartbeats the
 // token, and ends by reporting the run's status to the token, or the engine's error. A dying process fails its tokens.
-// @anchor deviation D-1: the driver ops that run the engine for the carrier, including the gate expiry its timer sends
+// @anchor deviation D-1 D-22 D-30: the driver ops that run the engine for the carrier, including the gate expiry its timer sends and dropping a stale gate answer
 import { answerGate, expireRun, limitsFor, resumeRun, RunConflict, RunRefused, startRun } from '@glass-factory/runtime';
 import type { DriverResult, EngineDeps, Entry, Match, RunState, RunStore, TaskCallback } from '@glass-factory/runtime';
 import { OpRefused } from './server.ts';

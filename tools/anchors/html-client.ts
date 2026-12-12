@@ -8,7 +8,7 @@
 /** Pure functions of the page script; the tests evaluate this string on its own. */
 export const CLIENT_CORE = String.raw`
 'use strict';
-const COUNTED = /^(statement|deviation|module|test|check)$/;
+const COUNTED = /^(statement|deviation|module|aws|test|check)$/;
 const HEAD = /^(doc|section|group)$/;
 
 /** The key a location.hash names, or null for an empty or malformed one (a bad percent escape never throws). */
@@ -110,7 +110,7 @@ export const CLIENT_PAGE = String.raw`
   const label = (id) => { const n = nodes.get(id); return n ? n.label : id; };
   const short = (id) => id.replace(/^(spec|rt):[a-z]+:/, '');
   const plural = (n, one, many) => n + ' ' + (n === 1 ? one : many);
-  const kindName = { statement: 'Statement', deviation: 'Logged difference', package: 'Package', module: 'Module', port: 'Port', adapter: 'Adapter', test: 'Test file', check: 'Check' };
+  const kindName = { statement: 'Statement', deviation: 'Logged difference', package: 'Package', module: 'Module', port: 'Port', adapter: 'Adapter', aws: 'AWS resource', test: 'Test file', check: 'Check' };
 
   // ---- the rows, built once ----
   const all = new Map();
@@ -217,6 +217,20 @@ export const CLIENT_PAGE = String.raw`
       const sup = mt.find((x) => x.kind === 'support') || mt.find((x) => x.kind === 'deviation');
       if (sup) { const s = h('span', 'summary', sup.reason); s.title = sup.reason; el.appendChild(s); }
       rec.text = [n.label, devs.join(' ')].concat(mt.map((x) => x.reason)).join(' ').toLowerCase();
+    } else if (r.type === 'aws') {
+      const at = n.label.indexOf('/');
+      const lab = h('span', 'label', at < 0 ? n.label : n.label.slice(at + 1));
+      lab.title = n.label;
+      lab.appendChild(h('span', 'path', String(d.type || '')));
+      el.appendChild(lab);
+      const t = tail(el);
+      const carried = outs(r.id, 'carries').length;
+      const devs = outs(r.id, 'realizes').map(short).sort(naturalCompare);
+      if (carried) t.appendChild(counted(carried, 'carried', plural(carried, 'statement', 'statements') + ' carried'));
+      if (carried && devs.length) t.appendChild(sep());
+      if (devs.length) t.appendChild(counted(devs.length, devs.length === 1 ? 'difference' : 'differences', devs.join(' ')));
+      if (!carried && !devs.length && d.anchor === 'support') t.appendChild(document.createTextNode('support'));
+      rec.text = ['aws', n.label, String(d.type || ''), String(d.anchor || '')].join(' ').toLowerCase();
     } else if (r.type === 'port' || r.type === 'adapter') {
       el.classList.add('sym');
       el.appendChild(h('span', 'k', r.type));
@@ -313,6 +327,12 @@ export const CLIENT_PAGE = String.raw`
     } else if (r.type === 'package') {
       item('Source', src(n));
       item('Carries', outs(r.id, 'carries').map(short).join('  '));
+    } else if (r.type === 'aws') {
+      item('Type', d.type);
+      item('Template', src(n));
+      item('Anchor', d.anchor);
+      item('Carries', outs(r.id, 'carries').map(short).join('  '));
+      item('Realizes', outs(r.id, 'realizes').map(named));
     } else if (r.type === 'test' || r.type === 'check') {
       item('Proves', outs(r.id, 'proves').map(short).join('  '));
     } else {
@@ -704,7 +724,8 @@ a.row:focus-visible { outline: 2px solid var(--brand); outline-offset: -2px; bor
 .list > .t-package:first-child { border-top: 0; padding-top: 12px; }
 .t-package .label { font-size: 14px; font-weight: 600; }
 .t-package .path { margin-left: 8px; font-family: var(--mono); font-size: 12px; font-weight: 400; color: var(--muted); }
-.t-module .label, .t-test .label, .t-check .label { font-family: var(--mono); font-size: 12px; }
+.t-module .label, .t-aws .label, .t-test .label, .t-check .label { font-family: var(--mono); font-size: 12px; }
+.t-aws .path { margin-left: 8px; color: var(--muted); }
 .summary { grid-column: 1 / -1; min-width: 0; margin-top: 2px; font-size: 13px; line-height: 20px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sym { grid-template-columns: 52px minmax(0, 1fr) auto; padding-block: 4px; }
 .sym .k { font-size: 12px; color: var(--muted); }

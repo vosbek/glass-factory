@@ -1,6 +1,6 @@
 // The image of one runner on AgentCore Runtime: the runner's own image and platform (S-092, S-098), its setup commands
 // (S-096), a pinned Node 22 binary and the agent-host bundle, Claude Code's managed settings, and a non-root user.
-// @anchor support: renders the Dockerfile of a runner's AgentCore runtime from the runner's image, arch and setup commands
+// @anchor deviation D-28: renders the Dockerfile of a runner's AgentCore runtime from the runner's image, arch and setup commands, with Claude Code's managed settings
 
 /** The Node 22 release the runner images carry, and the sha256 of its Linux tarball per arch (nodejs.org SHASUMS256.txt). */
 export const NODE_VERSION = '22.24.0';

@@ -30,6 +30,10 @@ function makeRepo(): string {
   copy(path.join(FIXTURES, 'check/DEVIATIONS.md'), path.join(repo, 'DEVIATIONS.md'));
   copy(path.join(FIXTURES, 'check/packages'), path.join(repo, 'packages'));
   copy(path.join(FIXTURES, 'check/tools'), path.join(repo, 'tools'));
+  // an invented CDK app and its synthesized templates (fixtures/aws): every resource anchored
+  copy(path.join(FIXTURES, 'aws/cdk.json'), path.join(repo, 'infra/cdk.json'));
+  copy(path.join(FIXTURES, 'aws/lib'), path.join(repo, 'infra/lib'));
+  for (const f of ['manifest.json', 'gf-api.template.json', 'gf-net.template.json']) copy(path.join(FIXTURES, 'aws', f), path.join(repo, 'infra/cdk.out', f));
   return repo;
 }
 async function gf(repo: string, ...args: string[]): Promise<{ code: number; out: string; err: string }> {
@@ -49,6 +53,14 @@ const write = (repo: string, rel: string, text: string) => {
   fs.writeFileSync(path.join(repo, rel), text);
 };
 const append = (repo: string, rel: string, text: string) => fs.appendFileSync(path.join(repo, rel), text);
+/** Writes a stack into the repo's cloud assembly: its template, and its entry in manifest.json. */
+const stack = (repo: string, name: string, resources: Record<string, unknown>) => {
+  write(repo, `infra/cdk.out/${name}.template.json`, JSON.stringify({ Resources: resources }));
+  const file = path.join(repo, 'infra/cdk.out/manifest.json');
+  const m = JSON.parse(fs.readFileSync(file, 'utf8')) as { artifacts: Record<string, unknown> };
+  m.artifacts[name] = { type: 'aws:cloudformation:stack', properties: { templateFile: `${name}.template.json` } };
+  fs.writeFileSync(file, JSON.stringify(m));
+};
 const rules = (repo: string, rule: string) => checkAnchors({ repo }).filter((f) => f.rule === rule);
 
 describe('gf anchors', () => {
@@ -170,6 +182,51 @@ describe('gf anchors', () => {
     const more = rules(repo, 'anchors.tag').filter((f) => f.file === 'tools/x/cmd.ts');
     expect(more.map((f) => f.path)).toEqual(['line 1', 'line 2', 'line 3']);
     expect(more[0]!.message).toContain('no reason');
+  });
+
+  it('a CDK resource without the tag gives anchors.aws-untagged', async () => {
+    const repo = await builtRepo();
+    stack(repo, 'gf-loose', { Queue4A7E3555: { Type: 'AWS::SQS::Queue' }, Topic: { Type: 'AWS::SNS::Topic', Metadata: { 'glass-factory:anchor': ' ' } } });
+    const untagged = rules(repo, 'anchors.aws-untagged');
+    expect(untagged).toEqual([
+      expect.objectContaining({ level: 'error', file: 'infra/cdk.out/gf-loose.template.json', path: 'Queue4A7E3555' }),
+      expect.objectContaining({ level: 'error', file: 'infra/cdk.out/gf-loose.template.json', path: 'Topic' }),
+    ]);
+    expect(untagged[0]!.message).toContain('gf-loose/Queue4A7E3555 (AWS::SQS::Queue)');
+    expect(untagged[0]!.message).toContain('glass-factory:anchor');
+    expect((await gf(repo, 'check')).code).toBe(1);
+    // anchored, it is clean (the graph drifts until it is rebuilt)
+    stack(repo, 'gf-loose', { Queue4A7E3555: { Type: 'AWS::SQS::Queue', Metadata: { 'glass-factory:anchor': 'support' } } });
+    expect(rules(repo, 'anchors.aws-untagged')).toEqual([]);
+    expect((await gf(repo, 'build')).code).toBe(0);
+    expect(checkAnchors({ repo })).toEqual([]);
+  });
+
+  it('a CDK anchor naming an unknown statement or deviation, or not an id, is anchors.tag', async () => {
+    const repo = await builtRepo();
+    stack(repo, 'gf-odd', {
+      A: { Type: 'AWS::SQS::Queue', Metadata: { 'glass-factory:anchor': 'S-T1 S-T99 D-9' } },
+      B: { Type: 'AWS::SQS::Queue', Metadata: { 'glass-factory:anchor': 'support S-T1' } },
+      C: { Type: 'AWS::SQS::Queue', Metadata: { 'glass-factory:anchor': 'widgets' } },
+    });
+    const tag = rules(repo, 'anchors.tag').filter((f) => f.file === 'infra/cdk.out/gf-odd.template.json');
+    expect(tag.map((f) => f.path)).toEqual(['A', 'B', 'C']);
+    expect(tag[0]!.message).toContain('S-T99, D-9');
+    expect(tag[0]!.message).not.toContain('S-T1,');
+    expect(tag[1]!.message).toContain('support S-T1');
+    expect(tag[2]!.message).toContain('widgets');
+  });
+
+  it('build refuses when the CDK app has no synthesized templates', async () => {
+    const repo = makeRepo();
+    fs.rmSync(path.join(repo, 'infra/cdk.out'), { recursive: true });
+    const { code, out } = await gf(repo, 'build');
+    expect(code).toBe(1);
+    expect(out).toContain('error anchors.cdk-out infra/cdk.out: infra/cdk.out is missing');
+    expect(out).toContain('npm run synth -w @glass-factory/infra');
+    expect(out).toContain('no graph written');
+    expect(fs.existsSync(path.join(repo, 'architecture/runtime.graph.json'))).toBe(false);
+    expect(rules(repo, 'anchors.cdk-out')).toHaveLength(1);
   });
 
   it('builder errors become findings with the rule they name', async () => {

@@ -5,7 +5,7 @@
 // `allowedHosts` / `deniedHosts` are carried as written (S-044). Also: one schedule per cron trigger, the webhooks,
 // the secret names, the logical models, and, in plain words, what this deployment cannot provide (refusals).
 // The plan is sorted and holds no path of this machine, so it is byte-identical on every run and every OS.
-// @anchor deviation L-1 L-6 L-7 L-8: plans one runtime per runner and network policy of a tree, its schedules, webhooks, secrets and models, and refuses the harness and runner features this deployment does not offer
+// @anchor deviation D-22 L-1 L-6 L-7 L-8 L-13 L-14 L-16 L-18: plans one runtime per runner and network policy of a tree, its schedules, webhooks, secrets and models, and refuses the harness, runner and identity features this deployment does not offer
 import { policyKey, runtimeKey } from '@glass-factory/aws';
 import { sessionSpecFor } from '@glass-factory/runtime';
 import type { SessionSpec } from '@glass-factory/runtime';
@@ -161,6 +161,13 @@ export function planInfra(trees: Tree[]): InfraPlan {
       continue;
     }
     seenTrees.add(t);
+    const providers = isObj(tree.factory.cloudProviders) ? tree.factory.cloudProviders : {};
+    if (isObj(providers.aws)) {
+      plan.refusals.push({
+        rule: 'L-18', where: `${t}/factory.yaml`,
+        message: `tree "${t}" declares cloudProviders.aws; worker runs in this deployment cannot assume that role yet (limit L-18), and would otherwise run with the runner's own role; remove cloudProviders.aws`,
+      });
+    }
     const refusedRunners = new Set<string>();
     for (const name of Object.keys(tree.runners).sort(cmp)) {
       const found = runnerRefusals(t, name, tree.runners[name]);

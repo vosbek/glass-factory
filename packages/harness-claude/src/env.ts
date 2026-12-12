@@ -1,7 +1,7 @@
 // What a Claude Code session is given: its effort level (S-029), and its environment. Bedrock only, through
 // application inference profiles; credentials come from the ambient environment (S-030) or the worker's assumed role
 // (S-046), and declared secrets are set as variables of the same name (S-041), never written to a file.
-// @anchor support: the Claude session's effort level and environment: Bedrock profile ARNs, timeouts, secrets and role credentials
+// @anchor deviation D-24 D-27 L-16: the Claude session's effort level and environment: Bedrock profile ARNs, timeouts, secrets, and role credentials as the gf-worker profile
 import { join } from 'node:path';
 import type { EffortLevel } from '@anthropic-ai/claude-agent-sdk';
 import type { SessionSpec } from '@glass-factory/runtime';

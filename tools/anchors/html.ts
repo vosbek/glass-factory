@@ -1,5 +1,5 @@
 // The side-by-side page of the spec and our architecture: the spec's sections with their statements on the left,
-// our packages, modules, ports, adapters and proofs on the right. Selecting a row highlights what it is linked to
+// our packages, modules, ports, adapters, AWS resources (by stack) and proofs on the right. Selecting a row highlights what it is linked to
 // in both graphs. The page is one self-contained document (only the Geist stylesheet is fetched): both graphs go in
 // a JSON block, and the page's script builds the rows from it once, inserting all graph text with textContent.
 // It seeds the Architecture tab of the teaching surface.
@@ -8,7 +8,7 @@ import type { Graph, GraphEdge, GraphNode } from './graph.ts';
 import { PAGE_CSS, PAGE_SCRIPT } from './html-client.ts';
 import type { ModuleTag } from './runtime-graph.ts';
 
-export type RowType = 'doc' | 'section' | 'group' | 'statement' | 'deviation' | 'package' | 'module' | 'port' | 'adapter' | 'test' | 'check';
+export type RowType = 'doc' | 'section' | 'group' | 'statement' | 'deviation' | 'package' | 'module' | 'port' | 'adapter' | 'aws' | 'test' | 'check';
 export interface ViewRow {
   /** A graph node id, or `group:<name>` for a heading the page adds. */
   id: string;
@@ -34,7 +34,7 @@ export interface RenderOptions {
 }
 
 export const STATUSES = ['carried', 'planned', 'limit', 'gap-fill', 'extension', 'deviation'] as const;
-const SELECTABLE = new Set<RowType>(['statement', 'deviation', 'package', 'module', 'port', 'adapter', 'test', 'check']);
+const SELECTABLE = new Set<RowType>(['statement', 'deviation', 'package', 'module', 'port', 'adapter', 'aws', 'test', 'check']);
 
 const cmp = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
 /** D-2 before D-10, and every D before every L. */
@@ -160,6 +160,16 @@ export function anchorsView(spec: Graph, runtime: Graph): AnchorsView {
     const g = add(right, 'group:modules', 'group', 0, -1, 'Other modules');
     for (const m of loose) module(m, 1, g);
   }
+  // AWS resources of the synthesized templates, by stack (an id is rt:aws:<stack>/<logicalId>)
+  const aws = runtime.nodes.filter((n) => n.kind === 'aws').map((n) => n.id).sort(cmp);
+  if (aws.length > 0) {
+    const g = add(right, 'group:aws', 'group', 0, -1, 'AWS resources');
+    const stackOf = (id: string) => id.slice('rt:aws:'.length).split('/')[0]!;
+    for (const stack of [...new Set(aws.map(stackOf))]) {
+      const s = add(right, `group:aws:${stack}`, 'group', 1, g, stack);
+      for (const id of aws.filter((a) => stackOf(a) === stack)) add(right, id, 'aws', 2, s);
+    }
+  }
   const tests = runtime.nodes.filter((n) => n.kind === 'test').map((n) => n.id).sort(cmp);
   const checks = runtime.nodes.filter((n) => n.kind === 'check').map((n) => n.id).sort(cmp);
   if (tests.length + checks.length > 0) {
@@ -197,6 +207,7 @@ export function anchorsView(spec: Graph, runtime: Graph): AnchorsView {
         break;
       case 'package':
       case 'module':
+      case 'aws':
         rel = [...from(id, 'carries'), ...from(id, 'realizes')];
         break;
       case 'test':

@@ -656,12 +656,87 @@
       }
     },
     {
+      "id": "spec:deviation:D-22",
+      "kind": "deviation",
+      "label": "One runtime per runner and network policy, and the step protocol",
+      "source": {
+        "file": "DEVIATIONS.md",
+        "line": 247
+      },
+      "data": {
+        "class": [
+          "gap-fill"
+        ],
+        "status": "approved"
+      }
+    },
+    {
+      "id": "spec:deviation:D-24",
+      "kind": "deviation",
+      "label": "`reasoningLevel` takes the harness's effort levels",
+      "source": {
+        "file": "DEVIATIONS.md",
+        "line": 255
+      },
+      "data": {
+        "class": [
+          "gap-fill"
+        ],
+        "status": "approved"
+      }
+    },
+    {
       "id": "spec:deviation:D-26",
       "kind": "deviation",
       "label": "A webhook trigger's webhook must exist",
       "source": {
         "file": "DEVIATIONS.md",
         "line": 239
+      },
+      "data": {
+        "class": [
+          "gap-fill"
+        ],
+        "status": "approved"
+      }
+    },
+    {
+      "id": "spec:deviation:D-27",
+      "kind": "deviation",
+      "label": "A worker's role credentials reach its tools as the profile `gf-worker`",
+      "source": {
+        "file": "DEVIATIONS.md",
+        "line": 263
+      },
+      "data": {
+        "class": [
+          "gap-fill"
+        ],
+        "status": "approved"
+      }
+    },
+    {
+      "id": "spec:deviation:D-28",
+      "kind": "deviation",
+      "label": "Claude Code sessions load no settings, and skills come in a plugin per session",
+      "source": {
+        "file": "DEVIATIONS.md",
+        "line": 271
+      },
+      "data": {
+        "class": [
+          "gap-fill"
+        ],
+        "status": "approved"
+      }
+    },
+    {
+      "id": "spec:deviation:D-29",
+      "kind": "deviation",
+      "label": "Who answers a gate and who requested a run, in a deployment",
+      "source": {
+        "file": "DEVIATIONS.md",
+        "line": 279
       },
       "data": {
         "class": [
@@ -681,6 +756,21 @@
       "data": {
         "class": [
           "deviation"
+        ],
+        "status": "approved"
+      }
+    },
+    {
+      "id": "spec:deviation:D-30",
+      "kind": "deviation",
+      "label": "An answer applies only to the gate opening it answers",
+      "source": {
+        "file": "DEVIATIONS.md",
+        "line": 287
+      },
+      "data": {
+        "class": [
+          "gap-fill"
         ],
         "status": "approved"
       }
@@ -797,7 +887,7 @@
       "label": "No reply to `ask_requester` in local runs",
       "source": {
         "file": "DEVIATIONS.md",
-        "line": 255
+        "line": 303
       },
       "data": {
         "class": [
@@ -812,7 +902,52 @@
       "label": "No lock on a run",
       "source": {
         "file": "DEVIATIONS.md",
-        "line": 263
+        "line": 311
+      },
+      "data": {
+        "class": [
+          "limit"
+        ],
+        "status": "approved"
+      }
+    },
+    {
+      "id": "spec:deviation:L-12",
+      "kind": "deviation",
+      "label": "Egress policies are enforced at DNS, not by address",
+      "source": {
+        "file": "DEVIATIONS.md",
+        "line": 327
+      },
+      "data": {
+        "class": [
+          "limit"
+        ],
+        "status": "approved"
+      }
+    },
+    {
+      "id": "spec:deviation:L-13",
+      "kind": "deviation",
+      "label": "Runner sizes AgentCore cannot give",
+      "source": {
+        "file": "DEVIATIONS.md",
+        "line": 335
+      },
+      "data": {
+        "class": [
+          "limit"
+        ],
+        "status": "approved"
+      }
+    },
+    {
+      "id": "spec:deviation:L-14",
+      "kind": "deviation",
+      "label": "Private registry images for runners",
+      "source": {
+        "file": "DEVIATIONS.md",
+        "line": 343
       },
       "data": {
         "class": [
@@ -827,7 +962,52 @@
       "label": "Signed webhooks",
       "source": {
         "file": "DEVIATIONS.md",
-        "line": 271
+        "line": 319
+      },
+      "data": {
+        "class": [
+          "limit"
+        ],
+        "status": "approved"
+      }
+    },
+    {
+      "id": "spec:deviation:L-16",
+      "kind": "deviation",
+      "label": "Claude Fable 5.2 is not provisioned",
+      "source": {
+        "file": "DEVIATIONS.md",
+        "line": 351
+      },
+      "data": {
+        "class": [
+          "limit"
+        ],
+        "status": "approved"
+      }
+    },
+    {
+      "id": "spec:deviation:L-17",
+      "kind": "deviation",
+      "label": "A failed tool's error text reaches the model unredacted",
+      "source": {
+        "file": "DEVIATIONS.md",
+        "line": 359
+      },
+      "data": {
+        "class": [
+          "limit"
+        ],
+        "status": "approved"
+      }
+    },
+    {
+      "id": "spec:deviation:L-18",
+      "kind": "deviation",
+      "label": "AWS role federation for worker runs",
+      "source": {
+        "file": "DEVIATIONS.md",
+        "line": 367
       },
       "data": {
         "class": [
@@ -947,7 +1127,7 @@
       "label": "Local runs use a scripted harness, not a model",
       "source": {
         "file": "DEVIATIONS.md",
-        "line": 247
+        "line": 295
       },
       "data": {
         "class": [
@@ -4838,7 +5018,8 @@
         "carrier": "infra.plan",
         "tests": [
           "tools/infra/plan.test.ts::planInfra > minimal plans one deny-all runtime on light/aarch64",
-          "tools/infra/plan.test.ts::planInfra > two workers on one runner with different policies plan two runtimes"
+          "tools/infra/plan.test.ts::planInfra > two workers on one runner with different policies plan two runtimes",
+          "infra/test/agents.test.ts::agents stack > minimal gives one runner runtime in VPC mode with a DNS firewall that blocks all but the regional endpoints it calls"
         ]
       }
     },
@@ -4867,7 +5048,8 @@
         "milestone": 4,
         "carrier": "infra.plan",
         "tests": [
-          "tools/infra/plan.test.ts::planInfra > allowedHosts are kept literally, never normalised"
+          "tools/infra/plan.test.ts::planInfra > allowedHosts are kept literally, never normalised",
+          "infra/test/agents.test.ts::agents stack > open uses public mode; allow-list allows its hosts; deny-list blocks only its hosts (VPC mode, no catch-all)"
         ]
       }
     },
@@ -4887,14 +5069,13 @@
     {
       "id": "spec:statement:S-046",
       "kind": "statement",
-      "label": "`cloudProviders.aws.roleArn` federates worker runs into AWS.",
+      "label": "`cloudProviders.aws.roleArn` federates worker runs into AWS. Not offered yet: a tree that declares it is refused at deploy (L-18), so no worker runs on the runner's own role in its place.",
       "data": {
-        "status": "planned",
+        "status": "limit",
         "kind": "execution",
         "milestone": 4,
-        "carrier": "harness-claude.env",
         "tests": [
-          "packages/harness-claude/test/env.test.ts::sessionEnv > sessionEnv maps model, secrets and role credentials"
+          "tools/infra/plan.test.ts::planInfra > refuses cloudProviders.aws as L-18: worker runs cannot assume a role yet, and must not run on the runner role instead"
         ]
       }
     },
@@ -5579,11 +5760,14 @@
     {
       "id": "spec:statement:S-095",
       "kind": "statement",
-      "label": "A secret may hold registry credentials for the image.",
+      "label": "A secret may hold registry credentials for the image. Not offered yet: a runner that names one is refused at deploy (L-14).",
       "data": {
-        "status": "planned",
+        "status": "limit",
         "kind": "execution",
-        "milestone": 4
+        "milestone": 4,
+        "tests": [
+          "tools/infra/plan.test.ts::planInfra > refuses a runner with registry credentials as L-14"
+        ]
       }
     },
     {
@@ -5603,11 +5787,15 @@
     {
       "id": "spec:statement:S-097",
       "kind": "statement",
-      "label": "`instanceShape` asks for vCPUs and memory; omitted means the runtime default.",
+      "label": "`instanceShape` asks for vCPUs and memory; omitted means the runtime default. AgentCore sizes a session by memory only and up to 8 vCPU and 32 GB, so `vcpus` is not applied and a larger shape is refused at deploy (L-13).",
       "data": {
-        "status": "planned",
+        "status": "limit",
         "kind": "execution",
-        "milestone": 4
+        "milestone": 4,
+        "tests": [
+          "tools/infra/plan.test.ts::planInfra > a macOS runner is refused as L-6 and computerUse as L-8",
+          "infra/test/agents.test.ts::agents stack > a runner: the generated Dockerfile with the managed settings, and the npm ci lockfile, in its build context; shape sets memory; loadConfig reads its variables"
+        ]
       }
     },
     {
@@ -6380,6 +6568,21 @@
     {
       "from": "spec:deviation:L-1",
       "to": "spec:statement:S-031",
+      "kind": "deviates"
+    },
+    {
+      "from": "spec:deviation:L-13",
+      "to": "spec:statement:S-097",
+      "kind": "deviates"
+    },
+    {
+      "from": "spec:deviation:L-14",
+      "to": "spec:statement:S-095",
+      "kind": "deviates"
+    },
+    {
+      "from": "spec:deviation:L-18",
+      "to": "spec:statement:S-046",
       "kind": "deviates"
     },
     {

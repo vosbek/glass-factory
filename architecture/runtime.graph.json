@@ -3,6 +3,1602 @@
   "name": "runtime",
   "nodes": [
     {
+      "id": "rt:aws:gf-agents/Driver24866893",
+      "kind": "aws",
+      "label": "gf-agents/Driver24866893",
+      "source": {
+        "file": "infra/cdk.out/gf-agents.template.json"
+      },
+      "data": {
+        "type": "AWS::BedrockAgentCore::Runtime",
+        "anchor": "D-1 D-22"
+      }
+    },
+    {
+      "id": "rt:aws:gf-agents/DriverExecutionRoleDefaultPolicyED9453D0",
+      "kind": "aws",
+      "label": "gf-agents/DriverExecutionRoleDefaultPolicyED9453D0",
+      "source": {
+        "file": "infra/cdk.out/gf-agents.template.json"
+      },
+      "data": {
+        "type": "AWS::IAM::Policy",
+        "anchor": "D-1 D-22"
+      }
+    },
+    {
+      "id": "rt:aws:gf-agents/DriverExecutionRoleECCC6B84",
+      "kind": "aws",
+      "label": "gf-agents/DriverExecutionRoleECCC6B84",
+      "source": {
+        "file": "infra/cdk.out/gf-agents.template.json"
+      },
+      "data": {
+        "type": "AWS::IAM::Role",
+        "anchor": "D-1 D-22"
+      }
+    },
+    {
+      "id": "rt:aws:gf-agents/Egress44136fa3AllDomains672E22C3",
+      "kind": "aws",
+      "label": "gf-agents/Egress44136fa3AllDomains672E22C3",
+      "source": {
+        "file": "infra/cdk.out/gf-agents.template.json"
+      },
+      "data": {
+        "type": "AWS::Route53Resolver::FirewallDomainList",
+        "anchor": "S-042 S-044 L-12"
+      }
+    },
+    {
+      "id": "rt:aws:gf-agents/Egress44136fa3AssociationE7AA8927",
+      "kind": "aws",
+      "label": "gf-agents/Egress44136fa3AssociationE7AA8927",
+      "source": {
+        "file": "infra/cdk.out/gf-agents.template.json"
+      },
+      "data": {
+        "type": "AWS::Route53Resolver::FirewallRuleGroupAssociation",
+        "anchor": "S-042 S-044 L-12"
+      }
+    },
+    {
+      "id": "rt:aws:gf-agents/Egress44136fa3FlowLogs38A61F91",
+      "kind": "aws",
+      "label": "gf-agents/Egress44136fa3FlowLogs38A61F91",
+      "source": {
+        "file": "infra/cdk.out/gf-agents.template.json"
+      },
+      "data": {
+        "type": "AWS::Logs::LogGroup",
+        "anchor": "S-042 S-044 L-12"
+      }
+    },
+    {
+      "id": "rt:aws:gf-agents/Egress44136fa3PlatformDomains5587F797",
+      "kind": "aws",
+      "label": "gf-agents/Egress44136fa3PlatformDomains5587F797",
+      "source": {
+        "file": "infra/cdk.out/gf-agents.template.json"
+      },
+      "data": {
+        "type": "AWS::Route53Resolver::FirewallDomainList",
+        "anchor": "S-042 S-044 L-12"
+      }
+    },
+    {
+      "id": "rt:aws:gf-agents/Egress44136fa3RuleGroupF1D33752",
+      "kind": "aws",
+      "label": "gf-agents/Egress44136fa3RuleGroupF1D33752",
+      "source": {
+        "file": "infra/cdk.out/gf-agents.template.json"
+      },
+      "data": {
+        "type": "AWS::Route53Resolver::FirewallRuleGroup",
+        "anchor": "S-042 S-044 L-12"
+      }
+    },
+    {
+      "id": "rt:aws:gf-agents/Egress44136fa3Runtimes4F5A1BA4",
+      "kind": "aws",
+      "label": "gf-agents/Egress44136fa3Runtimes4F5A1BA4",
+      "source": {
+        "file": "infra/cdk.out/gf-agents.template.json"
+      },
+      "data": {
+        "type": "AWS::EC2::SecurityGroup",
+        "anchor": "S-042 S-044 L-12"
+      }
+    },
+    {
+      "id": "rt:aws:gf-agents/Egress44136fa3Vpc990434BA",
+      "kind": "aws",
+      "label": "gf-agents/Egress44136fa3Vpc990434BA",
+      "source": {
+        "file": "infra/cdk.out/gf-agents.template.json"
+      },
+      "data": {
+        "type": "AWS::EC2::VPC",
+        "anchor": "S-042 S-044 L-12"
+      }
+    },
+    {
+      "id": "rt:aws:gf-agents/Egress44136fa3VpcDynamoDb3198D70C",
+      "kind": "aws",
+      "label": "gf-agents/Egress44136fa3VpcDynamoDb3198D70C",
+      "source": {
+        "file": "infra/cdk.out/gf-agents.template.json"
+      },
+      "data": {
+        "type": "AWS::EC2::VPCEndpoint",
+        "anchor": "S-042 S-044 L-12"
+      }
+    },
+    {
+      "id": "rt:aws:gf-agents/Egress44136fa3VpcIGW81674DD7",
+      "kind": "aws",
+      "label": "gf-agents/Egress44136fa3VpcIGW81674DD7",
+      "source": {
+        "file": "infra/cdk.out/gf-agents.template.json"
+      },
+      "data": {
+        "type": "AWS::EC2::InternetGateway",
+        "anchor": "S-042 S-044 L-12"
+      }
+    },
+    {
+      "id": "rt:aws:gf-agents/Egress44136fa3VpcS34A42715C",
+      "kind": "aws",
+      "label": "gf-agents/Egress44136fa3VpcS34A42715C",
+      "source": {
+        "file": "infra/cdk.out/gf-agents.template.json"
+      },
+      "data": {
+        "type": "AWS::EC2::VPCEndpoint",
+        "anchor": "S-042 S-044 L-12"
+      }
+    },
+    {
+      "id": "rt:aws:gf-agents/Egress44136fa3VpcVPCGW19B39182",
+      "kind": "aws",
+      "label": "gf-agents/Egress44136fa3VpcVPCGW19B39182",
+      "source": {
+        "file": "infra/cdk.out/gf-agents.template.json"
+      },
+      "data": {
+        "type": "AWS::EC2::VPCGatewayAttachment",
+        "anchor": "S-042 S-044 L-12"
+      }
+    },
+    {
+      "id": "rt:aws:gf-agents/Egress44136fa3VpcallFlowLog9339E8B4",
+      "kind": "aws",
+      "label": "gf-agents/Egress44136fa3VpcallFlowLog9339E8B4",
+      "source": {
+        "file": "infra/cdk.out/gf-agents.template.json"
+      },
+      "data": {
+        "type": "AWS::EC2::FlowLog",
+        "anchor": "S-042 S-044 L-12"
+      }
+    },
+    {
+      "id": "rt:aws:gf-agents/Egress44136fa3VpcallIAMRole523B448E",
+      "kind": "aws",
+      "label": "gf-agents/Egress44136fa3VpcallIAMRole523B448E",
+      "source": {
+        "file": "infra/cdk.out/gf-agents.template.json"
+      },
+      "data": {
+        "type": "AWS::IAM::Role",
+        "anchor": "S-042 S-044 L-12"
+      }
+    },
+    {
+      "id": "rt:aws:gf-agents/Egress44136fa3VpcallIAMRoleDefaultPolicyEE49CF3E",
+      "kind": "aws",
+      "label": "gf-agents/Egress44136fa3VpcallIAMRoleDefaultPolicyEE49CF3E",
+      "source": {
+        "file": "infra/cdk.out/gf-agents.template.json"
+      },
+      "data": {
+        "type": "AWS::IAM::Policy",
+        "anchor": "S-042 S-044 L-12"
+      }
+    },
+    {
+      "id": "rt:aws:gf-agents/Egress44136fa3VpcpublicSubnet1DefaultRouteA638AF60",
+      "kind": "aws",
+      "label": "gf-agents/Egress44136fa3VpcpublicSubnet1DefaultRouteA638AF60",
+      "source": {
+        "file": "infra/cdk.out/gf-agents.template.json"
+      },
+      "data": {
+        "type": "AWS::EC2::Route",
+        "anchor": "S-042 S-044 L-12"
+      }
+    },
+    {
+      "id": "rt:aws:gf-agents/Egress44136fa3VpcpublicSubnet1EIP2A0A7F5E",
+      "kind": "aws",
+      "label": "gf-agents/Egress44136fa3VpcpublicSubnet1EIP2A0A7F5E",
+      "source": {
+        "file": "infra/cdk.out/gf-agents.template.json"
+      },
+      "data": {
+        "type": "AWS::EC2::EIP",
+        "anchor": "S-042 S-044 L-12"
+      }
+    },
+    {
+      "id": "rt:aws:gf-agents/Egress44136fa3VpcpublicSubnet1NATGatewayBC03436A",
+      "kind": "aws",
+      "label": "gf-agents/Egress44136fa3VpcpublicSubnet1NATGatewayBC03436A",
+      "source": {
+        "file": "infra/cdk.out/gf-agents.template.json"
+      },
+      "data": {
+        "type": "AWS::EC2::NatGateway",
+        "anchor": "S-042 S-044 L-12"
+      }
+    },
+    {
+      "id": "rt:aws:gf-agents/Egress44136fa3VpcpublicSubnet1RouteTableAssociation45035C46",
+      "kind": "aws",
+      "label": "gf-agents/Egress44136fa3VpcpublicSubnet1RouteTableAssociation45035C46",
+      "source": {
+        "file": "infra/cdk.out/gf-agents.template.json"
+      },
+      "data": {
+        "type": "AWS::EC2::SubnetRouteTableAssociation",
+        "anchor": "S-042 S-044 L-12"
+      }
+    },
+    {
+      "id": "rt:aws:gf-agents/Egress44136fa3VpcpublicSubnet1RouteTableD274DACB",
+      "kind": "aws",
+      "label": "gf-agents/Egress44136fa3VpcpublicSubnet1RouteTableD274DACB",
+      "source": {
+        "file": "infra/cdk.out/gf-agents.template.json"
+      },
+      "data": {
+        "type": "AWS::EC2::RouteTable",
+        "anchor": "S-042 S-044 L-12"
+      }
+    },
+    {
+      "id": "rt:aws:gf-agents/Egress44136fa3VpcpublicSubnet1Subnet06AF3B71",
+      "kind": "aws",
+      "label": "gf-agents/Egress44136fa3VpcpublicSubnet1Subnet06AF3B71",
+      "source": {
+        "file": "infra/cdk.out/gf-agents.template.json"
+      },
+      "data": {
+        "type": "AWS::EC2::Subnet",
+        "anchor": "S-042 S-044 L-12"
+      }
+    },
+    {
+      "id": "rt:aws:gf-agents/Egress44136fa3VpcpublicSubnet2DefaultRoute6BD07CD2",
+      "kind": "aws",
+      "label": "gf-agents/Egress44136fa3VpcpublicSubnet2DefaultRoute6BD07CD2",
+      "source": {
+        "file": "infra/cdk.out/gf-agents.template.json"
+      },
+      "data": {
+        "type": "AWS::EC2::Route",
+        "anchor": "S-042 S-044 L-12"
+      }
+    },
+    {
+      "id": "rt:aws:gf-agents/Egress44136fa3VpcpublicSubnet2RouteTable58DBA430",
+      "kind": "aws",
+      "label": "gf-agents/Egress44136fa3VpcpublicSubnet2RouteTable58DBA430",
+      "source": {
+        "file": "infra/cdk.out/gf-agents.template.json"
+      },
+      "data": {
+        "type": "AWS::EC2::RouteTable",
+        "anchor": "S-042 S-044 L-12"
+      }
+    },
+    {
+      "id": "rt:aws:gf-agents/Egress44136fa3VpcpublicSubnet2RouteTableAssociationBE762BB5",
+      "kind": "aws",
+      "label": "gf-agents/Egress44136fa3VpcpublicSubnet2RouteTableAssociationBE762BB5",
+      "source": {
+        "file": "infra/cdk.out/gf-agents.template.json"
+      },
+      "data": {
+        "type": "AWS::EC2::SubnetRouteTableAssociation",
+        "anchor": "S-042 S-044 L-12"
+      }
+    },
+    {
+      "id": "rt:aws:gf-agents/Egress44136fa3VpcpublicSubnet2Subnet075F8A78",
+      "kind": "aws",
+      "label": "gf-agents/Egress44136fa3VpcpublicSubnet2Subnet075F8A78",
+      "source": {
+        "file": "infra/cdk.out/gf-agents.template.json"
+      },
+      "data": {
+        "type": "AWS::EC2::Subnet",
+        "anchor": "S-042 S-044 L-12"
+      }
+    },
+    {
+      "id": "rt:aws:gf-agents/Egress44136fa3VpcruntimesSubnet1DefaultRoute985B3594",
+      "kind": "aws",
+      "label": "gf-agents/Egress44136fa3VpcruntimesSubnet1DefaultRoute985B3594",
+      "source": {
+        "file": "infra/cdk.out/gf-agents.template.json"
+      },
+      "data": {
+        "type": "AWS::EC2::Route",
+        "anchor": "S-042 S-044 L-12"
+      }
+    },
+    {
+      "id": "rt:aws:gf-agents/Egress44136fa3VpcruntimesSubnet1RouteTableAssociation49C19D9D",
+      "kind": "aws",
+      "label": "gf-agents/Egress44136fa3VpcruntimesSubnet1RouteTableAssociation49C19D9D",
+      "source": {
+        "file": "infra/cdk.out/gf-agents.template.json"
+      },
+      "data": {
+        "type": "AWS::EC2::SubnetRouteTableAssociation",
+        "anchor": "S-042 S-044 L-12"
+      }
+    },
+    {
+      "id": "rt:aws:gf-agents/Egress44136fa3VpcruntimesSubnet1RouteTableCD19D2D4",
+      "kind": "aws",
+      "label": "gf-agents/Egress44136fa3VpcruntimesSubnet1RouteTableCD19D2D4",
+      "source": {
+        "file": "infra/cdk.out/gf-agents.template.json"
+      },
+      "data": {
+        "type": "AWS::EC2::RouteTable",
+        "anchor": "S-042 S-044 L-12"
+      }
+    },
+    {
+      "id": "rt:aws:gf-agents/Egress44136fa3VpcruntimesSubnet1Subnet1A73106C",
+      "kind": "aws",
+      "label": "gf-agents/Egress44136fa3VpcruntimesSubnet1Subnet1A73106C",
+      "source": {
+        "file": "infra/cdk.out/gf-agents.template.json"
+      },
+      "data": {
+        "type": "AWS::EC2::Subnet",
+        "anchor": "S-042 S-044 L-12"
+      }
+    },
+    {
+      "id": "rt:aws:gf-agents/Egress44136fa3VpcruntimesSubnet2DefaultRouteC0B71696",
+      "kind": "aws",
+      "label": "gf-agents/Egress44136fa3VpcruntimesSubnet2DefaultRouteC0B71696",
+      "source": {
+        "file": "infra/cdk.out/gf-agents.template.json"
+      },
+      "data": {
+        "type": "AWS::EC2::Route",
+        "anchor": "S-042 S-044 L-12"
+      }
+    },
+    {
+      "id": "rt:aws:gf-agents/Egress44136fa3VpcruntimesSubnet2RouteTable6995E22C",
+      "kind": "aws",
+      "label": "gf-agents/Egress44136fa3VpcruntimesSubnet2RouteTable6995E22C",
+      "source": {
+        "file": "infra/cdk.out/gf-agents.template.json"
+      },
+      "data": {
+        "type": "AWS::EC2::RouteTable",
+        "anchor": "S-042 S-044 L-12"
+      }
+    },
+    {
+      "id": "rt:aws:gf-agents/Egress44136fa3VpcruntimesSubnet2RouteTableAssociation0701F24F",
+      "kind": "aws",
+      "label": "gf-agents/Egress44136fa3VpcruntimesSubnet2RouteTableAssociation0701F24F",
+      "source": {
+        "file": "infra/cdk.out/gf-agents.template.json"
+      },
+      "data": {
+        "type": "AWS::EC2::SubnetRouteTableAssociation",
+        "anchor": "S-042 S-044 L-12"
+      }
+    },
+    {
+      "id": "rt:aws:gf-agents/Egress44136fa3VpcruntimesSubnet2Subnet6C46DBFE",
+      "kind": "aws",
+      "label": "gf-agents/Egress44136fa3VpcruntimesSubnet2Subnet6C46DBFE",
+      "source": {
+        "file": "infra/cdk.out/gf-agents.template.json"
+      },
+      "data": {
+        "type": "AWS::EC2::Subnet",
+        "anchor": "S-042 S-044 L-12"
+      }
+    },
+    {
+      "id": "rt:aws:gf-agents/Runnergfminimallight44136fa3503c44474AA058FF",
+      "kind": "aws",
+      "label": "gf-agents/Runnergfminimallight44136fa3503c44474AA058FF",
+      "source": {
+        "file": "infra/cdk.out/gf-agents.template.json"
+      },
+      "data": {
+        "type": "AWS::BedrockAgentCore::Runtime",
+        "anchor": "S-069 S-092 S-093 S-096 S-097 S-098 D-22 L-13"
+      }
+    },
+    {
+      "id": "rt:aws:gf-agents/Runnergfminimallight44136fa3503c4447ExecutionRoleDefaultPolicy6B8DE82B",
+      "kind": "aws",
+      "label": "gf-agents/Runnergfminimallight44136fa3503c4447ExecutionRoleDefaultPolicy6B8DE82B",
+      "source": {
+        "file": "infra/cdk.out/gf-agents.template.json"
+      },
+      "data": {
+        "type": "AWS::IAM::Policy",
+        "anchor": "S-041 L-18"
+      }
+    },
+    {
+      "id": "rt:aws:gf-agents/Runnergfminimallight44136fa3503c4447ExecutionRoleF575C884",
+      "kind": "aws",
+      "label": "gf-agents/Runnergfminimallight44136fa3503c4447ExecutionRoleF575C884",
+      "source": {
+        "file": "infra/cdk.out/gf-agents.template.json"
+      },
+      "data": {
+        "type": "AWS::IAM::Role",
+        "anchor": "S-041 L-18"
+      }
+    },
+    {
+      "id": "rt:aws:gf-agents/RuntimeMapParameter226ED97E",
+      "kind": "aws",
+      "label": "gf-agents/RuntimeMapParameter226ED97E",
+      "source": {
+        "file": "infra/cdk.out/gf-agents.template.json"
+      },
+      "data": {
+        "type": "AWS::SSM::Parameter",
+        "anchor": "support"
+      }
+    },
+    {
+      "id": "rt:aws:gf-api/AnswerGate5AB5E56A",
+      "kind": "aws",
+      "label": "gf-api/AnswerGate5AB5E56A",
+      "source": {
+        "file": "infra/cdk.out/gf-api.template.json"
+      },
+      "data": {
+        "type": "AWS::Lambda::Function",
+        "anchor": "D-7 D-15 D-29 D-30"
+      }
+    },
+    {
+      "id": "rt:aws:gf-api/AnswerGateLogs3228DC2D",
+      "kind": "aws",
+      "label": "gf-api/AnswerGateLogs3228DC2D",
+      "source": {
+        "file": "infra/cdk.out/gf-api.template.json"
+      },
+      "data": {
+        "type": "AWS::Logs::LogGroup",
+        "anchor": "support"
+      }
+    },
+    {
+      "id": "rt:aws:gf-api/AnswerGateRole817016A4",
+      "kind": "aws",
+      "label": "gf-api/AnswerGateRole817016A4",
+      "source": {
+        "file": "infra/cdk.out/gf-api.template.json"
+      },
+      "data": {
+        "type": "AWS::IAM::Role",
+        "anchor": "support"
+      }
+    },
+    {
+      "id": "rt:aws:gf-api/AnswerGateRoleDefaultPolicyD8D24AE3",
+      "kind": "aws",
+      "label": "gf-api/AnswerGateRoleDefaultPolicyD8D24AE3",
+      "source": {
+        "file": "infra/cdk.out/gf-api.template.json"
+      },
+      "data": {
+        "type": "AWS::IAM::Policy",
+        "anchor": "support"
+      }
+    },
+    {
+      "id": "rt:aws:gf-api/ApiAccessLogsE9DF007D",
+      "kind": "aws",
+      "label": "gf-api/ApiAccessLogsE9DF007D",
+      "source": {
+        "file": "infra/cdk.out/gf-api.template.json"
+      },
+      "data": {
+        "type": "AWS::Logs::LogGroup",
+        "anchor": "support"
+      }
+    },
+    {
+      "id": "rt:aws:gf-api/ApiF70053CD",
+      "kind": "aws",
+      "label": "gf-api/ApiF70053CD",
+      "source": {
+        "file": "infra/cdk.out/gf-api.template.json"
+      },
+      "data": {
+        "type": "AWS::ApiGatewayV2::Api",
+        "anchor": "support"
+      }
+    },
+    {
+      "id": "rt:aws:gf-api/ApiGETconformance9E4C4F3A",
+      "kind": "aws",
+      "label": "gf-api/ApiGETconformance9E4C4F3A",
+      "source": {
+        "file": "infra/cdk.out/gf-api.template.json"
+      },
+      "data": {
+        "type": "AWS::ApiGatewayV2::Route",
+        "anchor": "support"
+      }
+    },
+    {
+      "id": "rt:aws:gf-api/ApiGETconformanceRunsApiGETconformance9EC4C318",
+      "kind": "aws",
+      "label": "gf-api/ApiGETconformanceRunsApiGETconformance9EC4C318",
+      "source": {
+        "file": "infra/cdk.out/gf-api.template.json"
+      },
+      "data": {
+        "type": "AWS::ApiGatewayV2::Integration",
+        "anchor": "support"
+      }
+    },
+    {
+      "id": "rt:aws:gf-api/ApiGETconformanceRunsApiGETconformancePermissionC2F213EF",
+      "kind": "aws",
+      "label": "gf-api/ApiGETconformanceRunsApiGETconformancePermissionC2F213EF",
+      "source": {
+        "file": "infra/cdk.out/gf-api.template.json"
+      },
+      "data": {
+        "type": "AWS::Lambda::Permission",
+        "anchor": "support"
+      }
+    },
+    {
+      "id": "rt:aws:gf-api/ApiGETruns4E26F559",
+      "kind": "aws",
+      "label": "gf-api/ApiGETruns4E26F559",
+      "source": {
+        "file": "infra/cdk.out/gf-api.template.json"
+      },
+      "data": {
+        "type": "AWS::ApiGatewayV2::Route",
+        "anchor": "support"
+      }
+    },
+    {
+      "id": "rt:aws:gf-api/ApiGETrunsRunsApiGETruns53EF2F20",
+      "kind": "aws",
+      "label": "gf-api/ApiGETrunsRunsApiGETruns53EF2F20",
+      "source": {
+        "file": "infra/cdk.out/gf-api.template.json"
+      },
+      "data": {
+        "type": "AWS::ApiGatewayV2::Integration",
+        "anchor": "support"
+      }
+    },
+    {
+      "id": "rt:aws:gf-api/ApiGETrunsRunsApiGETrunsPermission70AAB5C5",
+      "kind": "aws",
+      "label": "gf-api/ApiGETrunsRunsApiGETrunsPermission70AAB5C5",
+      "source": {
+        "file": "infra/cdk.out/gf-api.template.json"
+      },
+      "data": {
+        "type": "AWS::Lambda::Permission",
+        "anchor": "support"
+      }
+    },
+    {
+      "id": "rt:aws:gf-api/ApiGETrunsrun0D04E92F",
+      "kind": "aws",
+      "label": "gf-api/ApiGETrunsrun0D04E92F",
+      "source": {
+        "file": "infra/cdk.out/gf-api.template.json"
+      },
+      "data": {
+        "type": "AWS::ApiGatewayV2::Route",
+        "anchor": "support"
+      }
+    },
+    {
+      "id": "rt:aws:gf-api/ApiGETrunsrunRunsApiGETrunsrun134FC9BA",
+      "kind": "aws",
+      "label": "gf-api/ApiGETrunsrunRunsApiGETrunsrun134FC9BA",
+      "source": {
+        "file": "infra/cdk.out/gf-api.template.json"
+      },
+      "data": {
+        "type": "AWS::ApiGatewayV2::Integration",
+        "anchor": "support"
+      }
+    },
+    {
+      "id": "rt:aws:gf-api/ApiGETrunsrunRunsApiGETrunsrunPermission0BE3BF02",
+      "kind": "aws",
+      "label": "gf-api/ApiGETrunsrunRunsApiGETrunsrunPermission0BE3BF02",
+      "source": {
+        "file": "infra/cdk.out/gf-api.template.json"
+      },
+      "data": {
+        "type": "AWS::Lambda::Permission",
+        "anchor": "support"
+      }
+    },
+    {
+      "id": "rt:aws:gf-api/ApiGETrunsruneventsE8EA6954",
+      "kind": "aws",
+      "label": "gf-api/ApiGETrunsruneventsE8EA6954",
+      "source": {
+        "file": "infra/cdk.out/gf-api.template.json"
+      },
+      "data": {
+        "type": "AWS::ApiGatewayV2::Route",
+        "anchor": "support"
+      }
+    },
+    {
+      "id": "rt:aws:gf-api/ApiGETrunsruneventsRunsApiGETrunsrunevents6F0A7F18",
+      "kind": "aws",
+      "label": "gf-api/ApiGETrunsruneventsRunsApiGETrunsrunevents6F0A7F18",
+      "source": {
+        "file": "infra/cdk.out/gf-api.template.json"
+      },
+      "data": {
+        "type": "AWS::ApiGatewayV2::Integration",
+        "anchor": "support"
+      }
+    },
+    {
+      "id": "rt:aws:gf-api/ApiGETrunsruneventsRunsApiGETrunsruneventsPermissionE63637D5",
+      "kind": "aws",
+      "label": "gf-api/ApiGETrunsruneventsRunsApiGETrunsruneventsPermissionE63637D5",
+      "source": {
+        "file": "infra/cdk.out/gf-api.template.json"
+      },
+      "data": {
+        "type": "AWS::Lambda::Permission",
+        "anchor": "support"
+      }
+    },
+    {
+      "id": "rt:aws:gf-api/ApiPOSThookstreewebhook12D96837",
+      "kind": "aws",
+      "label": "gf-api/ApiPOSThookstreewebhook12D96837",
+      "source": {
+        "file": "infra/cdk.out/gf-api.template.json"
+      },
+      "data": {
+        "type": "AWS::ApiGatewayV2::Route",
+        "anchor": "L-15 S-110"
+      }
+    },
+    {
+      "id": "rt:aws:gf-api/ApiPOSThookstreewebhookWebhookPOSThookstreewebhook7CC2C19C",
+      "kind": "aws",
+      "label": "gf-api/ApiPOSThookstreewebhookWebhookPOSThookstreewebhook7CC2C19C",
+      "source": {
+        "file": "infra/cdk.out/gf-api.template.json"
+      },
+      "data": {
+        "type": "AWS::ApiGatewayV2::Integration",
+        "anchor": "L-15 S-110"
+      }
+    },
+    {
+      "id": "rt:aws:gf-api/ApiPOSThookstreewebhookWebhookPOSThookstreewebhookPermission12C8D9FD",
+      "kind": "aws",
+      "label": "gf-api/ApiPOSThookstreewebhookWebhookPOSThookstreewebhookPermission12C8D9FD",
+      "source": {
+        "file": "infra/cdk.out/gf-api.template.json"
+      },
+      "data": {
+        "type": "AWS::Lambda::Permission",
+        "anchor": "L-15 S-110"
+      }
+    },
+    {
+      "id": "rt:aws:gf-api/ApiPOSTruns2BB2E7FD",
+      "kind": "aws",
+      "label": "gf-api/ApiPOSTruns2BB2E7FD",
+      "source": {
+        "file": "infra/cdk.out/gf-api.template.json"
+      },
+      "data": {
+        "type": "AWS::ApiGatewayV2::Route",
+        "anchor": "support"
+      }
+    },
+    {
+      "id": "rt:aws:gf-api/ApiPOSTrunsEntryPOSTrunsC69BFE16",
+      "kind": "aws",
+      "label": "gf-api/ApiPOSTrunsEntryPOSTrunsC69BFE16",
+      "source": {
+        "file": "infra/cdk.out/gf-api.template.json"
+      },
+      "data": {
+        "type": "AWS::ApiGatewayV2::Integration",
+        "anchor": "support"
+      }
+    },
+    {
+      "id": "rt:aws:gf-api/ApiPOSTrunsEntryPOSTrunsPermissionDE094CE5",
+      "kind": "aws",
+      "label": "gf-api/ApiPOSTrunsEntryPOSTrunsPermissionDE094CE5",
+      "source": {
+        "file": "infra/cdk.out/gf-api.template.json"
+      },
+      "data": {
+        "type": "AWS::Lambda::Permission",
+        "anchor": "support"
+      }
+    },
+    {
+      "id": "rt:aws:gf-api/ApiPOSTrunsrungatesstagegateAnswerGatePOSTrunsrungatesstagegate72116CD0",
+      "kind": "aws",
+      "label": "gf-api/ApiPOSTrunsrungatesstagegateAnswerGatePOSTrunsrungatesstagegate72116CD0",
+      "source": {
+        "file": "infra/cdk.out/gf-api.template.json"
+      },
+      "data": {
+        "type": "AWS::ApiGatewayV2::Integration",
+        "anchor": "support"
+      }
+    },
+    {
+      "id": "rt:aws:gf-api/ApiPOSTrunsrungatesstagegateAnswerGatePOSTrunsrungatesstagegatePermission6A07A373",
+      "kind": "aws",
+      "label": "gf-api/ApiPOSTrunsrungatesstagegateAnswerGatePOSTrunsrungatesstagegatePermission6A07A373",
+      "source": {
+        "file": "infra/cdk.out/gf-api.template.json"
+      },
+      "data": {
+        "type": "AWS::Lambda::Permission",
+        "anchor": "support"
+      }
+    },
+    {
+      "id": "rt:aws:gf-api/ApiPOSTrunsrungatesstagegateF64C5E47",
+      "kind": "aws",
+      "label": "gf-api/ApiPOSTrunsrungatesstagegateF64C5E47",
+      "source": {
+        "file": "infra/cdk.out/gf-api.template.json"
+      },
+      "data": {
+        "type": "AWS::ApiGatewayV2::Route",
+        "anchor": "support"
+      }
+    },
+    {
+      "id": "rt:aws:gf-api/DefaultStageEE28A986",
+      "kind": "aws",
+      "label": "gf-api/DefaultStageEE28A986",
+      "source": {
+        "file": "infra/cdk.out/gf-api.template.json"
+      },
+      "data": {
+        "type": "AWS::ApiGatewayV2::Stage",
+        "anchor": "support"
+      }
+    },
+    {
+      "id": "rt:aws:gf-api/Entry3541236C",
+      "kind": "aws",
+      "label": "gf-api/Entry3541236C",
+      "source": {
+        "file": "infra/cdk.out/gf-api.template.json"
+      },
+      "data": {
+        "type": "AWS::Lambda::Function",
+        "anchor": "support"
+      }
+    },
+    {
+      "id": "rt:aws:gf-api/EntryLogs619EADFE",
+      "kind": "aws",
+      "label": "gf-api/EntryLogs619EADFE",
+      "source": {
+        "file": "infra/cdk.out/gf-api.template.json"
+      },
+      "data": {
+        "type": "AWS::Logs::LogGroup",
+        "anchor": "support"
+      }
+    },
+    {
+      "id": "rt:aws:gf-api/EntryRole30BEEDCC",
+      "kind": "aws",
+      "label": "gf-api/EntryRole30BEEDCC",
+      "source": {
+        "file": "infra/cdk.out/gf-api.template.json"
+      },
+      "data": {
+        "type": "AWS::IAM::Role",
+        "anchor": "support"
+      }
+    },
+    {
+      "id": "rt:aws:gf-api/EntryRoleDefaultPolicy5DCB45D9",
+      "kind": "aws",
+      "label": "gf-api/EntryRoleDefaultPolicy5DCB45D9",
+      "source": {
+        "file": "infra/cdk.out/gf-api.template.json"
+      },
+      "data": {
+        "type": "AWS::IAM::Policy",
+        "anchor": "support"
+      }
+    },
+    {
+      "id": "rt:aws:gf-api/RunsApiED2ADE92",
+      "kind": "aws",
+      "label": "gf-api/RunsApiED2ADE92",
+      "source": {
+        "file": "infra/cdk.out/gf-api.template.json"
+      },
+      "data": {
+        "type": "AWS::Lambda::Function",
+        "anchor": "support"
+      }
+    },
+    {
+      "id": "rt:aws:gf-api/RunsApiLogs3C2C2E32",
+      "kind": "aws",
+      "label": "gf-api/RunsApiLogs3C2C2E32",
+      "source": {
+        "file": "infra/cdk.out/gf-api.template.json"
+      },
+      "data": {
+        "type": "AWS::Logs::LogGroup",
+        "anchor": "support"
+      }
+    },
+    {
+      "id": "rt:aws:gf-api/RunsApiRoleA0363443",
+      "kind": "aws",
+      "label": "gf-api/RunsApiRoleA0363443",
+      "source": {
+        "file": "infra/cdk.out/gf-api.template.json"
+      },
+      "data": {
+        "type": "AWS::IAM::Role",
+        "anchor": "support"
+      }
+    },
+    {
+      "id": "rt:aws:gf-api/RunsApiRoleDefaultPolicyEB253217",
+      "kind": "aws",
+      "label": "gf-api/RunsApiRoleDefaultPolicyEB253217",
+      "source": {
+        "file": "infra/cdk.out/gf-api.template.json"
+      },
+      "data": {
+        "type": "AWS::IAM::Policy",
+        "anchor": "support"
+      }
+    },
+    {
+      "id": "rt:aws:gf-api/Schedule83A77FD1",
+      "kind": "aws",
+      "label": "gf-api/Schedule83A77FD1",
+      "source": {
+        "file": "infra/cdk.out/gf-api.template.json"
+      },
+      "data": {
+        "type": "AWS::Lambda::Function",
+        "anchor": "S-089"
+      }
+    },
+    {
+      "id": "rt:aws:gf-api/ScheduleDlqBC80447A",
+      "kind": "aws",
+      "label": "gf-api/ScheduleDlqBC80447A",
+      "source": {
+        "file": "infra/cdk.out/gf-api.template.json"
+      },
+      "data": {
+        "type": "AWS::SQS::Queue",
+        "anchor": "support"
+      }
+    },
+    {
+      "id": "rt:aws:gf-api/ScheduleDlqPolicy7114C78D",
+      "kind": "aws",
+      "label": "gf-api/ScheduleDlqPolicy7114C78D",
+      "source": {
+        "file": "infra/cdk.out/gf-api.template.json"
+      },
+      "data": {
+        "type": "AWS::SQS::QueuePolicy",
+        "anchor": "support"
+      }
+    },
+    {
+      "id": "rt:aws:gf-api/ScheduleEventInvokeConfigF8B5FA13",
+      "kind": "aws",
+      "label": "gf-api/ScheduleEventInvokeConfigF8B5FA13",
+      "source": {
+        "file": "infra/cdk.out/gf-api.template.json"
+      },
+      "data": {
+        "type": "AWS::Lambda::EventInvokeConfig",
+        "anchor": "S-089"
+      }
+    },
+    {
+      "id": "rt:aws:gf-api/ScheduleLogs395364EC",
+      "kind": "aws",
+      "label": "gf-api/ScheduleLogs395364EC",
+      "source": {
+        "file": "infra/cdk.out/gf-api.template.json"
+      },
+      "data": {
+        "type": "AWS::Logs::LogGroup",
+        "anchor": "support"
+      }
+    },
+    {
+      "id": "rt:aws:gf-api/ScheduleRole756A1A25",
+      "kind": "aws",
+      "label": "gf-api/ScheduleRole756A1A25",
+      "source": {
+        "file": "infra/cdk.out/gf-api.template.json"
+      },
+      "data": {
+        "type": "AWS::IAM::Role",
+        "anchor": "support"
+      }
+    },
+    {
+      "id": "rt:aws:gf-api/ScheduleRoleDefaultPolicyE70FD4E8",
+      "kind": "aws",
+      "label": "gf-api/ScheduleRoleDefaultPolicyE70FD4E8",
+      "source": {
+        "file": "infra/cdk.out/gf-api.template.json"
+      },
+      "data": {
+        "type": "AWS::IAM::Policy",
+        "anchor": "support"
+      }
+    },
+    {
+      "id": "rt:aws:gf-api/WebhookB701416B",
+      "kind": "aws",
+      "label": "gf-api/WebhookB701416B",
+      "source": {
+        "file": "infra/cdk.out/gf-api.template.json"
+      },
+      "data": {
+        "type": "AWS::Lambda::Function",
+        "anchor": "L-15 S-110"
+      }
+    },
+    {
+      "id": "rt:aws:gf-api/WebhookLogs0B55926B",
+      "kind": "aws",
+      "label": "gf-api/WebhookLogs0B55926B",
+      "source": {
+        "file": "infra/cdk.out/gf-api.template.json"
+      },
+      "data": {
+        "type": "AWS::Logs::LogGroup",
+        "anchor": "support"
+      }
+    },
+    {
+      "id": "rt:aws:gf-api/WebhookRole875D6A6B",
+      "kind": "aws",
+      "label": "gf-api/WebhookRole875D6A6B",
+      "source": {
+        "file": "infra/cdk.out/gf-api.template.json"
+      },
+      "data": {
+        "type": "AWS::IAM::Role",
+        "anchor": "support"
+      }
+    },
+    {
+      "id": "rt:aws:gf-api/WebhookRoleDefaultPolicy9C7E7CF0",
+      "kind": "aws",
+      "label": "gf-api/WebhookRoleDefaultPolicy9C7E7CF0",
+      "source": {
+        "file": "infra/cdk.out/gf-api.template.json"
+      },
+      "data": {
+        "type": "AWS::IAM::Policy",
+        "anchor": "support"
+      }
+    },
+    {
+      "id": "rt:aws:gf-carrier/AwaitGate1E226115",
+      "kind": "aws",
+      "label": "gf-carrier/AwaitGate1E226115",
+      "source": {
+        "file": "infra/cdk.out/gf-carrier.template.json"
+      },
+      "data": {
+        "type": "AWS::Lambda::Function",
+        "anchor": "D-7"
+      }
+    },
+    {
+      "id": "rt:aws:gf-carrier/AwaitGateLogsECB8BC17",
+      "kind": "aws",
+      "label": "gf-carrier/AwaitGateLogsECB8BC17",
+      "source": {
+        "file": "infra/cdk.out/gf-carrier.template.json"
+      },
+      "data": {
+        "type": "AWS::Logs::LogGroup",
+        "anchor": "support"
+      }
+    },
+    {
+      "id": "rt:aws:gf-carrier/AwaitGateRole59DBB82F",
+      "kind": "aws",
+      "label": "gf-carrier/AwaitGateRole59DBB82F",
+      "source": {
+        "file": "infra/cdk.out/gf-carrier.template.json"
+      },
+      "data": {
+        "type": "AWS::IAM::Role",
+        "anchor": "support"
+      }
+    },
+    {
+      "id": "rt:aws:gf-carrier/AwaitGateRoleDefaultPolicy0FE6E175",
+      "kind": "aws",
+      "label": "gf-carrier/AwaitGateRoleDefaultPolicy0FE6E175",
+      "source": {
+        "file": "infra/cdk.out/gf-carrier.template.json"
+      },
+      "data": {
+        "type": "AWS::IAM::Policy",
+        "anchor": "support"
+      }
+    },
+    {
+      "id": "rt:aws:gf-carrier/Carrier156B70B0",
+      "kind": "aws",
+      "label": "gf-carrier/Carrier156B70B0",
+      "source": {
+        "file": "infra/cdk.out/gf-carrier.template.json"
+      },
+      "data": {
+        "type": "AWS::StepFunctions::StateMachine",
+        "anchor": "D-1"
+      }
+    },
+    {
+      "id": "rt:aws:gf-carrier/CarrierLogsF0C6B102",
+      "kind": "aws",
+      "label": "gf-carrier/CarrierLogsF0C6B102",
+      "source": {
+        "file": "infra/cdk.out/gf-carrier.template.json"
+      },
+      "data": {
+        "type": "AWS::Logs::LogGroup",
+        "anchor": "support"
+      }
+    },
+    {
+      "id": "rt:aws:gf-carrier/CarrierRole41FF2B3E",
+      "kind": "aws",
+      "label": "gf-carrier/CarrierRole41FF2B3E",
+      "source": {
+        "file": "infra/cdk.out/gf-carrier.template.json"
+      },
+      "data": {
+        "type": "AWS::IAM::Role",
+        "anchor": "D-1"
+      }
+    },
+    {
+      "id": "rt:aws:gf-carrier/CarrierRoleDefaultPolicyC1CCE40D",
+      "kind": "aws",
+      "label": "gf-carrier/CarrierRoleDefaultPolicyC1CCE40D",
+      "source": {
+        "file": "infra/cdk.out/gf-carrier.template.json"
+      },
+      "data": {
+        "type": "AWS::IAM::Policy",
+        "anchor": "D-1"
+      }
+    },
+    {
+      "id": "rt:aws:gf-carrier/InvokeDriver20F43E48",
+      "kind": "aws",
+      "label": "gf-carrier/InvokeDriver20F43E48",
+      "source": {
+        "file": "infra/cdk.out/gf-carrier.template.json"
+      },
+      "data": {
+        "type": "AWS::Lambda::Function",
+        "anchor": "support"
+      }
+    },
+    {
+      "id": "rt:aws:gf-carrier/InvokeDriverLogsEEA42B9E",
+      "kind": "aws",
+      "label": "gf-carrier/InvokeDriverLogsEEA42B9E",
+      "source": {
+        "file": "infra/cdk.out/gf-carrier.template.json"
+      },
+      "data": {
+        "type": "AWS::Logs::LogGroup",
+        "anchor": "support"
+      }
+    },
+    {
+      "id": "rt:aws:gf-carrier/InvokeDriverRoleDefaultPolicy6CA0BD7A",
+      "kind": "aws",
+      "label": "gf-carrier/InvokeDriverRoleDefaultPolicy6CA0BD7A",
+      "source": {
+        "file": "infra/cdk.out/gf-carrier.template.json"
+      },
+      "data": {
+        "type": "AWS::IAM::Policy",
+        "anchor": "support"
+      }
+    },
+    {
+      "id": "rt:aws:gf-carrier/InvokeDriverRoleE0A332D6",
+      "kind": "aws",
+      "label": "gf-carrier/InvokeDriverRoleE0A332D6",
+      "source": {
+        "file": "infra/cdk.out/gf-carrier.template.json"
+      },
+      "data": {
+        "type": "AWS::IAM::Role",
+        "anchor": "support"
+      }
+    },
+    {
+      "id": "rt:aws:gf-carrier/PublishEnd830A105D",
+      "kind": "aws",
+      "label": "gf-carrier/PublishEnd830A105D",
+      "source": {
+        "file": "infra/cdk.out/gf-carrier.template.json"
+      },
+      "data": {
+        "type": "AWS::Lambda::Function",
+        "anchor": "support"
+      }
+    },
+    {
+      "id": "rt:aws:gf-carrier/PublishEndLogs0C08D7C3",
+      "kind": "aws",
+      "label": "gf-carrier/PublishEndLogs0C08D7C3",
+      "source": {
+        "file": "infra/cdk.out/gf-carrier.template.json"
+      },
+      "data": {
+        "type": "AWS::Logs::LogGroup",
+        "anchor": "support"
+      }
+    },
+    {
+      "id": "rt:aws:gf-carrier/PublishEndRoleDefaultPolicy7D90B807",
+      "kind": "aws",
+      "label": "gf-carrier/PublishEndRoleDefaultPolicy7D90B807",
+      "source": {
+        "file": "infra/cdk.out/gf-carrier.template.json"
+      },
+      "data": {
+        "type": "AWS::IAM::Policy",
+        "anchor": "support"
+      }
+    },
+    {
+      "id": "rt:aws:gf-carrier/PublishEndRoleE5AAEF27",
+      "kind": "aws",
+      "label": "gf-carrier/PublishEndRoleE5AAEF27",
+      "source": {
+        "file": "infra/cdk.out/gf-carrier.template.json"
+      },
+      "data": {
+        "type": "AWS::IAM::Role",
+        "anchor": "support"
+      }
+    },
+    {
+      "id": "rt:aws:gf-data/AccessLogs8B620ECA",
+      "kind": "aws",
+      "label": "gf-data/AccessLogs8B620ECA",
+      "source": {
+        "file": "infra/cdk.out/gf-data.template.json"
+      },
+      "data": {
+        "type": "AWS::S3::Bucket",
+        "anchor": "support"
+      }
+    },
+    {
+      "id": "rt:aws:gf-data/AccessLogsPolicyABDC4D2D",
+      "kind": "aws",
+      "label": "gf-data/AccessLogsPolicyABDC4D2D",
+      "source": {
+        "file": "infra/cdk.out/gf-data.template.json"
+      },
+      "data": {
+        "type": "AWS::S3::BucketPolicy",
+        "anchor": "support"
+      }
+    },
+    {
+      "id": "rt:aws:gf-data/DataKey17AFBB84",
+      "kind": "aws",
+      "label": "gf-data/DataKey17AFBB84",
+      "source": {
+        "file": "infra/cdk.out/gf-data.template.json"
+      },
+      "data": {
+        "type": "AWS::KMS::Key",
+        "anchor": "support"
+      }
+    },
+    {
+      "id": "rt:aws:gf-data/DataKeyAliasF989EB84",
+      "kind": "aws",
+      "label": "gf-data/DataKeyAliasF989EB84",
+      "source": {
+        "file": "infra/cdk.out/gf-data.template.json"
+      },
+      "data": {
+        "type": "AWS::KMS::Alias",
+        "anchor": "support"
+      }
+    },
+    {
+      "id": "rt:aws:gf-data/DeliveriesBF2F7293",
+      "kind": "aws",
+      "label": "gf-data/DeliveriesBF2F7293",
+      "source": {
+        "file": "infra/cdk.out/gf-data.template.json"
+      },
+      "data": {
+        "type": "AWS::DynamoDB::Table",
+        "anchor": "S-110"
+      }
+    },
+    {
+      "id": "rt:aws:gf-data/EventsBucketCD4657F9",
+      "kind": "aws",
+      "label": "gf-data/EventsBucketCD4657F9",
+      "source": {
+        "file": "infra/cdk.out/gf-data.template.json"
+      },
+      "data": {
+        "type": "AWS::S3::Bucket",
+        "anchor": "support"
+      }
+    },
+    {
+      "id": "rt:aws:gf-data/EventsBucketPolicyF680317A",
+      "kind": "aws",
+      "label": "gf-data/EventsBucketPolicyF680317A",
+      "source": {
+        "file": "infra/cdk.out/gf-data.template.json"
+      },
+      "data": {
+        "type": "AWS::S3::BucketPolicy",
+        "anchor": "support"
+      }
+    },
+    {
+      "id": "rt:aws:gf-data/EventsD32975C2",
+      "kind": "aws",
+      "label": "gf-data/EventsD32975C2",
+      "source": {
+        "file": "infra/cdk.out/gf-data.template.json"
+      },
+      "data": {
+        "type": "AWS::DynamoDB::Table",
+        "anchor": "support"
+      }
+    },
+    {
+      "id": "rt:aws:gf-data/EventsDlqACDA5DFF",
+      "kind": "aws",
+      "label": "gf-data/EventsDlqACDA5DFF",
+      "source": {
+        "file": "infra/cdk.out/gf-data.template.json"
+      },
+      "data": {
+        "type": "AWS::SQS::Queue",
+        "anchor": "support"
+      }
+    },
+    {
+      "id": "rt:aws:gf-data/EventsDlqPolicy08A3B1A0",
+      "kind": "aws",
+      "label": "gf-data/EventsDlqPolicy08A3B1A0",
+      "source": {
+        "file": "infra/cdk.out/gf-data.template.json"
+      },
+      "data": {
+        "type": "AWS::SQS::QueuePolicy",
+        "anchor": "support"
+      }
+    },
+    {
+      "id": "rt:aws:gf-data/EventsIngest5FB9712D",
+      "kind": "aws",
+      "label": "gf-data/EventsIngest5FB9712D",
+      "source": {
+        "file": "infra/cdk.out/gf-data.template.json"
+      },
+      "data": {
+        "type": "AWS::Lambda::Function",
+        "anchor": "support"
+      }
+    },
+    {
+      "id": "rt:aws:gf-data/EventsIngestLogsF6DAD9A9",
+      "kind": "aws",
+      "label": "gf-data/EventsIngestLogsF6DAD9A9",
+      "source": {
+        "file": "infra/cdk.out/gf-data.template.json"
+      },
+      "data": {
+        "type": "AWS::Logs::LogGroup",
+        "anchor": "support"
+      }
+    },
+    {
+      "id": "rt:aws:gf-data/EventsIngestRole1416F9C0",
+      "kind": "aws",
+      "label": "gf-data/EventsIngestRole1416F9C0",
+      "source": {
+        "file": "infra/cdk.out/gf-data.template.json"
+      },
+      "data": {
+        "type": "AWS::IAM::Role",
+        "anchor": "support"
+      }
+    },
+    {
+      "id": "rt:aws:gf-data/EventsIngestRoleDefaultPolicy58932A57",
+      "kind": "aws",
+      "label": "gf-data/EventsIngestRoleDefaultPolicy58932A57",
+      "source": {
+        "file": "infra/cdk.out/gf-data.template.json"
+      },
+      "data": {
+        "type": "AWS::IAM::Policy",
+        "anchor": "support"
+      }
+    },
+    {
+      "id": "rt:aws:gf-data/EventsIngestSqsEventSourcegfdataEventsQueue8C436E9145CFD33B",
+      "kind": "aws",
+      "label": "gf-data/EventsIngestSqsEventSourcegfdataEventsQueue8C436E9145CFD33B",
+      "source": {
+        "file": "infra/cdk.out/gf-data.template.json"
+      },
+      "data": {
+        "type": "AWS::Lambda::EventSourceMapping",
+        "anchor": "support"
+      }
+    },
+    {
+      "id": "rt:aws:gf-data/EventsQueueB96EB0D2",
+      "kind": "aws",
+      "label": "gf-data/EventsQueueB96EB0D2",
+      "source": {
+        "file": "infra/cdk.out/gf-data.template.json"
+      },
+      "data": {
+        "type": "AWS::SQS::Queue",
+        "anchor": "support"
+      }
+    },
+    {
+      "id": "rt:aws:gf-data/EventsQueuePolicyF3E925EC",
+      "kind": "aws",
+      "label": "gf-data/EventsQueuePolicyF3E925EC",
+      "source": {
+        "file": "infra/cdk.out/gf-data.template.json"
+      },
+      "data": {
+        "type": "AWS::SQS::QueuePolicy",
+        "anchor": "support"
+      }
+    },
+    {
+      "id": "rt:aws:gf-data/LedgerB7379752",
+      "kind": "aws",
+      "label": "gf-data/LedgerB7379752",
+      "source": {
+        "file": "infra/cdk.out/gf-data.template.json"
+      },
+      "data": {
+        "type": "AWS::DynamoDB::Table",
+        "anchor": "D-1"
+      }
+    },
+    {
+      "id": "rt:aws:gf-data/MonthlyBudget",
+      "kind": "aws",
+      "label": "gf-data/MonthlyBudget",
+      "source": {
+        "file": "infra/cdk.out/gf-data.template.json"
+      },
+      "data": {
+        "type": "AWS::Budgets::Budget",
+        "anchor": "support"
+      }
+    },
+    {
+      "id": "rt:aws:gf-data/RunsE45A2291",
+      "kind": "aws",
+      "label": "gf-data/RunsE45A2291",
+      "source": {
+        "file": "infra/cdk.out/gf-data.template.json"
+      },
+      "data": {
+        "type": "AWS::DynamoDB::Table",
+        "anchor": "support"
+      }
+    },
+    {
+      "id": "rt:aws:gf-data/SessionsBucketB3D7A028",
+      "kind": "aws",
+      "label": "gf-data/SessionsBucketB3D7A028",
+      "source": {
+        "file": "infra/cdk.out/gf-data.template.json"
+      },
+      "data": {
+        "type": "AWS::S3::Bucket",
+        "anchor": "support"
+      }
+    },
+    {
+      "id": "rt:aws:gf-data/SessionsBucketPolicyDCB56134",
+      "kind": "aws",
+      "label": "gf-data/SessionsBucketPolicyDCB56134",
+      "source": {
+        "file": "infra/cdk.out/gf-data.template.json"
+      },
+      "data": {
+        "type": "AWS::S3::BucketPolicy",
+        "anchor": "support"
+      }
+    },
+    {
+      "id": "rt:aws:gf-data/TreesBucketDBFAD3B4",
+      "kind": "aws",
+      "label": "gf-data/TreesBucketDBFAD3B4",
+      "source": {
+        "file": "infra/cdk.out/gf-data.template.json"
+      },
+      "data": {
+        "type": "AWS::S3::Bucket",
+        "anchor": "support"
+      }
+    },
+    {
+      "id": "rt:aws:gf-data/TreesBucketPolicyC28AF506",
+      "kind": "aws",
+      "label": "gf-data/TreesBucketPolicyC28AF506",
+      "source": {
+        "file": "infra/cdk.out/gf-data.template.json"
+      },
+      "data": {
+        "type": "AWS::S3::BucketPolicy",
+        "anchor": "support"
+      }
+    },
+    {
+      "id": "rt:aws:gf-models/ClaudeHaiku55ParameterA15CA074",
+      "kind": "aws",
+      "label": "gf-models/ClaudeHaiku55ParameterA15CA074",
+      "source": {
+        "file": "infra/cdk.out/gf-models.template.json"
+      },
+      "data": {
+        "type": "AWS::SSM::Parameter",
+        "anchor": "support"
+      }
+    },
+    {
+      "id": "rt:aws:gf-models/ClaudeHaiku55Profile",
+      "kind": "aws",
+      "label": "gf-models/ClaudeHaiku55Profile",
+      "source": {
+        "file": "infra/cdk.out/gf-models.template.json"
+      },
+      "data": {
+        "type": "AWS::Bedrock::ApplicationInferenceProfile",
+        "anchor": "support"
+      }
+    },
+    {
+      "id": "rt:aws:gf-models/ClaudeOpus55Parameter2D73E0C5",
+      "kind": "aws",
+      "label": "gf-models/ClaudeOpus55Parameter2D73E0C5",
+      "source": {
+        "file": "infra/cdk.out/gf-models.template.json"
+      },
+      "data": {
+        "type": "AWS::SSM::Parameter",
+        "anchor": "support"
+      }
+    },
+    {
+      "id": "rt:aws:gf-models/ClaudeOpus55Profile",
+      "kind": "aws",
+      "label": "gf-models/ClaudeOpus55Profile",
+      "source": {
+        "file": "infra/cdk.out/gf-models.template.json"
+      },
+      "data": {
+        "type": "AWS::Bedrock::ApplicationInferenceProfile",
+        "anchor": "support"
+      }
+    },
+    {
+      "id": "rt:aws:gf-models/ClaudeSonnet55Parameter9F80DB0D",
+      "kind": "aws",
+      "label": "gf-models/ClaudeSonnet55Parameter9F80DB0D",
+      "source": {
+        "file": "infra/cdk.out/gf-models.template.json"
+      },
+      "data": {
+        "type": "AWS::SSM::Parameter",
+        "anchor": "support"
+      }
+    },
+    {
+      "id": "rt:aws:gf-models/ClaudeSonnet55Profile",
+      "kind": "aws",
+      "label": "gf-models/ClaudeSonnet55Profile",
+      "source": {
+        "file": "infra/cdk.out/gf-models.template.json"
+      },
+      "data": {
+        "type": "AWS::Bedrock::ApplicationInferenceProfile",
+        "anchor": "support"
+      }
+    },
+    {
+      "id": "rt:aws:gf-models/RouteParameter0280F71D",
+      "kind": "aws",
+      "label": "gf-models/RouteParameter0280F71D",
+      "source": {
+        "file": "infra/cdk.out/gf-models.template.json"
+      },
+      "data": {
+        "type": "AWS::SSM::Parameter",
+        "anchor": "support"
+      }
+    },
+    {
       "id": "rt:check:crossfile:automations.schedule-cron",
       "kind": "check",
       "label": "crossfile:automations.schedule-cron"
@@ -4921,6 +6517,46 @@
       }
     },
     {
+      "id": "rt:symbol:tools/anchors/runtime-graph.ts#AWS_ANCHOR",
+      "kind": "symbol",
+      "label": "AWS_ANCHOR",
+      "source": {
+        "file": "tools/anchors/runtime-graph.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/anchors/runtime-graph.ts#AWS_ANCHOR_ID",
+      "kind": "symbol",
+      "label": "AWS_ANCHOR_ID",
+      "source": {
+        "file": "tools/anchors/runtime-graph.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/anchors/runtime-graph.ts#AwsResource",
+      "kind": "symbol",
+      "label": "AwsResource",
+      "source": {
+        "file": "tools/anchors/runtime-graph.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/anchors/runtime-graph.ts#CDK_APP",
+      "kind": "symbol",
+      "label": "CDK_APP",
+      "source": {
+        "file": "tools/anchors/runtime-graph.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/anchors/runtime-graph.ts#CDK_OUT",
+      "kind": "symbol",
+      "label": "CDK_OUT",
+      "source": {
+        "file": "tools/anchors/runtime-graph.ts"
+      }
+    },
+    {
       "id": "rt:symbol:tools/anchors/runtime-graph.ts#DEFAULT_ROOTS",
       "kind": "symbol",
       "label": "DEFAULT_ROOTS",
@@ -4953,6 +6589,14 @@
       }
     },
     {
+      "id": "rt:symbol:tools/anchors/runtime-graph.ts#SYNTH",
+      "kind": "symbol",
+      "label": "SYNTH",
+      "source": {
+        "file": "tools/anchors/runtime-graph.ts"
+      }
+    },
+    {
       "id": "rt:symbol:tools/anchors/runtime-graph.ts#UnresolvedCarrier",
       "kind": "symbol",
       "label": "UnresolvedCarrier",
@@ -4969,6 +6613,14 @@
       }
     },
     {
+      "id": "rt:symbol:tools/anchors/runtime-graph.ts#awsAnchorIds",
+      "kind": "symbol",
+      "label": "awsAnchorIds",
+      "source": {
+        "file": "tools/anchors/runtime-graph.ts"
+      }
+    },
+    {
       "id": "rt:symbol:tools/anchors/runtime-graph.ts#buildRuntimeGraph",
       "kind": "symbol",
       "label": "buildRuntimeGraph",
@@ -4980,6 +6632,14 @@
       "id": "rt:symbol:tools/anchors/runtime-graph.ts#readAnchorTags",
       "kind": "symbol",
       "label": "readAnchorTags",
+      "source": {
+        "file": "tools/anchors/runtime-graph.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/anchors/runtime-graph.ts#readAwsResources",
+      "kind": "symbol",
+      "label": "readAwsResources",
       "source": {
         "file": "tools/anchors/runtime-graph.ts"
       }
@@ -5801,6 +7461,14 @@
       }
     },
     {
+      "id": "rt:test:infra/test/agents.test.ts",
+      "kind": "test",
+      "label": "infra/test/agents.test.ts",
+      "source": {
+        "file": "infra/test/agents.test.ts"
+      }
+    },
+    {
       "id": "rt:test:packages/agent-host/test/runner-dockerfile.test.ts",
       "kind": "test",
       "label": "packages/agent-host/test/runner-dockerfile.test.ts",
@@ -5954,6 +7622,676 @@
     }
   ],
   "edges": [
+    {
+      "from": "rt:aws:gf-agents/Driver24866893",
+      "to": "spec:deviation:D-1",
+      "kind": "realizes"
+    },
+    {
+      "from": "rt:aws:gf-agents/Driver24866893",
+      "to": "spec:deviation:D-22",
+      "kind": "realizes"
+    },
+    {
+      "from": "rt:aws:gf-agents/DriverExecutionRoleDefaultPolicyED9453D0",
+      "to": "spec:deviation:D-1",
+      "kind": "realizes"
+    },
+    {
+      "from": "rt:aws:gf-agents/DriverExecutionRoleDefaultPolicyED9453D0",
+      "to": "spec:deviation:D-22",
+      "kind": "realizes"
+    },
+    {
+      "from": "rt:aws:gf-agents/DriverExecutionRoleECCC6B84",
+      "to": "spec:deviation:D-1",
+      "kind": "realizes"
+    },
+    {
+      "from": "rt:aws:gf-agents/DriverExecutionRoleECCC6B84",
+      "to": "spec:deviation:D-22",
+      "kind": "realizes"
+    },
+    {
+      "from": "rt:aws:gf-agents/Egress44136fa3AllDomains672E22C3",
+      "to": "spec:statement:S-042",
+      "kind": "carries"
+    },
+    {
+      "from": "rt:aws:gf-agents/Egress44136fa3AllDomains672E22C3",
+      "to": "spec:statement:S-044",
+      "kind": "carries"
+    },
+    {
+      "from": "rt:aws:gf-agents/Egress44136fa3AllDomains672E22C3",
+      "to": "spec:deviation:L-12",
+      "kind": "realizes"
+    },
+    {
+      "from": "rt:aws:gf-agents/Egress44136fa3AssociationE7AA8927",
+      "to": "spec:statement:S-042",
+      "kind": "carries"
+    },
+    {
+      "from": "rt:aws:gf-agents/Egress44136fa3AssociationE7AA8927",
+      "to": "spec:statement:S-044",
+      "kind": "carries"
+    },
+    {
+      "from": "rt:aws:gf-agents/Egress44136fa3AssociationE7AA8927",
+      "to": "spec:deviation:L-12",
+      "kind": "realizes"
+    },
+    {
+      "from": "rt:aws:gf-agents/Egress44136fa3FlowLogs38A61F91",
+      "to": "spec:statement:S-042",
+      "kind": "carries"
+    },
+    {
+      "from": "rt:aws:gf-agents/Egress44136fa3FlowLogs38A61F91",
+      "to": "spec:statement:S-044",
+      "kind": "carries"
+    },
+    {
+      "from": "rt:aws:gf-agents/Egress44136fa3FlowLogs38A61F91",
+      "to": "spec:deviation:L-12",
+      "kind": "realizes"
+    },
+    {
+      "from": "rt:aws:gf-agents/Egress44136fa3PlatformDomains5587F797",
+      "to": "spec:statement:S-042",
+      "kind": "carries"
+    },
+    {
+      "from": "rt:aws:gf-agents/Egress44136fa3PlatformDomains5587F797",
+      "to": "spec:statement:S-044",
+      "kind": "carries"
+    },
+    {
+      "from": "rt:aws:gf-agents/Egress44136fa3PlatformDomains5587F797",
+      "to": "spec:deviation:L-12",
+      "kind": "realizes"
+    },
+    {
+      "from": "rt:aws:gf-agents/Egress44136fa3RuleGroupF1D33752",
+      "to": "spec:statement:S-042",
+      "kind": "carries"
+    },
+    {
+      "from": "rt:aws:gf-agents/Egress44136fa3RuleGroupF1D33752",
+      "to": "spec:statement:S-044",
+      "kind": "carries"
+    },
+    {
+      "from": "rt:aws:gf-agents/Egress44136fa3RuleGroupF1D33752",
+      "to": "spec:deviation:L-12",
+      "kind": "realizes"
+    },
+    {
+      "from": "rt:aws:gf-agents/Egress44136fa3Runtimes4F5A1BA4",
+      "to": "spec:statement:S-042",
+      "kind": "carries"
+    },
+    {
+      "from": "rt:aws:gf-agents/Egress44136fa3Runtimes4F5A1BA4",
+      "to": "spec:statement:S-044",
+      "kind": "carries"
+    },
+    {
+      "from": "rt:aws:gf-agents/Egress44136fa3Runtimes4F5A1BA4",
+      "to": "spec:deviation:L-12",
+      "kind": "realizes"
+    },
+    {
+      "from": "rt:aws:gf-agents/Egress44136fa3Vpc990434BA",
+      "to": "spec:statement:S-042",
+      "kind": "carries"
+    },
+    {
+      "from": "rt:aws:gf-agents/Egress44136fa3Vpc990434BA",
+      "to": "spec:statement:S-044",
+      "kind": "carries"
+    },
+    {
+      "from": "rt:aws:gf-agents/Egress44136fa3Vpc990434BA",
+      "to": "spec:deviation:L-12",
+      "kind": "realizes"
+    },
+    {
+      "from": "rt:aws:gf-agents/Egress44136fa3VpcDynamoDb3198D70C",
+      "to": "spec:statement:S-042",
+      "kind": "carries"
+    },
+    {
+      "from": "rt:aws:gf-agents/Egress44136fa3VpcDynamoDb3198D70C",
+      "to": "spec:statement:S-044",
+      "kind": "carries"
+    },
+    {
+      "from": "rt:aws:gf-agents/Egress44136fa3VpcDynamoDb3198D70C",
+      "to": "spec:deviation:L-12",
+      "kind": "realizes"
+    },
+    {
+      "from": "rt:aws:gf-agents/Egress44136fa3VpcIGW81674DD7",
+      "to": "spec:statement:S-042",
+      "kind": "carries"
+    },
+    {
+      "from": "rt:aws:gf-agents/Egress44136fa3VpcIGW81674DD7",
+      "to": "spec:statement:S-044",
+      "kind": "carries"
+    },
+    {
+      "from": "rt:aws:gf-agents/Egress44136fa3VpcIGW81674DD7",
+      "to": "spec:deviation:L-12",
+      "kind": "realizes"
+    },
+    {
+      "from": "rt:aws:gf-agents/Egress44136fa3VpcS34A42715C",
+      "to": "spec:statement:S-042",
+      "kind": "carries"
+    },
+    {
+      "from": "rt:aws:gf-agents/Egress44136fa3VpcS34A42715C",
+      "to": "spec:statement:S-044",
+      "kind": "carries"
+    },
+    {
+      "from": "rt:aws:gf-agents/Egress44136fa3VpcS34A42715C",
+      "to": "spec:deviation:L-12",
+      "kind": "realizes"
+    },
+    {
+      "from": "rt:aws:gf-agents/Egress44136fa3VpcVPCGW19B39182",
+      "to": "spec:statement:S-042",
+      "kind": "carries"
+    },
+    {
+      "from": "rt:aws:gf-agents/Egress44136fa3VpcVPCGW19B39182",
+      "to": "spec:statement:S-044",
+      "kind": "carries"
+    },
+    {
+      "from": "rt:aws:gf-agents/Egress44136fa3VpcVPCGW19B39182",
+      "to": "spec:deviation:L-12",
+      "kind": "realizes"
+    },
+    {
+      "from": "rt:aws:gf-agents/Egress44136fa3VpcallFlowLog9339E8B4",
+      "to": "spec:statement:S-042",
+      "kind": "carries"
+    },
+    {
+      "from": "rt:aws:gf-agents/Egress44136fa3VpcallFlowLog9339E8B4",
+      "to": "spec:statement:S-044",
+      "kind": "carries"
+    },
+    {
+      "from": "rt:aws:gf-agents/Egress44136fa3VpcallFlowLog9339E8B4",
+      "to": "spec:deviation:L-12",
+      "kind": "realizes"
+    },
+    {
+      "from": "rt:aws:gf-agents/Egress44136fa3VpcallIAMRole523B448E",
+      "to": "spec:statement:S-042",
+      "kind": "carries"
+    },
+    {
+      "from": "rt:aws:gf-agents/Egress44136fa3VpcallIAMRole523B448E",
+      "to": "spec:statement:S-044",
+      "kind": "carries"
+    },
+    {
+      "from": "rt:aws:gf-agents/Egress44136fa3VpcallIAMRole523B448E",
+      "to": "spec:deviation:L-12",
+      "kind": "realizes"
+    },
+    {
+      "from": "rt:aws:gf-agents/Egress44136fa3VpcallIAMRoleDefaultPolicyEE49CF3E",
+      "to": "spec:statement:S-042",
+      "kind": "carries"
+    },
+    {
+      "from": "rt:aws:gf-agents/Egress44136fa3VpcallIAMRoleDefaultPolicyEE49CF3E",
+      "to": "spec:statement:S-044",
+      "kind": "carries"
+    },
+    {
+      "from": "rt:aws:gf-agents/Egress44136fa3VpcallIAMRoleDefaultPolicyEE49CF3E",
+      "to": "spec:deviation:L-12",
+      "kind": "realizes"
+    },
+    {
+      "from": "rt:aws:gf-agents/Egress44136fa3VpcpublicSubnet1DefaultRouteA638AF60",
+      "to": "spec:statement:S-042",
+      "kind": "carries"
+    },
+    {
+      "from": "rt:aws:gf-agents/Egress44136fa3VpcpublicSubnet1DefaultRouteA638AF60",
+      "to": "spec:statement:S-044",
+      "kind": "carries"
+    },
+    {
+      "from": "rt:aws:gf-agents/Egress44136fa3VpcpublicSubnet1DefaultRouteA638AF60",
+      "to": "spec:deviation:L-12",
+      "kind": "realizes"
+    },
+    {
+      "from": "rt:aws:gf-agents/Egress44136fa3VpcpublicSubnet1EIP2A0A7F5E",
+      "to": "spec:statement:S-042",
+      "kind": "carries"
+    },
+    {
+      "from": "rt:aws:gf-agents/Egress44136fa3VpcpublicSubnet1EIP2A0A7F5E",
+      "to": "spec:statement:S-044",
+      "kind": "carries"
+    },
+    {
+      "from": "rt:aws:gf-agents/Egress44136fa3VpcpublicSubnet1EIP2A0A7F5E",
+      "to": "spec:deviation:L-12",
+      "kind": "realizes"
+    },
+    {
+      "from": "rt:aws:gf-agents/Egress44136fa3VpcpublicSubnet1NATGatewayBC03436A",
+      "to": "spec:statement:S-042",
+      "kind": "carries"
+    },
+    {
+      "from": "rt:aws:gf-agents/Egress44136fa3VpcpublicSubnet1NATGatewayBC03436A",
+      "to": "spec:statement:S-044",
+      "kind": "carries"
+    },
+    {
+      "from": "rt:aws:gf-agents/Egress44136fa3VpcpublicSubnet1NATGatewayBC03436A",
+      "to": "spec:deviation:L-12",
+      "kind": "realizes"
+    },
+    {
+      "from": "rt:aws:gf-agents/Egress44136fa3VpcpublicSubnet1RouteTableAssociation45035C46",
+      "to": "spec:statement:S-042",
+      "kind": "carries"
+    },
+    {
+      "from": "rt:aws:gf-agents/Egress44136fa3VpcpublicSubnet1RouteTableAssociation45035C46",
+      "to": "spec:statement:S-044",
+      "kind": "carries"
+    },
+    {
+      "from": "rt:aws:gf-agents/Egress44136fa3VpcpublicSubnet1RouteTableAssociation45035C46",
+      "to": "spec:deviation:L-12",
+      "kind": "realizes"
+    },
+    {
+      "from": "rt:aws:gf-agents/Egress44136fa3VpcpublicSubnet1RouteTableD274DACB",
+      "to": "spec:statement:S-042",
+      "kind": "carries"
+    },
+    {
+      "from": "rt:aws:gf-agents/Egress44136fa3VpcpublicSubnet1RouteTableD274DACB",
+      "to": "spec:statement:S-044",
+      "kind": "carries"
+    },
+    {
+      "from": "rt:aws:gf-agents/Egress44136fa3VpcpublicSubnet1RouteTableD274DACB",
+      "to": "spec:deviation:L-12",
+      "kind": "realizes"
+    },
+    {
+      "from": "rt:aws:gf-agents/Egress44136fa3VpcpublicSubnet1Subnet06AF3B71",
+      "to": "spec:statement:S-042",
+      "kind": "carries"
+    },
+    {
+      "from": "rt:aws:gf-agents/Egress44136fa3VpcpublicSubnet1Subnet06AF3B71",
+      "to": "spec:statement:S-044",
+      "kind": "carries"
+    },
+    {
+      "from": "rt:aws:gf-agents/Egress44136fa3VpcpublicSubnet1Subnet06AF3B71",
+      "to": "spec:deviation:L-12",
+      "kind": "realizes"
+    },
+    {
+      "from": "rt:aws:gf-agents/Egress44136fa3VpcpublicSubnet2DefaultRoute6BD07CD2",
+      "to": "spec:statement:S-042",
+      "kind": "carries"
+    },
+    {
+      "from": "rt:aws:gf-agents/Egress44136fa3VpcpublicSubnet2DefaultRoute6BD07CD2",
+      "to": "spec:statement:S-044",
+      "kind": "carries"
+    },
+    {
+      "from": "rt:aws:gf-agents/Egress44136fa3VpcpublicSubnet2DefaultRoute6BD07CD2",
+      "to": "spec:deviation:L-12",
+      "kind": "realizes"
+    },
+    {
+      "from": "rt:aws:gf-agents/Egress44136fa3VpcpublicSubnet2RouteTable58DBA430",
+      "to": "spec:statement:S-042",
+      "kind": "carries"
+    },
+    {
+      "from": "rt:aws:gf-agents/Egress44136fa3VpcpublicSubnet2RouteTable58DBA430",
+      "to": "spec:statement:S-044",
+      "kind": "carries"
+    },
+    {
+      "from": "rt:aws:gf-agents/Egress44136fa3VpcpublicSubnet2RouteTable58DBA430",
+      "to": "spec:deviation:L-12",
+      "kind": "realizes"
+    },
+    {
+      "from": "rt:aws:gf-agents/Egress44136fa3VpcpublicSubnet2RouteTableAssociationBE762BB5",
+      "to": "spec:statement:S-042",
+      "kind": "carries"
+    },
+    {
+      "from": "rt:aws:gf-agents/Egress44136fa3VpcpublicSubnet2RouteTableAssociationBE762BB5",
+      "to": "spec:statement:S-044",
+      "kind": "carries"
+    },
+    {
+      "from": "rt:aws:gf-agents/Egress44136fa3VpcpublicSubnet2RouteTableAssociationBE762BB5",
+      "to": "spec:deviation:L-12",
+      "kind": "realizes"
+    },
+    {
+      "from": "rt:aws:gf-agents/Egress44136fa3VpcpublicSubnet2Subnet075F8A78",
+      "to": "spec:statement:S-042",
+      "kind": "carries"
+    },
+    {
+      "from": "rt:aws:gf-agents/Egress44136fa3VpcpublicSubnet2Subnet075F8A78",
+      "to": "spec:statement:S-044",
+      "kind": "carries"
+    },
+    {
+      "from": "rt:aws:gf-agents/Egress44136fa3VpcpublicSubnet2Subnet075F8A78",
+      "to": "spec:deviation:L-12",
+      "kind": "realizes"
+    },
+    {
+      "from": "rt:aws:gf-agents/Egress44136fa3VpcruntimesSubnet1DefaultRoute985B3594",
+      "to": "spec:statement:S-042",
+      "kind": "carries"
+    },
+    {
+      "from": "rt:aws:gf-agents/Egress44136fa3VpcruntimesSubnet1DefaultRoute985B3594",
+      "to": "spec:statement:S-044",
+      "kind": "carries"
+    },
+    {
+      "from": "rt:aws:gf-agents/Egress44136fa3VpcruntimesSubnet1DefaultRoute985B3594",
+      "to": "spec:deviation:L-12",
+      "kind": "realizes"
+    },
+    {
+      "from": "rt:aws:gf-agents/Egress44136fa3VpcruntimesSubnet1RouteTableAssociation49C19D9D",
+      "to": "spec:statement:S-042",
+      "kind": "carries"
+    },
+    {
+      "from": "rt:aws:gf-agents/Egress44136fa3VpcruntimesSubnet1RouteTableAssociation49C19D9D",
+      "to": "spec:statement:S-044",
+      "kind": "carries"
+    },
+    {
+      "from": "rt:aws:gf-agents/Egress44136fa3VpcruntimesSubnet1RouteTableAssociation49C19D9D",
+      "to": "spec:deviation:L-12",
+      "kind": "realizes"
+    },
+    {
+      "from": "rt:aws:gf-agents/Egress44136fa3VpcruntimesSubnet1RouteTableCD19D2D4",
+      "to": "spec:statement:S-042",
+      "kind": "carries"
+    },
+    {
+      "from": "rt:aws:gf-agents/Egress44136fa3VpcruntimesSubnet1RouteTableCD19D2D4",
+      "to": "spec:statement:S-044",
+      "kind": "carries"
+    },
+    {
+      "from": "rt:aws:gf-agents/Egress44136fa3VpcruntimesSubnet1RouteTableCD19D2D4",
+      "to": "spec:deviation:L-12",
+      "kind": "realizes"
+    },
+    {
+      "from": "rt:aws:gf-agents/Egress44136fa3VpcruntimesSubnet1Subnet1A73106C",
+      "to": "spec:statement:S-042",
+      "kind": "carries"
+    },
+    {
+      "from": "rt:aws:gf-agents/Egress44136fa3VpcruntimesSubnet1Subnet1A73106C",
+      "to": "spec:statement:S-044",
+      "kind": "carries"
+    },
+    {
+      "from": "rt:aws:gf-agents/Egress44136fa3VpcruntimesSubnet1Subnet1A73106C",
+      "to": "spec:deviation:L-12",
+      "kind": "realizes"
+    },
+    {
+      "from": "rt:aws:gf-agents/Egress44136fa3VpcruntimesSubnet2DefaultRouteC0B71696",
+      "to": "spec:statement:S-042",
+      "kind": "carries"
+    },
+    {
+      "from": "rt:aws:gf-agents/Egress44136fa3VpcruntimesSubnet2DefaultRouteC0B71696",
+      "to": "spec:statement:S-044",
+      "kind": "carries"
+    },
+    {
+      "from": "rt:aws:gf-agents/Egress44136fa3VpcruntimesSubnet2DefaultRouteC0B71696",
+      "to": "spec:deviation:L-12",
+      "kind": "realizes"
+    },
+    {
+      "from": "rt:aws:gf-agents/Egress44136fa3VpcruntimesSubnet2RouteTable6995E22C",
+      "to": "spec:statement:S-042",
+      "kind": "carries"
+    },
+    {
+      "from": "rt:aws:gf-agents/Egress44136fa3VpcruntimesSubnet2RouteTable6995E22C",
+      "to": "spec:statement:S-044",
+      "kind": "carries"
+    },
+    {
+      "from": "rt:aws:gf-agents/Egress44136fa3VpcruntimesSubnet2RouteTable6995E22C",
+      "to": "spec:deviation:L-12",
+      "kind": "realizes"
+    },
+    {
+      "from": "rt:aws:gf-agents/Egress44136fa3VpcruntimesSubnet2RouteTableAssociation0701F24F",
+      "to": "spec:statement:S-042",
+      "kind": "carries"
+    },
+    {
+      "from": "rt:aws:gf-agents/Egress44136fa3VpcruntimesSubnet2RouteTableAssociation0701F24F",
+      "to": "spec:statement:S-044",
+      "kind": "carries"
+    },
+    {
+      "from": "rt:aws:gf-agents/Egress44136fa3VpcruntimesSubnet2RouteTableAssociation0701F24F",
+      "to": "spec:deviation:L-12",
+      "kind": "realizes"
+    },
+    {
+      "from": "rt:aws:gf-agents/Egress44136fa3VpcruntimesSubnet2Subnet6C46DBFE",
+      "to": "spec:statement:S-042",
+      "kind": "carries"
+    },
+    {
+      "from": "rt:aws:gf-agents/Egress44136fa3VpcruntimesSubnet2Subnet6C46DBFE",
+      "to": "spec:statement:S-044",
+      "kind": "carries"
+    },
+    {
+      "from": "rt:aws:gf-agents/Egress44136fa3VpcruntimesSubnet2Subnet6C46DBFE",
+      "to": "spec:deviation:L-12",
+      "kind": "realizes"
+    },
+    {
+      "from": "rt:aws:gf-agents/Runnergfminimallight44136fa3503c44474AA058FF",
+      "to": "spec:statement:S-069",
+      "kind": "carries"
+    },
+    {
+      "from": "rt:aws:gf-agents/Runnergfminimallight44136fa3503c44474AA058FF",
+      "to": "spec:statement:S-092",
+      "kind": "carries"
+    },
+    {
+      "from": "rt:aws:gf-agents/Runnergfminimallight44136fa3503c44474AA058FF",
+      "to": "spec:statement:S-093",
+      "kind": "carries"
+    },
+    {
+      "from": "rt:aws:gf-agents/Runnergfminimallight44136fa3503c44474AA058FF",
+      "to": "spec:statement:S-096",
+      "kind": "carries"
+    },
+    {
+      "from": "rt:aws:gf-agents/Runnergfminimallight44136fa3503c44474AA058FF",
+      "to": "spec:statement:S-097",
+      "kind": "carries"
+    },
+    {
+      "from": "rt:aws:gf-agents/Runnergfminimallight44136fa3503c44474AA058FF",
+      "to": "spec:statement:S-098",
+      "kind": "carries"
+    },
+    {
+      "from": "rt:aws:gf-agents/Runnergfminimallight44136fa3503c44474AA058FF",
+      "to": "spec:deviation:D-22",
+      "kind": "realizes"
+    },
+    {
+      "from": "rt:aws:gf-agents/Runnergfminimallight44136fa3503c44474AA058FF",
+      "to": "spec:deviation:L-13",
+      "kind": "realizes"
+    },
+    {
+      "from": "rt:aws:gf-agents/Runnergfminimallight44136fa3503c4447ExecutionRoleDefaultPolicy6B8DE82B",
+      "to": "spec:statement:S-041",
+      "kind": "carries"
+    },
+    {
+      "from": "rt:aws:gf-agents/Runnergfminimallight44136fa3503c4447ExecutionRoleDefaultPolicy6B8DE82B",
+      "to": "spec:deviation:L-18",
+      "kind": "realizes"
+    },
+    {
+      "from": "rt:aws:gf-agents/Runnergfminimallight44136fa3503c4447ExecutionRoleF575C884",
+      "to": "spec:statement:S-041",
+      "kind": "carries"
+    },
+    {
+      "from": "rt:aws:gf-agents/Runnergfminimallight44136fa3503c4447ExecutionRoleF575C884",
+      "to": "spec:deviation:L-18",
+      "kind": "realizes"
+    },
+    {
+      "from": "rt:aws:gf-api/AnswerGate5AB5E56A",
+      "to": "spec:deviation:D-15",
+      "kind": "realizes"
+    },
+    {
+      "from": "rt:aws:gf-api/AnswerGate5AB5E56A",
+      "to": "spec:deviation:D-29",
+      "kind": "realizes"
+    },
+    {
+      "from": "rt:aws:gf-api/AnswerGate5AB5E56A",
+      "to": "spec:deviation:D-30",
+      "kind": "realizes"
+    },
+    {
+      "from": "rt:aws:gf-api/AnswerGate5AB5E56A",
+      "to": "spec:deviation:D-7",
+      "kind": "realizes"
+    },
+    {
+      "from": "rt:aws:gf-api/ApiPOSThookstreewebhook12D96837",
+      "to": "spec:statement:S-110",
+      "kind": "carries"
+    },
+    {
+      "from": "rt:aws:gf-api/ApiPOSThookstreewebhook12D96837",
+      "to": "spec:deviation:L-15",
+      "kind": "realizes"
+    },
+    {
+      "from": "rt:aws:gf-api/ApiPOSThookstreewebhookWebhookPOSThookstreewebhook7CC2C19C",
+      "to": "spec:statement:S-110",
+      "kind": "carries"
+    },
+    {
+      "from": "rt:aws:gf-api/ApiPOSThookstreewebhookWebhookPOSThookstreewebhook7CC2C19C",
+      "to": "spec:deviation:L-15",
+      "kind": "realizes"
+    },
+    {
+      "from": "rt:aws:gf-api/ApiPOSThookstreewebhookWebhookPOSThookstreewebhookPermission12C8D9FD",
+      "to": "spec:statement:S-110",
+      "kind": "carries"
+    },
+    {
+      "from": "rt:aws:gf-api/ApiPOSThookstreewebhookWebhookPOSThookstreewebhookPermission12C8D9FD",
+      "to": "spec:deviation:L-15",
+      "kind": "realizes"
+    },
+    {
+      "from": "rt:aws:gf-api/Schedule83A77FD1",
+      "to": "spec:statement:S-089",
+      "kind": "carries"
+    },
+    {
+      "from": "rt:aws:gf-api/ScheduleEventInvokeConfigF8B5FA13",
+      "to": "spec:statement:S-089",
+      "kind": "carries"
+    },
+    {
+      "from": "rt:aws:gf-api/WebhookB701416B",
+      "to": "spec:statement:S-110",
+      "kind": "carries"
+    },
+    {
+      "from": "rt:aws:gf-api/WebhookB701416B",
+      "to": "spec:deviation:L-15",
+      "kind": "realizes"
+    },
+    {
+      "from": "rt:aws:gf-carrier/AwaitGate1E226115",
+      "to": "spec:deviation:D-7",
+      "kind": "realizes"
+    },
+    {
+      "from": "rt:aws:gf-carrier/Carrier156B70B0",
+      "to": "spec:deviation:D-1",
+      "kind": "realizes"
+    },
+    {
+      "from": "rt:aws:gf-carrier/CarrierRole41FF2B3E",
+      "to": "spec:deviation:D-1",
+      "kind": "realizes"
+    },
+    {
+      "from": "rt:aws:gf-carrier/CarrierRoleDefaultPolicyC1CCE40D",
+      "to": "spec:deviation:D-1",
+      "kind": "realizes"
+    },
+    {
+      "from": "rt:aws:gf-data/DeliveriesBF2F7293",
+      "to": "spec:statement:S-110",
+      "kind": "carries"
+    },
+    {
+      "from": "rt:aws:gf-data/LedgerB7379752",
+      "to": "spec:deviation:D-1",
+      "kind": "realizes"
+    },
     {
       "from": "rt:check:crossfile:automations.schedule-cron",
       "to": "spec:statement:S-089",
@@ -6355,6 +8693,16 @@
       "kind": "imports"
     },
     {
+      "from": "rt:module:infra/lib/agents-stack.ts",
+      "to": "spec:deviation:D-22",
+      "kind": "realizes"
+    },
+    {
+      "from": "rt:module:infra/lib/agents-stack.ts",
+      "to": "spec:deviation:L-13",
+      "kind": "realizes"
+    },
+    {
       "from": "rt:module:infra/lib/anchors.ts",
       "to": "rt:symbol:infra/lib/anchors.ts#ANCHOR_TAG",
       "kind": "contains"
@@ -6650,6 +8998,16 @@
       "kind": "imports"
     },
     {
+      "from": "rt:module:infra/lib/config.ts",
+      "to": "spec:deviation:D-1",
+      "kind": "realizes"
+    },
+    {
+      "from": "rt:module:infra/lib/config.ts",
+      "to": "spec:deviation:L-16",
+      "kind": "realizes"
+    },
+    {
       "from": "rt:module:infra/lib/conformance.ts",
       "to": "rt:symbol:infra/lib/conformance.ts#Commits",
       "kind": "contains"
@@ -6830,6 +9188,11 @@
       "kind": "imports"
     },
     {
+      "from": "rt:module:infra/lib/network.ts",
+      "to": "spec:deviation:L-12",
+      "kind": "realizes"
+    },
+    {
       "from": "rt:module:infra/lib/schedules.ts",
       "to": "rt:symbol:infra/lib/schedules.ts#scheduleName",
       "kind": "contains"
@@ -6942,6 +9305,16 @@
     {
       "from": "rt:module:packages/agent-host/src/driver-ops.ts",
       "to": "spec:deviation:D-1",
+      "kind": "realizes"
+    },
+    {
+      "from": "rt:module:packages/agent-host/src/driver-ops.ts",
+      "to": "spec:deviation:D-22",
+      "kind": "realizes"
+    },
+    {
+      "from": "rt:module:packages/agent-host/src/driver-ops.ts",
+      "to": "spec:deviation:D-30",
       "kind": "realizes"
     },
     {
@@ -7093,6 +9466,11 @@
       "from": "rt:module:packages/agent-host/src/runner-dockerfile.ts",
       "to": "rt:symbol:packages/agent-host/src/runner-dockerfile.ts#renderRunnerDockerfile",
       "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/agent-host/src/runner-dockerfile.ts",
+      "to": "spec:deviation:D-28",
+      "kind": "realizes"
     },
     {
       "from": "rt:module:packages/agent-host/src/runner-ops.ts",
@@ -7305,6 +9683,11 @@
       "kind": "imports"
     },
     {
+      "from": "rt:module:packages/aws/src/invoker.ts",
+      "to": "spec:deviation:D-22",
+      "kind": "realizes"
+    },
+    {
       "from": "rt:module:packages/aws/src/lambdas/answer-gate.ts",
       "to": "rt:symbol:packages/aws/src/lambdas/answer-gate.ts#AnswerGateDeps",
       "kind": "contains"
@@ -7357,6 +9740,16 @@
     {
       "from": "rt:module:packages/aws/src/lambdas/answer-gate.ts",
       "to": "spec:deviation:D-15",
+      "kind": "realizes"
+    },
+    {
+      "from": "rt:module:packages/aws/src/lambdas/answer-gate.ts",
+      "to": "spec:deviation:D-29",
+      "kind": "realizes"
+    },
+    {
+      "from": "rt:module:packages/aws/src/lambdas/answer-gate.ts",
+      "to": "spec:deviation:D-30",
       "kind": "realizes"
     },
     {
@@ -7563,6 +9956,11 @@
       "from": "rt:module:packages/aws/src/lambdas/entry.ts",
       "to": "rt:module:packages/aws/src/lambdas/start-run.ts",
       "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/aws/src/lambdas/entry.ts",
+      "to": "spec:deviation:D-29",
+      "kind": "realizes"
     },
     {
       "from": "rt:module:packages/aws/src/lambdas/events-ingest.ts",
@@ -8060,6 +10458,11 @@
       "kind": "imports"
     },
     {
+      "from": "rt:module:packages/aws/src/models.ts",
+      "to": "spec:deviation:L-16",
+      "kind": "realizes"
+    },
+    {
       "from": "rt:module:packages/aws/src/run-store.ts",
       "to": "rt:symbol:packages/aws/src/run-store.ts#DynamoRunStore",
       "kind": "contains"
@@ -8108,6 +10511,11 @@
       "from": "rt:module:packages/aws/src/runtime-key.ts",
       "to": "rt:symbol:packages/aws/src/runtime-key.ts#runtimeKey",
       "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/aws/src/runtime-key.ts",
+      "to": "spec:deviation:D-22",
+      "kind": "realizes"
     },
     {
       "from": "rt:module:packages/aws/src/secrets.ts",
@@ -8295,6 +10703,16 @@
       "kind": "imports"
     },
     {
+      "from": "rt:module:packages/harness-claude/src/driver.ts",
+      "to": "spec:deviation:D-22",
+      "kind": "realizes"
+    },
+    {
+      "from": "rt:module:packages/harness-claude/src/driver.ts",
+      "to": "spec:deviation:D-28",
+      "kind": "realizes"
+    },
+    {
       "from": "rt:module:packages/harness-claude/src/env.ts",
       "to": "spec:statement:S-029",
       "kind": "carries"
@@ -8302,11 +10720,6 @@
     {
       "from": "rt:module:packages/harness-claude/src/env.ts",
       "to": "spec:statement:S-030",
-      "kind": "carries"
-    },
-    {
-      "from": "rt:module:packages/harness-claude/src/env.ts",
-      "to": "spec:statement:S-046",
       "kind": "carries"
     },
     {
@@ -8400,6 +10813,21 @@
       "kind": "imports"
     },
     {
+      "from": "rt:module:packages/harness-claude/src/env.ts",
+      "to": "spec:deviation:D-24",
+      "kind": "realizes"
+    },
+    {
+      "from": "rt:module:packages/harness-claude/src/env.ts",
+      "to": "spec:deviation:D-27",
+      "kind": "realizes"
+    },
+    {
+      "from": "rt:module:packages/harness-claude/src/env.ts",
+      "to": "spec:deviation:L-16",
+      "kind": "realizes"
+    },
+    {
       "from": "rt:module:packages/harness-claude/src/hooks.ts",
       "to": "rt:symbol:packages/harness-claude/src/hooks.ts#OwnToolBridge",
       "kind": "contains"
@@ -8432,6 +10860,11 @@
     {
       "from": "rt:module:packages/harness-claude/src/hooks.ts",
       "to": "spec:deviation:D-2",
+      "kind": "realizes"
+    },
+    {
+      "from": "rt:module:packages/harness-claude/src/hooks.ts",
+      "to": "spec:deviation:L-17",
       "kind": "realizes"
     },
     {
@@ -8498,6 +10931,11 @@
       "from": "rt:module:packages/harness-claude/src/skills.ts",
       "to": "rt:package:runtime",
       "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/harness-claude/src/skills.ts",
+      "to": "spec:deviation:D-28",
+      "kind": "realizes"
     },
     {
       "from": "rt:module:packages/harness-claude/src/tools.ts",
@@ -9208,6 +11646,11 @@
       "from": "rt:module:packages/runtime/src/harness/remote.ts",
       "to": "rt:module:packages/runtime/src/session-spec.ts",
       "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/harness/remote.ts",
+      "to": "spec:deviation:D-22",
+      "kind": "realizes"
     },
     {
       "from": "rt:module:packages/runtime/src/harness/scripted.ts",
@@ -10316,6 +12759,31 @@
     },
     {
       "from": "rt:module:tools/anchors/runtime-graph.ts",
+      "to": "rt:symbol:tools/anchors/runtime-graph.ts#AWS_ANCHOR",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/anchors/runtime-graph.ts",
+      "to": "rt:symbol:tools/anchors/runtime-graph.ts#AWS_ANCHOR_ID",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/anchors/runtime-graph.ts",
+      "to": "rt:symbol:tools/anchors/runtime-graph.ts#AwsResource",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/anchors/runtime-graph.ts",
+      "to": "rt:symbol:tools/anchors/runtime-graph.ts#CDK_APP",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/anchors/runtime-graph.ts",
+      "to": "rt:symbol:tools/anchors/runtime-graph.ts#CDK_OUT",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/anchors/runtime-graph.ts",
       "to": "rt:symbol:tools/anchors/runtime-graph.ts#DEFAULT_ROOTS",
       "kind": "contains"
     },
@@ -10336,6 +12804,11 @@
     },
     {
       "from": "rt:module:tools/anchors/runtime-graph.ts",
+      "to": "rt:symbol:tools/anchors/runtime-graph.ts#SYNTH",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/anchors/runtime-graph.ts",
       "to": "rt:symbol:tools/anchors/runtime-graph.ts#UnresolvedCarrier",
       "kind": "contains"
     },
@@ -10346,12 +12819,22 @@
     },
     {
       "from": "rt:module:tools/anchors/runtime-graph.ts",
+      "to": "rt:symbol:tools/anchors/runtime-graph.ts#awsAnchorIds",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/anchors/runtime-graph.ts",
       "to": "rt:symbol:tools/anchors/runtime-graph.ts#buildRuntimeGraph",
       "kind": "contains"
     },
     {
       "from": "rt:module:tools/anchors/runtime-graph.ts",
       "to": "rt:symbol:tools/anchors/runtime-graph.ts#readAnchorTags",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/anchors/runtime-graph.ts",
+      "to": "rt:symbol:tools/anchors/runtime-graph.ts#readAwsResources",
       "kind": "contains"
     },
     {
@@ -10786,7 +13269,32 @@
     },
     {
       "from": "rt:module:tools/infra/plan.ts",
+      "to": "spec:deviation:D-22",
+      "kind": "realizes"
+    },
+    {
+      "from": "rt:module:tools/infra/plan.ts",
       "to": "spec:deviation:L-1",
+      "kind": "realizes"
+    },
+    {
+      "from": "rt:module:tools/infra/plan.ts",
+      "to": "spec:deviation:L-13",
+      "kind": "realizes"
+    },
+    {
+      "from": "rt:module:tools/infra/plan.ts",
+      "to": "spec:deviation:L-14",
+      "kind": "realizes"
+    },
+    {
+      "from": "rt:module:tools/infra/plan.ts",
+      "to": "spec:deviation:L-16",
+      "kind": "realizes"
+    },
+    {
+      "from": "rt:module:tools/infra/plan.ts",
+      "to": "spec:deviation:L-18",
       "kind": "realizes"
     },
     {
@@ -11412,6 +13920,671 @@
     {
       "from": "rt:package:harness-claude",
       "to": "rt:module:packages/harness-claude/src/tools.ts",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:infra",
+      "to": "rt:aws:gf-agents/Driver24866893",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:infra",
+      "to": "rt:aws:gf-agents/DriverExecutionRoleDefaultPolicyED9453D0",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:infra",
+      "to": "rt:aws:gf-agents/DriverExecutionRoleECCC6B84",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:infra",
+      "to": "rt:aws:gf-agents/Egress44136fa3AllDomains672E22C3",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:infra",
+      "to": "rt:aws:gf-agents/Egress44136fa3AssociationE7AA8927",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:infra",
+      "to": "rt:aws:gf-agents/Egress44136fa3FlowLogs38A61F91",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:infra",
+      "to": "rt:aws:gf-agents/Egress44136fa3PlatformDomains5587F797",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:infra",
+      "to": "rt:aws:gf-agents/Egress44136fa3RuleGroupF1D33752",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:infra",
+      "to": "rt:aws:gf-agents/Egress44136fa3Runtimes4F5A1BA4",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:infra",
+      "to": "rt:aws:gf-agents/Egress44136fa3Vpc990434BA",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:infra",
+      "to": "rt:aws:gf-agents/Egress44136fa3VpcDynamoDb3198D70C",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:infra",
+      "to": "rt:aws:gf-agents/Egress44136fa3VpcIGW81674DD7",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:infra",
+      "to": "rt:aws:gf-agents/Egress44136fa3VpcS34A42715C",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:infra",
+      "to": "rt:aws:gf-agents/Egress44136fa3VpcVPCGW19B39182",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:infra",
+      "to": "rt:aws:gf-agents/Egress44136fa3VpcallFlowLog9339E8B4",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:infra",
+      "to": "rt:aws:gf-agents/Egress44136fa3VpcallIAMRole523B448E",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:infra",
+      "to": "rt:aws:gf-agents/Egress44136fa3VpcallIAMRoleDefaultPolicyEE49CF3E",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:infra",
+      "to": "rt:aws:gf-agents/Egress44136fa3VpcpublicSubnet1DefaultRouteA638AF60",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:infra",
+      "to": "rt:aws:gf-agents/Egress44136fa3VpcpublicSubnet1EIP2A0A7F5E",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:infra",
+      "to": "rt:aws:gf-agents/Egress44136fa3VpcpublicSubnet1NATGatewayBC03436A",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:infra",
+      "to": "rt:aws:gf-agents/Egress44136fa3VpcpublicSubnet1RouteTableAssociation45035C46",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:infra",
+      "to": "rt:aws:gf-agents/Egress44136fa3VpcpublicSubnet1RouteTableD274DACB",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:infra",
+      "to": "rt:aws:gf-agents/Egress44136fa3VpcpublicSubnet1Subnet06AF3B71",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:infra",
+      "to": "rt:aws:gf-agents/Egress44136fa3VpcpublicSubnet2DefaultRoute6BD07CD2",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:infra",
+      "to": "rt:aws:gf-agents/Egress44136fa3VpcpublicSubnet2RouteTable58DBA430",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:infra",
+      "to": "rt:aws:gf-agents/Egress44136fa3VpcpublicSubnet2RouteTableAssociationBE762BB5",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:infra",
+      "to": "rt:aws:gf-agents/Egress44136fa3VpcpublicSubnet2Subnet075F8A78",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:infra",
+      "to": "rt:aws:gf-agents/Egress44136fa3VpcruntimesSubnet1DefaultRoute985B3594",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:infra",
+      "to": "rt:aws:gf-agents/Egress44136fa3VpcruntimesSubnet1RouteTableAssociation49C19D9D",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:infra",
+      "to": "rt:aws:gf-agents/Egress44136fa3VpcruntimesSubnet1RouteTableCD19D2D4",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:infra",
+      "to": "rt:aws:gf-agents/Egress44136fa3VpcruntimesSubnet1Subnet1A73106C",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:infra",
+      "to": "rt:aws:gf-agents/Egress44136fa3VpcruntimesSubnet2DefaultRouteC0B71696",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:infra",
+      "to": "rt:aws:gf-agents/Egress44136fa3VpcruntimesSubnet2RouteTable6995E22C",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:infra",
+      "to": "rt:aws:gf-agents/Egress44136fa3VpcruntimesSubnet2RouteTableAssociation0701F24F",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:infra",
+      "to": "rt:aws:gf-agents/Egress44136fa3VpcruntimesSubnet2Subnet6C46DBFE",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:infra",
+      "to": "rt:aws:gf-agents/Runnergfminimallight44136fa3503c44474AA058FF",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:infra",
+      "to": "rt:aws:gf-agents/Runnergfminimallight44136fa3503c4447ExecutionRoleDefaultPolicy6B8DE82B",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:infra",
+      "to": "rt:aws:gf-agents/Runnergfminimallight44136fa3503c4447ExecutionRoleF575C884",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:infra",
+      "to": "rt:aws:gf-agents/RuntimeMapParameter226ED97E",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:infra",
+      "to": "rt:aws:gf-api/AnswerGate5AB5E56A",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:infra",
+      "to": "rt:aws:gf-api/AnswerGateLogs3228DC2D",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:infra",
+      "to": "rt:aws:gf-api/AnswerGateRole817016A4",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:infra",
+      "to": "rt:aws:gf-api/AnswerGateRoleDefaultPolicyD8D24AE3",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:infra",
+      "to": "rt:aws:gf-api/ApiAccessLogsE9DF007D",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:infra",
+      "to": "rt:aws:gf-api/ApiF70053CD",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:infra",
+      "to": "rt:aws:gf-api/ApiGETconformance9E4C4F3A",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:infra",
+      "to": "rt:aws:gf-api/ApiGETconformanceRunsApiGETconformance9EC4C318",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:infra",
+      "to": "rt:aws:gf-api/ApiGETconformanceRunsApiGETconformancePermissionC2F213EF",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:infra",
+      "to": "rt:aws:gf-api/ApiGETruns4E26F559",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:infra",
+      "to": "rt:aws:gf-api/ApiGETrunsRunsApiGETruns53EF2F20",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:infra",
+      "to": "rt:aws:gf-api/ApiGETrunsRunsApiGETrunsPermission70AAB5C5",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:infra",
+      "to": "rt:aws:gf-api/ApiGETrunsrun0D04E92F",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:infra",
+      "to": "rt:aws:gf-api/ApiGETrunsrunRunsApiGETrunsrun134FC9BA",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:infra",
+      "to": "rt:aws:gf-api/ApiGETrunsrunRunsApiGETrunsrunPermission0BE3BF02",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:infra",
+      "to": "rt:aws:gf-api/ApiGETrunsruneventsE8EA6954",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:infra",
+      "to": "rt:aws:gf-api/ApiGETrunsruneventsRunsApiGETrunsrunevents6F0A7F18",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:infra",
+      "to": "rt:aws:gf-api/ApiGETrunsruneventsRunsApiGETrunsruneventsPermissionE63637D5",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:infra",
+      "to": "rt:aws:gf-api/ApiPOSThookstreewebhook12D96837",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:infra",
+      "to": "rt:aws:gf-api/ApiPOSThookstreewebhookWebhookPOSThookstreewebhook7CC2C19C",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:infra",
+      "to": "rt:aws:gf-api/ApiPOSThookstreewebhookWebhookPOSThookstreewebhookPermission12C8D9FD",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:infra",
+      "to": "rt:aws:gf-api/ApiPOSTruns2BB2E7FD",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:infra",
+      "to": "rt:aws:gf-api/ApiPOSTrunsEntryPOSTrunsC69BFE16",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:infra",
+      "to": "rt:aws:gf-api/ApiPOSTrunsEntryPOSTrunsPermissionDE094CE5",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:infra",
+      "to": "rt:aws:gf-api/ApiPOSTrunsrungatesstagegateAnswerGatePOSTrunsrungatesstagegate72116CD0",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:infra",
+      "to": "rt:aws:gf-api/ApiPOSTrunsrungatesstagegateAnswerGatePOSTrunsrungatesstagegatePermission6A07A373",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:infra",
+      "to": "rt:aws:gf-api/ApiPOSTrunsrungatesstagegateF64C5E47",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:infra",
+      "to": "rt:aws:gf-api/DefaultStageEE28A986",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:infra",
+      "to": "rt:aws:gf-api/Entry3541236C",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:infra",
+      "to": "rt:aws:gf-api/EntryLogs619EADFE",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:infra",
+      "to": "rt:aws:gf-api/EntryRole30BEEDCC",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:infra",
+      "to": "rt:aws:gf-api/EntryRoleDefaultPolicy5DCB45D9",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:infra",
+      "to": "rt:aws:gf-api/RunsApiED2ADE92",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:infra",
+      "to": "rt:aws:gf-api/RunsApiLogs3C2C2E32",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:infra",
+      "to": "rt:aws:gf-api/RunsApiRoleA0363443",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:infra",
+      "to": "rt:aws:gf-api/RunsApiRoleDefaultPolicyEB253217",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:infra",
+      "to": "rt:aws:gf-api/Schedule83A77FD1",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:infra",
+      "to": "rt:aws:gf-api/ScheduleDlqBC80447A",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:infra",
+      "to": "rt:aws:gf-api/ScheduleDlqPolicy7114C78D",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:infra",
+      "to": "rt:aws:gf-api/ScheduleEventInvokeConfigF8B5FA13",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:infra",
+      "to": "rt:aws:gf-api/ScheduleLogs395364EC",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:infra",
+      "to": "rt:aws:gf-api/ScheduleRole756A1A25",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:infra",
+      "to": "rt:aws:gf-api/ScheduleRoleDefaultPolicyE70FD4E8",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:infra",
+      "to": "rt:aws:gf-api/WebhookB701416B",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:infra",
+      "to": "rt:aws:gf-api/WebhookLogs0B55926B",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:infra",
+      "to": "rt:aws:gf-api/WebhookRole875D6A6B",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:infra",
+      "to": "rt:aws:gf-api/WebhookRoleDefaultPolicy9C7E7CF0",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:infra",
+      "to": "rt:aws:gf-carrier/AwaitGate1E226115",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:infra",
+      "to": "rt:aws:gf-carrier/AwaitGateLogsECB8BC17",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:infra",
+      "to": "rt:aws:gf-carrier/AwaitGateRole59DBB82F",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:infra",
+      "to": "rt:aws:gf-carrier/AwaitGateRoleDefaultPolicy0FE6E175",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:infra",
+      "to": "rt:aws:gf-carrier/Carrier156B70B0",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:infra",
+      "to": "rt:aws:gf-carrier/CarrierLogsF0C6B102",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:infra",
+      "to": "rt:aws:gf-carrier/CarrierRole41FF2B3E",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:infra",
+      "to": "rt:aws:gf-carrier/CarrierRoleDefaultPolicyC1CCE40D",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:infra",
+      "to": "rt:aws:gf-carrier/InvokeDriver20F43E48",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:infra",
+      "to": "rt:aws:gf-carrier/InvokeDriverLogsEEA42B9E",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:infra",
+      "to": "rt:aws:gf-carrier/InvokeDriverRoleDefaultPolicy6CA0BD7A",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:infra",
+      "to": "rt:aws:gf-carrier/InvokeDriverRoleE0A332D6",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:infra",
+      "to": "rt:aws:gf-carrier/PublishEnd830A105D",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:infra",
+      "to": "rt:aws:gf-carrier/PublishEndLogs0C08D7C3",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:infra",
+      "to": "rt:aws:gf-carrier/PublishEndRoleDefaultPolicy7D90B807",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:infra",
+      "to": "rt:aws:gf-carrier/PublishEndRoleE5AAEF27",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:infra",
+      "to": "rt:aws:gf-data/AccessLogs8B620ECA",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:infra",
+      "to": "rt:aws:gf-data/AccessLogsPolicyABDC4D2D",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:infra",
+      "to": "rt:aws:gf-data/DataKey17AFBB84",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:infra",
+      "to": "rt:aws:gf-data/DataKeyAliasF989EB84",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:infra",
+      "to": "rt:aws:gf-data/DeliveriesBF2F7293",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:infra",
+      "to": "rt:aws:gf-data/EventsBucketCD4657F9",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:infra",
+      "to": "rt:aws:gf-data/EventsBucketPolicyF680317A",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:infra",
+      "to": "rt:aws:gf-data/EventsD32975C2",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:infra",
+      "to": "rt:aws:gf-data/EventsDlqACDA5DFF",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:infra",
+      "to": "rt:aws:gf-data/EventsDlqPolicy08A3B1A0",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:infra",
+      "to": "rt:aws:gf-data/EventsIngest5FB9712D",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:infra",
+      "to": "rt:aws:gf-data/EventsIngestLogsF6DAD9A9",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:infra",
+      "to": "rt:aws:gf-data/EventsIngestRole1416F9C0",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:infra",
+      "to": "rt:aws:gf-data/EventsIngestRoleDefaultPolicy58932A57",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:infra",
+      "to": "rt:aws:gf-data/EventsIngestSqsEventSourcegfdataEventsQueue8C436E9145CFD33B",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:infra",
+      "to": "rt:aws:gf-data/EventsQueueB96EB0D2",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:infra",
+      "to": "rt:aws:gf-data/EventsQueuePolicyF3E925EC",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:infra",
+      "to": "rt:aws:gf-data/LedgerB7379752",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:infra",
+      "to": "rt:aws:gf-data/MonthlyBudget",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:infra",
+      "to": "rt:aws:gf-data/RunsE45A2291",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:infra",
+      "to": "rt:aws:gf-data/SessionsBucketB3D7A028",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:infra",
+      "to": "rt:aws:gf-data/SessionsBucketPolicyDCB56134",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:infra",
+      "to": "rt:aws:gf-data/TreesBucketDBFAD3B4",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:infra",
+      "to": "rt:aws:gf-data/TreesBucketPolicyC28AF506",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:infra",
+      "to": "rt:aws:gf-models/ClaudeHaiku55ParameterA15CA074",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:infra",
+      "to": "rt:aws:gf-models/ClaudeHaiku55Profile",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:infra",
+      "to": "rt:aws:gf-models/ClaudeOpus55Parameter2D73E0C5",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:infra",
+      "to": "rt:aws:gf-models/ClaudeOpus55Profile",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:infra",
+      "to": "rt:aws:gf-models/ClaudeSonnet55Parameter9F80DB0D",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:infra",
+      "to": "rt:aws:gf-models/ClaudeSonnet55Profile",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:infra",
+      "to": "rt:aws:gf-models/RouteParameter0280F71D",
       "kind": "contains"
     },
     {
@@ -12130,6 +15303,21 @@
       "kind": "implements"
     },
     {
+      "from": "rt:test:infra/test/agents.test.ts",
+      "to": "spec:statement:S-042",
+      "kind": "proves"
+    },
+    {
+      "from": "rt:test:infra/test/agents.test.ts",
+      "to": "spec:statement:S-044",
+      "kind": "proves"
+    },
+    {
+      "from": "rt:test:infra/test/agents.test.ts",
+      "to": "spec:statement:S-097",
+      "kind": "proves"
+    },
+    {
       "from": "rt:test:packages/agent-host/test/runner-dockerfile.test.ts",
       "to": "spec:statement:S-092",
       "kind": "proves"
@@ -12192,11 +15380,6 @@
     {
       "from": "rt:test:packages/harness-claude/test/env.test.ts",
       "to": "spec:statement:S-041",
-      "kind": "proves"
-    },
-    {
-      "from": "rt:test:packages/harness-claude/test/env.test.ts",
-      "to": "spec:statement:S-046",
       "kind": "proves"
     },
     {
@@ -12641,12 +15824,27 @@
     },
     {
       "from": "rt:test:tools/infra/plan.test.ts",
+      "to": "spec:statement:S-046",
+      "kind": "proves"
+    },
+    {
+      "from": "rt:test:tools/infra/plan.test.ts",
       "to": "spec:statement:S-069",
       "kind": "proves"
     },
     {
       "from": "rt:test:tools/infra/plan.test.ts",
       "to": "spec:statement:S-093",
+      "kind": "proves"
+    },
+    {
+      "from": "rt:test:tools/infra/plan.test.ts",
+      "to": "spec:statement:S-095",
+      "kind": "proves"
+    },
+    {
+      "from": "rt:test:tools/infra/plan.test.ts",
+      "to": "spec:statement:S-097",
       "kind": "proves"
     },
     {

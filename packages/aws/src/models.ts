@@ -1,6 +1,6 @@
 // Logical model names to Bedrock application inference profiles, through SSM: trees and code name logical models
 // only, and the deployment maps each to its profile ARN at `/<prefix>/models/<logical>`.
-// @anchor support: maps logical model names to inference-profile ARNs from SSM, with the model route
+// @anchor deviation L-16: maps logical model names to inference-profile ARNs from SSM, with the model route; Fable is never mapped
 import { GetParameterCommand, type SSMClient } from '@aws-sdk/client-ssm';
 import type { ModelResolver, ModelRoute } from '@glass-factory/harness-claude';
 

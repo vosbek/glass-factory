@@ -1,6 +1,6 @@
 // The step protocol over AgentCore Runtime: the driver's engine reaches a worker session on its runner runtime with
 // InvokeAgentRuntime, one step at a time (Review Focus 2: a lost or failed step is a harness error, never a hang).
-// @anchor support: invokes a worker session's step on its AgentCore runtime, and the session id it runs under
+// @anchor deviation D-22: invokes a worker session's step on its AgentCore runtime, and the session id it runs under
 import { createHash } from 'node:crypto';
 import { InvokeAgentRuntimeCommand, type BedrockAgentCoreClient } from '@aws-sdk/client-bedrock-agentcore';
 import { StepFailed } from '@glass-factory/runtime';

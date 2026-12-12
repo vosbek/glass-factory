@@ -7,6 +7,9 @@
 //   anchors.source             a statement source points at nothing, or a spec node's source file is missing
 //   anchors.test               a statement's test id names a test file that does not exist, or no file at all
 //   anchors.carried-untested   (warning) a carried statement has no proves edge
+//   anchors.aws-untagged       a resource of a synthesized CDK template has no `glass-factory:anchor` metadata (or a blank one)
+//   anchors.cdk-out            the repo has a CDK app but infra/cdk.out holds no synthesized templates (run the synth first)
+// A CDK anchor that is malformed or names an id statements.yaml or DEVIATIONS.md lacks is anchors.tag, like a module's.
 // Anything a builder throws becomes a finding under the rule its message starts with (`anchors.link: …`), so a
 // broken source never crashes the command; a graph that cannot be rebuilt is not compared for drift.
 // @anchor support: the CI drift check that keeps the committed graphs true to the spec and the code
@@ -17,7 +20,7 @@ import { loadDeviations } from '../conformance/deviations.ts';
 import { loadStatements } from '../conformance/statements.ts';
 import { serialize } from './graph.ts';
 import type { Graph } from './graph.ts';
-import { buildRuntimeGraph, readAnchorTags } from './runtime-graph.ts';
+import { AWS_ANCHOR, awsAnchorIds, buildRuntimeGraph, CDK_OUT, readAnchorTags } from './runtime-graph.ts';
 import type { RuntimeGraph } from './runtime-graph.ts';
 import { buildSpecGraph } from './spec-graph.ts';
 
@@ -53,7 +56,7 @@ function builderFinding(e: unknown, fallbackFile: string): Finding {
   const text = e instanceof Error ? e.message : String(e);
   const m = /^(anchors\.[\w-]+): ([\s\S]*)$/.exec(text);
   const rule = m?.[1] ?? 'anchors.build';
-  const file = rule === 'anchors.link' ? LINKS : rule === 'anchors.schema' ? `${SPEC_DIR}/schemas` : fallbackFile;
+  const file = rule === 'anchors.link' ? LINKS : rule === 'anchors.schema' ? `${SPEC_DIR}/schemas` : rule === 'anchors.cdk-out' ? CDK_OUT : fallbackFile;
   return finding(rule, file, m?.[2] ?? text);
 }
 
@@ -169,6 +172,25 @@ export function checkAnchors(opts: { repo: string }): Finding[] {
       statements = loadStatements(abs(repo, STATEMENTS));
     } catch {
       // the runtime graph read the same file, so this cannot fail here; keep the check total anyway
+    }
+
+    // AWS resources: every one anchored, to `support` or to ids the statements and the deviations log have
+    const statementIds = new Set(statements.filter((s) => s !== null && typeof s === 'object').map((s) => String(s.id)));
+    for (const r of runtime.aws) {
+      const where = `${r.stack}/${r.logicalId} (${r.type})`;
+      if (r.anchor === undefined || r.anchor.trim() === '') {
+        findings.push(finding('anchors.aws-untagged', r.file, `${where} has no ${AWS_ANCHOR} metadata; call anchor() on it or a scope in infra/lib, then synth again`, { path: r.logicalId }));
+        continue;
+      }
+      const ids = awsAnchorIds(r.anchor);
+      if (ids === null) {
+        findings.push(finding('anchors.tag', r.file, `${where} has ${AWS_ANCHOR} "${r.anchor}"; write "support" or statement and deviation ids separated by spaces`, { path: r.logicalId }));
+        continue;
+      }
+      const unknown = [...new Set(ids)].filter((id) => (id.startsWith('S-') ? !statementIds.has(id) : !deviations.has(id)));
+      if (unknown.length) {
+        findings.push(finding('anchors.tag', r.file, `${where} has ${AWS_ANCHOR} naming ${unknown.join(', ')}, not in ${STATEMENTS} or ${DEVIATIONS}`, { path: r.logicalId }));
+      }
     }
     for (const st of statements) {
       if (st?.status === 'carried' && !proven.has(`spec:statement:${st.id}`)) {

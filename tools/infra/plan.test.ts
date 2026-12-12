@@ -151,6 +151,20 @@ describe('planInfra', () => {
     expect(plan.runtimes).toEqual([]);
   });
 
+  it('refuses cloudProviders.aws as L-18: worker runs cannot assume a role yet, and must not run on the runner role instead', () => {
+    const files = { 'workers/boss/worker.md': worker('workerRole: foreman') };
+    const role = 'cloudProviders:\n  aws:\n    roleArn: "${WORKER_ROLE_ARN}"\n';
+    const t = tree('federated', { ...files, 'factory.yaml': `schemaVersion: "0.1"\nname: federated\nrepositories:\n  - owner: example\n    name: x\n${role}` });
+    expect(planInfra([t]).refusals).toEqual([{
+      rule: 'L-18', where: 'federated/factory.yaml',
+      message: expect.stringMatching(/^tree "federated" declares cloudProviders\.aws; worker runs in this deployment cannot assume that role yet \(limit L-18\)/),
+    }]);
+    // GCP alone is valid and not refused (L-3: a run gets no GCP credentials, so nothing runs as the wrong identity)
+    const gcp = 'cloudProviders:\n  gcp:\n    projectNumber: "123"\n    workloadIdentityFederationPoolId: p\n    workloadIdentityFederationProviderId: q\n';
+    const g = tree('gcp', { ...files, 'factory.yaml': `schemaVersion: "0.1"\nname: gcp\nrepositories:\n  - owner: example\n    name: x\n${gcp}` });
+    expect(planInfra([g]).refusals).toEqual([]);
+  });
+
   it('x86_64 is kept for platform V2', () => {
     const t = tree('arch', {
       'runners/intel.yaml': `platform:\n  arch: x86_64\n  linux:\n    dockerImage: ubuntu:24.04\nsetupCommands:\n  - apt-get update\n  - null\n  - apt-get install -y git\n`,

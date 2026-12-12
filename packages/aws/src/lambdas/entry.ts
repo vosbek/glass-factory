@@ -1,6 +1,6 @@
 // The entry Lambda, `POST /runs`: parse the request and start its runs (`startRunFromEntry`, start-run.ts). Importing
 // this module builds the handler; the webhook and schedule Lambdas import start-run.ts instead.
-// @anchor support: the run entry Lambda: POST /runs with an optional idempotency key
+// @anchor deviation D-29: the run entry Lambda: POST /runs with an optional idempotency key, the requester taken from the body
 import { bootHttp, guarded, jsonBody, Refusal, reply } from './common.ts';
 import type { HttpEvent, HttpResult } from './common.ts';
 import { entryDepsFromEnv, EntryRefused, parseEntry, startRunFromEntry } from './start-run.ts';

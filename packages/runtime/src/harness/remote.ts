@@ -1,6 +1,6 @@
 // The step protocol between the driver's engine and a worker session hosted elsewhere (docs/adr/0001-run-topology.md).
 // The driver steps the session one runtime tool call at a time; the session's own tools run where it is hosted.
-// @anchor support: the step protocol and the remote harness that drives a session hosted on another runtime
+// @anchor deviation D-22: the step protocol and the remote harness that drives a session hosted on another runtime
 import type { EventInput, EventKind } from '../events/envelope.ts';
 import type { SessionSpec } from '../session-spec.ts';
 import type { Harness, Session, SessionState, ToolCall, ToolDef, ToolHost, ToolResult, TurnOutcome } from './port.ts';

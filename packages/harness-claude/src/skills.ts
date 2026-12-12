@@ -1,7 +1,7 @@
 // Skills (S-127): each skill a worker can see is copied into its session's own local plugin,
 // `<workdir>/.gf-plugins/<session>/skills/<name>/`, which the session loads with `plugins` (no filesystem setting source
 // is read). Claude Code lists each by its description and loads its body on demand, when the task matches.
-// @anchor support: places a worker's skills where Claude Code loads them on demand by description
+// @anchor deviation D-28: places a worker's skills in the session's own plugin, where Claude Code loads them on demand by description
 import { cp, mkdir, rm, writeFile } from 'node:fs/promises';
 import { dirname, isAbsolute, join, posix, relative, resolve, sep } from 'node:path';
 import type { SkillRef } from '@glass-factory/runtime';

@@ -2,7 +2,7 @@
 // its next runtime tool call (the tool's MCP handler waits for the driver's result) or the end of its turn (the next
 // `result` message). Own tools run inside Claude Code behind the worker host's hooks (hooks.ts); models are Bedrock
 // application inference profiles (env.ts); transcripts outlive the host through the archive (archive.ts).
-// @anchor support: the Claude Agent SDK session driver behind the step protocol
+// @anchor deviation D-22 D-28: the Claude Agent SDK session driver behind the step protocol, with no settings sources and the skills in a plugin per session
 import { randomUUID } from 'node:crypto';
 import { mkdir, readdir, rm, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';

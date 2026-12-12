@@ -2,7 +2,7 @@
 // stored run and the pinned tree first (the gate is open, the answer is one of its outputs, a reason and an approver
 // are given), then sent to that gate's own waiting task. A wait that already ended (it timed out, or the gate was
 // answered) is a 409 `gate.closed`, never a 500 (Review Focus 3).
-// @anchor deviation D-7 D-15: the gate answer API: records the IAM caller as approver and refuses an answer outside the gate's outputs
+// @anchor deviation D-7 D-15 D-29 D-30: the gate answer API: records the IAM caller as approver, refuses an answer outside the gate's outputs, and binds the answer to the gate opening
 import { SendTaskSuccessCommand, SFNClient } from '@aws-sdk/client-sfn';
 import { Carrier, compileGraph, gateAlternatives } from '@glass-factory/runtime';
 import { gateDepsFromEnv } from './await-gate.ts';

@@ -2,7 +2,7 @@
 // resolved network policy, and the deployed runtime map that turns a key into a runtime ARN. The infra plan names its
 // runtimes by this key, the driver finds a session's runtime by it, and the entry Lambda refuses a run whose runtime is
 // missing (run.infra-stale, Review Focus 5).
-// @anchor support: the runtime key of a worker's sessions and the deployed runtime map, shared by the driver, entry and infra plan
+// @anchor deviation D-22: the runtime key of a worker's sessions and the deployed runtime map, shared by the driver, entry and infra plan
 import { createHash } from 'node:crypto';
 
 /**

@@ -2,7 +2,7 @@
 // with its image, network mode, execution role and the environment `loadConfig` reads; the driver gets the runtime map
 // (`GF_RUNTIME_MAP`), keyed by the plan's runtime keys, and the same map is the SSM parameter `/<prefix>/runtime-map` the
 // entry Lambdas read (no cross-stack export: a runner a tree change replaces blocks no deploy).
-// @anchor support: the AgentCore runtimes of the driver and the runners, their images, networks, roles and environment
+// @anchor deviation D-22 L-13: the AgentCore runtimes of the driver and the runners, their images, networks, roles and environment; a shape sets memory only
 import { createHash } from 'node:crypto';
 import { ArnFormat, Aws, CfnElement, CfnOutput, Duration, Size, Stack, Stage, Validations } from 'aws-cdk-lib';
 import type { StackProps } from 'aws-cdk-lib';
@@ -122,8 +122,8 @@ export class AgentsStack extends Stack {
         lifecycleConfiguration: { idleRuntimeSessionTimeout: IDLE_TIMEOUT, maxLifetime: MAX_LIFETIME },
         environmentVariables: { ...common, GF_ROLE: 'runner' },
       });
-      anchor(runner, ['S-069', 'S-092', 'S-093', 'S-096', 'S-097', 'S-098']);
-      anchor(runner.role, ['S-041', 'S-046']);
+      anchor(runner, ['S-069', 'S-092', 'S-093', 'S-096', 'S-097', 'S-098', 'D-22', 'L-13']);
+      anchor(runner.role, ['S-041', 'L-18']);
       this.runnerPolicy(runner, rt, config, data, models);
       this.runners[rt.key] = runner;
       this.runtimeMap[rt.key] = runner.agentRuntimeArn;
@@ -152,7 +152,7 @@ export class AgentsStack extends Stack {
       lifecycleConfiguration: { idleRuntimeSessionTimeout: IDLE_TIMEOUT, maxLifetime: MAX_LIFETIME },
       environmentVariables: { ...common, GF_ROLE: 'driver', GF_EVENTS_QUEUE_URL: data.eventsQueue.queueUrl, GF_RUNTIME_MAP: this.runtimeMapJson },
     });
-    anchor(this.driver, ['D-1']);
+    anchor(this.driver, ['D-1', 'D-22']);
     this.driverPolicy(this.driver, config, data);
 
     this.driverArnExport = `${config.prefix}-driver-runtime-arn`;
@@ -177,7 +177,7 @@ export class AgentsStack extends Stack {
           { name: dataBucketName(config.prefix, 'sessions', config.region), keys: [`${SPILL_PREFIX}/*`, `${TRANSCRIPTS_PREFIX}/*`] },
         ],
         tables: [data.runsTable.tableArn, data.ledgerTable.tableArn],
-      }), ['S-042', 'S-044']);
+      }), ['S-042', 'S-044', 'L-12']);
       this.networks[rt.policy.key] = net;
     }
     return RuntimeNetworkConfiguration.usingVpc(this, { vpc: net.vpc, vpcSubnets: net.subnets, securityGroups: [net.securityGroup] });

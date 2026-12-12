@@ -141,7 +141,7 @@ export class ApiStack extends Stack {
 
     this.answerGate = anchor(fn('AnswerGate', 'answer-gate.ts', {
       GF_RUNS_TABLE: data.runsTable.tableName, GF_SESSIONS_BUCKET: data.sessionsBucket.bucketName, GF_TREES_BUCKET: data.treesBucket.bucketName,
-    }), ['D-7', 'D-15']);
+    }), ['D-7', 'D-15', 'D-29', 'D-30']);
     add(this.answerGate, new PolicyStatement({ sid: 'RunsAndGateWaits', actions: ['dynamodb:GetItem', 'dynamodb:DeleteItem'], resources: [data.runsTable.tableArn] }));
     add(this.answerGate, new PolicyStatement({ sid: 'SpilledStates', actions: ['s3:GetObject'], resources: [spillObjects(config)] }));
     add(this.answerGate, new PolicyStatement({ sid: 'TreeSnapshots', actions: ['s3:GetObject'], resources: [treeObjects] }));
