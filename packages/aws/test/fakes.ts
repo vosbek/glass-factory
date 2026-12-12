@@ -8,6 +8,9 @@ import { mockClient } from 'aws-sdk-client-mock';
 
 type Item = Record<string, unknown>;
 
+/** The runs table's indexes (both on gsi1pk/gsi1sk): `byStart` projects all, `byStartSummary` the summary attributes. */
+const INDEXES: unknown[] = ['byStart', 'byStartSummary'];
+
 function holds(item: Item | undefined, expr: string | undefined, names: Record<string, string> | undefined, values: Record<string, unknown> | undefined): boolean {
   if (expr === undefined) return true;
   if (expr === 'attribute_not_exists(pk)') return item === undefined;
@@ -96,10 +99,12 @@ export function fakeTable(name: string, pageSize = 2) {
     for (const t of i.TransactItems) if (t.Put) items.set(t.Put.Item.pk, copy(t.Put.Item));
     return {};
   });
-  const page = (all: Item[], start: Item | undefined) => {
+  /** One page of `all` after `start` (matched by pk), at most `pageSize` (or `limit`) items, like DynamoDB's paging. */
+  const page = (all: Item[], start: Item | undefined, limit?: number, keyOf: (x: Item) => Item = (x) => ({ pk: x.pk })) => {
     const from = start === undefined ? 0 : all.findIndex((x) => x.pk === start.pk) + 1;
-    const Items = all.slice(from, from + pageSize).map(copy);
-    const last = from + pageSize < all.length ? { pk: Items[Items.length - 1]!.pk } : undefined;
+    const n = Math.min(pageSize, limit ?? pageSize);
+    const Items = all.slice(from, from + n).map(copy);
+    const last = from + n < all.length ? keyOf(Items[Items.length - 1]!) : undefined;
     return { Items, LastEvaluatedKey: last };
   };
   mock.on(ScanCommand).callsFake(async (i) => {
@@ -108,10 +113,12 @@ export function fakeTable(name: string, pageSize = 2) {
   });
   mock.on(QueryCommand).callsFake(async (i) => {
     named(i.TableName);
-    if (i.IndexName !== 'byStart') throw new Error('fake table: only the byStart index is served');
+    if (!INDEXES.includes(i.IndexName)) throw new Error(`fake table: only the ${INDEXES.join(' and ')} indexes are served`);
     const want = i.ExpressionAttributeValues[':p'];
     const all = [...items.values()].filter((x) => x.gsi1pk === want).sort((a, b) => String(a.gsi1sk).localeCompare(String(b.gsi1sk)));
-    return page(all, i.ExclusiveStartKey);
+    if (i.ScanIndexForward === false) all.reverse();
+    // An index's LastEvaluatedKey holds the table key and the index key.
+    return page(all, i.ExclusiveStartKey, i.Limit, (x) => ({ pk: x.pk, gsi1pk: x.gsi1pk, gsi1sk: x.gsi1sk }));
   });
   return {
     items,

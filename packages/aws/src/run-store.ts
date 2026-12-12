@@ -39,8 +39,8 @@ function checkId(id: string): string {
 }
 
 /**
- * One item per run in `table`: `{ pk: 'RUN#<id>', version, writer, status, tree, startedAt, gsi1pk: 'RUN', gsi1sk:
- * '<startedAt>#<id>' }` plus the state as gzipped JSON, either inline (`state`, binary) or, when the gzipped state is
+ * One item per run in `table`: `{ pk: 'RUN#<id>', version, writer, status, tree, automation, stopReason?, startedAt,
+ * gsi1pk: 'RUN', gsi1sk: '<startedAt>#<id>' }` plus the state as gzipped JSON, either inline (`state`, binary) or, when the gzipped state is
  * over `SPILL_BYTES`, in S3 at `runs/<id>/v<version>-<sha256>.json.gz` (`stateRef`, with `stateSha256`).
  *
  * `save` is one conditional put: version 1 only where no item exists, any later version only over the version before
@@ -69,8 +69,11 @@ export class DynamoRunStore implements RunStore {
     // This call's own token: the SDK's retries of the put resend it, another engine's save never has it.
     const writer = randomUUID();
     const item: Record<string, unknown> = {
-      pk: `RUN#${id}`, version: v, writer, status: s.status, tree: s.tree, startedAt: s.startedAt, gsi1pk: 'RUN', gsi1sk: `${s.startedAt}#${id}`,
+      pk: `RUN#${id}`, version: v, writer, status: s.status, tree: s.tree, automation: s.automation, startedAt: s.startedAt,
+      gsi1pk: 'RUN', gsi1sk: `${s.startedAt}#${id}`,
     };
+    // A summary attribute for listings (the byStartSummary index projects it): absent rather than null.
+    if (s.stopReason !== undefined) item.stopReason = s.stopReason;
     if (body.length > SPILL_BYTES) {
       const hash = sha256(body);
       const key = `runs/${id}/v${v}-${hash}.json.gz`;

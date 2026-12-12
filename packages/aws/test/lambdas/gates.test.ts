@@ -47,6 +47,8 @@ describe('await-gate', () => {
     await awaitGate({ run: 'run-1', taskToken: 'tok-approval' });
     const key = gateTokenKey('run-1', 'draft', 'approval');
     expect(table.items.get(key)).toMatchObject({ pk: key, run: 'run-1', stage: 'draft', gate: 'approval', taskToken: 'tok-approval', openedAt: st.gates[0]!.openedAt });
+    // Expires (DynamoDB TTL) a day after the longest gate wait, counted from when it was stored.
+    expect(table.items.get(key)!.ttl).toBe(Date.parse('2026-12-11T10:00:05.000Z') / 1000 + 8 * 86_400);
     // The run store replaces its own item on every save; the token item is another item.
     await save({ ...st, seq: 8 });
     expect(table.items.get(key)?.taskToken).toBe('tok-approval');
@@ -56,8 +58,10 @@ describe('await-gate', () => {
   it('throws gate.none-open for a run that is not waiting on a gate, storing nothing', async () => {
     const { table, awaitGate, save } = rig();
     await save({ ...waitingRun('run-2', []), status: 'running' });
-    await expect(awaitGate({ run: 'run-2', taskToken: 'tok' })).rejects.toThrow(/^gate\.none-open: /);
-    await expect(awaitGate({ run: 'nope', taskToken: 'tok' })).rejects.toThrow(/^gate\.none-open: /);
+    // Step Functions routes on the error's name (the Lambda errorType), so the name is the rule.
+    await expect(awaitGate({ run: 'run-2', taskToken: 'tok' })).rejects.toMatchObject({ name: 'gate.none-open' });
+    await expect(awaitGate({ run: 'nope', taskToken: 'tok' })).rejects.toMatchObject({ name: 'gate.none-open' });
+    await expect(awaitGate({ run: 'run-2' })).rejects.toMatchObject({ name: 'gate.bad-input' });
     expect([...table.items.keys()].filter((k) => k.startsWith('GATE#'))).toEqual([]);
   });
 });
@@ -101,7 +105,8 @@ describe('answer-gate', () => {
       await waiting(r);
       r.sfnMock.on(SendTaskSuccessCommand).rejects(err);
       const res = parse(await r.post('run-1', 'draft', 'approval', { answer: 'approve', reason: 'ok' }));
-      expect(res).toEqual({ status: 409, error: 'gate.closed', message: expect.stringContaining('no longer waits') });
+      expect(res).toEqual({ status: 409, error: 'gate.closed', message: expect.stringContaining('the wait ended') });
+      expect(res.message).not.toMatch(/timed out or it was answered/);
       // The stale token is deleted: the next try does not send it again.
       expect(r.table.items.has(gateTokenKey('run-1', 'draft', 'approval'))).toBe(false);
     }
@@ -148,6 +153,34 @@ describe('answer-gate', () => {
     expect(parse(await r.post('run-1', 'draft', 'approval', { answer: 3, reason: 'ok' }))).toMatchObject({ status: 400, error: 'request.bad-body' });
     await r.save({ ...waitingRun('run-1', []), status: 'stopped', stopReason: 'gate.expired' });
     expect(parse(await r.post('run-1', 'draft', 'approval', { answer: 'approve', reason: 'ok' }))).toMatchObject({ status: 409, error: 'gate.closed' });
+    expect(sent(r.sfnMock)).toHaveLength(0);
+  });
+
+  it('two answers at once: Step Functions takes the token once, the other answer is 409 and nothing is sent twice', async () => {
+    const r = rig();
+    await waiting(r);
+    let taken = false;
+    r.sfnMock.on(SendTaskSuccessCommand).callsFake(async () => {
+      await new Promise((ok) => setTimeout(ok, 5));
+      if (taken) throw new InvalidToken({ message: 'Invalid Token', $metadata: {} });
+      taken = true;
+      return {};
+    });
+    const res = await Promise.all([
+      r.post('run-1', 'draft', 'approval', { answer: 'approve', reason: 'first' }),
+      r.post('run-1', 'draft', 'approval', { answer: 'reject', reason: 'second' }),
+    ]);
+    expect(res.map((x) => x.statusCode).sort()).toEqual([202, 409]);
+    expect(r.table.items.has(gateTokenKey('run-1', 'draft', 'approval'))).toBe(false);
+  });
+
+  it('refuses a run id that is not one, and an answer too large to send, before reading anything', async () => {
+    const r = rig();
+    await waiting(r);
+    for (const run of ['..', 'a/b', 'x'.repeat(200)]) {
+      expect(parse(await r.post(run, 'draft', 'approval', { answer: 'approve', reason: 'ok' })), run).toMatchObject({ status: 400, error: 'request.bad-path' });
+    }
+    expect(parse(await r.post('run-1', 'draft', 'approval', { answer: 'approve', reason: 'x'.repeat(40 * 1024) }))).toMatchObject({ status: 413, error: 'request.too-large' });
     expect(sent(r.sfnMock)).toHaveLength(0);
   });
 

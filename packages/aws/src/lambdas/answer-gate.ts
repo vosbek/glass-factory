@@ -7,7 +7,7 @@ import { SendTaskSuccessCommand, SFNClient } from '@aws-sdk/client-sfn';
 import { Carrier, compileGraph, gateAlternatives } from '@glass-factory/runtime';
 import { gateDepsFromEnv } from './await-gate.ts';
 import type { GateDeps } from './await-gate.ts';
-import { bootHttp, callerArn, guarded, jsonBody, need, note, pathParam, Refusal, reply, s3TreeLoader } from './common.ts';
+import { bootHttp, callerArn, guarded, jsonBody, need, note, pathParam, Refusal, reply, runParam, s3TreeLoader } from './common.ts';
 import type { Env, HttpEvent, HttpResult, TreeLoader } from './common.ts';
 import { GateTokens } from './gate-tokens.ts';
 
@@ -33,10 +33,14 @@ export function approverOf(arn: string | undefined): { id: string; name: string 
 
 const closed = (message: string) => new Refusal(409, 'gate.closed', message);
 
+/** The most an answer and its reason may hold together. */
+export const MAX_ANSWER_BYTES = 32 * 1024;
+
 /**
  * Answers `{ answer, reason }` for the caller (the HTTP API's IAM authorizer: `requestContext.authorizer.iam.userArn`).
- * In order, before anything is sent: no caller 403 `gate.approver-missing`; a body that is not `{ answer: string,
- * reason: string }` 400 `request.bad-body`; a blank reason 422 `gate.reason-missing`; an unknown run 404 `run.unknown`;
+ * In order, before anything is sent: a run id that cannot be one 400 `request.bad-path`; no caller 403
+ * `gate.approver-missing`; a body that is not `{ answer: string, reason: string }` 400 `request.bad-body`; a blank reason
+ * 422 `gate.reason-missing`; an answer and reason over `MAX_ANSWER_BYTES` 413 `request.too-large`; an unknown run 404 `run.unknown`;
  * a run not waiting on that gate 409 `gate.closed`; an answer the carrier refuses 422 with its rule and the gate's
  * `alternatives`; no wait stored for exactly this (run, stage, gate), or one stored for an earlier opening of the gate,
  * 409 `gate.closed`. Then `SendTaskSuccess(token, { op: 'driver.answer', run, stage, gate, answer, approver, reason })`,
@@ -46,7 +50,7 @@ const closed = (message: string) => new Refusal(409, 'gate.closed', message);
 export function makeAnswerGate(deps: AnswerGateDeps): (e: HttpEvent) => Promise<HttpResult> {
   const tokens = new GateTokens(deps.table, deps.doc);
   return guarded('answer-gate', deps.log, async (ev) => {
-    const run = pathParam(ev, 'run');
+    const run = runParam(ev);
     const stage = pathParam(ev, 'stage');
     const gate = pathParam(ev, 'gate');
     const approver = approverOf(callerArn(ev));
@@ -56,6 +60,10 @@ export function makeAnswerGate(deps: AnswerGateDeps): (e: HttpEvent) => Promise<
     const answer = body.answer;
     const reason = body.reason;
     if (reason.trim() === '') throw new Refusal(422, 'gate.reason-missing', 'a gate answer needs a non-empty reason');
+    // Step Functions takes a task output of at most 256 KiB, and the driver puts both in the run's events and state.
+    if (Buffer.byteLength(answer) + Buffer.byteLength(reason) > MAX_ANSWER_BYTES) {
+      throw new Refusal(413, 'request.too-large', `the answer and reason together are over ${MAX_ANSWER_BYTES} bytes`);
+    }
 
     const st = await deps.runs.load(run);
     if (st === null) throw new Refusal(404, 'run.unknown', `there is no run "${run}"`);
@@ -83,7 +91,7 @@ export function makeAnswerGate(deps: AnswerGateDeps): (e: HttpEvent) => Promise<
       if (typeof name === 'string' && GONE.has(name)) {
         await tokens.drop(run, stage, gate, wait.taskToken).catch(() => note(deps.log, { lambda: 'answer-gate', run, stage, gate, dropped: false }));
         note(deps.log, { lambda: 'answer-gate', run, stage, gate, sent: false, gone: name });
-        throw closed(`the run no longer waits on gate "${gate}" of stage "${stage}" (${name}): its wait timed out or it was answered already`);
+        throw closed(`the wait ended on gate "${gate}" of stage "${stage}" (${name}): it timed out, or an answer was already taken; check the run`);
       }
       note(deps.log, { lambda: 'answer-gate', run, stage, gate, sent: false, error: typeof name === 'string' ? name : 'unknown' });
       throw new Refusal(503, 'gate.send-failed', `the answer could not be sent to the run (${typeof name === 'string' ? name : 'error'}); try again`);

@@ -5,6 +5,7 @@ export { DynamoLedgerStore } from './ledger-store.ts';
 export { MODEL_CACHE_MS, SsmModelResolver } from './models.ts';
 export type { SsmModelResolverOptions } from './models.ts';
 export { DynamoRunStore, SPILL_BYTES } from './run-store.ts';
+export { parseRuntimeMap, policyKey, runtimeArnFor, runtimeKey } from './runtime-key.ts';
 export type { RunSpill } from './run-store.ts';
 export { SecretsManagerSecrets } from './secrets.ts';
 export { SqsFifoSink } from './sinks.ts';

@@ -6,9 +6,23 @@ import { S3Client } from '@aws-sdk/client-s3';
 import { DynamoDBDocumentClient } from '@aws-sdk/lib-dynamodb';
 import type { RunStore } from '@glass-factory/runtime';
 import { DynamoRunStore } from '../run-store.ts';
-import { boot, consoleLog, isObj, need, note } from './common.ts';
+import { boot, consoleLog, isObj, need, note, RuleError } from './common.ts';
 import type { Env, Log } from './common.ts';
 import { GateTokens } from './gate-tokens.ts';
+
+/** The AwaitGate input has no run or token: the carrier was wired wrong (do not retry). */
+export class GateBadInput extends RuleError {
+  constructor(message: string) {
+    super('gate.bad-input', message);
+  }
+}
+
+/** The run is not stored, not waiting, or has no open gate: the carrier resumes the run instead of waiting. */
+export class GateNoneOpen extends RuleError {
+  constructor(message: string) {
+    super('gate.none-open', message);
+  }
+}
 
 export interface GateDeps {
   runs: RunStore;
@@ -22,8 +36,9 @@ export interface GateDeps {
 
 /**
  * The AwaitGate task's Lambda. Its input is `{ run, taskToken, … }`. Reads the stored run and keeps the token for each
- * gate open in it (normally one), keyed by (run, stage, gate), with the gate's `openedAt`. Throws `gate.none-open`
- * when the run is not stored, not waiting, or has no open gate: the carrier routes that task failure to a resume.
+ * gate open in it (normally one), keyed by (run, stage, gate), with the gate's `openedAt`. Throws `GateNoneOpen` (name
+ * `gate.none-open`) when the run is not stored, not waiting, or has no open gate: the carrier routes it to a resume.
+ * Throws `GateBadInput` (`gate.bad-input`) for an input without a run or token.
  */
 export function makeAwaitGate(deps: GateDeps): (event: unknown) => Promise<{ stored: number }> {
   const tokens = new GateTokens(deps.table, deps.doc);
@@ -32,13 +47,13 @@ export function makeAwaitGate(deps: GateDeps): (event: unknown) => Promise<{ sto
     const run = isObj(event) ? event.run : undefined;
     const taskToken = isObj(event) ? event.taskToken : undefined;
     if (typeof run !== 'string' || run === '' || typeof taskToken !== 'string' || taskToken === '') {
-      throw new Error('gate.bad-input: the AwaitGate task needs "run" and "taskToken"');
+      throw new GateBadInput('the AwaitGate task needs "run" and "taskToken"');
     }
     const st = await deps.runs.load(run);
     const open = st?.status === 'waiting' ? st.gates.filter((g) => g.status === 'open') : [];
     if (st === null || open.length === 0) {
       note(deps.log, { lambda: 'await-gate', run, stored: 0, status: st?.status ?? 'unknown' });
-      throw new Error(`gate.none-open: run "${run}" is ${st === null ? 'not stored' : `${st.status} with no open gate`}; there is no gate to wait on`);
+      throw new GateNoneOpen(`run "${run}" is ${st === null ? 'not stored' : `${st.status} with no open gate`}; there is no gate to wait on`);
     }
     const storedAt = clock().toISOString();
     for (const g of open) {

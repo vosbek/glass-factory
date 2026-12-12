@@ -3,14 +3,20 @@
 // @anchor support: the runs read API and the conformance self-description, built at synth time
 import { DynamoDBClient } from '@aws-sdk/client-dynamodb';
 import { S3Client } from '@aws-sdk/client-s3';
-import { DynamoDBDocumentClient, QueryCommand } from '@aws-sdk/lib-dynamodb';
+import { DynamoDBDocumentClient, GetCommand, QueryCommand } from '@aws-sdk/lib-dynamodb';
 import type { RunStore } from '@glass-factory/runtime';
 import { DynamoRunStore } from '../run-store.ts';
-import { bootHttp, consoleLog, guarded, isObj, need, pathParam, Refusal, reply } from './common.ts';
+import { bootHttp, consoleLog, guarded, isObj, need, Refusal, reply, runParam } from './common.ts';
 import type { Env, HttpEvent, HttpResult, Log } from './common.ts';
 
 /** At most this many runs, or events, per answer. */
 export const PAGE = 100;
+
+/**
+ * The runs table's listing index (Task 9): keys `gsi1pk`/`gsi1sk` like `byStart`, projecting only the summary
+ * attributes `status`, `tree`, `automation`, `stopReason` and `startedAt` (INCLUDE), so a listing never reads states.
+ */
+export const SUMMARY_INDEX = 'byStartSummary';
 
 /** What `GET /conformance` answers. */
 export interface Conformance {
@@ -63,7 +69,32 @@ export interface RunsApiDeps {
 
 /** One line of `GET /runs`, from the index item itself (no state is decoded). */
 function summary(item: Record<string, unknown>): Record<string, unknown> {
-  return { run: String(item.pk).slice('RUN#'.length), tree: item.tree, status: item.status, startedAt: item.startedAt };
+  return {
+    run: String(item.pk).slice('RUN#'.length), tree: item.tree, automation: item.automation ?? null, status: item.status,
+    stopReason: item.stopReason ?? null, startedAt: item.startedAt,
+  };
+}
+
+type IndexKey = { pk: string; gsi1pk: 'RUN'; gsi1sk: string };
+
+/** The opaque `next` of `GET /runs`: the index position to go on from, as base64url JSON. */
+const encodeCursor = (k: Record<string, unknown>): string =>
+  Buffer.from(JSON.stringify({ pk: k.pk, gsi1pk: k.gsi1pk, gsi1sk: k.gsi1sk })).toString('base64url');
+
+/** A cursor this API made, back again; anything else is 400 `runs.bad-cursor`. */
+function decodeCursor(raw: string): IndexKey {
+  const refuse = () => new Refusal(400, 'runs.bad-cursor', 'the cursor is not one this API gave; list from the start without it');
+  if (raw.length > 2048 || !/^[A-Za-z0-9_-]+$/.test(raw)) throw refuse();
+  let v: unknown;
+  try {
+    v = JSON.parse(Buffer.from(raw, 'base64url').toString('utf8'));
+  } catch {
+    throw refuse();
+  }
+  if (!isObj(v) || Object.keys(v).sort().join() !== 'gsi1pk,gsi1sk,pk') throw refuse();
+  const { pk, gsi1pk, gsi1sk } = v;
+  if (typeof pk !== 'string' || !pk.startsWith('RUN#') || gsi1pk !== 'RUN' || typeof gsi1sk !== 'string') throw refuse();
+  return { pk, gsi1pk, gsi1sk };
 }
 
 /** A whole number from 0, or the default. */
@@ -76,35 +107,48 @@ function seqParam(e: HttpEvent, name: string, dflt: number): number {
 
 /**
  * The routes, by the HTTP API's route key:
- * - `GET /runs`: the newest `PAGE` runs from the `byStart` index, as `{ runs: [{ run, tree, status, startedAt }] }`;
- * - `GET /runs/{run}`: the stored state without its outbox; 404 `run.unknown` until the driver first saved the run
+ * - `GET /runs?cursor=`: the newest `PAGE` runs from `SUMMARY_INDEX`, following DynamoDB's pages (a query reads at
+ *   most 1 MB), as `{ runs: [{ run, tree, automation, status, stopReason, startedAt }], next }`: `next` is the cursor
+ *   for the next `PAGE`, or null at the end;
+ * - `GET /runs/{run}`: a view of the stored state (no outbox, no inbox, sessions without their harness data); 404
+ *   `run.unknown` until the driver first saved the run
  *   (the entry starts the carrier, the driver's `driver.start` writes the state);
  * - `GET /runs/{run}/events?after=<seq>`: up to `PAGE` events of the events table with a seq above `after` (default 0),
- *   in seq order, as `{ events, next }`: `next` is the seq to ask after for more, or null at the end;
+ *   in seq order, as `{ events, next }`: `next` is the seq to ask after for more, or null at the end; a run with no
+ *   events that is not stored is 404 `run.unknown`;
  * - `GET /conformance`: the parsed `GF_CONFORMANCE`.
  */
 export function makeRunsApi(deps: RunsApiDeps): (e: HttpEvent) => Promise<HttpResult> {
   return guarded('runs-api', deps.log, async (ev) => {
     switch (ev.routeKey) {
       case 'GET /runs': {
-        const res = await deps.doc.send(
-          new QueryCommand({
-            TableName: deps.runsTable, IndexName: 'byStart', KeyConditionExpression: 'gsi1pk = :p', ExpressionAttributeValues: { ':p': 'RUN' },
-            ScanIndexForward: false, Limit: PAGE,
-          }),
-        );
-        return reply(200, { runs: (res.Items ?? []).map(summary) });
+        const raw = ev.queryStringParameters?.cursor;
+        let start: Record<string, unknown> | undefined = raw === undefined || raw === '' ? undefined : decodeCursor(raw);
+        const items: Record<string, unknown>[] = [];
+        do {
+          const res = await deps.doc.send(
+            new QueryCommand({
+              TableName: deps.runsTable, IndexName: SUMMARY_INDEX, KeyConditionExpression: 'gsi1pk = :p', ExpressionAttributeValues: { ':p': 'RUN' },
+              ScanIndexForward: false, Limit: PAGE - items.length, ExclusiveStartKey: start,
+            }),
+          );
+          items.push(...(res.Items ?? []));
+          start = res.LastEvaluatedKey;
+        } while (start !== undefined && items.length < PAGE);
+        return reply(200, { runs: items.map(summary), next: start === undefined ? null : encodeCursor(start) });
       }
       case 'GET /runs/{run}': {
-        const run = pathParam(ev, 'run');
-        if (/[\\/]/.test(run) || run === '.' || run === '..') throw new Refusal(400, 'request.bad-path', `"${run}" is not a run id`);
+        const run = runParam(ev);
         const st = await deps.runs.load(run);
         if (st === null) throw new Refusal(404, 'run.unknown', `there is no run "${run}" (a run just started is stored once its driver starts it)`);
-        const { outbox: _outbox, ...rest } = st;
-        return reply(200, rest);
+        // A view, not the stored state: the outbox, the engine's inbox notes and each session's harness data (archive
+        // keys, SDK session ids) stay internal.
+        const { outbox: _outbox, inbox: _inbox, sessions, ...rest } = st;
+        const view = Object.fromEntries(Object.entries(sessions).map(([w, s]) => [w, { id: s.id, worker: s.worker, harnessType: s.harnessType }]));
+        return reply(200, { ...rest, sessions: view });
       }
       case 'GET /runs/{run}/events': {
-        const run = pathParam(ev, 'run');
+        const run = runParam(ev);
         const after = seqParam(ev, 'after', 0);
         const res = await deps.doc.send(
           new QueryCommand({
@@ -113,6 +157,11 @@ export function makeRunsApi(deps: RunsApiDeps): (e: HttpEvent) => Promise<HttpRe
           }),
         );
         const events = res.Items ?? [];
+        if (events.length === 0 && after === 0) {
+          // No events at all: a run that is not stored is a 404, not a run with an empty history.
+          const { Item } = await deps.doc.send(new GetCommand({ TableName: deps.runsTable, Key: { pk: `RUN#${run}` }, ProjectionExpression: 'pk' }));
+          if (Item === undefined) throw new Refusal(404, 'run.unknown', `there is no run "${run}"`);
+        }
         const last = events.at(-1)?.seq;
         return reply(200, { events, next: res.LastEvaluatedKey !== undefined && typeof last === 'number' ? last : null });
       }

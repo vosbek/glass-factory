@@ -1,10 +1,11 @@
-import { SFNClient, StartExecutionCommand } from '@aws-sdk/client-sfn';
+import { ExecutionAlreadyExists, SFNClient, StartExecutionCommand } from '@aws-sdk/client-sfn';
 import { GetParameterCommand, ParameterNotFound, SSMClient } from '@aws-sdk/client-ssm';
-import { runtimeKey } from '@glass-factory/agent-host';
 import { mockClient } from 'aws-sdk-client-mock';
 import { describe, expect, it } from 'vitest';
-import { entryDepsFromEnv, EntryRefused, makeEntry, startRunFromEntry } from '../../src/lambdas/entry.ts';
-import type { EntryDeps } from '../../src/lambdas/entry.ts';
+import { makeEntry } from '../../src/lambdas/entry.ts';
+import { entryDepsFromEnv, EntryRefused, RUN_ID_NAMESPACE, startRunFromEntry, uuidV5 } from '../../src/lambdas/start-run.ts';
+import type { EntryDeps } from '../../src/lambdas/start-run.ts';
+import { runtimeKey } from '../../src/index.ts';
 import { OFFLINE } from '../fakes.ts';
 import { acmeTree, httpEvent, logs } from './support.ts';
 
@@ -23,7 +24,17 @@ function rig(keys: string[] = [BOSS, BIG, GPU]) {
     if (i.Name === '/gf/trees/acme-tree/commit') return { Parameter: { Value: 'c0ffee' } };
     throw new ParameterNotFound({ message: 'not found', $metadata: {} });
   });
-  sfnMock.on(StartExecutionCommand).resolves({ executionArn: 'arn:example:execution', startDate: new Date() });
+  // Step Functions (Standard): a name is taken once; the same name with the same input while open is the same start.
+  const executions = new Map<string, string>();
+  let failFor: (automation: string) => boolean = () => false;
+  sfnMock.on(StartExecutionCommand).callsFake(async (i) => {
+    const input = i.input as string;
+    if (failFor(JSON.parse(input).match.automation)) throw Object.assign(new Error('Rate exceeded'), { name: 'ThrottlingException', $metadata: {} });
+    const was = executions.get(i.name as string);
+    if (was !== undefined && was !== input) throw new ExecutionAlreadyExists({ message: 'Execution Already Exists', $metadata: {} });
+    executions.set(i.name as string, input);
+    return { executionArn: `arn:example:execution:${i.name}`, startDate: new Date() };
+  });
   const loaded: string[] = [];
   let n = 0;
   const l = logs();
@@ -36,18 +47,19 @@ function rig(keys: string[] = [BOSS, BIG, GPU]) {
     newId: () => `run-${++n}`,
     log: l.log,
   };
-  return { deps, ssmMock, sfnMock, loaded, l };
+  return { deps, ssmMock, sfnMock, loaded, l, executions, failWhen: (f: (automation: string) => boolean) => void (failFor = f) };
 }
 
 const ship = { provider: 'chat', event: 'command', fields: { command: 'ship' }, text: 'please ship the change' };
 
 describe('entry', () => {
   it('starts the execution named after the run id, with the driver.start payload, at the published commit', async () => {
-    const { deps, sfnMock, loaded } = rig();
+    const { deps, sfnMock, ssmMock, loaded } = rig();
     const res = await makeEntry(deps)(httpEvent('POST /runs', { body: { tree: 'acme-tree', entry: ship, requester: { id: 'u-1', name: 'Dana' } } }));
     expect(res.statusCode).toBe(202);
     expect(JSON.parse(res.body)).toEqual({ run: 'run-1', status: 'running', runs: ['run-1'] });
     expect(loaded).toEqual(['acme-tree@c0ffee']);
+    expect(ssmMock.commandCalls(GetParameterCommand)[0]!.args[0].input).toEqual({ Name: '/gf/trees/acme-tree/commit' });
     const call = sfnMock.commandCalls(StartExecutionCommand);
     expect(call).toHaveLength(1);
     const input = call[0]!.args[0].input;
@@ -94,8 +106,10 @@ describe('entry', () => {
     const body = JSON.parse(res.body);
     expect(body.error).toBe('entry.no-match');
     expect(body.explain).toEqual([
+      { automation: 'audit', matched: false, reason: 'trigger chat/mention is not the entry chat/command' },
       { automation: 'build', matched: false, reason: 'trigger chat/command: filter key "command" wants "build", but the entry has "dance"' },
       { automation: 'ship', matched: false, reason: 'trigger chat/command: filter key "command" wants "ship", but the entry has "dance"' },
+      { automation: 'tally', matched: false, reason: 'trigger chat/mention is not the entry chat/command' },
     ]);
     expect(body.message).toContain('build: trigger chat/command: filter key "command" wants "build", but the entry has "dance"');
     expect(sfnMock.commandCalls(StartExecutionCommand)).toHaveLength(0);
@@ -121,6 +135,77 @@ describe('entry', () => {
     const err = await startRunFromEntry(deps, 'acme-tree', { ...ship, fields: { command: 'dance' } }).catch((e: unknown) => e);
     expect(err).toBeInstanceOf(EntryRefused);
     expect(err).toMatchObject({ status: 422, rule: 'entry.no-match' });
+  });
+
+  it('derives run ids as UUIDv5 of the namespace and the key with the automation', () => {
+    // RFC 9562's own example: the DNS namespace and "www.example.com".
+    expect(uuidV5('www.example.com', '6ba7b810-9dad-11d1-80b4-00c04fd430c8')).toBe('2ed6657d-e927-568b-95e1-2665a8aea6a2');
+    expect(RUN_ID_NAMESPACE).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/);
+  });
+
+  it('the same idempotency key twice gives the same run ids and no second start', async () => {
+    const { deps, executions } = rig();
+    const entry = makeEntry(deps);
+    const call = (headers: Record<string, string>, body: Record<string, unknown> = {}) =>
+      entry(httpEvent('POST /runs', { headers, body: { tree: 'acme-tree', entry: ship, ...body } }));
+    const first = JSON.parse((await call({ 'idempotency-key': 'req-7' })).body);
+    const again = await call({ 'Idempotency-Key': 'req-7' });
+    expect(again.statusCode).toBe(202);
+    expect(JSON.parse(again.body)).toEqual(first);
+    expect(first.run).toBe(uuidV5('req-7\nacme-tree/ship', RUN_ID_NAMESPACE));
+    expect(executions.size).toBe(1);
+    // The body's requestId is the same key.
+    expect(JSON.parse((await call({}, { requestId: 'req-7' })).body)).toEqual(first);
+    expect(executions.size).toBe(1);
+    // Another key is another run.
+    expect(JSON.parse((await call({ 'idempotency-key': 'req-8' })).body).run).not.toBe(first.run);
+    expect(executions.size).toBe(2);
+  });
+
+  it('a key reused for another request is 409 run.duplicate carrying the run id', async () => {
+    const { deps } = rig();
+    const entry = makeEntry(deps);
+    await entry(httpEvent('POST /runs', { headers: { 'idempotency-key': 'req-9' }, body: { tree: 'acme-tree', entry: ship } }));
+    const res = await entry(httpEvent('POST /runs', { headers: { 'idempotency-key': 'req-9' }, body: { tree: 'acme-tree', entry: { ...ship, text: 'other' } } }));
+    expect(res.statusCode).toBe(409);
+    expect(JSON.parse(res.body)).toMatchObject({ error: 'run.duplicate', run: uuidV5('req-9\nacme-tree/ship', RUN_ID_NAMESPACE) });
+    for (const bad of [{ 'idempotency-key': '' }, { 'idempotency-key': 'x'.repeat(300) }]) {
+      expect((await entry(httpEvent('POST /runs', { headers: bad, body: { tree: 'acme-tree', entry: ship } }))).statusCode).toBe(400);
+    }
+    const both = await entry(httpEvent('POST /runs', { headers: { 'idempotency-key': 'a' }, body: { tree: 'acme-tree', entry: ship, requestId: 'b' } }));
+    expect(JSON.parse(both.body)).toMatchObject({ error: 'request.bad-idempotency-key' });
+  });
+
+  it('two matching automations start two runs; a start that fails answers 502 with the runs started and the failure', async () => {
+    const mention = { provider: 'chat', event: 'mention', fields: {} };
+    const both = rig();
+    const ok = JSON.parse((await makeEntry(both.deps)(httpEvent('POST /runs', { body: { tree: 'acme-tree', entry: mention } }))).body);
+    expect(ok).toEqual({ run: 'run-1', status: 'running', runs: ['run-1', 'run-2'] });
+    const { deps, failWhen, executions } = rig();
+    failWhen((a) => a === 'tally');
+    const res = await makeEntry(deps)(httpEvent('POST /runs', { body: { tree: 'acme-tree', entry: mention } }));
+    expect(res.statusCode).toBe(502);
+    expect(JSON.parse(res.body)).toEqual({
+      error: 'run.start-failed', message: expect.stringContaining('tally'), runs: ['run-1'], failed: [{ automation: 'tally', error: 'ThrottlingException' }],
+    });
+    // With a key, the retry finishes the start: the run already started is the same start, the failed one starts now.
+    failWhen((a) => a === 'tally');
+    const entry = makeEntry(deps);
+    const key = { 'idempotency-key': 'req-10' };
+    expect((await entry(httpEvent('POST /runs', { headers: key, body: { tree: 'acme-tree', entry: mention } }))).statusCode).toBe(502);
+    failWhen(() => false);
+    const retry = await entry(httpEvent('POST /runs', { headers: key, body: { tree: 'acme-tree', entry: mention } }));
+    expect(retry.statusCode).toBe(202);
+    expect(JSON.parse(retry.body).runs).toEqual([uuidV5('req-10\nacme-tree/audit', RUN_ID_NAMESPACE), uuidV5('req-10\nacme-tree/tally', RUN_ID_NAMESPACE)]);
+    expect(executions.size).toBe(3);
+  });
+
+  it('refuses an entry too large for the carrier input with 413 before anything starts', async () => {
+    const { deps, sfnMock } = rig();
+    const res = await makeEntry(deps)(httpEvent('POST /runs', { body: { tree: 'acme-tree', entry: { ...ship, text: 'x'.repeat(200 * 1024) } } }));
+    expect(res.statusCode).toBe(413);
+    expect(JSON.parse(res.body).error).toBe('request.too-large');
+    expect(sfnMock.commandCalls(StartExecutionCommand)).toHaveLength(0);
   });
 
   it('never logs the entry text or the requester', async () => {

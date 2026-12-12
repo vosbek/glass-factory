@@ -2,7 +2,7 @@
 // `glass-factory`), for whatever listens: notifications now, the Room later.
 // @anchor support: publishes a run's end to EventBridge as run.completed or run.stopped
 import { EventBridgeClient, PutEventsCommand } from '@aws-sdk/client-eventbridge';
-import { boot, consoleLog, isObj, need, note } from './common.ts';
+import { boot, consoleLog, isObj, need, note, RuleError } from './common.ts';
 import type { Env, Log } from './common.ts';
 
 export const EVENT_SOURCE = 'glass-factory';
@@ -14,12 +14,27 @@ export interface PublishEndDeps {
   log?: Log;
 }
 
-const badInput = (message: string) => new Error(`events.bad-input: ${message}`);
+/** The input is not a finished run: the carrier was wired wrong (do not retry). */
+export class EventsBadInput extends RuleError {
+  constructor(message: string) {
+    super('events.bad-input', message);
+  }
+}
+
+/** EventBridge did not take the event: worth a retry. */
+export class EventsPublish extends RuleError {
+  constructor(message: string) {
+    super('events.publish', message);
+  }
+}
+
+const badInput = (message: string) => new EventsBadInput(message);
 
 /**
  * The PublishEnd task's Lambda. Its input is `{ run, tree, status, stopReason? }` with status `completed` or `stopped`;
  * it puts one event, detail-type `run.<status>`, detail `{ run, tree, status, stopReason }` (null when none). Throws
- * `events.bad-input` for anything else, and `events.publish` when EventBridge did not take the event (the task retries).
+ * `EventsBadInput` (name `events.bad-input`) for anything else, and `EventsPublish` (`events.publish`) when EventBridge
+ * did not take the event (the task retries that one).
  */
 export function makePublishEnd(deps: PublishEndDeps): (event: unknown) => Promise<{ published: string }> {
   return async (event) => {
@@ -40,7 +55,7 @@ export function makePublishEnd(deps: PublishEndDeps): (event: unknown) => Promis
     );
     if ((res.FailedEntryCount ?? 0) > 0) {
       const e = res.Entries?.[0];
-      throw new Error(`events.publish: EventBridge did not take ${detailType} of run "${run}": ${e?.ErrorCode ?? 'unknown'} ${e?.ErrorMessage ?? ''}`.trim());
+      throw new EventsPublish(`EventBridge did not take ${detailType} of run "${run}": ${e?.ErrorCode ?? 'unknown'} ${e?.ErrorMessage ?? ''}`.trim());
     }
     note(deps.log, { lambda: 'publish-end', run, tree, status, published: detailType });
     return { published: detailType };

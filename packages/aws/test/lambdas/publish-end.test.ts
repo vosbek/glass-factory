@@ -28,13 +28,13 @@ describe('publish-end', () => {
   it('throws when EventBridge did not take the event, so Step Functions retries', async () => {
     const { mock, publish } = rig();
     mock.on(PutEventsCommand).resolves({ FailedEntryCount: 1, Entries: [{ ErrorCode: 'InternalFailure', ErrorMessage: 'x' }] });
-    await expect(publish({ run: 'r1', tree: 'acme-tree', status: 'completed' })).rejects.toThrow(/^events\.publish: .*InternalFailure/);
+    await expect(publish({ run: 'r1', tree: 'acme-tree', status: 'completed' })).rejects.toMatchObject({ name: 'events.publish', message: expect.stringContaining('InternalFailure') });
   });
 
   it('refuses a status that does not end a run, and a missing run or tree', async () => {
     const { mock, publish } = rig();
     for (const ev of [{ run: 'r', tree: 't', status: 'waiting' }, { tree: 't', status: 'completed' }, { run: 'r', status: 'completed' }]) {
-      await expect(publish(ev)).rejects.toThrow(/^events\.bad-input: /);
+      await expect(publish(ev)).rejects.toMatchObject({ name: 'events.bad-input' });
     }
     expect(mock.commandCalls(PutEventsCommand)).toHaveLength(0);
   });

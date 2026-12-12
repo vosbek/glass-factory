@@ -47,6 +47,9 @@ blueprint:
   'automations/ship/automation.md': '---\ntriggers:\n  - provider: chat\n    event: command\n    filter:\n      command: ship\n---\nShip the change.\n',
   'automations/build/automation.md':
     '---\ntriggers:\n  - provider: chat\n    event: command\n    filter:\n      command: build\nworker: builder\nrunner: gpu\n---\nBuild it on the big machine.\n',
+  // Two automations on one trigger: a mention starts both.
+  'automations/audit/automation.md': '---\ntriggers:\n  - provider: chat\n    event: mention\n---\nAudit the change.\n',
+  'automations/tally/automation.md': '---\ntriggers:\n  - provider: chat\n    event: mention\n---\nTally the work.\n',
 };
 
 /** The invented tree `acme-tree`: a foreman `boss` (no runner) and `builder` on runner `big`; automation `build` moves it to `gpu`. */
@@ -73,12 +76,16 @@ export function waitingRun(id: string, open: Array<Pick<GateRecord, 'stage' | 'g
 export const CALLER = 'arn:aws:sts::000000000000:assumed-role/gf-approvers/dana.lee';
 
 /** An HTTP API (payload 2.0) request, signed by `CALLER` through the IAM authorizer unless `caller` is null. */
-export function httpEvent(routeKey: string, o: { path?: Record<string, string>; query?: Record<string, string>; body?: unknown; caller?: string | null } = {}): HttpEvent {
+export function httpEvent(
+  routeKey: string,
+  o: { path?: Record<string, string>; query?: Record<string, string>; headers?: Record<string, string>; body?: unknown; caller?: string | null } = {},
+): HttpEvent {
   const caller = o.caller === undefined ? CALLER : o.caller;
   return {
     routeKey,
     pathParameters: o.path,
     queryStringParameters: o.query,
+    headers: o.headers,
     body: o.body === undefined ? undefined : typeof o.body === 'string' ? o.body : JSON.stringify(o.body),
     isBase64Encoded: false,
     requestContext: caller === null ? {} : { authorizer: { iam: { userArn: caller } } },

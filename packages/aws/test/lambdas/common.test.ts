@@ -4,11 +4,11 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { GetObjectCommand } from '@aws-sdk/client-s3';
 import { describe, expect, it } from 'vitest';
-import { manifestHash, snapshotPrefix } from '../../src/index.ts';
-import { boot, bootHttp, parseRuntimeMap, s3TreeLoader } from '../../src/lambdas/common.ts';
+import { manifestHash, parseRuntimeMap, snapshotPrefix } from '../../src/index.ts';
+import { boot, bootHttp, guarded, s3TreeLoader } from '../../src/lambdas/common.ts';
 import { handler as runsApi } from '../../src/lambdas/runs-api.ts';
 import { fakeBucket } from '../fakes.ts';
-import { httpEvent } from './support.ts';
+import { httpEvent, logs } from './support.ts';
 
 const sha = (s: string) => createHash('sha256').update(s).digest('hex');
 
@@ -39,10 +39,28 @@ describe('lambda common', () => {
     const res = await runsApi(httpEvent('GET /conformance'));
     expect(res.statusCode).toBe(500);
     expect(JSON.parse(res.body)).toEqual({ error: 'config.missing', message: expect.stringMatching(/^config\.missing: /) });
+    const l = logs();
     const h = bootHttp(() => {
       throw new Error('config.bad-conformance: GF_CONFORMANCE is not JSON');
-    });
+    }, l.log);
     expect(JSON.parse((await h(httpEvent('GET /conformance'))).body)).toMatchObject({ error: 'config.bad-conformance' });
+    // Logged once, at the first request, with its rule.
+    await h(httpEvent('GET /conformance'));
+    expect(l.lines).toEqual([expect.objectContaining({ config: 'failed', error: 'config.bad-conformance' })]);
+  });
+
+  it('an internal failure is logged by its rule when its message has one, never by its message', async () => {
+    const l = logs();
+    const h = guarded('x', l.log, async () => {
+      throw new Error('run store: the state object of RUN#r1 (runs/r1/v2.json.gz) is missing');
+    });
+    const h2 = guarded('x', l.log, async () => {
+      throw new Error('tree.snapshot-hash: the manifest of acme-tree/c0ffee/ does not match its hash');
+    });
+    expect((await h(httpEvent('GET /runs'))).statusCode).toBe(500);
+    await h2(httpEvent('GET /runs'));
+    expect(l.lines.map((x) => x.error)).toEqual(['Error', 'tree.snapshot-hash']);
+    expect(l.text()).not.toContain('runs/r1');
   });
 
   it('boot makes its value once', () => {

@@ -3,26 +3,9 @@
 // token, and ends by reporting the run's status to the token, or the engine's error. A dying process fails its tokens.
 // @anchor deviation D-1: the driver ops that run the engine for the carrier, including the gate expiry its timer sends
 import { answerGate, expireRun, resumeRun, RunConflict, RunRefused, startRun } from '@glass-factory/runtime';
-import type { EngineDeps, Entry, Match, RunState, RunStore } from '@glass-factory/runtime';
+import type { DriverResult, EngineDeps, Entry, Match, RunState, RunStore, TaskCallback } from '@glass-factory/runtime';
 import { OpRefused } from './server.ts';
 import type { OpHandler } from './server.ts';
-
-/**
- * What a driver op reports: the run's status after the engine call, or `superseded` when another engine won the run and
- * did not leave it within `SUPERSEDED_WAIT_MS` (the carrier resumes the run then; it never fails or ends it for this).
- */
-export interface DriverResult {
-  status: RunState['status'] | 'superseded';
-  stopReason?: string;
-}
-
-/** The carrier's waiting task (Step Functions `SendTaskSuccess` / `SendTaskFailure` / `SendTaskHeartbeat`). */
-export interface TaskCallback {
-  success(taskToken: string, output: DriverResult): Promise<void>;
-  failure(taskToken: string, error: string, cause: string): Promise<void>;
-  /** True while the task still waits; false once it is gone (it timed out, or the token is unknown). May throw on a passing failure. */
-  heartbeat(taskToken: string): Promise<boolean>;
-}
 
 /** How often an in-flight op heartbeats its task. The carrier's Drive state times out after a few of these. */
 export const HEARTBEAT_MS = 5 * 60 * 1000;

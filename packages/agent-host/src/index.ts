@@ -7,8 +7,9 @@ export { createServer, HOST, MAX_BODY_BYTES, OpRefused, PORT } from './server.ts
 export type { HostHandlers, OpHandler } from './server.ts';
 export { runnerOps } from './runner-ops.ts';
 export { DriverOps, guardProcess, HEARTBEAT_MS, POLL_FIRST_MS, POLL_MAX_MS, SEND_GRACE_MS, SUPERSEDED_WAIT_MS, TERMINATE_GRACE_MS } from './driver-ops.ts';
-export type { DriverOpsOptions, DriverResult, ProcessLike, TaskCallback } from './driver-ops.ts';
-export { loadConfig, policyKey, runtimeArnFor, runtimeKey } from './config.ts';
+export type { DriverOpsOptions, ProcessLike } from './driver-ops.ts';
+export type { DriverResult, TaskCallback } from '@glass-factory/runtime';
+export { loadConfig } from './config.ts';
 export type { HostConfig, HostRole } from './config.ts';
 export { AGENT_UID, BUILDER_IMAGE, BUNDLE_EXTERNALS, AGENT_USER, MANAGED_SETTINGS, MANAGED_SETTINGS_PATH, NODE_SHA256, NODE_VERSION, renderRunnerDockerfile } from './runner-dockerfile.ts';
 export type { RunnerImage } from './runner-dockerfile.ts';

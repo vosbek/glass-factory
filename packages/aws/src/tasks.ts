@@ -3,7 +3,7 @@
 // task while the engine call runs.
 // @anchor support: reports a driver op's result to the carrier's waiting Step Functions task
 import { SendTaskFailureCommand, SendTaskHeartbeatCommand, SendTaskSuccessCommand, type SFNClient } from '@aws-sdk/client-sfn';
-import type { DriverResult, TaskCallback } from '@glass-factory/agent-host';
+import type { DriverResult, TaskCallback } from '@glass-factory/runtime';
 
 /** Step Functions takes at most 256 characters of error and 32768 of cause. */
 const ERROR_MAX = 256;

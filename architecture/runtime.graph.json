@@ -401,6 +401,14 @@
       }
     },
     {
+      "id": "rt:module:packages/aws/src/lambdas/start-run.ts",
+      "kind": "module",
+      "label": "packages/aws/src/lambdas/start-run.ts",
+      "source": {
+        "file": "packages/aws/src/lambdas/start-run.ts"
+      }
+    },
+    {
       "id": "rt:module:packages/aws/src/ledger-store.ts",
       "kind": "module",
       "label": "packages/aws/src/ledger-store.ts",
@@ -422,6 +430,14 @@
       "label": "packages/aws/src/run-store.ts",
       "source": {
         "file": "packages/aws/src/run-store.ts"
+      }
+    },
+    {
+      "id": "rt:module:packages/aws/src/runtime-key.ts",
+      "kind": "module",
+      "label": "packages/aws/src/runtime-key.ts",
+      "source": {
+        "file": "packages/aws/src/runtime-key.ts"
       }
     },
     {
@@ -542,6 +558,14 @@
       "label": "packages/runtime/src/dispatch.ts",
       "source": {
         "file": "packages/runtime/src/dispatch.ts"
+      }
+    },
+    {
+      "id": "rt:module:packages/runtime/src/driver-task.ts",
+      "kind": "module",
+      "label": "packages/runtime/src/driver-task.ts",
+      "source": {
+        "file": "packages/runtime/src/driver-task.ts"
       }
     },
     {
@@ -1025,30 +1049,6 @@
       }
     },
     {
-      "id": "rt:symbol:packages/agent-host/src/config.ts#policyKey",
-      "kind": "symbol",
-      "label": "policyKey",
-      "source": {
-        "file": "packages/agent-host/src/config.ts"
-      }
-    },
-    {
-      "id": "rt:symbol:packages/agent-host/src/config.ts#runtimeArnFor",
-      "kind": "symbol",
-      "label": "runtimeArnFor",
-      "source": {
-        "file": "packages/agent-host/src/config.ts"
-      }
-    },
-    {
-      "id": "rt:symbol:packages/agent-host/src/config.ts#runtimeKey",
-      "kind": "symbol",
-      "label": "runtimeKey",
-      "source": {
-        "file": "packages/agent-host/src/config.ts"
-      }
-    },
-    {
       "id": "rt:symbol:packages/agent-host/src/driver-ops.ts#DriverOps",
       "kind": "symbol",
       "label": "DriverOps",
@@ -1060,14 +1060,6 @@
       "id": "rt:symbol:packages/agent-host/src/driver-ops.ts#DriverOpsOptions",
       "kind": "symbol",
       "label": "DriverOpsOptions",
-      "source": {
-        "file": "packages/agent-host/src/driver-ops.ts"
-      }
-    },
-    {
-      "id": "rt:symbol:packages/agent-host/src/driver-ops.ts#DriverResult",
-      "kind": "symbol",
-      "label": "DriverResult",
       "source": {
         "file": "packages/agent-host/src/driver-ops.ts"
       }
@@ -1124,14 +1116,6 @@
       "id": "rt:symbol:packages/agent-host/src/driver-ops.ts#TERMINATE_GRACE_MS",
       "kind": "symbol",
       "label": "TERMINATE_GRACE_MS",
-      "source": {
-        "file": "packages/agent-host/src/driver-ops.ts"
-      }
-    },
-    {
-      "id": "rt:symbol:packages/agent-host/src/driver-ops.ts#TaskCallback",
-      "kind": "port",
-      "label": "TaskCallback",
       "source": {
         "file": "packages/agent-host/src/driver-ops.ts"
       }
@@ -1385,6 +1369,14 @@
       }
     },
     {
+      "id": "rt:symbol:packages/aws/src/lambdas/answer-gate.ts#MAX_ANSWER_BYTES",
+      "kind": "symbol",
+      "label": "MAX_ANSWER_BYTES",
+      "source": {
+        "file": "packages/aws/src/lambdas/answer-gate.ts"
+      }
+    },
+    {
       "id": "rt:symbol:packages/aws/src/lambdas/answer-gate.ts#answerGateDepsFromEnv",
       "kind": "symbol",
       "label": "answerGateDepsFromEnv",
@@ -1417,9 +1409,25 @@
       }
     },
     {
+      "id": "rt:symbol:packages/aws/src/lambdas/await-gate.ts#GateBadInput",
+      "kind": "symbol",
+      "label": "GateBadInput",
+      "source": {
+        "file": "packages/aws/src/lambdas/await-gate.ts"
+      }
+    },
+    {
       "id": "rt:symbol:packages/aws/src/lambdas/await-gate.ts#GateDeps",
       "kind": "symbol",
       "label": "GateDeps",
+      "source": {
+        "file": "packages/aws/src/lambdas/await-gate.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/aws/src/lambdas/await-gate.ts#GateNoneOpen",
+      "kind": "symbol",
+      "label": "GateNoneOpen",
       "source": {
         "file": "packages/aws/src/lambdas/await-gate.ts"
       }
@@ -1484,6 +1492,14 @@
       "id": "rt:symbol:packages/aws/src/lambdas/common.ts#Refusal",
       "kind": "symbol",
       "label": "Refusal",
+      "source": {
+        "file": "packages/aws/src/lambdas/common.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/aws/src/lambdas/common.ts#RuleError",
+      "kind": "symbol",
+      "label": "RuleError",
       "source": {
         "file": "packages/aws/src/lambdas/common.ts"
       }
@@ -1569,14 +1585,6 @@
       }
     },
     {
-      "id": "rt:symbol:packages/aws/src/lambdas/common.ts#parseRuntimeMap",
-      "kind": "symbol",
-      "label": "parseRuntimeMap",
-      "source": {
-        "file": "packages/aws/src/lambdas/common.ts"
-      }
-    },
-    {
       "id": "rt:symbol:packages/aws/src/lambdas/common.ts#pathParam",
       "kind": "symbol",
       "label": "pathParam",
@@ -1601,43 +1609,27 @@
       }
     },
     {
-      "id": "rt:symbol:packages/aws/src/lambdas/common.ts#s3TreeLoader",
+      "id": "rt:symbol:packages/aws/src/lambdas/common.ts#ruleOf",
       "kind": "symbol",
-      "label": "s3TreeLoader",
+      "label": "ruleOf",
       "source": {
         "file": "packages/aws/src/lambdas/common.ts"
       }
     },
     {
-      "id": "rt:symbol:packages/aws/src/lambdas/entry.ts#EntryDeps",
+      "id": "rt:symbol:packages/aws/src/lambdas/common.ts#runParam",
       "kind": "symbol",
-      "label": "EntryDeps",
+      "label": "runParam",
       "source": {
-        "file": "packages/aws/src/lambdas/entry.ts"
+        "file": "packages/aws/src/lambdas/common.ts"
       }
     },
     {
-      "id": "rt:symbol:packages/aws/src/lambdas/entry.ts#EntryRefused",
+      "id": "rt:symbol:packages/aws/src/lambdas/common.ts#s3TreeLoader",
       "kind": "symbol",
-      "label": "EntryRefused",
+      "label": "s3TreeLoader",
       "source": {
-        "file": "packages/aws/src/lambdas/entry.ts"
-      }
-    },
-    {
-      "id": "rt:symbol:packages/aws/src/lambdas/entry.ts#Started",
-      "kind": "symbol",
-      "label": "Started",
-      "source": {
-        "file": "packages/aws/src/lambdas/entry.ts"
-      }
-    },
-    {
-      "id": "rt:symbol:packages/aws/src/lambdas/entry.ts#entryDepsFromEnv",
-      "kind": "symbol",
-      "label": "entryDepsFromEnv",
-      "source": {
-        "file": "packages/aws/src/lambdas/entry.ts"
+        "file": "packages/aws/src/lambdas/common.ts"
       }
     },
     {
@@ -1657,19 +1649,11 @@
       }
     },
     {
-      "id": "rt:symbol:packages/aws/src/lambdas/entry.ts#parseEntry",
+      "id": "rt:symbol:packages/aws/src/lambdas/gate-tokens.ts#GATE_TOKEN_TTL_SECONDS",
       "kind": "symbol",
-      "label": "parseEntry",
+      "label": "GATE_TOKEN_TTL_SECONDS",
       "source": {
-        "file": "packages/aws/src/lambdas/entry.ts"
-      }
-    },
-    {
-      "id": "rt:symbol:packages/aws/src/lambdas/entry.ts#startRunFromEntry",
-      "kind": "symbol",
-      "label": "startRunFromEntry",
-      "source": {
-        "file": "packages/aws/src/lambdas/entry.ts"
+        "file": "packages/aws/src/lambdas/gate-tokens.ts"
       }
     },
     {
@@ -1761,6 +1745,22 @@
       }
     },
     {
+      "id": "rt:symbol:packages/aws/src/lambdas/publish-end.ts#EventsBadInput",
+      "kind": "symbol",
+      "label": "EventsBadInput",
+      "source": {
+        "file": "packages/aws/src/lambdas/publish-end.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/aws/src/lambdas/publish-end.ts#EventsPublish",
+      "kind": "symbol",
+      "label": "EventsPublish",
+      "source": {
+        "file": "packages/aws/src/lambdas/publish-end.ts"
+      }
+    },
+    {
       "id": "rt:symbol:packages/aws/src/lambdas/publish-end.ts#PublishEndDeps",
       "kind": "symbol",
       "label": "PublishEndDeps",
@@ -1817,6 +1817,14 @@
       }
     },
     {
+      "id": "rt:symbol:packages/aws/src/lambdas/runs-api.ts#SUMMARY_INDEX",
+      "kind": "symbol",
+      "label": "SUMMARY_INDEX",
+      "source": {
+        "file": "packages/aws/src/lambdas/runs-api.ts"
+      }
+    },
+    {
       "id": "rt:symbol:packages/aws/src/lambdas/runs-api.ts#handler",
       "kind": "symbol",
       "label": "handler",
@@ -1846,6 +1854,94 @@
       "label": "runsApiDepsFromEnv",
       "source": {
         "file": "packages/aws/src/lambdas/runs-api.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/aws/src/lambdas/start-run.ts#EntryDeps",
+      "kind": "symbol",
+      "label": "EntryDeps",
+      "source": {
+        "file": "packages/aws/src/lambdas/start-run.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/aws/src/lambdas/start-run.ts#EntryRefused",
+      "kind": "symbol",
+      "label": "EntryRefused",
+      "source": {
+        "file": "packages/aws/src/lambdas/start-run.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/aws/src/lambdas/start-run.ts#MAX_START_INPUT",
+      "kind": "symbol",
+      "label": "MAX_START_INPUT",
+      "source": {
+        "file": "packages/aws/src/lambdas/start-run.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/aws/src/lambdas/start-run.ts#RUN_ID_NAMESPACE",
+      "kind": "symbol",
+      "label": "RUN_ID_NAMESPACE",
+      "source": {
+        "file": "packages/aws/src/lambdas/start-run.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/aws/src/lambdas/start-run.ts#StartOptions",
+      "kind": "symbol",
+      "label": "StartOptions",
+      "source": {
+        "file": "packages/aws/src/lambdas/start-run.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/aws/src/lambdas/start-run.ts#Started",
+      "kind": "symbol",
+      "label": "Started",
+      "source": {
+        "file": "packages/aws/src/lambdas/start-run.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/aws/src/lambdas/start-run.ts#entryDepsFromEnv",
+      "kind": "symbol",
+      "label": "entryDepsFromEnv",
+      "source": {
+        "file": "packages/aws/src/lambdas/start-run.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/aws/src/lambdas/start-run.ts#isIdempotencyKey",
+      "kind": "symbol",
+      "label": "isIdempotencyKey",
+      "source": {
+        "file": "packages/aws/src/lambdas/start-run.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/aws/src/lambdas/start-run.ts#parseEntry",
+      "kind": "symbol",
+      "label": "parseEntry",
+      "source": {
+        "file": "packages/aws/src/lambdas/start-run.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/aws/src/lambdas/start-run.ts#startRunFromEntry",
+      "kind": "symbol",
+      "label": "startRunFromEntry",
+      "source": {
+        "file": "packages/aws/src/lambdas/start-run.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/aws/src/lambdas/start-run.ts#uuidV5",
+      "kind": "symbol",
+      "label": "uuidV5",
+      "source": {
+        "file": "packages/aws/src/lambdas/start-run.ts"
       }
     },
     {
@@ -1902,6 +1998,38 @@
       "label": "SPILL_BYTES",
       "source": {
         "file": "packages/aws/src/run-store.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/aws/src/runtime-key.ts#parseRuntimeMap",
+      "kind": "symbol",
+      "label": "parseRuntimeMap",
+      "source": {
+        "file": "packages/aws/src/runtime-key.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/aws/src/runtime-key.ts#policyKey",
+      "kind": "symbol",
+      "label": "policyKey",
+      "source": {
+        "file": "packages/aws/src/runtime-key.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/aws/src/runtime-key.ts#runtimeArnFor",
+      "kind": "symbol",
+      "label": "runtimeArnFor",
+      "source": {
+        "file": "packages/aws/src/runtime-key.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/aws/src/runtime-key.ts#runtimeKey",
+      "kind": "symbol",
+      "label": "runtimeKey",
+      "source": {
+        "file": "packages/aws/src/runtime-key.ts"
       }
     },
     {
@@ -2430,6 +2558,22 @@
       "label": "matchEntry",
       "source": {
         "file": "packages/runtime/src/dispatch.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/runtime/src/driver-task.ts#DriverResult",
+      "kind": "symbol",
+      "label": "DriverResult",
+      "source": {
+        "file": "packages/runtime/src/driver-task.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/runtime/src/driver-task.ts#TaskCallback",
+      "kind": "port",
+      "label": "TaskCallback",
+      "source": {
+        "file": "packages/runtime/src/driver-task.ts"
       }
     },
     {
@@ -4900,21 +5044,6 @@
       "kind": "contains"
     },
     {
-      "from": "rt:module:packages/agent-host/src/config.ts",
-      "to": "rt:symbol:packages/agent-host/src/config.ts#policyKey",
-      "kind": "contains"
-    },
-    {
-      "from": "rt:module:packages/agent-host/src/config.ts",
-      "to": "rt:symbol:packages/agent-host/src/config.ts#runtimeArnFor",
-      "kind": "contains"
-    },
-    {
-      "from": "rt:module:packages/agent-host/src/config.ts",
-      "to": "rt:symbol:packages/agent-host/src/config.ts#runtimeKey",
-      "kind": "contains"
-    },
-    {
       "from": "rt:module:packages/agent-host/src/driver-ops.ts",
       "to": "rt:symbol:packages/agent-host/src/driver-ops.ts#DriverOps",
       "kind": "contains"
@@ -4922,11 +5051,6 @@
     {
       "from": "rt:module:packages/agent-host/src/driver-ops.ts",
       "to": "rt:symbol:packages/agent-host/src/driver-ops.ts#DriverOpsOptions",
-      "kind": "contains"
-    },
-    {
-      "from": "rt:module:packages/agent-host/src/driver-ops.ts",
-      "to": "rt:symbol:packages/agent-host/src/driver-ops.ts#DriverResult",
       "kind": "contains"
     },
     {
@@ -4962,11 +5086,6 @@
     {
       "from": "rt:module:packages/agent-host/src/driver-ops.ts",
       "to": "rt:symbol:packages/agent-host/src/driver-ops.ts#TERMINATE_GRACE_MS",
-      "kind": "contains"
-    },
-    {
-      "from": "rt:module:packages/agent-host/src/driver-ops.ts",
-      "to": "rt:symbol:packages/agent-host/src/driver-ops.ts#TaskCallback",
       "kind": "contains"
     },
     {
@@ -5027,6 +5146,11 @@
     {
       "from": "rt:module:packages/agent-host/src/index.ts",
       "to": "rt:module:packages/agent-host/src/worker.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/agent-host/src/index.ts",
+      "to": "rt:package:runtime",
       "kind": "imports"
     },
     {
@@ -5301,6 +5425,11 @@
     },
     {
       "from": "rt:module:packages/aws/src/index.ts",
+      "to": "rt:module:packages/aws/src/runtime-key.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/aws/src/index.ts",
       "to": "rt:module:packages/aws/src/secrets.ts",
       "kind": "imports"
     },
@@ -5337,6 +5466,11 @@
     {
       "from": "rt:module:packages/aws/src/lambdas/answer-gate.ts",
       "to": "rt:symbol:packages/aws/src/lambdas/answer-gate.ts#AnswerGateDeps",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/aws/src/lambdas/answer-gate.ts",
+      "to": "rt:symbol:packages/aws/src/lambdas/answer-gate.ts#MAX_ANSWER_BYTES",
       "kind": "contains"
     },
     {
@@ -5391,7 +5525,17 @@
     },
     {
       "from": "rt:module:packages/aws/src/lambdas/await-gate.ts",
+      "to": "rt:symbol:packages/aws/src/lambdas/await-gate.ts#GateBadInput",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/aws/src/lambdas/await-gate.ts",
       "to": "rt:symbol:packages/aws/src/lambdas/await-gate.ts#GateDeps",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/aws/src/lambdas/await-gate.ts",
+      "to": "rt:symbol:packages/aws/src/lambdas/await-gate.ts#GateNoneOpen",
       "kind": "contains"
     },
     {
@@ -5461,6 +5605,11 @@
     },
     {
       "from": "rt:module:packages/aws/src/lambdas/common.ts",
+      "to": "rt:symbol:packages/aws/src/lambdas/common.ts#RuleError",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/aws/src/lambdas/common.ts",
       "to": "rt:symbol:packages/aws/src/lambdas/common.ts#TreeLoader",
       "kind": "contains"
     },
@@ -5511,11 +5660,6 @@
     },
     {
       "from": "rt:module:packages/aws/src/lambdas/common.ts",
-      "to": "rt:symbol:packages/aws/src/lambdas/common.ts#parseRuntimeMap",
-      "kind": "contains"
-    },
-    {
-      "from": "rt:module:packages/aws/src/lambdas/common.ts",
       "to": "rt:symbol:packages/aws/src/lambdas/common.ts#pathParam",
       "kind": "contains"
     },
@@ -5527,6 +5671,16 @@
     {
       "from": "rt:module:packages/aws/src/lambdas/common.ts",
       "to": "rt:symbol:packages/aws/src/lambdas/common.ts#reply",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/aws/src/lambdas/common.ts",
+      "to": "rt:symbol:packages/aws/src/lambdas/common.ts#ruleOf",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/aws/src/lambdas/common.ts",
+      "to": "rt:symbol:packages/aws/src/lambdas/common.ts#runParam",
       "kind": "contains"
     },
     {
@@ -5546,26 +5700,6 @@
     },
     {
       "from": "rt:module:packages/aws/src/lambdas/entry.ts",
-      "to": "rt:symbol:packages/aws/src/lambdas/entry.ts#EntryDeps",
-      "kind": "contains"
-    },
-    {
-      "from": "rt:module:packages/aws/src/lambdas/entry.ts",
-      "to": "rt:symbol:packages/aws/src/lambdas/entry.ts#EntryRefused",
-      "kind": "contains"
-    },
-    {
-      "from": "rt:module:packages/aws/src/lambdas/entry.ts",
-      "to": "rt:symbol:packages/aws/src/lambdas/entry.ts#Started",
-      "kind": "contains"
-    },
-    {
-      "from": "rt:module:packages/aws/src/lambdas/entry.ts",
-      "to": "rt:symbol:packages/aws/src/lambdas/entry.ts#entryDepsFromEnv",
-      "kind": "contains"
-    },
-    {
-      "from": "rt:module:packages/aws/src/lambdas/entry.ts",
       "to": "rt:symbol:packages/aws/src/lambdas/entry.ts#handler",
       "kind": "contains"
     },
@@ -5576,33 +5710,18 @@
     },
     {
       "from": "rt:module:packages/aws/src/lambdas/entry.ts",
-      "to": "rt:symbol:packages/aws/src/lambdas/entry.ts#parseEntry",
-      "kind": "contains"
-    },
-    {
-      "from": "rt:module:packages/aws/src/lambdas/entry.ts",
-      "to": "rt:symbol:packages/aws/src/lambdas/entry.ts#startRunFromEntry",
-      "kind": "contains"
-    },
-    {
-      "from": "rt:module:packages/aws/src/lambdas/entry.ts",
       "to": "rt:module:packages/aws/src/lambdas/common.ts",
       "kind": "imports"
     },
     {
       "from": "rt:module:packages/aws/src/lambdas/entry.ts",
-      "to": "rt:package:agent-host",
+      "to": "rt:module:packages/aws/src/lambdas/start-run.ts",
       "kind": "imports"
     },
     {
-      "from": "rt:module:packages/aws/src/lambdas/entry.ts",
-      "to": "rt:package:runtime",
-      "kind": "imports"
-    },
-    {
-      "from": "rt:module:packages/aws/src/lambdas/entry.ts",
-      "to": "rt:package:tree",
-      "kind": "imports"
+      "from": "rt:module:packages/aws/src/lambdas/gate-tokens.ts",
+      "to": "rt:symbol:packages/aws/src/lambdas/gate-tokens.ts#GATE_TOKEN_TTL_SECONDS",
+      "kind": "contains"
     },
     {
       "from": "rt:module:packages/aws/src/lambdas/gate-tokens.ts",
@@ -5618,6 +5737,11 @@
       "from": "rt:module:packages/aws/src/lambdas/gate-tokens.ts",
       "to": "rt:symbol:packages/aws/src/lambdas/gate-tokens.ts#gateTokenKey",
       "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/aws/src/lambdas/gate-tokens.ts",
+      "to": "rt:package:runtime",
+      "kind": "imports"
     },
     {
       "from": "rt:module:packages/aws/src/lambdas/invoke-driver.ts",
@@ -5671,6 +5795,16 @@
     },
     {
       "from": "rt:module:packages/aws/src/lambdas/publish-end.ts",
+      "to": "rt:symbol:packages/aws/src/lambdas/publish-end.ts#EventsBadInput",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/aws/src/lambdas/publish-end.ts",
+      "to": "rt:symbol:packages/aws/src/lambdas/publish-end.ts#EventsPublish",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/aws/src/lambdas/publish-end.ts",
       "to": "rt:symbol:packages/aws/src/lambdas/publish-end.ts#PublishEndDeps",
       "kind": "contains"
     },
@@ -5711,6 +5845,11 @@
     },
     {
       "from": "rt:module:packages/aws/src/lambdas/runs-api.ts",
+      "to": "rt:symbol:packages/aws/src/lambdas/runs-api.ts#SUMMARY_INDEX",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/aws/src/lambdas/runs-api.ts",
       "to": "rt:symbol:packages/aws/src/lambdas/runs-api.ts#handler",
       "kind": "contains"
     },
@@ -5742,6 +5881,81 @@
     {
       "from": "rt:module:packages/aws/src/lambdas/runs-api.ts",
       "to": "rt:package:runtime",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/aws/src/lambdas/start-run.ts",
+      "to": "rt:symbol:packages/aws/src/lambdas/start-run.ts#EntryDeps",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/aws/src/lambdas/start-run.ts",
+      "to": "rt:symbol:packages/aws/src/lambdas/start-run.ts#EntryRefused",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/aws/src/lambdas/start-run.ts",
+      "to": "rt:symbol:packages/aws/src/lambdas/start-run.ts#MAX_START_INPUT",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/aws/src/lambdas/start-run.ts",
+      "to": "rt:symbol:packages/aws/src/lambdas/start-run.ts#RUN_ID_NAMESPACE",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/aws/src/lambdas/start-run.ts",
+      "to": "rt:symbol:packages/aws/src/lambdas/start-run.ts#StartOptions",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/aws/src/lambdas/start-run.ts",
+      "to": "rt:symbol:packages/aws/src/lambdas/start-run.ts#Started",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/aws/src/lambdas/start-run.ts",
+      "to": "rt:symbol:packages/aws/src/lambdas/start-run.ts#entryDepsFromEnv",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/aws/src/lambdas/start-run.ts",
+      "to": "rt:symbol:packages/aws/src/lambdas/start-run.ts#isIdempotencyKey",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/aws/src/lambdas/start-run.ts",
+      "to": "rt:symbol:packages/aws/src/lambdas/start-run.ts#parseEntry",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/aws/src/lambdas/start-run.ts",
+      "to": "rt:symbol:packages/aws/src/lambdas/start-run.ts#startRunFromEntry",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/aws/src/lambdas/start-run.ts",
+      "to": "rt:symbol:packages/aws/src/lambdas/start-run.ts#uuidV5",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/aws/src/lambdas/start-run.ts",
+      "to": "rt:module:packages/aws/src/lambdas/common.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/aws/src/lambdas/start-run.ts",
+      "to": "rt:module:packages/aws/src/runtime-key.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/aws/src/lambdas/start-run.ts",
+      "to": "rt:package:runtime",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/aws/src/lambdas/start-run.ts",
+      "to": "rt:package:tree",
       "kind": "imports"
     },
     {
@@ -5800,6 +6014,26 @@
       "kind": "imports"
     },
     {
+      "from": "rt:module:packages/aws/src/runtime-key.ts",
+      "to": "rt:symbol:packages/aws/src/runtime-key.ts#parseRuntimeMap",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/aws/src/runtime-key.ts",
+      "to": "rt:symbol:packages/aws/src/runtime-key.ts#policyKey",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/aws/src/runtime-key.ts",
+      "to": "rt:symbol:packages/aws/src/runtime-key.ts#runtimeArnFor",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/aws/src/runtime-key.ts",
+      "to": "rt:symbol:packages/aws/src/runtime-key.ts#runtimeKey",
+      "kind": "contains"
+    },
+    {
       "from": "rt:module:packages/aws/src/secrets.ts",
       "to": "spec:statement:S-041",
       "kind": "carries"
@@ -5841,7 +6075,7 @@
     },
     {
       "from": "rt:module:packages/aws/src/tasks.ts",
-      "to": "rt:package:agent-host",
+      "to": "rt:package:runtime",
       "kind": "imports"
     },
     {
@@ -6368,6 +6602,21 @@
       "from": "rt:module:packages/runtime/src/dispatch.ts",
       "to": "spec:deviation:D-6",
       "kind": "realizes"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/driver-task.ts",
+      "to": "rt:symbol:packages/runtime/src/driver-task.ts#DriverResult",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/driver-task.ts",
+      "to": "rt:symbol:packages/runtime/src/driver-task.ts#TaskCallback",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/driver-task.ts",
+      "to": "rt:module:packages/runtime/src/run-state.ts",
+      "kind": "imports"
     },
     {
       "from": "rt:module:packages/runtime/src/engine.ts",
@@ -6997,6 +7246,11 @@
     {
       "from": "rt:module:packages/runtime/src/index.ts",
       "to": "rt:module:packages/runtime/src/dispatch.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/index.ts",
+      "to": "rt:module:packages/runtime/src/driver-task.ts",
       "kind": "imports"
     },
     {
@@ -8756,6 +9010,11 @@
     },
     {
       "from": "rt:package:aws",
+      "to": "rt:module:packages/aws/src/lambdas/start-run.ts",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:aws",
       "to": "rt:module:packages/aws/src/ledger-store.ts",
       "kind": "contains"
     },
@@ -8767,6 +9026,11 @@
     {
       "from": "rt:package:aws",
       "to": "rt:module:packages/aws/src/run-store.ts",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:aws",
+      "to": "rt:module:packages/aws/src/runtime-key.ts",
       "kind": "contains"
     },
     {
@@ -8842,6 +9106,11 @@
     {
       "from": "rt:package:runtime",
       "to": "rt:module:packages/runtime/src/dispatch.ts",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:runtime",
+      "to": "rt:module:packages/runtime/src/driver-task.ts",
       "kind": "contains"
     },
     {
@@ -9391,7 +9660,7 @@
     },
     {
       "from": "rt:symbol:packages/aws/src/tasks.ts#SfnTaskCallback",
-      "to": "rt:symbol:packages/agent-host/src/driver-ops.ts#TaskCallback",
+      "to": "rt:symbol:packages/runtime/src/driver-task.ts#TaskCallback",
       "kind": "implements"
     },
     {

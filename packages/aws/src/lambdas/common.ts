@@ -13,6 +13,8 @@ export interface HttpEvent {
   /** `<METHOD> <route>`, as the route was declared: `GET /runs/{run}`. */
   routeKey?: string;
   pathParameters?: Record<string, string | undefined>;
+  /** Header names as the HTTP API delivers them (lowercased). */
+  headers?: Record<string, string | undefined>;
   queryStringParameters?: Record<string, string | undefined>;
   body?: string;
   isBase64Encoded?: boolean;
@@ -63,6 +65,17 @@ export class Refusal extends Error {
   }
 }
 
+/**
+ * An error a Step Functions task routes on: the Lambda runtime reports `error.name` as the `errorType` that `Retry` and
+ * `Catch` match, so the name is the rule (`gate.none-open`), not `Error`. The message starts with the rule too.
+ */
+export class RuleError extends Error {
+  constructor(rule: string, message: string) {
+    super(`${rule}: ${message}`);
+    this.name = rule;
+  }
+}
+
 export const isObj = (v: unknown): v is Record<string, unknown> => v !== null && typeof v === 'object' && !Array.isArray(v);
 
 /** The request body as a JSON object; anything else is refused with 400 `request.bad-body`. */
@@ -85,6 +98,22 @@ export function pathParam(e: HttpEvent, name: string): string {
   return v;
 }
 
+/** A run id as this deployment mints them (a UUID): one plain segment of at most 128 characters. */
+const RUN_ID = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$/;
+
+/** The `run` path parameter, refused with 400 `request.bad-path` unless it can be a run id. */
+export function runParam(e: HttpEvent): string {
+  const run = pathParam(e, 'run');
+  if (!RUN_ID.test(run)) throw new Refusal(400, 'request.bad-path', 'the path does not name a run id');
+  return run;
+}
+
+/** The rule an error's message starts with (`tree.snapshot-hash: …`), else the error's name: what a log may carry. */
+export function ruleOf(err: unknown): string {
+  const message = err instanceof Error ? err.message : '';
+  return /^([a-z][\w-]*(?:\.[\w-]+)+): /.exec(message)?.[1] ?? (err instanceof Error ? err.name : 'unknown');
+}
+
 /** The IAM principal ARN that signed the request, from the HTTP API's IAM authorizer; undefined without one. */
 export const callerArn = (e: HttpEvent): string | undefined => e.requestContext?.authorizer?.iam?.userArn;
 
@@ -101,7 +130,7 @@ export function guarded(name: string, log: Log | undefined, fn: (e: HttpEvent) =
         note(log, { lambda: name, route: e.routeKey, refused: err.rule, status: err.status });
         return refuse(err.status, err.rule, err.message, err.extra);
       }
-      note(log, { lambda: name, route: e.routeKey, error: err instanceof Error ? err.name : 'unknown' });
+      note(log, { lambda: name, route: e.routeKey, error: ruleOf(err) });
       return refuse(500, 'internal.error', 'the request failed; see the function log');
     }
   };
@@ -134,9 +163,13 @@ export function boot<T>(make: () => T): () => T {
   };
 }
 
-/** An HTTP handler over `boot`: a configuration error answers 500 with its rule (`config.missing`, …). */
-export function bootHttp(make: () => (e: HttpEvent) => Promise<HttpResult>): (e: HttpEvent) => Promise<HttpResult> {
+/**
+ * An HTTP handler over `boot`: a configuration error answers every request 500 with its rule (`config.missing`, …) and
+ * is logged once, at the first request (not at import: importing a handler module logs nothing).
+ */
+export function bootHttp(make: () => (e: HttpEvent) => Promise<HttpResult>, log: Log = consoleLog): (e: HttpEvent) => Promise<HttpResult> {
   const get = boot(make);
+  let logged = false;
   return async (e) => {
     let h: (e: HttpEvent) => Promise<HttpResult>;
     try {
@@ -144,24 +177,14 @@ export function bootHttp(make: () => (e: HttpEvent) => Promise<HttpResult>): (e:
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
       const rule = /^([a-z][\w.-]*): /.exec(message)?.[1] ?? 'config.error';
+      if (!logged) {
+        logged = true;
+        note(log, { config: 'failed', error: rule, message: message.slice(0, 300) });
+      }
       return refuse(500, rule, message);
     }
     return h(e);
   };
-}
-
-/** A runtime map (`GF_RUNTIME_MAP`): a non-empty JSON object of runtime key to runtime ARN. */
-export function parseRuntimeMap(text: string): Record<string, string> {
-  let v: unknown;
-  try {
-    v = JSON.parse(text);
-  } catch {
-    v = undefined;
-  }
-  if (!isObj(v) || Object.keys(v).length === 0 || Object.values(v).some((x) => typeof x !== 'string' || x === '')) {
-    throw new Error('config.bad-runtime-map: GF_RUNTIME_MAP is not a non-empty JSON object of runtime key to runtime ARN');
-  }
-  return { ...(v as Record<string, string>) };
 }
 
 /** The tree a run is pinned to, by name and commit. */

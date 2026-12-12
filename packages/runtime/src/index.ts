@@ -25,6 +25,7 @@ export type { Script, ScriptStep } from './harness/scripted.ts';
 export { wrapHost, ledgerHook, fenceHook, egressHook, leakHook, runHooks, tapHook, verdictsFor } from './hooks.ts';
 export type { Hook, HookBus, HookContext, HookVerdict, RecordedVerdict } from './hooks.ts';
 export type { GateRecord, RunState, ScopeRunState } from './run-state.ts';
+export type { DriverResult, TaskCallback } from './driver-task.ts';
 export { FOREMAN_TOOLS, interpret, toolsFor } from './foreman-tools.ts';
 export type { ForemanAction, Interpretation } from './foreman-tools.ts';
 export { FileRunStore, MemoryRunStore, RunConflict } from './store.ts';

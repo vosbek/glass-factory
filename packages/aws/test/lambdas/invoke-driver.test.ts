@@ -36,6 +36,7 @@ describe('invoke-driver', () => {
     const input = mock.commandCalls(InvokeAgentRuntimeCommand)[0]!.args[0].input;
     expect(input.agentRuntimeArn).toBe('arn:example:runtime/driver');
     expect(input.contentType).toBe('application/json');
+    expect(input.accept).toBe('application/json');
     expect(JSON.parse(new TextDecoder().decode(input.payload as Uint8Array))).toEqual(ev);
   });
 
