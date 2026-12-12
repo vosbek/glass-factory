@@ -166,7 +166,8 @@ export class WorkerHost {
     } catch (err) {
       // Only the request holding the session's lock gets here: it drops the slot it stepped, never a newer one.
       if (this.sessions.get(req.session) === slot) this.drop(req.session, slot);
-      throw new StepFailed(redact(messageOf(err), slot.secrets).value as string, this.take(slot, []));
+      // A driver's own events on a failed step (the model calls before it) go out with the error, redacted like any.
+      throw new StepFailed(redact(messageOf(err), slot.secrets).value as string, this.take(slot, err instanceof StepFailed ? err.events : []));
     }
     slot.paused = res.kind === 'tool-call';
     slot.lastUsed = this.o.clock().getTime();

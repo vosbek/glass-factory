@@ -82,7 +82,7 @@ describe('events-ingest', () => {
 
   it('a model.call telemetry record from the gateway goes to the events bucket under telemetry/, never to the events table', async () => {
     const r = rig();
-    const call = { kind: 'model.call', time: '2026-12-12T10:00:00.000Z', operation: 'invoke-with-response-stream', model: 'm', status: 200, inputTokens: 1, outputTokens: 2, latencyMs: 3, run: null, session: null, request: 'q' };
+    const call = { kind: 'model.call', time: '2026-12-12T10:00:00.000Z', operation: 'invoke-with-response-stream', model: 'm', status: 200, inputTokens: 1, outputTokens: 2, latencyMs: 3, request: 'q' };
     const t = record(call, 'model.call');
     const res = await r.ingest(batch(t, record(event('run-a', 1))));
     expect(res).toEqual({ batchItemFailures: [] });
@@ -92,6 +92,14 @@ describe('events-ingest', () => {
     // A telemetry record without a time is not one: it fails alone.
     const bad = record({ kind: 'model.call' }, 'model.call');
     expect((await r.ingest(batch(bad))).batchItemFailures).toEqual([{ itemIdentifier: bad.messageId }]);
+  });
+
+  it("a harness's model.call is a run event (it has a seq): it goes to the events table with the run's others", async () => {
+    const r = rig();
+    const res = await r.ingest(batch(record(event('run-a', 1, { kind: 'model.call', session: 's-1', worker: 'w', payload: { inputTokens: 1 } }))));
+    expect(res).toEqual({ batchItemFailures: [] });
+    expect(r.table.get('run-a#1')).toMatchObject({ kind: 'model.call', session: 's-1' });
+    expect([...r.objects.keys()].some((k) => k.startsWith('telemetry/'))).toBe(false);
   });
 
   it('skips a duplicate run#seq (ConditionalCheckFailed) without failing it, and still archives it', async () => {

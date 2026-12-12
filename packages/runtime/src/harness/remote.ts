@@ -53,7 +53,7 @@ export interface StepErrorBody {
  * a step that returns one fails, so a session cannot forge the run's history.
  */
 export const WORKER_EVENT_KINDS: readonly EventKind[] = [
-  'tool.call', 'tool.result', 'egress.allowed', 'egress.denied', 'move.rejected', 'skill.loaded', 'mcp.call',
+  'tool.call', 'tool.result', 'egress.allowed', 'egress.denied', 'move.rejected', 'skill.loaded', 'mcp.call', 'model.call',
 ];
 
 /**

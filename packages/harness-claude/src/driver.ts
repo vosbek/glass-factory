@@ -1,8 +1,9 @@
 // The Claude Agent SDK behind the step protocol: one streaming `query` per live session. A step runs the session until
 // its next runtime tool call (the tool's MCP handler waits for the driver's result) or the end of its turn (the next
 // `result` message). Own tools run inside Claude Code behind the worker host's hooks (hooks.ts); models are Bedrock
-// application inference profiles (env.ts); transcripts outlive the host through the archive (archive.ts).
-// @anchor deviation D-22 D-25 D-27 D-28: the Claude Agent SDK session driver behind the step protocol, with no settings sources, the skills in a plugin per session, the worker role renewed into the gf-worker profile, and a gateway's unknown operation as a harness error
+// application inference profiles (env.ts); transcripts outlive the host through the archive (archive.ts). Each model
+// call Claude Code answers is reported as a `model.call` event with the step that saw it (D-25).
+// @anchor deviation D-22 D-25 D-27 D-28: the Claude Agent SDK session driver behind the step protocol, with no settings sources, the skills in a plugin per session, the worker role renewed into the gf-worker profile, each model call as a model.call event, and a gateway's unknown operation as a harness error
 import { randomUUID } from 'node:crypto';
 import { mkdir, readdir, rename, rm, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
@@ -10,8 +11,8 @@ import type { Options, Query, query as sdkQuery, SDKMessage, SDKResultMessage, S
 import { PAUSED_SESSION_MS } from '@glass-factory/agent-host';
 import type { LiveSession, SessionContext, SessionDriver, StepInput } from '@glass-factory/agent-host';
 import type { Hook } from '@glass-factory/runtime';
-import { STEP_TIMEOUT_MS } from '@glass-factory/runtime';
-import type { SessionSpec, SessionState, StepResponse, ToolCall, ToolDef, ToolHost, ToolResult, TurnOutcome } from '@glass-factory/runtime';
+import { STEP_TIMEOUT_MS, StepFailed } from '@glass-factory/runtime';
+import type { EventInput, SessionSpec, SessionState, StepResponse, ToolCall, ToolDef, ToolHost, ToolResult, TurnOutcome } from '@glass-factory/runtime';
 import { findTranscript, restoreTranscript } from './archive.ts';
 import type { SessionArchive } from './archive.ts';
 import { awsFiles, configDir, effortFor, pluginDir, projectDirName, ROLE_RENEW_MS, sessionEnv, TIER_MODELS, workerProfileFiles } from './env.ts';
@@ -40,6 +41,15 @@ export function gatewayFault(m: SDKMessage): boolean {
     return (m.subtype === 'success' ? [m.result] : m.errors).some((t) => t.includes(UNKNOWN_OPERATION));
   }
   return false;
+}
+
+/** The profile ARN a route invokes. */
+const profileOf = (r: ModelRoute): string => (r.mode === 'direct' ? r.arn : r.model);
+
+/** The session's models: its own (logical name and profile), and each mapped logical name by its profile. */
+interface SessionModels {
+  own: { logical: string; profile: string };
+  byProfile: Map<string, string>;
 }
 
 export interface ClaudeSessionDriverOptions {
@@ -165,8 +175,9 @@ export class ClaudeSessionDriver implements SessionDriver {
     const roleCreds = this.o.roleCreds;
     const who = { session: id, run: ctx?.run ?? null };
     const creds = await roleCreds?.(spec, who);
+    const tiers = await this.tiers();
     const env = sessionEnv(spec, route, secrets, creds, {
-      workdir: this.o.workdir, region: this.o.region, session: id, tiers: await this.tiers(),
+      workdir: this.o.workdir, region: this.o.region, session: id, tiers,
       ...(this.o.extraEnv ? { extraEnv: this.o.extraEnv } : {}), ...(this.o.baseEnv ? { base: this.o.baseEnv } : {}),
     });
     const servers = treeMcpServers(spec.mcpServers);
@@ -202,7 +213,10 @@ export class ClaudeSessionDriver implements SessionDriver {
       ...(effort === undefined ? {} : { effort }),
       ...(saved.sdkSessionId === null ? {} : { resume: saved.sdkSessionId }),
     };
+    const byProfile = new Map<string, string>((Object.entries(tiers) as Array<[Tier, ModelRoute]>).map(([tier, r]) => [profileOf(r), TIER_MODELS[tier]]));
+    byProfile.set(profileOf(route), spec.harness.model);
     return new ClaudeLiveSession(id, spec.worker, {
+      models: { own: { logical: spec.harness.model, profile: profileOf(route) }, byProfile },
       query: this.o.query, options, servers, archive: this.o.archive, configDir: config, saved,
       timeoutMs: this.o.runtimeToolTimeoutMs ?? PAUSED_SESSION_MS, stepTimeoutMs: this.o.stepTimeoutMs ?? STEP_TIMEOUT_MS - 60_000,
       bridge: this.bridge, sandboxHost, fence: configDirFence(config, cwd, [plugin]),
@@ -285,6 +299,7 @@ type Event =
   | { kind: 'error'; error: unknown };
 
 interface SessionDeps {
+  models: SessionModels;
   query: typeof sdkQuery;
   options: Options;
   servers: Record<string, NonNullable<Options['mcpServers']>[string]>;
@@ -316,6 +331,12 @@ class ClaudeLiveSession implements LiveSession {
   private waiting: { id: string; answer: (r: ToolResult) => void } | null = null;
   private turn: { toolCalls: number } | null = null;
   private closed = false;
+  /**
+   * The model calls seen and not yet reported, by message id: Claude Code sends one assistant message per content block
+   * of a call, each with the call's usage, so the last one seen is kept. `reported`: ids already sent, never twice.
+   */
+  private readonly calls = new Map<string, { reported: string; usage: Record<string, unknown> }>();
+  private readonly reported = new Set<string>();
 
   constructor(
     readonly id: string,
@@ -420,12 +441,45 @@ class ClaudeLiveSession implements LiveSession {
     }
   }
 
-  /** The session id and the tool calls of a message (a result aside). */
+  /** The session id, the tool calls and the model call of a message (a result aside). */
   private note(m: SDKMessage): void {
     if (typeof (m as { session_id?: unknown }).session_id === 'string') this.sdkSessionId = (m as { session_id: string }).session_id;
+    // A model call that answered: one with usage, not marked as an API error (a failed call has none of its own).
+    if (m.type === 'assistant' && m.error === undefined) {
+      const msg = m.message as { id?: unknown; model?: unknown; usage?: unknown };
+      if (typeof msg.id === 'string' && isObj(msg.usage) && !this.reported.has(msg.id)) {
+        this.calls.delete(msg.id);
+        this.calls.set(msg.id, { reported: typeof msg.model === 'string' ? msg.model : '', usage: msg.usage });
+      }
+    }
     if (m.type === 'assistant' && m.parent_tool_use_id === null && this.turn !== null) {
       this.turn.toolCalls += m.message.content.filter((b) => b.type === 'tool_use').length;
     }
+  }
+
+  /**
+   * The model calls seen since the last step returned, as `model.call` events (D-25). The model is the logical name of
+   * the profile Claude Code reported; a profile this session does not map stands for the session's own model. Latency
+   * is not measured: the SDK's messages carry no time per call (only a turn's total, on its result).
+   */
+  private modelCalls(): EventInput[] {
+    const out: EventInput[] = [];
+    const tokens = (v: unknown): number => (typeof v === 'number' && Number.isFinite(v) ? v : 0);
+    for (const [id, c] of this.calls) {
+      const logical = this.d.models.byProfile.get(c.reported);
+      const [model, profile] = logical === undefined ? [this.d.models.own.logical, this.d.models.own.profile] : [logical, c.reported];
+      out.push({
+        kind: 'model.call', source: 'harness', component: 'harness-claude', spec: ['DEVIATIONS.md D-25'], session: this.id, worker: this.worker, harness: HARNESS_TYPE, model,
+        payload: {
+          call: id, model, profile, reported: c.reported,
+          inputTokens: tokens(c.usage.input_tokens), outputTokens: tokens(c.usage.output_tokens),
+          cacheReadTokens: tokens(c.usage.cache_read_input_tokens), cacheWriteTokens: tokens(c.usage.cache_creation_input_tokens), latencyMs: null,
+        },
+      });
+      this.reported.add(id);
+    }
+    this.calls.clear();
+    return out;
   }
 
   /** Starts the query on the first turn; on a later turn that offers other runtime tools, replaces the `rt` server. */
@@ -476,19 +530,19 @@ class ClaudeLiveSession implements LiveSession {
         const ev = await Promise.race([this.events.next(), expired]);
         if (ev === 'expired') {
           await this.close();
-          throw new Error(`harness.step-timeout: session "${this.id}" made no runtime tool call and ended no turn in ${this.d.stepTimeoutMs} ms`);
+          throw new StepFailed(`harness.step-timeout: session "${this.id}" made no runtime tool call and ended no turn in ${this.d.stepTimeoutMs} ms`, this.modelCalls());
         }
         if (ev.kind === 'runtime-call') {
           this.waiting = { id: ev.call.id, answer: ev.answer };
-          return { kind: 'tool-call', call: ev.call, events: [] };
+          return { kind: 'tool-call', call: ev.call, events: this.modelCalls() };
         }
-        if (ev.kind === 'end') throw new Error(`harness.ended: Claude Code ended session "${this.id}" during a turn`);
-        if (ev.kind === 'error') throw ev.error;
+        if (ev.kind === 'end') throw new StepFailed(`harness.ended: Claude Code ended session "${this.id}" during a turn`, this.modelCalls());
+        if (ev.kind === 'error') throw ev.error instanceof Error ? new StepFailed(ev.error.message, this.modelCalls()) : ev.error;
         const m = ev.message;
         this.note(m);
         if (gatewayFault(m)) {
           await this.close();
-          throw new Error(`harness.gateway-unknown-operation: the model gateway answered a call of session "${this.id}" with ${UNKNOWN_OPERATION}; its target lacks the operation (D-25)`);
+          throw new StepFailed(`harness.gateway-unknown-operation: the model gateway answered a call of session "${this.id}" with ${UNKNOWN_OPERATION}; its target lacks the operation (D-25)`, this.modelCalls());
         }
         // A result ends this turn unless Claude Code started its turn itself; that one's cost folds into ours.
         if (m.type === 'result' && (m.origin === undefined || m.origin.kind === 'human')) {
@@ -516,6 +570,6 @@ class ClaudeLiveSession implements LiveSession {
     };
     this.turn = null;
     this.runtimeIds.length = 0;
-    return { kind: 'turn-end', outcome, state: await this.save(), events: [] };
+    return { kind: 'turn-end', outcome, state: await this.save(), events: this.modelCalls() };
   }
 }

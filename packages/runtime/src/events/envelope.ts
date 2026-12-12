@@ -9,6 +9,8 @@ export const EVENT_KINDS = [
   'run.stopped', 'scorer.sampled', 'scorer.verdict', 'benchmark.trial',
   'improvement.proposed', 'tree.changed', 'infra.state',
   'move.rejected', 'scope.entered', 'gate.skipped', 'requester.asked',
+  // A session's model call, as its harness reports it (D-25): model, profile and tokens.
+  'model.call',
 ] as const;
 
 export type EventKind = (typeof EVENT_KINDS)[number];

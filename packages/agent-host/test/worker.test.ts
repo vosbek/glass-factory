@@ -475,6 +475,22 @@ describe('WorkerHost', () => {
   const plainHost = (driver: SessionDriver, sandbox?: ToolHost) =>
     new WorkerHost({ driver, hooks: () => [], ledger: new Ledger(new MemoryLedgerStore(), DEFAULT_LIMITS, clock), secrets: async () => ['hunter22'], clock, ...(sandbox ? { sandbox } : {}) });
 
+  it('a driver step that fails with events of its own (StepFailed) keeps them, redacted, on the step error', async () => {
+    const live = (id: string): LiveSession => ({
+      id,
+      step: async () => {
+        throw new StepFailed('harness.gateway-unknown-operation: no such operation', [{ kind: 'model.call', source: 'harness', component: 'harness-claude', payload: { note: 'hunter22', inputTokens: 3 } }]);
+      },
+      save: async () => ({ id, worker: 'foreman', harnessType: 't', data: null }),
+      close: async () => undefined,
+    });
+    const h = plainHost({ start: async (_s, id) => live(id), resume: async (_s, st) => live(st.id) });
+    const err = await h.handle(step('s-1', message('go', 'dispatch_stage'))).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(StepFailed);
+    expect((err as Error).message).toMatch(/^harness\.gateway-unknown-operation/);
+    expect((err as StepFailed).events).toEqual([{ kind: 'model.call', source: 'harness', component: 'harness-claude', payload: { note: '[redacted]', inputTokens: 3 } }]);
+  });
+
   it('caps the steps of one turn: the step past TURN_STEP_CAP fails with step.cap and the session is dropped', async () => {
     expect(TURN_STEP_CAP).toBe(64);
     const log: string[] = [];

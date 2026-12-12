@@ -119,6 +119,8 @@ describe('RemoteHarness', () => {
     await expect(s.send('Go.', [])).rejects.toThrow(/run\.completed/);
     expect(r.emitted).toEqual([]);
     expect(WORKER_EVENT_KINDS).toContain('tool.result');
+    // A session's model calls, as its harness reports them (D-25).
+    expect(WORKER_EVENT_KINDS).toContain('model.call');
     expect(WORKER_EVENT_KINDS).not.toContain('run.completed');
   });
 

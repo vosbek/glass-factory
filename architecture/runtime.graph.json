@@ -1587,54 +1587,6 @@
       }
     },
     {
-      "id": "rt:aws:gf-models/ModelCallInterceptorD268C228",
-      "kind": "aws",
-      "label": "gf-models/ModelCallInterceptorD268C228",
-      "source": {
-        "file": ".glass/anchors-cdk.out/gf-models.template.json"
-      },
-      "data": {
-        "type": "AWS::Lambda::Function",
-        "anchor": "support"
-      }
-    },
-    {
-      "id": "rt:aws:gf-models/ModelCallInterceptorLogs68C07B8D",
-      "kind": "aws",
-      "label": "gf-models/ModelCallInterceptorLogs68C07B8D",
-      "source": {
-        "file": ".glass/anchors-cdk.out/gf-models.template.json"
-      },
-      "data": {
-        "type": "AWS::Logs::LogGroup",
-        "anchor": "support"
-      }
-    },
-    {
-      "id": "rt:aws:gf-models/ModelCallInterceptorRole5457A058",
-      "kind": "aws",
-      "label": "gf-models/ModelCallInterceptorRole5457A058",
-      "source": {
-        "file": ".glass/anchors-cdk.out/gf-models.template.json"
-      },
-      "data": {
-        "type": "AWS::IAM::Role",
-        "anchor": "support"
-      }
-    },
-    {
-      "id": "rt:aws:gf-models/ModelCallInterceptorRoleDefaultPolicyF948AF7F",
-      "kind": "aws",
-      "label": "gf-models/ModelCallInterceptorRoleDefaultPolicyF948AF7F",
-      "source": {
-        "file": ".glass/anchors-cdk.out/gf-models.template.json"
-      },
-      "data": {
-        "type": "AWS::IAM::Policy",
-        "anchor": "support"
-      }
-    },
-    {
       "id": "rt:aws:gf-models/ModelGateway",
       "kind": "aws",
       "label": "gf-models/ModelGateway",
@@ -15448,26 +15400,6 @@
     {
       "from": "rt:package:infra",
       "to": "rt:aws:gf-models/ClaudeSonnet55Profile",
-      "kind": "contains"
-    },
-    {
-      "from": "rt:package:infra",
-      "to": "rt:aws:gf-models/ModelCallInterceptorD268C228",
-      "kind": "contains"
-    },
-    {
-      "from": "rt:package:infra",
-      "to": "rt:aws:gf-models/ModelCallInterceptorLogs68C07B8D",
-      "kind": "contains"
-    },
-    {
-      "from": "rt:package:infra",
-      "to": "rt:aws:gf-models/ModelCallInterceptorRole5457A058",
-      "kind": "contains"
-    },
-    {
-      "from": "rt:package:infra",
-      "to": "rt:aws:gf-models/ModelCallInterceptorRoleDefaultPolicyF948AF7F",
       "kind": "contains"
     },
     {

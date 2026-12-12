@@ -16,6 +16,11 @@ export type Action =
   /** A runtime tool, called by its plain name on the `rt` server. */
   | { rt: string; input: Record<string, unknown> }
   | { say: string }
+  /**
+   * A model call that answered: `parts` assistant messages (default 1) with the same message id, as Claude Code sends
+   * one per content block; each carries the call's usage, the last the final output count. `parent`: a subagent's.
+   */
+  | { call: { id: string; model: string; input: number; output: number; cacheRead?: number; cacheWrite?: number; parts?: number; parent?: string } }
   /** A model call that failed: Claude Code's assistant message with `error` set and the API error as its text. */
   | { apiError: string }
   /** Never answers: the session hangs (a stuck tool). */
@@ -102,6 +107,17 @@ export function fakeQuery(turns: Action[][]) {
         rec.prompts.push(typeof content === 'string' ? content : content.map((b) => (b.type === 'text' ? b.text : JSON.stringify(b))).join(''));
         for (const a of turns[next++]!) {
           if ('say' in a) yield assistant([{ type: 'text', text: a.say }]);
+          else if ('call' in a) {
+            const c = a.call;
+            const parts = c.parts ?? 1;
+            for (let i = 1; i <= parts; i++) {
+              const usage = { input_tokens: c.input, output_tokens: i === parts ? c.output : 1, cache_read_input_tokens: c.cacheRead ?? 0, cache_creation_input_tokens: c.cacheWrite ?? 0 };
+              yield {
+                type: 'assistant', parent_tool_use_id: c.parent ?? null, session_id: session, uuid: `${c.id}-${i}`,
+                message: { id: c.id, role: 'assistant', model: c.model, content: [{ type: 'text', text: `part ${i}` }], usage },
+              } as unknown as SDKMessage;
+            }
+          }
           else if ('apiError' in a) yield { ...(assistant([{ type: 'text', text: a.apiError }]) as object), error: 'unknown' } as unknown as SDKMessage;
           else if ('hang' in a) await new Promise(() => undefined);
           else if ('own' in a) {

@@ -25,7 +25,8 @@ gf-agents   driver runtime (AgentCore, public network)
               in a VPC per enforced policy: NAT gateway, DNS Firewall, S3 and DynamoDB gateway endpoints
                                                       |
 gf-models   Bedrock application inference profiles, one per logical model, named in SSM /gf/models/<model>;
-            on the gateway route, the model gateway (AgentCore Gateway, one inference target) and its interceptor
+            on the gateway route, the model gateway (AgentCore Gateway, one inference target), and its
+            interceptor when modelGateway.interceptor is true
 gf-data     KMS key; S3 trees, sessions, events (+ access logs); DynamoDB runs, ledger, events, deliveries;
             SQS events queue + DLQ, events-ingest Lambda; the monthly budget
 ```
@@ -88,7 +89,8 @@ The main ones:
 of `gf-models`, and every model variable of a session is a profile ARN (Claude Code rewrites a short name to a system
 profile, which would bypass ours).
 
-- **`gateway`** (the default, D-25). Every model call goes through the deployment's AgentCore Gateway, `gf-models`, with
+- **`gateway`** (the default, D-25). Every Claude Code model call made with the runtime role goes through the
+  deployment's AgentCore Gateway, `gf-models`, with
   IAM (SigV4) inbound auth. `/gf/models/route` holds its URL, and the harness sets
   `ANTHROPIC_BEDROCK_BASE_URL=<url>/inference`; calls are signed as usual (never `CLAUDE_CODE_SKIP_BEDROCK_AUTH`, which
   the gateway answers 403). Its one inference target, `bedrock-profiles`, forwards Bedrock InvokeModel (and its stream)
@@ -102,23 +104,28 @@ profile, which would bypass ours).
   from a `global.` profile fails over between regions for the same model. The target passes at most
   `modelGateway.tokensPerMinute` tokens a minute (default 1,000,000): a limit on the rate of new calls, not on a stream
   already running. Size it for the sessions you run at once; whether cached input counts towards it is a sandbox
-  check. Its response interceptor (`ModelCallInterceptor`) sends one `model.call` record per call (model from the
-  request path, tokens, latency) to the events queue; the events ingest writes each to
-  `telemetry/model.call/<date>/<message id>.json` in the events bucket. The records are an archive: the cost ledger
-  meters from Claude Code. They carry no run or session: the interceptor is passed no request headers (they hold the
-  caller's signature and token). It is passed the request body, though it never reads it: the gateway's only payload
-  filter excludes the response body, which STREAM mode does not take. A target that lacked an operation would answer
-  200 with an `UnknownOperationException` body: the interceptor turns that into a 400 with the same body, and the
-  harness ends the step as `harness.gateway-unknown-operation`.
-- **If CloudFormation refuses the interceptor** (`ResponseInterceptionMode` or `ResponseStreamingConfiguration`, which
-  the CDK's bundled schema does not know yet), set `"modelGateway": { "interceptor": false }` and deploy again. The
-  gateway then has no interceptor: no `model.call` records and no 400 conversion; the harness still ends a step on the
-  200 `UnknownOperationException` body.
+  check. A target that lacked an operation would answer 200 with an `UnknownOperationException` body; the harness
+  reads Claude Code's error text and ends the step as `harness.gateway-unknown-operation`.
+- **Model calls in the run's events.** On both routes the harness reports each model call Claude Code answers as a
+  `model.call` run event: the logical model and its profile, input, output, cache-read and cache-write tokens, and the
+  run, session and worker of the envelope (no latency: the SDK gives none per call). It goes through the worker host's
+  redaction like every session event. The cost ledger still meters from Claude Code's totals.
+- **The gateway interceptor (`modelGateway.interceptor`, default false).** Set it to true to see the gateway's
+  interception, for teaching: a response interceptor (`ModelCallInterceptor`) then sends one `model.call` record per
+  call (model from the request path, tokens, latency; no run or session, since it is passed no request headers, which
+  hold the caller's signature and token) to the events queue, and the events ingest writes each to
+  `telemetry/model.call/<date>/<message id>.json` in the events bucket. It also turns the 200
+  `UnknownOperationException` answer into a 400 with the same body. **When it is on, it is passed every request body,
+  that is every prompt** (the gateway's only payload filter excludes the response body, which STREAM mode does not
+  take), **and a request near Lambda's 6 MB invoke limit may not reach it**: what the gateway then does with the call
+  is unverified until sandbox checks 13 and 14. If CloudFormation refuses its streaming settings
+  (`ResponseInterceptionMode`, `ResponseStreamingConfiguration`, which the CDK's bundled schema does not know yet), set
+  it back to false and deploy again.
 - **Switching routes** is one `cdk deploy --all` either way: `gf-agents` imports only the profiles' ARNs from
   `gf-models`, which both routes keep, never the gateway's.
 - **`direct`**. Sessions call Bedrock runtime themselves; runner roles invoke the profiles (and their source models,
-  only through them), and a VPC runner resolves `bedrock-runtime.<region>.amazonaws.com`. No gateway, no `model.call`
-  records.
+  only through them), and a VPC runner resolves `bedrock-runtime.<region>.amazonaws.com`. No gateway and no
+  gateway records; the harness's `model.call` events are the same.
 
 ## What it costs
 
@@ -126,7 +133,7 @@ profile, which would bypass ours).
 |---|---|---|
 | NAT gateway | Hourly, one per distinct enforced network policy (a policy of `{}`, allowed or denied hosts), plus data | At most 4 policies per deployment; `open` policies use none |
 | AgentCore session time | Compute and memory while a session runs, the driver's and every runner's | Idle sessions end after 15 minutes; a session lives 8 hours at most |
-| Model gateway | $0.005 per 1,000 calls through it; no charge per token. Its interceptor is a Lambda call per batch of up to 200 streamed events | The gateway route only |
+| Model gateway | $0.005 per 1,000 calls through it; no charge per token. With `modelGateway.interceptor` on, a Lambda call per batch of up to 200 streamed events | The gateway route only |
 | Bedrock tokens | Every model turn of every session (billed to the application profile on either route) | Per run $20, per UTC day $100, in total $500 (D-1); a deployment may lower them (`caps`), a tree too, never raise them; 50 tool calls per session; a gate waits 7 days at most |
 | Everything else | Lambda, Step Functions, DynamoDB on demand, S3, SQS, logs | Small at training scale |
 

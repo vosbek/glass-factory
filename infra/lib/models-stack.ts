@@ -144,7 +144,9 @@ export class ModelsStack extends Stack {
   }
 
   private modelGateway(config: DeployConfig, data: DataStack): { gateway: CfnGateway; interceptor?: NodejsFunction } {
-    const interceptor = config.modelGateway?.interceptor === false ? undefined : this.modelCallInterceptor(data);
+    // Off unless asked for: the gateway passes the interceptor every request body (the prompt), and a request near
+    // Lambda's 6 MB invoke limit may not reach it. The harness reports model calls itself (model.call events).
+    const interceptor = config.modelGateway?.interceptor === true ? this.modelCallInterceptor(data) : undefined;
 
     // The gateway's own role: it signs the target's calls to Bedrock (outbound GATEWAY_IAM_ROLE) and invokes the
     // interceptor. The target's model list is not an allowlist (spike 1), so this policy is the real limit on models.

@@ -99,8 +99,8 @@ describe('models stack', () => {
     expect(JSON.stringify(b.models.toJSON())).not.toMatch(/arn:aws[\w-]*:/);
   });
 
-  it('the gateway role may invoke only the configured profile ARNs', () => {
-    const b = build(minimalPlan());
+  it('the gateway role may invoke only the configured profile ARNs (and the interceptor, when it is on)', () => {
+    const b = build(minimalPlan(), { modelGateway: { interceptor: true } });
     const [, gw] = gatewayOf(b);
     const role = (gw.RoleArn as { 'Fn::GetAtt': string[] })['Fn::GetAtt'][0]!;
     const trust = ofType(b.models, 'AWS::IAM::Role').find(([id]) => id === role)![1].Properties!.AssumeRolePolicyDocument as { Statement: Props[] };
@@ -126,8 +126,8 @@ describe('models stack', () => {
     expect(st.flatMap(actionsOf).sort()).toEqual(['bedrock:InvokeModel', 'bedrock:InvokeModel', 'bedrock:InvokeModelWithResponseStream', 'bedrock:InvokeModelWithResponseStream', 'lambda:InvokeFunction']);
   });
 
-  it('a response interceptor Lambda, tagged support, sends model.call records to the events queue', () => {
-    const b = build(minimalPlan());
+  it('modelGateway.interceptor true: a response interceptor Lambda, tagged support, sends model.call records to the events queue', () => {
+    const b = build(minimalPlan(), { modelGateway: { interceptor: true } });
     const [, gw] = gatewayOf(b);
     const [fnId, fn] = ofType(b.models, 'AWS::Lambda::Function')[0]!;
     expect(fn.Metadata?.['glass-factory:anchor']).toBe('support');
@@ -148,8 +148,11 @@ describe('models stack', () => {
     expect(st.flatMap(actionsOf).filter((a) => a.startsWith('bedrock'))).toEqual([]);
   });
 
-  it('modelGateway.interceptor false: the gateway has no interceptor, and nothing to invoke', () => {
-    const b = build(minimalPlan(), { modelGateway: { interceptor: false } });
+  it('by default (and with modelGateway.interceptor false) the gateway has no interceptor: no prompt passes a second function', () => {
+    for (const b of [build(minimalPlan()), build(minimalPlan(), { modelGateway: { interceptor: false } })]) noInterceptor(b);
+  });
+
+  function noInterceptor(b: ReturnType<typeof build>): void {
     const [, gw] = gatewayOf(b);
     expect(gw.InterceptorConfigurations).toBeUndefined();
     expect(ofType(b.models, 'AWS::Lambda::Function')).toEqual([]);
@@ -158,5 +161,5 @@ describe('models stack', () => {
     // The target and its limit stay.
     expect(ofType(b.models, 'AWS::BedrockAgentCore::GatewayTarget')).toHaveLength(1);
     expect(ofType(b.models, 'AWS::BedrockAgentCore::GatewayRateLimit')).toHaveLength(1);
-  });
+  }
 });

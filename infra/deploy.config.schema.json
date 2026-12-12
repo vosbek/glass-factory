@@ -66,7 +66,7 @@
       "additionalProperties": false,
       "properties": {
         "tokensPerMinute": { "description": "The most input and output tokens per minute the gateway's target passes (default 1000000).", "type": "integer", "minimum": 1 },
-        "interceptor": { "description": "Whether the gateway has its model.call response interceptor (default true). Set false if CloudFormation refuses the interceptor's streaming settings: the gateway then works without model.call records.", "type": "boolean" }
+        "interceptor": { "description": "Whether the gateway has its model.call response interceptor (default false). When true, the interceptor is passed every request body (the prompts), and a request over Lambda's 6 MB invoke limit may fail; the harness reports model calls either way. Set false again if CloudFormation refuses the interceptor's streaming settings.", "type": "boolean" }
       }
     },
     "github": {

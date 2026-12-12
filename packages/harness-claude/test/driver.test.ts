@@ -3,7 +3,7 @@ import { mkdir, mkdtemp, readdir, readFile, stat, writeFile } from 'node:fs/prom
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { WorkerHost } from '@glass-factory/agent-host';
-import { DEFAULT_LIMITS, fenceHook, FOREMAN_TOOLS, Ledger, MemoryLedgerStore } from '@glass-factory/runtime';
+import { DEFAULT_LIMITS, fenceHook, FOREMAN_TOOLS, Ledger, MemoryLedgerStore, StepFailed } from '@glass-factory/runtime';
 import type { EventInput, SessionSpec, SessionState, StepRequest, StepResponse, ToolDef } from '@glass-factory/runtime';
 import type { Tree } from '@glass-factory/tree';
 import { describe, expect, it } from 'vitest';
@@ -478,6 +478,45 @@ describe('ClaudeSessionDriver', () => {
     await expect(step(message([]))).rejects.toThrow(/^harness\.step-timeout/);
     expect(fake.rec.closed).toBe(1);
     expect(host.size).toBe(0);
+  });
+
+  it('reports each model call as a model.call event (logical model, profile, tokens), once per message id, with the step that saw it', async () => {
+    const sonnet = 'arn:test:profile/claude-sonnet-5-5';
+    const haiku = 'arn:test:profile/claude-haiku-5-5';
+    const { step, message } = await rig([[
+      { call: { id: 'msg_1', model: sonnet, input: 100, output: 20, cacheRead: 50, cacheWrite: 5, parts: 2 } },
+      { rt: 'dispatch_stage', input: { stage: 'build', reason: 'first stage' } },
+      { call: { id: 'msg_2', model: haiku, input: 7, output: 3, parent: 'toolu_9' } },
+      // A model the deployment does not map by that name: the session's own profile, and what Claude Code reported.
+      { call: { id: 'msg_3', model: 'unlisted-model', input: 1, output: 2 } },
+      // A failed call is no model call: it has no usage of its own.
+      { apiError: 'API Error: 500 {"message":"overloaded"}' },
+      { result: { cost: 0.1, text: 'Done.' } },
+    ]]);
+    const call = (model: string, profile: string, reported: string, id: string, t: [number, number, number, number]): EventInput => ({
+      kind: 'model.call', source: 'harness', component: 'harness-claude', spec: ['DEVIATIONS.md D-25'], session: SESSION, worker: 'foreman', harness: 'claude-code', model,
+      payload: { call: id, model, profile, reported, inputTokens: t[0], outputTokens: t[1], cacheReadTokens: t[2], cacheWriteTokens: t[3], latencyMs: null },
+    });
+    const first = await step(message());
+    expect(first.kind).toBe('tool-call');
+    // Two messages of one call (msg_1) are one model call, with the last one's usage.
+    expect(ofKind(first.events, 'model.call')).toEqual([call('claude-sonnet-5-5', sonnet, sonnet, 'msg_1', [100, 20, 50, 5])]);
+    const end = turnEnd(await step({ kind: 'tool-result', result: { id: 'toolu_1', ok: true, content: 'ok' } }));
+    expect(ofKind(end.events, 'model.call')).toEqual([
+      call('claude-haiku-5-5', haiku, haiku, 'msg_2', [7, 3, 0, 0]),
+      call('claude-sonnet-5-5', sonnet, 'unlisted-model', 'msg_3', [1, 2, 0, 0]),
+    ]);
+  });
+
+  it('a step that fails on a gateway fault still reports the model calls before it', async () => {
+    const { step, message } = await rig([[
+      { call: { id: 'msg_1', model: 'arn:test:profile/claude-sonnet-5-5', input: 10, output: 4 } },
+      { apiError: 'API Error: 200 {"__type":"UnknownOperationException","message":null}' },
+    ]]);
+    const err = await step(message()).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(StepFailed);
+    expect((err as Error).message).toMatch(/^harness\.gateway-unknown-operation/);
+    expect(ofKind((err as StepFailed).events, 'model.call').map((e) => e.payload!.call)).toEqual(['msg_1']);
   });
 
   it('a 200 response whose body is an UnknownOperationException is a harness error', async () => {
