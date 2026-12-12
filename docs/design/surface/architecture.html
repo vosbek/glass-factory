@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Architecture · Glass Factory</title>
+<link rel="stylesheet" href="devpin/tokens.css">
+<link rel="stylesheet" href="devpin/components/bundle.css">
+<link rel="stylesheet" href="mock.css">
+</head>
+<body class="dp-root gf-app">
+<a class="gf-skip" href="#main">Skip to content</a>
+<header class="gf-header">
+  <div class="gf-header__bar">
+    <a class="gf-brand" href="room.html">Glass Factory</a>
+    <nav class="gf-nav" aria-label="Sections">
+      <div class="dp-tabs">
+        <a class="dp-tab" href="room.html">Room</a>
+        <a class="dp-tab" href="runs.html">Runs</a>
+        <a class="dp-tab" href="factory.html">Factory</a>
+        <a class="dp-tab" href="architecture.html" aria-current="page">Architecture</a>
+      </div>
+    </nav>
+    <div class="gf-header__end">
+      <dl class="gf-cost" aria-label="Spend against caps">
+        <div class="gf-cost__item"><dt>This run</dt><dd>— <span class="gf-cost__cap">/ $20.00</span></dd></div>
+        <div class="gf-cost__item"><dt>Today</dt><dd>$0.11 <span class="gf-cost__cap">/ $100.00</span></dd></div>
+        <div class="gf-cost__item"><dt>Total</dt><dd>$0.11 <span class="gf-cost__cap">/ $500.00</span></dd></div>
+      </dl>
+    </div>
+    <button class="gf-person" type="button" aria-haspopup="menu"><span class="gf-avatar" aria-hidden="true">AL</span><span class="gf-person__name">Ana Lima</span><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg></button>
+  </div>
+  <div class="gf-banner" role="note">Local mode: scripted stand-ins, not spec semantics</div>
+</header>
+
+<main id="main" class="gf-main">
+  <div class="gf-pagehead">
+    <div class="gf-pagehead__text">
+      <h1 class="gf-title">Architecture</h1>
+      <div class="gf-meta"><span>Generated from <code>architecture/spec.graph.json</code> (488 nodes) and <code>architecture/runtime.graph.json</code> (1,014 nodes)</span><span>Spec <span class="gf-num">a2e08ab</span></span><span>Runtime <span class="gf-num">9fd9a16</span></span></div>
+    </div>
+  </div>
+
+  <div class="gf-arch-top">
+    <section class="dp-panel dp-panel--titled gf-score" aria-labelledby="score-title">
+      <div class="dp-panel__head"><h2 id="score-title" class="gf-h3">Conformance scorecard</h2><span class="gf-panel-meta">Carried / statements, by spec section · <code>conformance/statements.yaml</code></span></div>
+      <div class="dp-panel__body">
+        <div class="dp-legend" aria-hidden="true"><span><i class="dp-swatch gf-seg--carried"></i>Carried 99</span><span><i class="dp-swatch gf-seg--deviation"></i>Deviation 1</span><span><i class="dp-swatch gf-seg--gapfill"></i>Gap-fill 6</span><span><i class="dp-swatch gf-seg--limit"></i>Limit 10</span><span><i class="dp-swatch gf-seg--planned"></i>Planned 11</span></div>
+        <div class="dp-bars">
+          <div class="dp-bar"><span class="dp-bar__name">§1–3 Versioning, layout, formats</span><span class="dp-bar__track" role="img" aria-label="15 carried, 1 deviation"><span class="gf-seg--carried" style="width:68.18%" title="15 carried"></span><span class="gf-seg--deviation" style="width:4.55%" title="1 deviation"></span></span><span class="dp-bar__val">15 / 16</span></div>
+          <div class="dp-bar"><span class="dp-bar__name">§4 Inheritance and override</span><span class="dp-bar__track" role="img" aria-label="16 carried, 3 gap-fill, 1 limit"><span class="gf-seg--carried" style="width:72.73%" title="16 carried"></span><span class="gf-seg--gapfill" style="width:13.64%" title="3 gap-fill"></span><span class="gf-seg--limit" style="width:4.55%" title="1 limit"></span></span><span class="dp-bar__val">16 / 20</span></div>
+          <div class="dp-bar"><span class="dp-bar__name">§5.1 Factory</span><span class="dp-bar__track" role="img" aria-label="9 carried, 1 gap-fill, 3 limit, 1 planned"><span class="gf-seg--carried" style="width:40.91%" title="9 carried"></span><span class="gf-seg--gapfill" style="width:4.55%" title="1 gap-fill"></span><span class="gf-seg--limit" style="width:13.64%" title="3 limit"></span><span class="gf-seg--planned" style="width:4.55%" title="1 planned"></span></span><span class="dp-bar__val">9 / 14</span></div>
+          <div class="dp-bar"><span class="dp-bar__name">§5.2 Workers</span><span class="dp-bar__track" role="img" aria-label="11 carried"><span class="gf-seg--carried" style="width:50.00%" title="11 carried"></span></span><span class="dp-bar__val">11 / 11</span></div>
+          <div class="dp-bar"><span class="dp-bar__name">§5.3 Blueprint</span><span class="dp-bar__track" role="img" aria-label="19 carried, 1 gap-fill, 2 planned"><span class="gf-seg--carried" style="width:86.36%" title="19 carried"></span><span class="gf-seg--gapfill" style="width:4.55%" title="1 gap-fill"></span><span class="gf-seg--planned" style="width:9.09%" title="2 planned"></span></span><span class="dp-bar__val">19 / 22</span></div>
+          <div class="dp-bar"><span class="dp-bar__name">§5.4 Automations</span><span class="dp-bar__track" role="img" aria-label="9 carried"><span class="gf-seg--carried" style="width:40.91%" title="9 carried"></span></span><span class="dp-bar__val">9 / 9</span></div>
+          <div class="dp-bar"><span class="dp-bar__name">§5.5 Runners</span><span class="dp-bar__track" role="img" aria-label="6 carried, 6 limit"><span class="gf-seg--carried" style="width:27.27%" title="6 carried"></span><span class="gf-seg--limit" style="width:27.27%" title="6 limit"></span></span><span class="dp-bar__val">6 / 12</span></div>
+          <div class="dp-bar"><span class="dp-bar__name">§5.6 Webhooks</span><span class="dp-bar__track" role="img" aria-label="6 carried, 1 gap-fill"><span class="gf-seg--carried" style="width:27.27%" title="6 carried"></span><span class="gf-seg--gapfill" style="width:4.55%" title="1 gap-fill"></span></span><span class="dp-bar__val">6 / 7</span></div>
+          <div class="dp-bar"><span class="dp-bar__name">§5.7 Scorers</span><span class="dp-bar__track" role="img" aria-label="4 carried, 4 planned"><span class="gf-seg--carried" style="width:18.18%" title="4 carried"></span><span class="gf-seg--planned" style="width:18.18%" title="4 planned"></span></span><span class="dp-bar__val">4 / 8</span></div>
+          <div class="dp-bar"><span class="dp-bar__name">§5.8 Benchmarks</span><span class="dp-bar__track" role="img" aria-label="4 carried, 4 planned"><span class="gf-seg--carried" style="width:18.18%" title="4 carried"></span><span class="gf-seg--planned" style="width:18.18%" title="4 planned"></span></span><span class="dp-bar__val">4 / 8</span></div>
+        </div>
+      </div>
+    </section>
+    <div class="gf-tiles">
+      <div class="dp-stat">
+        <span class="dp-stat__label">Statements carried</span>
+        <div class="dp-stat__row"><span class="dp-stat__value">99</span><span class="dp-stat__note">of 127 · 78%</span></div>
+        <div class="dp-stat__bar" role="img" aria-label="99 of 127 carried"><span class="gf-seg--carried" style="width:77.95%"></span></div>
+        <span class="dp-stat__note">11 planned, 2 of them (S-081, S-082) in this plan</span>
+      </div>
+      <div class="dp-stat">
+        <span class="dp-stat__label">Deviation log</span>
+        <div class="dp-stat__row"><span class="dp-stat__value">48</span><span class="dp-stat__note">entries · all approved</span></div>
+        <div class="dp-stat__bar" role="img" aria-label="29 D entries and 19 L entries"><span class="gf-seg--carried" style="width:60.42%"></span><span class="gf-seg--limit" style="width:39.58%"></span></div>
+        <span class="dp-stat__note">29 deviations, extensions and gap-fills (D) · 19 limits (L)</span>
+      </div>
+    </div>
+  </div>
+
+  <section class="dp-panel dp-panel--titled gf-gap" aria-labelledby="links-title">
+    <div class="dp-panel__head"><h2 id="links-title" class="gf-h3">Spec to runtime, statement by statement</h2><span class="gf-panel-meta"><span class="gf-live">Live</span> carrier · <code>gate.opened</code> · <a class="gf-ref" href="room.html#gate-8e77">r-20261212101843-8e77</a> · 10:18:43</span></div>
+    <div class="gf-filterrow">
+      <div class="dp-chips" role="group" aria-label="Spec section">
+        <button class="dp-chip" type="button" aria-pressed="false">All <span class="gf-num">127</span></button>
+        <button class="dp-chip" type="button" aria-pressed="false">§5.1 <span class="gf-num">14</span></button>
+        <button class="dp-chip" type="button" aria-pressed="false">§5.2 <span class="gf-num">11</span></button>
+        <button class="dp-chip" type="button" aria-pressed="true">§5.3 Blueprint <span class="gf-num">22</span></button>
+        <button class="dp-chip" type="button" aria-pressed="false">§5.4 <span class="gf-num">9</span></button>
+        <button class="dp-chip" type="button" aria-pressed="false">§5.5 <span class="gf-num">12</span></button>
+      </div>
+      <span class="gf-panel-meta">Tinted rows: the component the latest event went through</span>
+    </div>
+    <div class="gf-links__cols" aria-hidden="true"><span>Spec statement</span><span></span><span>Runtime node that carries it</span></div>
+    <div class="gf-links" role="list">
+      <div role="listitem" class="gf-link" id="S-061"><div class="gf-link__spec"><div class="gf-link__row"><a class="gf-ref" href="#S-061">S-061</a><span class="dp-pill dp-pill--success">Carried</span></div><span><code>blueprint.worker</code> names the foreman.</span></div><div class="gf-link__wire" aria-hidden="true"></div><div class="gf-link__rt"><div class="gf-link__row"><a class="gf-ref" href="#p-tree">packages/tree</a></div><span class="gf-small gf-muted">package · 1 test</span></div></div>
+      <div role="listitem" class="gf-link" id="S-062"><div class="gf-link__spec"><div class="gf-link__row"><a class="gf-ref" href="#S-062">S-062</a><span class="dp-pill dp-pill--success">Carried</span></div><span>A leaf stage has a <code>prompt</code>, inline or a file inside the factory root.</span></div><div class="gf-link__wire" aria-hidden="true"></div><div class="gf-link__rt"><div class="gf-link__row"><a class="gf-ref" href="#p-tree">packages/tree</a></div><span class="gf-small gf-muted">package · 3 tests</span></div></div>
+      <div role="listitem" class="gf-link" id="S-063"><div class="gf-link__spec"><div class="gf-link__row"><a class="gf-ref" href="#S-063">S-063</a><span class="dp-pill dp-pill--success">Carried</span></div><span>A stage may be a nested scope with its own <code>start</code> and <code>stages</code>.</span><span class="gf-small gf-muted">Deviation log: <a href="#D-20">D-20</a></span></div><div class="gf-link__wire" aria-hidden="true"></div><div class="gf-link__rt"><div class="gf-link__row"><a class="gf-ref" href="#p-tree">packages/tree</a></div><span class="gf-small gf-muted">package · 2 tests</span></div></div>
+      <div role="listitem" class="gf-link" id="S-064"><div class="gf-link__spec"><div class="gf-link__row"><a class="gf-ref" href="#S-064">S-064</a><span class="dp-pill dp-pill--success">Carried</span></div><span>Stage names are unique across the blueprint, without <code>/</code>, and not <code>start</code>, <code>end</code> or <code>foreman</code>.</span></div><div class="gf-link__wire" aria-hidden="true"></div><div class="gf-link__rt"><div class="gf-link__row"><a class="gf-ref" href="#p-tree">packages/tree</a></div><span class="gf-small gf-muted">package · 4 tests</span></div></div>
+      <div role="listitem" class="gf-link" id="S-065"><div class="gf-link__spec"><div class="gf-link__row"><a class="gf-ref" href="#S-065">S-065</a><span class="dp-pill dp-pill--success">Carried</span></div><span>The enclosing scope's worker drives execution of that scope.</span></div><div class="gf-link__wire" aria-hidden="true"></div><div class="gf-link__rt"><div class="gf-link__row"><a class="gf-ref" href="#m-runtime-src-foreman-tools-ts">packages/runtime/src/foreman-tools.ts</a></div><span class="gf-small gf-muted">module · 3 tests</span></div></div>
+      <div role="listitem" class="gf-link" id="S-066"><div class="gf-link__spec"><div class="gf-link__row"><a class="gf-ref" href="#S-066">S-066</a><span class="dp-pill dp-pill--success">Carried</span></div><span>A stage staffed by the scope's worker runs inline in that worker's session.</span></div><div class="gf-link__wire" aria-hidden="true"></div><div class="gf-link__rt"><div class="gf-link__row"><a class="gf-ref" href="#m-runtime-src-engine-ts">packages/runtime/src/engine.ts</a></div><span class="gf-small gf-muted">module · 1 test</span></div></div>
+      <div role="listitem" class="gf-link" id="S-067"><div class="gf-link__spec"><div class="gf-link__row"><a class="gf-ref" href="#S-067">S-067</a><span class="dp-pill dp-pill--success">Carried</span></div><span>Any other stage is a child run, given <code>inputs</code> from context, with <code>outputs</code> read from its result.</span></div><div class="gf-link__wire" aria-hidden="true"></div><div class="gf-link__rt"><div class="gf-link__row"><a class="gf-ref" href="#m-runtime-src-engine-ts">packages/runtime/src/engine.ts</a></div><span class="gf-small gf-muted">module · 2 tests</span></div></div>
+      <div role="listitem" class="gf-link" id="S-068"><div class="gf-link__spec"><div class="gf-link__row"><a class="gf-ref" href="#S-068">S-068</a><span class="dp-pill dp-pill--success">Carried</span></div><span>Stages given to the same worker share one conversation.</span><span class="gf-small gf-muted">Deviation log: <a href="#D-21">D-21</a></span></div><div class="gf-link__wire" aria-hidden="true"></div><div class="gf-link__rt"><div class="gf-link__row"><a class="gf-ref" href="#m-runtime-src-engine-ts">packages/runtime/src/engine.ts</a></div><span class="gf-small gf-muted">module · 2 tests</span></div></div>
+      <div role="listitem" class="gf-link" id="S-069"><div class="gf-link__spec"><div class="gf-link__row"><a class="gf-ref" href="#S-069">S-069</a><span class="dp-pill dp-pill--success">Carried</span></div><span>Stages given to different workers are separate child runs with their own models and runners.</span><span class="gf-small gf-muted">Deviation log: <a href="#D-22">D-22</a></span></div><div class="gf-link__wire" aria-hidden="true"></div><div class="gf-link__rt"><div class="gf-link__row"><a class="gf-ref" href="#m-tools-infra-plan-ts">tools/infra/plan.ts</a></div><span class="gf-small gf-muted">module · 1 test</span></div></div>
+      <div role="listitem" class="gf-link" id="S-070"><div class="gf-link__spec"><div class="gf-link__row"><a class="gf-ref" href="#S-070">S-070</a><span class="dp-pill dp-pill--success">Carried</span></div><span>Worker containment is acyclic; the foreman is not staffed inside a nested scope.</span></div><div class="gf-link__wire" aria-hidden="true"></div><div class="gf-link__rt"><div class="gf-link__row"><a class="gf-ref" href="#p-tree">packages/tree</a></div><span class="gf-small gf-muted">package · 2 tests</span></div></div>
+      <div role="listitem" class="gf-link" id="S-071"><div class="gf-link__spec"><div class="gf-link__row"><a class="gf-ref" href="#S-071">S-071</a><span class="dp-pill dp-pill--success">Carried</span></div><span><code>start.to</code> targets sibling stages, never <code>end</code>; it may be a conditional list.</span></div><div class="gf-link__wire" aria-hidden="true"></div><div class="gf-link__rt"><div class="gf-link__row"><a class="gf-ref" href="#p-tree">packages/tree</a></div><span class="gf-small gf-muted">package · 1 test</span></div></div>
+      <div role="listitem" class="gf-link" id="S-072"><div class="gf-link__spec"><div class="gf-link__row"><a class="gf-ref" href="#S-072">S-072</a><span class="dp-pill dp-pill--success">Carried</span></div><span>A <code>to</code> edge targets a sibling stage or <code>end</code>; <code>end</code> completes the scope.</span><span class="gf-small gf-muted">Deviation log: <a href="#D-1">D-1</a></span></div><div class="gf-link__wire" aria-hidden="true"></div><div class="gf-link__rt"><div class="gf-link__row"><a class="gf-ref" href="#p-tree">packages/tree</a></div><span class="gf-small gf-muted">package · 4 tests</span></div></div>
+      <div role="listitem" class="gf-link is-live" id="S-073"><div class="gf-link__spec"><div class="gf-link__row"><a class="gf-ref" href="#S-073">S-073</a><span class="dp-pill dp-pill--success">Carried</span></div><span>Edges in a conditional list are evaluated in order.</span><span class="gf-small gf-muted">Deviation log: <a href="#D-17">D-17</a></span></div><div class="gf-link__wire" aria-hidden="true"></div><div class="gf-link__rt"><div class="gf-link__row"><a class="gf-ref" href="#m-runtime-src-carrier-carrier-ts">packages/runtime/src/carrier/carrier.ts</a></div><span class="gf-small gf-muted">module · 6 tests</span></div></div>
+      <div role="listitem" class="gf-link" id="S-074"><div class="gf-link__spec"><div class="gf-link__row"><a class="gf-ref" href="#S-074">S-074</a><span class="dp-pill dp-pill--success">Carried</span></div><span><code>when</code> is a natural-language condition evaluated by the scope's worker.</span><span class="gf-small gf-muted">Deviation log: <a href="#D-17">D-17</a>, <a href="#L-9">L-9</a></span></div><div class="gf-link__wire" aria-hidden="true"></div><div class="gf-link__rt"><div class="gf-link__row"><a class="gf-ref" href="#m-runtime-src-foreman-tools-ts">packages/runtime/src/foreman-tools.ts</a></div><span class="gf-small gf-muted">module · 3 tests</span></div></div>
+      <div role="listitem" class="gf-link" id="S-075"><div class="gf-link__spec"><div class="gf-link__row"><a class="gf-ref" href="#S-075">S-075</a><span class="dp-pill dp-pill--success">Carried</span></div><span><code>end</code> is reachable from <code>start</code> in every scope.</span></div><div class="gf-link__wire" aria-hidden="true"></div><div class="gf-link__rt"><div class="gf-link__row"><a class="gf-ref" href="#p-tree">packages/tree</a></div><span class="gf-small gf-muted">package · 2 tests</span></div></div>
+      <div role="listitem" class="gf-link" id="S-076"><div class="gf-link__spec"><div class="gf-link__row"><a class="gf-ref" href="#S-076">S-076</a><span class="dp-pill dp-pill--success">Carried</span></div><span>Disconnected stages are allowed and may be entered by a stage-targeted automation or a benchmark.</span><span class="gf-small gf-muted">Deviation log: <a href="#D-19">D-19</a></span></div><div class="gf-link__wire" aria-hidden="true"></div><div class="gf-link__rt"><div class="gf-link__row"><a class="gf-ref" href="#p-tree">packages/tree</a></div><span class="gf-small gf-muted">package · 3 tests</span></div></div>
+      <div role="listitem" class="gf-link is-live" id="S-077"><div class="gf-link__spec"><div class="gf-link__row"><a class="gf-ref" href="#S-077">S-077</a><span class="dp-pill dp-pill--success">Carried</span></div><span>Gates are ordered pause points checked during or on completion of a stage.</span><span class="gf-small gf-muted">Deviation log: <a href="#D-20">D-20</a></span></div><div class="gf-link__wire" aria-hidden="true"></div><div class="gf-link__rt"><div class="gf-link__row"><a class="gf-ref" href="#m-runtime-src-carrier-carrier-ts">packages/runtime/src/carrier/carrier.ts</a></div><span class="gf-small gf-muted">module · 5 tests</span></div></div>
+      <div role="listitem" class="gf-link is-live" id="S-078"><div class="gf-link__spec"><div class="gf-link__row"><a class="gf-ref" href="#S-078">S-078</a><span class="dp-pill dp-pill--success">Carried</span></div><span>A gate opens when its <code>when</code> holds, or always when <code>when</code> is omitted.</span><span class="gf-small gf-muted">Deviation log: <a href="#L-9">L-9</a></span></div><div class="gf-link__wire" aria-hidden="true"></div><div class="gf-link__rt"><div class="gf-link__row"><a class="gf-ref" href="#m-runtime-src-carrier-carrier-ts">packages/runtime/src/carrier/carrier.ts</a></div><span class="gf-small gf-muted">module · 4 tests</span></div></div>
+      <div role="listitem" class="gf-link is-live" id="S-079"><div class="gf-link__spec"><div class="gf-link__row"><a class="gf-ref" href="#S-079">S-079</a><span class="dp-pill dp-pill--info">Gap-fill</span></div><span>The stage pauses until a human response satisfies <code>outputs</code>.</span><span class="gf-small gf-muted">Deviation log: <a href="#D-7">D-7</a>, <a href="#D-15">D-15</a>, <a href="#D-29">D-29</a>, <a href="#D-30">D-30</a></span></div><div class="gf-link__wire" aria-hidden="true"></div><div class="gf-link__rt"><div class="gf-link__row"><a class="gf-ref" href="#m-runtime-src-carrier-carrier-ts">packages/runtime/src/carrier/carrier.ts</a></div><span class="gf-small gf-muted">module · 8 tests</span></div></div>
+      <div role="listitem" class="gf-link" id="S-080"><div class="gf-link__spec"><div class="gf-link__row"><a class="gf-ref" href="#S-080">S-080</a><span class="dp-pill dp-pill--success">Carried</span></div><span>Outgoing edges may refer to gate answers by gate name.</span></div><div class="gf-link__wire" aria-hidden="true"></div><div class="gf-link__rt"><div class="gf-link__row"><a class="gf-ref" href="#m-runtime-src-engine-ts">packages/runtime/src/engine.ts</a></div><span class="gf-small gf-muted">module · 1 test</span></div></div>
+      <div role="listitem" class="gf-link" id="S-081"><div class="gf-link__spec"><div class="gf-link__row"><a class="gf-ref" href="#S-081">S-081</a><span class="dp-pill dp-pill--neutral">Planned</span></div><span>A gate's <code>prompt</code> says what to show the reviewer.</span></div><div class="gf-link__wire gf-link__wire--none" aria-hidden="true"></div><div class="gf-link__rt"><span class="gf-muted">No carrier yet</span><span class="gf-small gf-muted">Planned in plan 3, Tasks 4, 9 and 10</span></div></div>
+      <div role="listitem" class="gf-link" id="S-082"><div class="gf-link__spec"><div class="gf-link__row"><a class="gf-ref" href="#S-082">S-082</a><span class="dp-pill dp-pill--neutral">Planned</span></div><span><code>displayName</code> and <code>description</code> label a stage; identity is its key.</span></div><div class="gf-link__wire gf-link__wire--none" aria-hidden="true"></div><div class="gf-link__rt"><span class="gf-muted">No carrier yet</span><span class="gf-small gf-muted">Planned in plan 3, Tasks 4, 9 and 10</span></div></div>
+    </div>
+    <div class="gf-panel-foot"><span>22 statements in §5.3 · 19 carried, 1 gap-fill, 2 planned</span><span>Links are <code>carries</code> edges in the runtime graph</span></div>
+  </section>
+
+  <section class="dp-panel dp-panel--titled" aria-labelledby="dev-title">
+    <div class="dp-panel__head"><h2 id="dev-title" class="gf-h3">Deviation log</h2><span class="gf-panel-meta">From <code>DEVIATIONS.md</code></span></div>
+    <div class="gf-filterrow">
+      <div class="dp-chips" role="group" aria-label="Entries">
+        <button class="dp-chip" type="button" aria-pressed="true">Touch §5.3 <span class="gf-num">11</span></button>
+        <button class="dp-chip" type="button" aria-pressed="false">All <span class="gf-num">48</span></button>
+        <button class="dp-chip" type="button" aria-pressed="false">Limits <span class="gf-num">19</span></button>
+      </div>
+    </div>
+    <div class="gf-tablewrap">
+      <table class="gf-table gf-table--stack">
+        <caption class="gf-sr">Deviation log entries that touch section 5.3</caption>
+        <thead><tr><th scope="col">Id</th><th scope="col">Title</th><th scope="col">Class</th><th scope="col">Statements</th><th scope="col">Status</th></tr></thead>
+        <tbody>
+          <tr id="D-1"><td data-label="Id"><span class="gf-id">D-1</span></td><td data-label="Title">Cost caps and run limits</td><td data-label="Class" class="gf-muted">extension, gap-fill</td><td data-label="Statements" class="gf-ref">S-003, S-072</td><td data-label="Status"><span class="dp-pill dp-pill--success">Approved</span></td></tr>
+          <tr id="D-7"><td data-label="Id"><span class="gf-id">D-7</span></td><td data-label="Title">Approver recorded on gate answers</td><td data-label="Class" class="gf-muted">extension</td><td data-label="Statements" class="gf-ref">S-079</td><td data-label="Status"><span class="dp-pill dp-pill--success">Approved</span></td></tr>
+          <tr id="D-15"><td data-label="Id"><span class="gf-id">D-15</span></td><td data-label="Title">How a gate answer satisfies <code>outputs</code></td><td data-label="Class" class="gf-muted">gap-fill</td><td data-label="Statements" class="gf-ref">S-079</td><td data-label="Status"><span class="dp-pill dp-pill--success">Approved</span></td></tr>
+          <tr id="D-17"><td data-label="Id"><span class="gf-id">D-17</span></td><td data-label="Title">Taking an edge needs a verdict on every earlier one</td><td data-label="Class" class="gf-muted">gap-fill</td><td data-label="Statements" class="gf-ref">S-073, S-074</td><td data-label="Status"><span class="dp-pill dp-pill--success">Approved</span></td></tr>
+          <tr id="D-19"><td data-label="Id"><span class="gf-id">D-19</span></td><td data-label="Title">Where a stage-targeted run ends</td><td data-label="Class" class="gf-muted">gap-fill</td><td data-label="Statements" class="gf-ref">S-076</td><td data-label="Status"><span class="dp-pill dp-pill--success">Approved</span></td></tr>
+          <tr id="D-20"><td data-label="Id"><span class="gf-id">D-20</span></td><td data-label="Title">Re-entering a stage by an edge loop</td><td data-label="Class" class="gf-muted">gap-fill</td><td data-label="Statements" class="gf-ref">S-063, S-077</td><td data-label="Status"><span class="dp-pill dp-pill--success">Approved</span></td></tr>
+          <tr id="D-21"><td data-label="Id"><span class="gf-id">D-21</span></td><td data-label="Title">One session per worker per run</td><td data-label="Class" class="gf-muted">gap-fill</td><td data-label="Statements" class="gf-ref">S-056, S-068</td><td data-label="Status"><span class="dp-pill dp-pill--success">Approved</span></td></tr>
+          <tr id="D-22"><td data-label="Id"><span class="gf-id">D-22</span></td><td data-label="Title">One runtime per runner and network policy, and the step protocol</td><td data-label="Class" class="gf-muted">gap-fill</td><td data-label="Statements" class="gf-ref">S-069, S-093</td><td data-label="Status"><span class="dp-pill dp-pill--success">Approved</span></td></tr>
+          <tr id="D-29"><td data-label="Id"><span class="gf-id">D-29</span></td><td data-label="Title">Who answers a gate and who requested a run, in a deployment</td><td data-label="Class" class="gf-muted">gap-fill</td><td data-label="Statements" class="gf-ref">S-079</td><td data-label="Status"><span class="dp-pill dp-pill--success">Approved</span></td></tr>
+          <tr id="D-30"><td data-label="Id"><span class="gf-id">D-30</span></td><td data-label="Title">An answer applies only to the gate opening it answers</td><td data-label="Class" class="gf-muted">gap-fill</td><td data-label="Statements" class="gf-ref">S-079</td><td data-label="Status"><span class="dp-pill dp-pill--success">Approved</span></td></tr>
+          <tr id="L-9"><td data-label="Id"><span class="gf-id">L-9</span></td><td data-label="Title">Local runs use a scripted harness, not a model</td><td data-label="Class" class="gf-muted">limit</td><td data-label="Statements" class="gf-ref">S-074, S-078, S-127</td><td data-label="Status"><span class="dp-pill dp-pill--success">Approved</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="gf-panel-foot"><span>Showing 11 of 48</span><button class="dp-btn dp-btn--tertiary dp-btn--sm" type="button">Show all</button></div>
+  </section>
+</main>
+</body>
+</html>
