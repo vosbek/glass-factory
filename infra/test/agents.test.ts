@@ -253,12 +253,11 @@ describe('agents stack', () => {
     const rst = statementsOf(b, runner);
     expect(rst.flatMap(actionsOf).filter((a) => /^bedrock:Invoke/.test(a) || a === 'bedrock:*' || a === '*')).toEqual([]);
     expect(rst.filter((s) => JSON.stringify(s.Resource).includes('foundation-model'))).toEqual([]);
-    // In their place: invoke the deployment's one gateway, by its ARN (imported from the models stack).
+    // In their place: invoke the deployment's one gateway, by an ARN built from its name (a gateway id is its name, a
+    // hyphen and 10 characters), never imported from the models stack.
     const gw = rst.find((s) => s.Sid === 'ModelGateway')!;
     expect(actionsOf(gw)).toEqual(['bedrock-agentcore:InvokeGateway']);
-    expect([gw.Resource].flat()).toHaveLength(1);
-    expect(JSON.stringify(gw.Resource)).toContain('Fn::ImportValue');
-    expect(JSON.stringify(gw.Resource)).toContain('ModelGateway');
+    expect([gw.Resource].flat().map(text)).toEqual(['arn:<AWS::Partition>:bedrock-agentcore:us-east-1:<AWS::AccountId>:gateway/gf-models-??????????']);
     // Claude Code still reads its profiles' details from the Bedrock control plane.
     const info = rst.find((s) => s.Sid === 'ModelProfiles')!;
     expect(actionsOf(info)).toEqual(['bedrock:GetInferenceProfile']);
@@ -266,6 +265,17 @@ describe('agents stack', () => {
     const ordered = [...rulesOf(b)[0]!].sort((x, y) => (x.Priority as number) - (y.Priority as number));
     expect(sorted(domainsOf(b, ordered[0]!))).toEqual(PLATFORM);
     expect(PLATFORM).toContain('*.gateway.bedrock-agentcore.us-east-1.amazonaws.com');
+  });
+
+  it('gf-agents imports nothing of the gateway from gf-models, and the same exports on both routes, so either switch deploys in one go', () => {
+    const imports = (b: Built): string[] => [...new Set(JSON.stringify(b.agents.toJSON()).match(/"Fn::ImportValue":"gf-models:[^"]+"/g) ?? [])].sort();
+    const gateway = imports(build(minimalPlan()));
+    const direct = imports(build(minimalPlan(), { modelRoute: 'direct' }));
+    expect(gateway.filter((i) => /Gateway/.test(i))).toEqual([]);
+    // What is imported is the profiles' ARNs, which exist on both routes.
+    expect(gateway.length).toBeGreaterThan(0);
+    for (const i of gateway) expect(i).toMatch(/Profile.*InferenceProfileArn/);
+    expect(gateway).toEqual(direct);
   });
 
   it('on the direct route the runner resolves Bedrock runtime, and no role invokes a gateway', () => {

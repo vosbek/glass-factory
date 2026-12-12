@@ -2,7 +2,7 @@
 export { ClaudeSessionDriver, gatewayFault, HARNESS_TYPE } from './driver.ts';
 export type { ClaudeSessionData, ClaudeSessionDriverOptions } from './driver.ts';
 export {
-  awsFiles, configDir, effortFor, GATEWAY_URL, pluginDir, OWN_TOOL_TIMEOUT_MS, projectDirName, REQUEST_DEFAULTS, reservedSecretName, ROLE_RENEW_MS, RUN_HEADER, SESSION_HEADER,
+  awsFiles, configDir, effortFor, GATEWAY_URL, pluginDir, OWN_TOOL_TIMEOUT_MS, projectDirName, REQUEST_DEFAULTS, reservedSecretName, ROLE_RENEW_MS,
   sessionEnv, TIER_MODELS, WORKER_PROFILE, workerProfileFiles,
 } from './env.ts';
 export type { EnvHost, ModelResolver, ModelRoute, RoleCreds, Tier } from './env.ts';

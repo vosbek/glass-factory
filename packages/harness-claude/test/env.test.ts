@@ -116,7 +116,7 @@ describe('sessionEnv', () => {
 
   it('gateway route env sets ANTHROPIC_BEDROCK_BASE_URL and profile ARNs for every ANTHROPIC_*MODEL variable, never a short name, an API key or CLAUDE_CODE_SKIP_BEDROCK_AUTH', () => {
     const ambient = { PATH: '/bin', ANTHROPIC_API_KEY: 'k', CLAUDE_CODE_SKIP_BEDROCK_AUTH: '1', ANTHROPIC_BEDROCK_BASE_URL: 'https://elsewhere.example', ANTHROPIC_CUSTOM_HEADERS: 'X-Other: 1' };
-    const env = sessionEnv(spec({ secrets: [] }), gwRoute('sonnet'), {}, undefined, host({ tiers: gwTiers, run: 'run-0001', base: ambient, extraEnv: ambient }));
+    const env = sessionEnv(spec({ secrets: [] }), gwRoute('sonnet'), {}, undefined, host({ tiers: gwTiers, base: ambient, extraEnv: ambient }));
     expect(env.ANTHROPIC_BEDROCK_BASE_URL).toBe(`${GATEWAY}/inference`);
     expect(env.CLAUDE_CODE_USE_BEDROCK).toBe('1');
     const models = Object.keys(env).filter((k) => /^ANTHROPIC_.*MODEL$/.test(k) || k === 'CLAUDE_CODE_SUBAGENT_MODEL');
@@ -131,23 +131,16 @@ describe('sessionEnv', () => {
     expect(env.ANTHROPIC_MODEL).toBe(gwArn('sonnet'));
     // Signed with SigV4 by the ambient credentials: no key, no skipped auth.
     for (const k of ['ANTHROPIC_API_KEY', 'ANTHROPIC_AUTH_TOKEN', 'CLAUDE_CODE_SKIP_BEDROCK_AUTH', 'AWS_BEARER_TOKEN_BEDROCK']) expect(env, k).not.toHaveProperty(k);
-    // The run and the session ride on every model call as headers, for the gateway's model.call record; nothing else does.
-    expect(env.ANTHROPIC_CUSTOM_HEADERS).toBe('X-Gf-Run: run-0001\nX-Gf-Session: sess-0001');
+    // No custom headers: the interceptor is passed no request headers (they would carry the call's signature and token).
+    expect(env).not.toHaveProperty('ANTHROPIC_CUSTOM_HEADERS');
     for (const k of Object.keys(env).filter((x) => x !== 'PATH')) expect(reservedSecretName(k), k).toBe(true);
   });
 
   it('the direct route never sets a base URL or custom headers, whatever the ambient environment holds', () => {
-    const env = sessionEnv(spec({ secrets: [] }), route, {}, undefined, host({ run: 'run-0001', base: { PATH: '/bin', ANTHROPIC_CUSTOM_HEADERS: 'X-Other: 1', ANTHROPIC_BEDROCK_BASE_URL: GATEWAY } }));
+    const env = sessionEnv(spec({ secrets: [] }), route, {}, undefined, host({ base: { PATH: '/bin', ANTHROPIC_CUSTOM_HEADERS: 'X-Other: 1', ANTHROPIC_BEDROCK_BASE_URL: GATEWAY } }));
     expect(env).not.toHaveProperty('ANTHROPIC_BEDROCK_BASE_URL');
     expect(env).not.toHaveProperty('ANTHROPIC_CUSTOM_HEADERS');
     expect(() => sessionEnv(spec({ secrets: ['ANTHROPIC_CUSTOM_HEADERS'] }), route, { ANTHROPIC_CUSTOM_HEADERS: 'x' }, undefined, host())).toThrow(/^secret\.reserved-name/);
-  });
-
-  it('a header value is encoded: an id cannot add a header line', () => {
-    const env = sessionEnv(spec({ secrets: [] }), gwRoute('sonnet'), {}, undefined, host({ tiers: gwTiers, session: 'sess/1', run: 'run-1\nX-Evil: 1' }));
-    expect(env.ANTHROPIC_CUSTOM_HEADERS!.split('\n')).toEqual(['X-Gf-Run: run-1%0AX-Evil%3A%201', 'X-Gf-Session: sess%2F1']);
-    // No run (a session the host opened outside a run): the session header only.
-    expect(sessionEnv(spec({ secrets: [] }), gwRoute('sonnet'), {}, undefined, host({ tiers: gwTiers })).ANTHROPIC_CUSTOM_HEADERS).toBe('X-Gf-Session: sess-0001');
   });
 
   it('a gateway route needs a profile ARN and a gateway URL, and every alias on the same route', () => {

@@ -3465,6 +3465,22 @@
       }
     },
     {
+      "id": "rt:symbol:infra/lib/models-stack.ts#gatewayArnPattern",
+      "kind": "symbol",
+      "label": "gatewayArnPattern",
+      "source": {
+        "file": "infra/lib/models-stack.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:infra/lib/models-stack.ts#gatewayName",
+      "kind": "symbol",
+      "label": "gatewayName",
+      "source": {
+        "file": "infra/lib/models-stack.ts"
+      }
+    },
+    {
       "id": "rt:symbol:infra/lib/network.ts#EgressVpc",
       "kind": "symbol",
       "label": "EgressVpc",
@@ -4425,14 +4441,6 @@
       }
     },
     {
-      "id": "rt:symbol:packages/aws/src/lambdas/model-call.ts#MODEL_CALL_GROUP",
-      "kind": "symbol",
-      "label": "MODEL_CALL_GROUP",
-      "source": {
-        "file": "packages/aws/src/lambdas/model-call.ts"
-      }
-    },
-    {
       "id": "rt:symbol:packages/aws/src/lambdas/model-call.ts#ModelCallDeps",
       "kind": "symbol",
       "label": "ModelCallDeps",
@@ -5313,25 +5321,9 @@
       }
     },
     {
-      "id": "rt:symbol:packages/harness-claude/src/env.ts#RUN_HEADER",
-      "kind": "symbol",
-      "label": "RUN_HEADER",
-      "source": {
-        "file": "packages/harness-claude/src/env.ts"
-      }
-    },
-    {
       "id": "rt:symbol:packages/harness-claude/src/env.ts#RoleCreds",
       "kind": "symbol",
       "label": "RoleCreds",
-      "source": {
-        "file": "packages/harness-claude/src/env.ts"
-      }
-    },
-    {
-      "id": "rt:symbol:packages/harness-claude/src/env.ts#SESSION_HEADER",
-      "kind": "symbol",
-      "label": "SESSION_HEADER",
       "source": {
         "file": "packages/harness-claude/src/env.ts"
       }
@@ -9685,6 +9677,16 @@
     },
     {
       "from": "rt:module:infra/lib/models-stack.ts",
+      "to": "rt:symbol:infra/lib/models-stack.ts#gatewayArnPattern",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:infra/lib/models-stack.ts",
+      "to": "rt:symbol:infra/lib/models-stack.ts#gatewayName",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:infra/lib/models-stack.ts",
       "to": "rt:module:infra/lib/anchors.ts",
       "kind": "imports"
     },
@@ -10725,11 +10727,6 @@
     },
     {
       "from": "rt:module:packages/aws/src/lambdas/model-call.ts",
-      "to": "rt:symbol:packages/aws/src/lambdas/model-call.ts#MODEL_CALL_GROUP",
-      "kind": "contains"
-    },
-    {
-      "from": "rt:module:packages/aws/src/lambdas/model-call.ts",
       "to": "rt:symbol:packages/aws/src/lambdas/model-call.ts#ModelCallDeps",
       "kind": "contains"
     },
@@ -11555,17 +11552,7 @@
     },
     {
       "from": "rt:module:packages/harness-claude/src/env.ts",
-      "to": "rt:symbol:packages/harness-claude/src/env.ts#RUN_HEADER",
-      "kind": "contains"
-    },
-    {
-      "from": "rt:module:packages/harness-claude/src/env.ts",
       "to": "rt:symbol:packages/harness-claude/src/env.ts#RoleCreds",
-      "kind": "contains"
-    },
-    {
-      "from": "rt:module:packages/harness-claude/src/env.ts",
-      "to": "rt:symbol:packages/harness-claude/src/env.ts#SESSION_HEADER",
       "kind": "contains"
     },
     {

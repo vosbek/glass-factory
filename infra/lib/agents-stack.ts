@@ -19,6 +19,7 @@ import type { DeployConfig } from './config.ts';
 import { dataBucketName } from './data-stack.ts';
 import type { DataStack } from './data-stack.ts';
 import { stageDriverContext, stageRunnerContext } from './images.ts';
+import { gatewayArnPattern } from './models-stack.ts';
 import type { ModelsStack } from './models-stack.ts';
 import { EgressVpc, enforced } from './network.ts';
 
@@ -253,7 +254,8 @@ export class AgentsStack extends Stack {
     if (viaGateway) {
       // D-25: every model call goes through the deployment's gateway, signed by this role; Bedrock itself is invoked by
       // the gateway's role only. Claude Code still reads its profiles' details from the Bedrock control plane.
-      add(new PolicyStatement({ sid: 'ModelGateway', actions: ['bedrock-agentcore:InvokeGateway'], resources: [models.gatewayArn] }));
+      // By the gateway's ARN pattern, not its exported ARN: a route switch then never meets an export in use.
+      add(new PolicyStatement({ sid: 'ModelGateway', actions: ['bedrock-agentcore:InvokeGateway'], resources: [gatewayArnPattern(config.prefix, config.region, Aws.PARTITION, Aws.ACCOUNT_ID)] }));
       add(new PolicyStatement({ sid: 'ModelProfiles', actions: ['bedrock:GetInferenceProfile'], resources: profiles }));
     } else {
       add(new PolicyStatement({ sid: 'ModelProfiles', actions: ['bedrock:InvokeModel', 'bedrock:InvokeModelWithResponseStream', 'bedrock:GetInferenceProfile'], resources: profiles }));

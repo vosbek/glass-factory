@@ -166,7 +166,7 @@ export class ClaudeSessionDriver implements SessionDriver {
     const who = { session: id, run: ctx?.run ?? null };
     const creds = await roleCreds?.(spec, who);
     const env = sessionEnv(spec, route, secrets, creds, {
-      workdir: this.o.workdir, region: this.o.region, session: id, run: who.run, tiers: await this.tiers(),
+      workdir: this.o.workdir, region: this.o.region, session: id, tiers: await this.tiers(),
       ...(this.o.extraEnv ? { extraEnv: this.o.extraEnv } : {}), ...(this.o.baseEnv ? { base: this.o.baseEnv } : {}),
     });
     const servers = treeMcpServers(spec.mcpServers);

@@ -30,6 +30,16 @@ export interface ModelsStackProps extends StackProps {
   data: DataStack;
 }
 
+/** The model gateway's name. */
+export const gatewayName = (prefix: string): string => `${prefix}-models`;
+/**
+ * IAM resource pattern of the model gateway's ARN, built from its name: a gateway id is its name, a hyphen and 10
+ * lower-case characters (CloudFormation's `GatewayIdentifier` pattern `^([0-9a-z][-]?){1,100}-[0-9a-z]{10}$`, on
+ * AWS::BedrockAgentCore::GatewayRateLimit and GatewayTarget). Another stack scopes a grant by it without importing the
+ * gateway's ARN, so switching the model route never meets an export in use.
+ */
+export const gatewayArnPattern = (prefix: string, region: string, partition: string, account: string): string =>
+  `arn:${partition}:bedrock-agentcore:${region}:${account}:gateway/${gatewayName(prefix)}-${'?'.repeat(10)}`;
 /** The name of the gateway's one inference target: a client may pin it as `<target>/<model>`. */
 export const GATEWAY_TARGET = 'bedrock-profiles';
 /** The target's token limit when the config sets none (`modelGateway.tokensPerMinute`): input and output tokens together. */
@@ -86,7 +96,7 @@ export class ModelsStack extends Stack {
     if (config.modelRoute === 'gateway') {
       const made = this.modelGateway(config, props.data);
       this.gateway = made.gateway;
-      this.interceptor = made.interceptor;
+      if (made.interceptor !== undefined) this.interceptor = made.interceptor;
       // The gateway's URL is `https://<host>/<protocol path>`: the route holds scheme and host, and the harness adds /inference.
       route = `https://${Fn.select(2, Fn.split('/', made.gateway.attrGatewayUrl))}`;
     }
@@ -99,12 +109,6 @@ export class ModelsStack extends Stack {
   /** The ARNs of every profile (tokens). */
   get profileArns(): string[] {
     return Object.values(this.profiles).map((p) => p.attrInferenceProfileArn);
-  }
-
-  /** The ARN of the model gateway (a token): the runner roles invoke it in place of Bedrock. */
-  get gatewayArn(): string {
-    if (this.gateway === undefined) throw new Error('models: the model route is direct; there is no gateway');
-    return this.gateway.attrGatewayArn;
   }
 
   /**
@@ -139,12 +143,8 @@ export class ModelsStack extends Stack {
     ];
   }
 
-  private modelGateway(config: DeployConfig, data: DataStack): { gateway: CfnGateway; interceptor: NodejsFunction } {
-    const interceptor = repoFunction(this, 'ModelCallInterceptor', 'packages/aws/src/lambdas/model-call.ts', { GF_EVENTS_QUEUE_URL: data.eventsQueue.queueUrl }, Duration.seconds(10));
-    anchor(interceptor, 'support');
-    interceptor.addToRolePolicy(new PolicyStatement({ sid: 'ModelCallRecords', actions: ['sqs:SendMessage'], resources: [data.eventsQueue.queueArn] }));
-    interceptor.addToRolePolicy(new PolicyStatement({ sid: 'DataKey', actions: ['kms:Decrypt', 'kms:GenerateDataKey'], resources: [data.key.keyArn] }));
-    acknowledgeFunction(interceptor, []);
+  private modelGateway(config: DeployConfig, data: DataStack): { gateway: CfnGateway; interceptor?: NodejsFunction } {
+    const interceptor = config.modelGateway?.interceptor === false ? undefined : this.modelCallInterceptor(data);
 
     // The gateway's own role: it signs the target's calls to Bedrock (outbound GATEWAY_IAM_ROLE) and invokes the
     // interceptor. The target's model list is not an allowlist (spike 1), so this policy is the real limit on models.
@@ -153,34 +153,40 @@ export class ModelsStack extends Stack {
       description: `${config.prefix}: the model gateway; invokes this deployment's inference profiles only, and its interceptor`,
     });
     for (const s of this.profileStatements()) role.addToPolicy(s);
-    role.addToPolicy(new PolicyStatement({ sid: 'Interceptor', actions: ['lambda:InvokeFunction'], resources: [interceptor.functionArn] }));
+    if (interceptor !== undefined) role.addToPolicy(new PolicyStatement({ sid: 'Interceptor', actions: ['lambda:InvokeFunction'], resources: [interceptor.functionArn] }));
     const policy = role.node.tryFindChild('DefaultPolicy')!;
     for (const [id, reason] of this.profileAcks()) Validations.of(policy).acknowledge({ id, reason });
 
     const gateway = new CfnGateway(this, 'ModelGateway', {
-      name: `${config.prefix}-models`,
+      name: gatewayName(config.prefix),
       description: `${config.prefix}: every model call of the deployment's sessions, to its inference profiles (D-25)`,
       authorizerType: 'AWS_IAM',
       roleArn: role.roleArn,
-      interceptorConfigurations: [{
-        interceptor: { lambda: { arn: interceptor.functionArn } },
-        interceptionPoints: ['RESPONSE'],
-        // The run and session headers the harness sets (X-Gf-Run, X-Gf-Session).
-        inputConfiguration: { passRequestHeaders: true },
-        // A streamed response reaches the interceptor in batches and the caller after each one, never held to its end.
-        responseInterceptionMode: 'STREAM',
-        responseStreamingConfiguration: { maxEventsPerInvocation: GATEWAY_MAX_EVENTS },
-      }],
+      ...(interceptor === undefined ? {} : {
+        interceptorConfigurations: [{
+          interceptor: { lambda: { arn: interceptor.functionArn } },
+          interceptionPoints: ['RESPONSE'],
+          // No request headers: they hold the caller's SigV4 signature and session token, and nothing the record needs.
+          // The request body (the prompt) still comes: the only payload filter the gateway offers is RESPONSE_BODY,
+          // which STREAM mode does not take.
+          inputConfiguration: { passRequestHeaders: false },
+          // A streamed response reaches the interceptor in batches and the caller after each one, never held to its end.
+          responseInterceptionMode: 'STREAM',
+          responseStreamingConfiguration: { maxEventsPerInvocation: GATEWAY_MAX_EVENTS },
+        }],
+      }),
     });
     gateway.node.addDependency(role);
-    // The L1 types both properties and the AgentCore guide documents them ("Types of interceptors": STREAM mode for HTTP
-    // and inference targets), but the CloudFormation schema this CDK validates against predates them. Whether a deploy
-    // accepts them is a sandbox check (Task 12); if it refuses, the interceptor goes (never BUFFERED: it would hold
-    // every stream to its end, past the harness's API_TIMEOUT_MS on long answers).
-    Validations.of(gateway).acknowledge({
-      id: 'CloudFormation-Validate::F3002',
-      reason: 'ResponseInterceptionMode and ResponseStreamingConfiguration are typed by this aws-cdk-lib L1 and documented for inference targets; the bundled validation schema predates them (sandbox check, Task 12).',
-    });
+    if (interceptor !== undefined) {
+      // The L1 types both properties and the AgentCore guide documents them ("Types of interceptors": STREAM mode for
+      // HTTP and inference targets), but the CloudFormation schema this CDK validates against predates them. Whether a
+      // deploy accepts them is a sandbox check (Task 12); if it refuses, set modelGateway.interceptor to false (never
+      // BUFFERED: it would hold every stream to its end, past the harness's API_TIMEOUT_MS on long answers).
+      Validations.of(gateway).acknowledge({
+        id: 'CloudFormation-Validate::F3002',
+        reason: 'ResponseInterceptionMode and ResponseStreamingConfiguration are typed by this aws-cdk-lib L1 and documented for inference targets; the bundled validation schema predates them (sandbox check, Task 12).',
+      });
+    }
     const models = this.profileArns.map((model) => ({ model }));
     const target = new CfnGatewayTarget(this, 'ModelGatewayTarget', {
       gatewayIdentifier: gateway.attrGatewayIdentifier,
@@ -204,6 +210,16 @@ export class ModelsStack extends Stack {
     });
     limit.node.addDependency(target);
     for (const r of [gateway, target, limit]) anchor(r, ['D-25']);
-    return { gateway, interceptor };
+    return interceptor === undefined ? { gateway } : { gateway, interceptor };
+  }
+
+  /** The response interceptor: one `model.call` record per call to the events queue. */
+  private modelCallInterceptor(data: DataStack): NodejsFunction {
+    const fn = repoFunction(this, 'ModelCallInterceptor', 'packages/aws/src/lambdas/model-call.ts', { GF_EVENTS_QUEUE_URL: data.eventsQueue.queueUrl }, Duration.seconds(10));
+    anchor(fn, 'support');
+    fn.addToRolePolicy(new PolicyStatement({ sid: 'ModelCallRecords', actions: ['sqs:SendMessage'], resources: [data.eventsQueue.queueArn] }));
+    fn.addToRolePolicy(new PolicyStatement({ sid: 'DataKey', actions: ['kms:Decrypt', 'kms:GenerateDataKey'], resources: [data.key.keyArn] }));
+    acknowledgeFunction(fn, []);
+    return fn;
   }
 }

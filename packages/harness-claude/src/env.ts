@@ -14,9 +14,6 @@ export type ModelRoute = { mode: 'direct'; arn: string } | { mode: 'gateway'; ur
 
 /** An AgentCore Gateway's URL as the route holds it: `https://<gateway id>.gateway.bedrock-agentcore.<region>.amazonaws.com`. */
 export const GATEWAY_URL = /^https:\/\/[a-z0-9]+(-[a-z0-9]+)*\.gateway\.bedrock-agentcore\.[a-z]{2}(-[a-z]+)+-\d\.amazonaws\.com(\.cn)?$/;
-/** The headers that carry the run and the session on every gateway call, for the gateway's `model.call` record. */
-export const RUN_HEADER = 'X-Gf-Run';
-export const SESSION_HEADER = 'X-Gf-Session';
 
 /** Maps a logical model name to its route. Refuses (`model.unknown`) any name it does not map, and any non-logical value. */
 export interface ModelResolver {
@@ -46,8 +43,6 @@ export interface EnvHost {
   region: string;
   /** The engine session id: it names the transcript directory, so a resumed session finds its transcript. */
   session: string;
-  /** The run the session serves, when there is one: on the gateway route it rides on every model call as a header. */
-  run?: string | null;
   /** The route of each alias; a tier left out takes the session's own profile. */
   tiers?: Partial<Record<Tier, ModelRoute>>;
   /** Host configuration, applied over the defaults (timeout, retry cap) but under everything the harness sets itself. */
@@ -77,7 +72,7 @@ export const REQUEST_DEFAULTS: Readonly<Record<string, string>> = {
 /**
  * Never in a session's environment from any source but the harness: models are reached through Bedrock profiles with
  * SigV4, never an API key, a Bedrock API key or a skipped auth, and never through another provider or a host-managed
- * one. The base URL and the custom headers are the gateway route's, which the harness sets itself (`gatewayEnv`).
+ * one. The base URL is the gateway route's, which the harness sets itself; no custom header is ever sent.
  */
 const NEVER = [
   'ANTHROPIC_API_KEY', 'ANTHROPIC_AUTH_TOKEN', 'CLAUDE_CODE_SKIP_BEDROCK_AUTH', 'ANTHROPIC_BEDROCK_BASE_URL', 'ANTHROPIC_SMALL_FAST_MODEL',
@@ -148,21 +143,11 @@ function profileOf(route: ModelRoute, what: string): { arn: string; gateway: str
   return { arn, gateway: route.url };
 }
 
-/** A header value that cannot end its line or start another: the id, percent-encoded. */
-const headerValue = (v: string): string => encodeURIComponent(v);
-
 /**
- * The gateway route's own variables: Claude Code's Bedrock client sends every call to `<gateway>/inference`, signed with
- * SigV4 as usual (no key, no skipped auth: IAM inbound auth needs the signature), with the run and the session as
- * headers the gateway's interceptor reads.
+ * The gateway route's own variable: Claude Code's Bedrock client sends every call to `<gateway>/inference`, signed
+ * with SigV4 as usual (no key, no skipped auth: IAM inbound auth needs the signature).
  */
-function gatewayEnv(url: string, host: EnvHost): Record<string, string> {
-  const headers = [
-    ...(host.run === undefined || host.run === null ? [] : [`${RUN_HEADER}: ${headerValue(host.run)}`]),
-    `${SESSION_HEADER}: ${headerValue(host.session)}`,
-  ];
-  return { ANTHROPIC_BEDROCK_BASE_URL: `${url}/inference`, ANTHROPIC_CUSTOM_HEADERS: headers.join('\n') };
-}
+const gatewayEnv = (url: string): Record<string, string> => ({ ANTHROPIC_BEDROCK_BASE_URL: `${url}/inference` });
 
 /** A directory name from the session id: what Claude Code stores this session's transcripts under. */
 export const projectDirName = (session: string): string => session.replace(/[^A-Za-z0-9_-]/g, '-');
@@ -240,7 +225,7 @@ export function sessionEnv(
     for (const [k, v] of Object.entries(layer)) if (v !== undefined) env[k] = v;
   }
   for (const k of NEVER) delete env[k];
-  if (session.gateway !== null) Object.assign(env, gatewayEnv(session.gateway, host));
+  if (session.gateway !== null) Object.assign(env, gatewayEnv(session.gateway));
   // With the worker profile in place, no ambient or configured profile may stay selected: Bedrock signs with the runtime role.
   if (roleCreds !== undefined) for (const k of ['AWS_PROFILE', 'AWS_DEFAULT_PROFILE']) delete env[k];
   return env;

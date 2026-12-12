@@ -1,8 +1,9 @@
 // The model gateway's response interceptor (D-25): for each model call that passes the gateway it sends one
-// `model.call` telemetry record (model, tokens, latency, run and session) to the events queue, and turns the gateway's
-// HTTP 200 `UnknownOperationException` answer into a 400. It never changes a model's output and never fails a call: a
-// record it cannot send is logged and dropped. It reads neither prompts nor outputs beyond the usage fields, and sends
-// no request header but the run and session ones (the request's signature and session token never leave it).
+// `model.call` telemetry record (model, tokens, latency) to the events queue, and turns the gateway's HTTP 200
+// `UnknownOperationException` answer into a 400 with the same body. It never changes a model's output and never fails
+// a call: a record it cannot send is logged and dropped. The gateway passes it no request headers (they would hold the
+// caller's signature and session token), so the record has no run or session; it never reads the request body (the
+// prompt), so the model comes from the path. The only payload filter the gateway offers excludes the response body.
 // Payload shape: the gateway's interceptor contract for HTTP and inference targets (`http` key, base64 bodies, streamed
 // batches in `events`), AgentCore developer guide, "Types of interceptors".
 // @anchor support: the model gateway's response interceptor that sends model.call records to the events queue
@@ -28,7 +29,7 @@ export interface InterceptorEvent {
 
 export interface InterceptorOutput {
   interceptorOutputVersion: '1.0';
-  http: { transformedGatewayResponse?: { statusCode?: number } };
+  http: { transformedGatewayResponse?: { statusCode?: number; body?: string; contentType?: string } };
 }
 
 /** The parts of the Lambda context the function reads: the gateway's request id comes in the client context. */
@@ -52,8 +53,6 @@ export interface ModelCallRecord {
   cacheWriteTokens?: number;
   latencyMs: number | null;
   firstByteMs?: number;
-  run: string | null;
-  session: string | null;
   /** The gateway's request id (`REQUEST_ID`), else the invocation's. */
   request: string;
   /** Set when the gateway answered with an error body under a 200. */
@@ -69,8 +68,6 @@ export interface ModelCallDeps {
   sendTimeoutMs?: number;
 }
 
-/** The FIFO message group of every record: they are not run events, and their order does not matter. */
-export const MODEL_CALL_GROUP = 'model.call';
 const UNKNOWN_OPERATION = 'UnknownOperationException';
 const PASS: InterceptorOutput = { interceptorOutputVersion: '1.0', http: {} };
 const MAX_FIELD = 512;
@@ -78,22 +75,11 @@ const MAX_FIELD = 512;
 const num = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : null);
 const short = (v: string): string => v.slice(0, MAX_FIELD);
 
-/** A header's value by name, any case. */
+/** A response header's value by name, any case. */
 function header(headers: Record<string, string> | undefined, name: string): string | undefined {
   const want = name.toLowerCase();
   for (const [k, v] of Object.entries(headers ?? {})) if (k.toLowerCase() === want) return v;
   return undefined;
-}
-
-/** A run or session header, as the harness encoded it (`encodeURIComponent`). */
-function idHeader(headers: Record<string, string> | undefined, name: string): string | null {
-  const v = header(headers, name);
-  if (v === undefined || v === '') return null;
-  try {
-    return short(decodeURIComponent(v));
-  } catch {
-    return short(v);
-  }
 }
 
 function decode(body: string | null | undefined): unknown {
@@ -105,7 +91,10 @@ function decode(body: string | null | undefined): unknown {
   }
 }
 
-/** The operation and the model a request named: `/model/<model>/invoke…`, or `/v1/messages` with `model` in its body. */
+/**
+ * The operation and the model a request named, from its path only: `/model/<model>/invoke…`. A `/v1/messages` call
+ * names its model in the body, the prompt's container, which is never read: its model is null.
+ */
 function requestOf(req: NonNullable<NonNullable<InterceptorEvent['http']>['gatewayRequest']>): { operation: string; model: string | null } {
   const path = req.path ?? '';
   const m = /\/model\/([^/]+)\/(invoke(?:-with-response-stream)?)$/.exec(path);
@@ -118,9 +107,7 @@ function requestOf(req: NonNullable<NonNullable<InterceptorEvent['http']>['gatew
     }
     return { operation: m[2]!, model: short(model) };
   }
-  const body = decode(req.body);
-  const model = isObj(body) && typeof body.model === 'string' ? short(body.model) : null;
-  return { operation: /\/v1\/messages$/.test(path) ? 'messages' : short(path), model };
+  return { operation: /\/v1\/messages$/.test(path) ? 'messages' : short(path.replace(/\/model\/[^/]+\//, '/model/{model}/')), model: null };
 }
 
 type Usage = Pick<ModelCallRecord, 'inputTokens' | 'outputTokens' | 'cacheReadTokens' | 'cacheWriteTokens' | 'latencyMs' | 'firstByteMs'>;
@@ -137,21 +124,40 @@ function anthropicUsage(u: unknown): Usage | null {
 }
 
 /**
- * The usage that ends a streamed call, from one batch of its events, or null when the batch holds no end. A Bedrock
- * stream ends with `amazon-bedrock-invocationMetrics` (tokens and latency); a messages-API stream with `message_delta`
- * (tokens only: the batches of one response share no id, so no latency can be measured across them).
+ * An event's JSON. A Bedrock stream chunk may come as Bedrock sends it, `{ bytes: <base64 JSON> }`, or decoded (the
+ * gateway's guide shows it decoded): both read alike.
  */
-function streamEnd(operation: string, events: { event?: string; data?: unknown }[]): Usage | null {
+function eventData(data: unknown): Record<string, unknown> | null {
+  if (!isObj(data)) return null;
+  if (typeof data.bytes === 'string') {
+    const inner = decode(data.bytes);
+    return isObj(inner) ? inner : null;
+  }
+  return data;
+}
+
+/**
+ * The end of a streamed call in one batch of its events: its usage, `'no-usage'` when the batch ends the call with no
+ * usage to read, or null when the batch does not end it. A Bedrock stream ends with the `message_stop` chunk that
+ * carries `amazon-bedrock-invocationMetrics` (tokens and latency); a messages-API stream's usage is its
+ * `message_delta` (tokens only: the batches of one response share no id, so no latency can be measured across them).
+ */
+function streamEnd(operation: string, events: { event?: string; data?: unknown }[]): Usage | 'no-usage' | null {
   for (const e of events) {
-    if (!isObj(e.data)) continue;
-    const metrics = e.data['amazon-bedrock-invocationMetrics'];
-    if (operation !== 'messages' && isObj(metrics)) {
-      const out: Usage = { inputTokens: num(metrics.inputTokenCount), outputTokens: num(metrics.outputTokenCount), latencyMs: num(metrics.invocationLatency) };
-      const first = num(metrics.firstByteLatency);
-      if (first !== null) out.firstByteMs = first;
-      return out;
+    const d = eventData(e.data);
+    if (d === null) continue;
+    if (operation !== 'messages') {
+      const metrics = d['amazon-bedrock-invocationMetrics'];
+      if (isObj(metrics)) {
+        const out: Usage = { inputTokens: num(metrics.inputTokenCount), outputTokens: num(metrics.outputTokenCount), latencyMs: num(metrics.invocationLatency) };
+        const first = num(metrics.firstByteLatency);
+        if (first !== null) out.firstByteMs = first;
+        return out;
+      }
+      if (d.type === 'message_stop') return 'no-usage';
+    } else if (d.type === 'message_delta') {
+      return anthropicUsage(d.usage) ?? 'no-usage';
     }
-    if (operation === 'messages' && e.data.type === 'message_delta') return anthropicUsage(e.data.usage);
   }
   return null;
 }
@@ -169,7 +175,8 @@ export function makeModelCallInterceptor(deps: ModelCallDeps): (event: Intercept
     const timer = setTimeout(() => abort.abort(), timeout);
     try {
       await Promise.race([
-        deps.sqs.send(new SendMessageCommand({ QueueUrl: deps.queueUrl, MessageGroupId: MODEL_CALL_GROUP, MessageDeduplicationId: dedup, MessageBody: JSON.stringify(record) }), { abortSignal: abort.signal }),
+        // Order does not matter: each record is a message group of its own, so one that fails holds no other back.
+        deps.sqs.send(new SendMessageCommand({ QueueUrl: deps.queueUrl, MessageGroupId: dedup, MessageDeduplicationId: dedup, MessageBody: JSON.stringify(record) }), { abortSignal: abort.signal }),
         new Promise((_, reject) => abort.signal.addEventListener('abort', () => reject(new Error(`no answer in ${timeout} ms`)))),
       ]);
     } catch (err) {
@@ -188,21 +195,21 @@ export function makeModelCallInterceptor(deps: ModelCallDeps): (event: Intercept
       const custom = context?.clientContext?.Custom ?? context?.clientContext?.custom;
       const request = short(typeof custom?.REQUEST_ID === 'string' ? custom.REQUEST_ID : context?.awsRequestId ?? 'unknown');
       const { operation, model } = requestOf(req);
-      const base = {
-        kind: 'model.call' as const, time: clock().toISOString(), operation, model, status: res.statusCode ?? 0,
-        run: idHeader(req.headers, 'X-Gf-Run'), session: idHeader(req.headers, 'X-Gf-Session'), request,
-      };
+      const base = { kind: 'model.call' as const, time: clock().toISOString(), operation, model, status: res.statusCode ?? 0, request };
       if (res.isStreamingResponse === true) {
-        const usage = streamEnd(operation, res.events ?? []);
-        if (usage !== null) await send({ ...base, ...usage });
+        const end = streamEnd(operation, res.events ?? []);
+        // The end of a call is in one batch only, so this is logged once per request.
+        if (end === 'no-usage') note(deps.log, { lambda: 'model-call', request, error: 'telemetry.no-usage', operation });
+        else if (end !== null) await send({ ...base, ...end });
         return PASS;
       }
       const body = decode(res.body);
       if (res.statusCode === 200 && isObj(body) && typeof body.__type === 'string' && body.__type.includes(UNKNOWN_OPERATION)) {
         // A target without the operation's provider path answers 200 with this body (spike 1): the caller must see an
         // error, and one it does not retry (the deployment, not the call, is at fault).
+        // The body stays, so the caller (and the harness, which reads its text) still sees which error it is.
         await send({ ...base, status: 400, inputTokens: null, outputTokens: null, latencyMs: null, error: UNKNOWN_OPERATION });
-        return { interceptorOutputVersion: '1.0', http: { transformedGatewayResponse: { statusCode: 400 } } };
+        return { interceptorOutputVersion: '1.0', http: { transformedGatewayResponse: { statusCode: 400, body: res.body!, contentType: res.contentType ?? 'application/json' } } };
       }
       if (!isObj(body)) return PASS;
       const usage = anthropicUsage(body.usage) ?? { inputTokens: null, outputTokens: null, latencyMs: null };
@@ -228,4 +235,17 @@ export function modelCallDepsFromEnv(env: Env): ModelCallDeps {
 }
 
 const live = boot(() => makeModelCallInterceptor(modelCallDepsFromEnv(process.env)));
-export const handler = (event: InterceptorEvent, context?: InterceptorContext): Promise<InterceptorOutput> => live()(event, context);
+let bootLogged = false;
+
+/** The handler. A function that could not start (its configuration is missing) logs that once and passes every response. */
+export const handler = async (event: InterceptorEvent, context?: InterceptorContext): Promise<InterceptorOutput> => {
+  let intercept: ReturnType<typeof makeModelCallInterceptor>;
+  try {
+    intercept = live();
+  } catch (err) {
+    if (!bootLogged) note(consoleLog, { lambda: 'model-call', error: `telemetry.boot-failed: ${err instanceof Error ? err.message : String(err)}` });
+    bootLogged = true;
+    return PASS;
+  }
+  return intercept(event, context);
+};

@@ -93,17 +93,29 @@ profile, which would bypass ours).
   `ANTHROPIC_BEDROCK_BASE_URL=<url>/inference`; calls are signed as usual (never `CLAUDE_CODE_SKIP_BEDROCK_AUTH`, which
   the gateway answers 403). Its one inference target, `bedrock-profiles`, forwards Bedrock InvokeModel (and its stream)
   and the Anthropic messages API (provider path `/anthropic/v1/messages`) to Bedrock runtime, signed by the gateway's
-  own role, which may invoke only this deployment's profiles: the target's model list does not limit anything by
-  itself. Runner roles may invoke the gateway (`bedrock-agentcore:InvokeGateway`) and not Bedrock, and a VPC runner
+  own role, which may invoke this deployment's profiles, and their source models only through them: the target's model
+  list does not limit anything by itself. Runner roles may invoke the gateway (`bedrock-agentcore:InvokeGateway`, on
+  the ARN pattern of its name, `gateway/<prefix>-models-??????????`: a gateway id is its name, a hyphen and 10
+  characters) and not Bedrock, and a VPC runner
   resolves the gateway's name (`*.gateway.bedrock-agentcore.<region>.amazonaws.com`), not Bedrock runtime's. One
-  target and no routing rule: no cross-model fallback, so a worker's declared model is never swapped; the `global.`
-  profiles fail over between regions for the same model. The target passes at most `modelGateway.tokensPerMinute`
-  tokens a minute (default 1,000,000), which bounds a runaway stream. Its response interceptor (`ModelCallInterceptor`)
-  sends one `model.call` record per call (model, tokens, latency, and the run and session from the `X-Gf-Run` and
-  `X-Gf-Session` headers the harness sets) to the events queue; the events ingest writes each to
-  `telemetry/model.call/<date>/<message id>.json` in the events bucket. A target that lacked an operation would
-  answer 200 with an `UnknownOperationException` body: the interceptor turns that into a 400, and the harness ends the
-  step as `harness.gateway-unknown-operation`.
+  target and no routing rule: no cross-model fallback, so a worker's declared model is never swapped; a profile copied
+  from a `global.` profile fails over between regions for the same model. The target passes at most
+  `modelGateway.tokensPerMinute` tokens a minute (default 1,000,000): a limit on the rate of new calls, not on a stream
+  already running. Size it for the sessions you run at once; whether cached input counts towards it is a sandbox
+  check. Its response interceptor (`ModelCallInterceptor`) sends one `model.call` record per call (model from the
+  request path, tokens, latency) to the events queue; the events ingest writes each to
+  `telemetry/model.call/<date>/<message id>.json` in the events bucket. The records are an archive: the cost ledger
+  meters from Claude Code. They carry no run or session: the interceptor is passed no request headers (they hold the
+  caller's signature and token). It is passed the request body, though it never reads it: the gateway's only payload
+  filter excludes the response body, which STREAM mode does not take. A target that lacked an operation would answer
+  200 with an `UnknownOperationException` body: the interceptor turns that into a 400 with the same body, and the
+  harness ends the step as `harness.gateway-unknown-operation`.
+- **If CloudFormation refuses the interceptor** (`ResponseInterceptionMode` or `ResponseStreamingConfiguration`, which
+  the CDK's bundled schema does not know yet), set `"modelGateway": { "interceptor": false }` and deploy again. The
+  gateway then has no interceptor: no `model.call` records and no 400 conversion; the harness still ends a step on the
+  200 `UnknownOperationException` body.
+- **Switching routes** is one `cdk deploy --all` either way: `gf-agents` imports only the profiles' ARNs from
+  `gf-models`, which both routes keep, never the gateway's.
 - **`direct`**. Sessions call Bedrock runtime themselves; runner roles invoke the profiles (and their source models,
   only through them), and a VPC runner resolves `bedrock-runtime.<region>.amazonaws.com`. No gateway, no `model.call`
   records.

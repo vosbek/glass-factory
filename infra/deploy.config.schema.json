@@ -65,7 +65,8 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "tokensPerMinute": { "description": "The most input and output tokens per minute the gateway's target passes (default 1000000).", "type": "integer", "minimum": 1 }
+        "tokensPerMinute": { "description": "The most input and output tokens per minute the gateway's target passes (default 1000000).", "type": "integer", "minimum": 1 },
+        "interceptor": { "description": "Whether the gateway has its model.call response interceptor (default true). Set false if CloudFormation refuses the interceptor's streaming settings: the gateway then works without model.call records.", "type": "boolean" }
       }
     },
     "github": {

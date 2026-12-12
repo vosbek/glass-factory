@@ -491,6 +491,10 @@ describe('ClaudeSessionDriver', () => {
     // Only from an error result, too: a turn whose result alone carries it fails the same way.
     const only = await rig([[{ result: { cost: 0, text: body, isError: true } }]]);
     await expect(only.step(only.message([]))).rejects.toThrow(/^harness\.gateway-unknown-operation/);
+    // As Claude Code sees it once the interceptor has made it a 400 with the original body: still a harness error.
+    const converted = 'API Error: 400 {"__type":"UnknownOperationException","message":null}';
+    const four = await rig([[{ apiError: converted }, { result: { cost: 0, text: converted, isError: true } }]]);
+    await expect(four.step(four.message([]))).rejects.toThrow(/^harness\.gateway-unknown-operation/);
   });
 
   it('a model that merely writes the word UnknownOperationException ends its turn as usual', async () => {

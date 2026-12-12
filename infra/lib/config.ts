@@ -21,8 +21,12 @@ export interface DeployConfig {
   models: Record<string, { copyFrom: string }>;
   /** How sessions reach Bedrock: `gateway` (the default, D-25), through the deployment's AgentCore gateway; or `direct`. */
   modelRoute: 'direct' | 'gateway';
-  /** The gateway route's settings: its target's limit on tokens per minute (default `GATEWAY_TOKENS_PER_MINUTE`). */
-  modelGateway?: { tokensPerMinute?: number };
+  /**
+   * The gateway route's settings: its target's limit on tokens per minute (default `GATEWAY_TOKENS_PER_MINUTE`), and
+   * whether the gateway has its `model.call` interceptor (default true; false is the response to a CloudFormation
+   * refusal of the interceptor's streaming settings).
+   */
+  modelGateway?: { tokensPerMinute?: number; interceptor?: boolean };
   github: { owner: string; runtimeRepo: string; treesRepo: string };
   /** Where VPC-mode runtimes run: two availability zone IDs AgentCore supports in the region (`azIdsFor`). */
   network?: { azIds?: string[] };

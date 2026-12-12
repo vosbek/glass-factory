@@ -134,8 +134,9 @@ describe('models stack', () => {
     expect(gw.InterceptorConfigurations).toEqual([{
       Interceptor: { Lambda: { Arn: { 'Fn::GetAtt': [fnId, 'Arn'] } } },
       InterceptionPoints: ['RESPONSE'],
-      // The run and session headers; streamed responses reach it in batches, so the caller's stream is not held back.
-      InputConfiguration: { PassRequestHeaders: true },
+      // No request headers: they hold the caller's signature and session token, and nothing the record needs.
+      // Streamed responses reach it in batches, so the caller's stream is not held back.
+      InputConfiguration: { PassRequestHeaders: false },
       ResponseInterceptionMode: 'STREAM',
       ResponseStreamingConfiguration: { MaxEventsPerInvocation: GATEWAY_MAX_EVENTS },
     }]);
@@ -145,5 +146,17 @@ describe('models stack', () => {
     const st = statementsOfRole(b, role);
     expect(st.find((s) => actionsOf(s).includes('sqs:SendMessage'))).toBeDefined();
     expect(st.flatMap(actionsOf).filter((a) => a.startsWith('bedrock'))).toEqual([]);
+  });
+
+  it('modelGateway.interceptor false: the gateway has no interceptor, and nothing to invoke', () => {
+    const b = build(minimalPlan(), { modelGateway: { interceptor: false } });
+    const [, gw] = gatewayOf(b);
+    expect(gw.InterceptorConfigurations).toBeUndefined();
+    expect(ofType(b.models, 'AWS::Lambda::Function')).toEqual([]);
+    const role = (gw.RoleArn as { 'Fn::GetAtt': string[] })['Fn::GetAtt'][0]!;
+    expect(statementsOfRole(b, role).flatMap(actionsOf)).not.toContain('lambda:InvokeFunction');
+    // The target and its limit stay.
+    expect(ofType(b.models, 'AWS::BedrockAgentCore::GatewayTarget')).toHaveLength(1);
+    expect(ofType(b.models, 'AWS::BedrockAgentCore::GatewayRateLimit')).toHaveLength(1);
   });
 });

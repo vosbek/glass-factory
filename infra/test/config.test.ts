@@ -56,6 +56,9 @@ describe('deploy config', () => {
     expect(() => load({ ...example(), modelGateway: { tokensPerMinute: 0 } })).toThrow(/modelGateway\.tokensPerMinute/);
     expect(() => load({ ...example(), modelGateway: { tokensPerMinute: 1.5 } })).toThrow(/modelGateway\.tokensPerMinute/);
     expect(() => load({ ...example(), modelGateway: { fallback: true } })).toThrow(/modelGateway\.fallback/);
+    // The interceptor can be switched off (the response to a CloudFormation refusal of its streaming settings).
+    expect(load({ ...example(), modelGateway: { interceptor: false } }).modelGateway).toEqual({ interceptor: false });
+    expect(() => load({ ...example(), modelGateway: { interceptor: 'no' } })).toThrow(/modelGateway\.interceptor/);
   });
 
   it('a model no deployment provisions is refused, naming L-16; a model needs a copyFrom', () => {
