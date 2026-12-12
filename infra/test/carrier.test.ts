@@ -10,6 +10,8 @@ const START = {
   op: 'driver.start', run: 'run-1', tree: 'acme', treeCommit: 'c0ffee', mode: null,
   match: { automation: 'acme/ask', target: { kind: 'worker', name: 'boss' }, prompt: 'p', payload: {}, treeRef: {} }, entry: { provider: 'chat' },
 };
+/** The carrier's driver.stop, answered as the driver does for a run it stopped. */
+const STOP: [string, TaskAnswer] = ['StopRun', { result: { status: 'stopped' } }];
 const ANSWER = { op: 'driver.answer', run: 'run-1', stage: 'review', gate: 'ship', answer: 'yes', approver: { id: 'arn:x', name: 'ana' }, reason: 'looks good', openedAt: '2026-12-11T10:00:00.000Z' };
 
 describe('carrier stack', () => {
@@ -57,7 +59,7 @@ describe('carrier stack', () => {
     const catches = drive.Catch as { ErrorEquals: string[]; Next: string }[];
     expect(catches[0]!.ErrorEquals).toEqual(expect.arrayContaining(['driver.terminated', 'States.HeartbeatTimeout']));
     expect(catches.at(-1)!.ErrorEquals).toEqual(['States.ALL']);
-    expect(catches.at(-1)!.Next).toBe('PublishStopped');
+    expect(catches.at(-1)!.Next).toBe('StopRun');
   });
 
   it('a driver op payload carries op, run and the task token, and the start op the whole execution input', async () => {
@@ -107,7 +109,7 @@ describe('carrier stack', () => {
     expect(r.status).toBe('SUCCEEDED');
     // Clamped to what Step Functions takes; no value (or not a number) falls back to the D-1 default of 7 days.
     for (const [sent, timer] of [[0, 1], [-5, 1], [0.2, 1], [1e12, GATE_TIMEOUT_MAX], [undefined, 7 * 86400], ['soon', 7 * 86400]] as const) {
-      const t = await run([['Drive', { result: { status: 'waiting', gateTimeoutSeconds: sent } }], ['AwaitGate', { error: 'gate.bad-input' }], ['PublishStopped', { result: {} }]]);
+      const t = await run([['Drive', { result: { status: 'waiting', gateTimeoutSeconds: sent } }], ['AwaitGate', { error: 'gate.bad-input' }], STOP, ['PublishStopped', { result: {} }]]);
       expect(t.calls[1]!.timeoutSeconds, String(sent)).toBe(timer);
     }
     expect(GATE_TIMEOUT_MAX).toBe(99999999);
@@ -133,11 +135,11 @@ describe('carrier stack', () => {
       ['Drive', { result: { status: 'waiting' } }], ['AwaitGate', { error: 'gate.none-open' }],
       ['Drive', { result: { status: 'waiting' } }], ['AwaitGate', { error: 'gate.none-open' }],
       ['Drive', { result: { status: 'waiting' } }], ['AwaitGate', { error: 'gate.none-open' }],
-      ['PublishStopped', { result: {} }],
+      STOP, ['PublishStopped', { result: {} }],
     ]);
     expect(looping).toMatchObject({ status: 'FAILED', error: 'gate.none-open' });
     expect(looping.calls.at(-1)!.payload).toEqual({ run: 'run-1', tree: 'acme', status: 'stopped', stopReason: 'gate.none-open' });
-    const bad = await run([['Drive', { result: { status: 'waiting' } }], ['AwaitGate', { error: 'gate.bad-input' }], ['PublishStopped', { result: {} }]]);
+    const bad = await run([['Drive', { result: { status: 'waiting' } }], ['AwaitGate', { error: 'gate.bad-input' }], STOP, ['PublishStopped', { result: {} }]]);
     expect(bad).toMatchObject({ status: 'FAILED', error: 'gate.bad-input' });
   });
 
@@ -147,7 +149,7 @@ describe('carrier stack', () => {
       ['Drive', { error: 'driver.terminated', cause: 'SIGTERM' }],
       ['Drive', { error: 'States.HeartbeatTimeout' }],
       ['Drive', { error: 'driver.terminated', cause: 'crash' }],
-      ['PublishStopped', { result: {} }],
+      STOP, ['PublishStopped', { result: {} }],
     ]);
     // A start that died is sent again as the same start (the driver meets a saved run as superseded, or starts it).
     expect(r.calls[1]!.payload).toEqual({ ...START, taskToken: expect.any(String) });
@@ -158,7 +160,7 @@ describe('carrier stack', () => {
     // In all: a report in between does not give the run more resumes.
     const spread = await run([
       ['Drive', { error: 'driver.terminated' }], ['Drive', { result: { status: 'waiting' } }], ['AwaitGate', { result: ANSWER }],
-      ['Drive', { error: 'driver.terminated' }], ['Drive', { error: 'driver.terminated' }], ['PublishStopped', { result: {} }],
+      ['Drive', { error: 'driver.terminated' }], ['Drive', { error: 'driver.terminated' }], STOP, ['PublishStopped', { result: {} }],
     ]);
     expect(spread).toMatchObject({ status: 'FAILED', error: 'driver.terminated' });
   });
@@ -228,7 +230,7 @@ describe('carrier stack', () => {
     expect(once.calls[1]!.payload).toEqual({ op: 'driver.resume', run: 'run-1', taskToken: expect.any(String) });
     expect(once.path).not.toContain('PublishStopped');
     const script: [string, TaskAnswer][] = Array.from({ length: SUPERSEDED_RESUMES + 1 }, () => ['Drive', { result: { status: 'superseded' } }] as [string, TaskAnswer]);
-    const looping = await run([...script, ['PublishStopped', { result: {} }]]);
+    const looping = await run([...script, STOP, ['PublishStopped', { result: {} }]]);
     expect(looping).toMatchObject({ status: 'FAILED', error: 'carrier.superseded' });
     // Not in a row: another status between resets the count.
     const apart = Array.from({ length: SUPERSEDED_RESUMES + 2 }, (_, i): [string, TaskAnswer][] => (i % 2 === 0
@@ -240,18 +242,66 @@ describe('carrier stack', () => {
 
   it('a refused op or a driver failure publishes run.stopped, then fails the execution with the error', async () => {
     for (const error of ['DriverRefused', 'engine.error', 'run.unknown', 'DriverInvokeError']) {
-      const r = await run([['Drive', { error, cause: 'why' }], ['PublishStopped', { result: {} }]]);
+      const r = await run([['Drive', { error, cause: 'why' }], STOP, ['PublishStopped', { result: {} }]]);
       expect(r, error).toMatchObject({ status: 'FAILED', error, cause: 'why' });
-      expect(r.calls[1]!.payload).toEqual({ run: 'run-1', tree: 'acme', status: 'stopped', stopReason: error });
+      expect(r.calls[2]!.payload).toEqual({ run: 'run-1', tree: 'acme', status: 'stopped', stopReason: error });
     }
     // A failed publish still fails the execution with the run's own error.
-    const lost = await run([['Drive', { error: 'engine.error', cause: 'why' }], ['PublishStopped', { error: 'events.publish' }]]);
+    const lost = await run([['Drive', { error: 'engine.error', cause: 'why' }], STOP, ['PublishStopped', { error: 'events.publish' }]]);
     expect(lost).toMatchObject({ status: 'FAILED', error: 'engine.error' });
+  });
+
+  it('every stop path saves the run as stopped through driver.stop before it publishes run.stopped (I-4)', async () => {
+    const stop = states.StopRun!;
+    expect(String(stop.Resource)).toMatch(/:states:::lambda:invoke\.waitForTaskToken$/);
+    const paths: [string, [string, TaskAnswer][], string][] = [
+      ['a driver failure', [['Drive', { error: 'engine.error', cause: 'boom' }]], 'engine.error'],
+      ['a refused op', [['Drive', { error: 'model.unknown', cause: 'worker "boss" uses model x' }]], 'model.unknown'],
+      ['the driver terminated too often', [['Drive', { error: 'driver.terminated' }], ['Drive', { error: 'driver.terminated' }], ['Drive', { error: 'driver.terminated', cause: 'crash' }]], 'driver.terminated'],
+      ['await-gate refused its input', [['Drive', { result: { status: 'waiting' } }], ['AwaitGate', { error: 'gate.bad-input', cause: 'no token' }]], 'gate.bad-input'],
+      ['no open gate, too often', [['Drive', { result: { status: 'waiting' } }], ['AwaitGate', { error: 'gate.none-open' }], ['Drive', { result: { status: 'waiting' } }], ['AwaitGate', { error: 'gate.none-open' }], ['Drive', { result: { status: 'waiting' } }], ['AwaitGate', { error: 'gate.none-open' }]], 'gate.none-open'],
+      ['superseded too often', Array.from({ length: SUPERSEDED_RESUMES + 1 }, (): [string, TaskAnswer] => ['Drive', { result: { status: 'superseded' } }]), 'carrier.superseded'],
+      ['a status the carrier does not route', [['Drive', { result: { status: 'running' } }]], 'carrier.bad-status'],
+    ];
+    for (const [what, script, rule] of paths) {
+      const r = await run([...script, ['StopRun', { result: { status: 'stopped', stopReason: rule } }], ['PublishStopped', { result: {} }]]);
+      expect(r, what).toMatchObject({ status: 'FAILED', error: rule });
+      const call = r.calls.at(-2)!;
+      expect(call.state, what).toBe('StopRun');
+      expect(call.callback).toBe(true);
+      expect(call.payload, what).toEqual({
+        op: 'driver.stop', run: 'run-1', tree: 'acme', treeCommit: 'c0ffee', automation: 'acme/ask', rule, message: expect.any(String), taskToken: expect.stringMatching(/^token-/),
+      });
+      expect(r.calls.at(-1)!.payload, what).toEqual({ run: 'run-1', tree: 'acme', status: 'stopped', stopReason: rule });
+    }
+    // A driver.stop that fails (or the driver is gone) still publishes run.stopped and fails the execution with the run's error.
+    for (const error of ['driver.terminated', 'States.HeartbeatTimeout', 'DriverRefused', 'engine.error']) {
+      const r = await run([['Drive', { error: 'engine.error', cause: 'boom' }], ['StopRun', { error }], ['PublishStopped', { result: {} }]]);
+      expect(r, error).toMatchObject({ status: 'FAILED', error: 'engine.error', cause: 'boom' });
+      expect(r.calls.at(-1)!.payload).toEqual({ run: 'run-1', tree: 'acme', status: 'stopped', stopReason: 'engine.error' });
+    }
+    // A run that completed meanwhile is published as completed, not stopped.
+    const done = await run([['Drive', { result: { status: 'superseded' } }], ['Drive', { result: { status: 'superseded' } }], ['Drive', { result: { status: 'superseded' } }],
+      ['Drive', { result: { status: 'superseded' } }], ['StopRun', { result: { status: 'completed' } }], ['PublishEnd', { result: {} }]]);
+    expect(done.status).toBe('SUCCEEDED');
+    expect(done.calls.at(-1)!.payload).toEqual({ run: 'run-1', tree: 'acme', status: 'completed' });
+    // driver.stop is retried as Drive is; it is a driver op invoke-driver sends.
+    const retry = stop.Retry as { ErrorEquals: string[]; MaxAttempts: number }[];
+    expect(retry.find((x) => x.ErrorEquals.includes('DriverInvokeError'))!.MaxAttempts).toBe(2);
+    expect(stop.HeartbeatSeconds).toBe(DRIVE_HEARTBEAT_SECONDS);
+  });
+
+  it('a run end that cannot be published fails the execution naming the run\'s own status (task 10 M-2)', async () => {
+    const r = await run([['Drive', { result: { status: 'completed' } }], ['PublishEnd', { error: 'events.publish', cause: 'bus down' }]]);
+    expect(r).toMatchObject({ status: 'FAILED', error: 'events.publish' });
+    expect(r.cause).toContain('run run-1 completed');
+    expect(r.cause).toContain('bus down');
+    expect(r.path.at(-1)).toBe('PublishFailed');
   });
 
   it('any other status fails the run through PublishEnd of run.stopped', async () => {
     for (const status of ['running', 'nonsense', undefined]) {
-      const r = await run([['Drive', { result: { status } }], ['PublishStopped', { result: {} }]]);
+      const r = await run([['Drive', { result: { status } }], STOP, ['PublishStopped', { result: {} }]]);
       expect(r, String(status)).toMatchObject({ status: 'FAILED', error: 'carrier.bad-status' });
     }
   });

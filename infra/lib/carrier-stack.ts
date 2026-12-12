@@ -1,5 +1,5 @@
 // The carrier stack: the Step Functions state machine `<prefix>-carrier` that carries a run from its start to its end
-// (Drive the driver runtime with a task token, Route on the status it reports, AwaitGate for an answer, PublishEnd),
+// (Drive the driver runtime with a task token, Route on the status it reports, AwaitGate for an answer, StopRun for a run it gives up on, PublishEnd),
 // and its three Lambdas: invoke-driver, await-gate and publish-end.
 // @anchor support: the Step Functions run lifecycle: drive, route, gate waits, resumes and the end event
 import { Aws, CfnElement, Duration, Fn, RemovalPolicy, Stack, Validations } from 'aws-cdk-lib';
@@ -125,6 +125,29 @@ export class CarrierStack extends Stack {
     publishStopped.addCatch(runFailed, { errors: ['States.ALL'] });
     publishStopped.next(runFailed);
     publishEnd.next(done);
+    // A run end that cannot be published fails the execution, naming the run's own end (task 10 M-2): the run store has it.
+    const publishFailed = Fail.jsonata(states, 'PublishFailed', {
+      comment: 'The run ended, but its end event could not be published',
+      error: '{% $failError %}',
+      cause: '{% "run " & $run & " " & $endStatus & ", but its run." & $endStatus & " event was not published: " & $failCause %}',
+    });
+    publishEnd.addCatch(publishFailed, { errors: ['States.ALL'], assign: { ...keepFailure, endStatus: '{% $string($states.input.status) %}' } });
+
+    // Before run.stopped is published, the driver saves the run as stopped with the carrier's error (I-4): driver.stop.
+    // A run it finds completed meanwhile is published as completed; a driver.stop that fails still publishes run.stopped.
+    const stopRun = LambdaInvoke.jsonata(states, 'StopRun', {
+      comment: 'driver.stop: save the run as stopped with the carrier\'s error ($failError, $failCause) before run.stopped is published',
+      lambdaFunction: this.invokeDriver, integrationPattern: IntegrationPattern.WAIT_FOR_TASK_TOKEN, retryOnServiceExceptions: false,
+      payload: TaskInput.fromText(
+        '{% {"op": "driver.stop", "run": $run, "tree": $tree, "treeCommit": $treeCommit, "automation": $automation, "rule": $failError, "message": $failCause, "taskToken": $states.context.Task.Token} %}',
+      ),
+      heartbeatTimeout: Timeout.duration(Duration.seconds(DRIVE_HEARTBEAT_SECONDS)),
+    });
+    stopRun.addRetry({ errors: ['DriverInvokeError', 'Sandbox.Timedout', 'Lambda.Unknown', ...LAMBDA_TRANSIENT], maxAttempts: 2, interval: Duration.seconds(2), backoffRate: 2 });
+    stopRun.addCatch(publishStopped, { errors: ['States.ALL'] });
+    stopRun.next(Choice.jsonata(states, 'Stopped', { comment: 'The run as driver.stop left it' })
+      .when(Condition.jsonata('{% $states.input.status = "completed" %}'), publishEnd)
+      .otherwise(publishStopped));
 
     const drive = LambdaInvoke.jsonata(states, 'Drive', {
       comment: 'The op in $op with a task token; the driver acks, heartbeats, and reports { status, stopReason?, gateTimeoutSeconds? } to the token',
@@ -141,7 +164,7 @@ export class CarrierStack extends Stack {
     // The op in flight is sent again as it was ($op is unchanged): a start, an answer, a resume or an expiry is not lost.
     const terminated = Choice.jsonata(states, 'Terminated', { comment: `driver.terminated or a silent driver: send the op again, ${TERMINATED_RESUMES} times in all` })
       .when(Condition.jsonata(`{% $terminated <= ${TERMINATED_RESUMES} %}`), drive)
-      .otherwise(publishStopped);
+      .otherwise(stopRun);
     // An invoke past invoke-driver's timeout (a slow cold start) is retried too (M-9): a token the driver has is deduped, and an
     // op under a new one waits in the driver for the first op's engine (one engine per run there), then meets the run as
     // that engine left it: a start sees a RunConflict and reports the run's status, an answer a gate no longer open.
@@ -149,7 +172,7 @@ export class CarrierStack extends Stack {
     drive.addCatch(terminated, {
       errors: ['driver.terminated', 'States.HeartbeatTimeout', 'States.Timeout'], assign: { terminated: '{% $terminated + 1 %}', ...keepFailure },
     });
-    drive.addCatch(publishStopped, { errors: ['States.ALL'], assign: keepFailure });
+    drive.addCatch(stopRun, { errors: ['States.ALL'], assign: keepFailure });
 
     const awaitGate = LambdaInvoke.jsonata(states, 'AwaitGate', {
       comment: 'Keep a task token where the gate answer finds it; the answer is the next op, driver.answer, naming the gate opening it answers',
@@ -165,25 +188,25 @@ export class CarrierStack extends Stack {
     awaitGate.next(drive);
     const noGate = Choice.jsonata(states, 'NoOpenGate', { comment: `No open gate to wait on: resume, ${NO_GATE_RESUMES} times in a row` })
       .when(Condition.jsonata(`{% $noGate <= ${NO_GATE_RESUMES} %}`), resume)
-      .otherwise(publishStopped);
+      .otherwise(stopRun);
     // Named errors route; a refused input is never retried; anything else the Lambda throws (a throttle) is retried.
     awaitGate.addRetry({ errors: ['gate.none-open', 'gate.bad-input'], maxAttempts: 0 });
     transient(awaitGate);
     awaitGate.addRetry({ errors: ['States.TaskFailed'], maxAttempts: 2, interval: Duration.seconds(2), backoffRate: 2 });
     awaitGate.addCatch(expire, { errors: ['States.Timeout'], assign: { noGate: 0 } });
     awaitGate.addCatch(noGate, { errors: ['gate.none-open'], assign: { noGate: '{% $noGate + 1 %}', ...keepFailure } });
-    awaitGate.addCatch(publishStopped, { errors: ['States.ALL'], assign: keepFailure });
+    awaitGate.addCatch(stopRun, { errors: ['States.ALL'], assign: keepFailure });
 
     const tooManySuperseded = Pass.jsonata(states, 'TooManySuperseded', {
       comment: 'superseded past the bound',
       assign: { failError: 'carrier.superseded', failCause: `the driver reported superseded more than ${SUPERSEDED_RESUMES} times in a row` },
     });
-    tooManySuperseded.next(publishStopped);
+    tooManySuperseded.next(stopRun);
     const unknownStatus = Pass.jsonata(states, 'UnknownStatus', {
       comment: 'A status the carrier does not route',
       assign: { failError: 'carrier.bad-status', failCause: '{% "the driver reported status " & $string($states.input.status) %}' },
     });
-    unknownStatus.next(publishStopped);
+    unknownStatus.next(stopRun);
     const route = Choice.jsonata(states, 'Route', { comment: 'On the status the driver reported' })
       .when(Condition.jsonata('{% $states.input.status = "waiting" %}'), awaitGate)
       .when(Condition.jsonata('{% $states.input.status in ["completed", "stopped"] %}'), publishEnd)
@@ -194,7 +217,13 @@ export class CarrierStack extends Stack {
 
     const begin = Pass.jsonata(states, 'Begin', {
       comment: 'The execution input is the driver.start op the entry built',
-      assign: { op: '{% $states.input %}', run: '{% $states.input.run %}', tree: '{% $states.input.tree %}', terminated: 0, superseded: 0, noGate: 0, failError: '', failCause: '' },
+      assign: {
+        op: '{% $states.input %}', run: '{% $states.input.run %}', tree: '{% $states.input.tree %}',
+        // What driver.stop needs for a run never saved (a start refused before its first save): its minimal record.
+        treeCommit: '{% $type($states.input.treeCommit) = "string" ? $states.input.treeCommit : "" %}',
+        automation: '{% $type($states.input.match.automation) = "string" ? $states.input.match.automation : "" %}',
+        terminated: 0, superseded: 0, noGate: 0, failError: '', failCause: '', endStatus: '',
+      },
     });
     begin.next(drive);
 

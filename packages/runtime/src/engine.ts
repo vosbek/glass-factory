@@ -1,7 +1,7 @@
 // The run engine: a matched trigger starts a run; the session driving it moves it only through the foreman tools; the
 // carrier checks every move; stages run inline or as child runs; gates pause the run until a person answers; a run
 // resumes from its saved state after a restart; every step is an event. The engine chooses no move itself.
-// @anchor deviation D-1 D-5 D-6 D-7 D-18 D-19 D-20 D-21 L-10: the engine stops runs on caps, idleness and gate waits, adds the moves note, labels requester content, records gate approvers, runs worker- and stage-targeted entries, runs a revisited stage afresh, keeps one session per worker, and records ask_requester without a reply
+// @anchor deviation D-1 D-5 D-6 D-7 D-18 D-19 D-20 D-21 D-22 L-10: the engine stops runs on caps, idleness and gate waits (and when the carrier stops one), adds the moves note, labels requester content, records gate approvers, runs worker- and stage-targeted entries, runs a revisited stage afresh, keeps one session per worker, and records ask_requester without a reply
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Tree } from '@glass-factory/tree';
@@ -931,6 +931,29 @@ export async function expireRun(deps: EngineDeps, runId: string): Promise<RunSta
     const seq = state.seq;
     await run.settleStale();
     if (!(await run.expireGates('gate.expired')) && state.seq !== seq) await run.save();
+    return state;
+  });
+}
+
+/**
+ * The carrier stops a run it can no longer carry (D-22): its driver was terminated too often, the gate wait failed, or
+ * the driver reported a status the carrier does not route. The run is saved `stopped` with the carrier's rule and
+ * message, and `run.stopped` is written, so the run store says what the carrier says; an open reservation left by a
+ * crash is settled at $0 first (after the claim, as `resumeRun` does). A run already completed or stopped is returned as
+ * it is (a completed run whose run.completed was never written gets it), so a repeat writes nothing more.
+ */
+export async function stopRun(deps: EngineDeps, runId: string, rule: string, message: string): Promise<RunState> {
+  const { state, staleWritten } = await loadRun(deps, runId);
+  const run = await Run.open(deps, state, staleWritten);
+  return run.guard(async () => {
+    const seq = state.seq;
+    if (state.status === 'completed' || state.status === 'stopped') {
+      run.recoverCompletion();
+      if (state.seq !== seq) await run.save();
+      return state;
+    }
+    await run.settleStale();
+    await run.stop(rule, message, 'DEVIATIONS.md D-22');
     return state;
   });
 }

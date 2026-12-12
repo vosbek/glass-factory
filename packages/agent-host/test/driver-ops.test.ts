@@ -257,6 +257,42 @@ describe('DriverOps', () => {
     expect(reads).not.toContain('/gf/models/claude-opus-5-5');
   });
 
+  it('driver.stop saves a stored run as stopped with the carrier\'s rule and reports it (I-4)', async () => {
+    const r = rig();
+    await r.ops.ops['driver.start']!(startBody());
+    await r.ops.idle();
+    expect((await r.store.load(RUN))!.status).toBe('waiting');
+    expect(await r.ops.ops['driver.stop']!({ op: 'driver.stop', run: RUN, taskToken: 'token-stop', tree: TREE, treeCommit: 'tc', automation: 'x', rule: 'gate.bad-input', message: 'no token' })).toEqual({ accepted: true });
+    await r.ops.idle();
+    expect(r.calls.at(-1)).toEqual({ token: 'token-stop', ok: true, output: { status: 'stopped', stopReason: 'gate.bad-input' } });
+    expect((await r.store.load(RUN))!).toMatchObject({ status: 'stopped', stopReason: 'gate.bad-input' });
+    expect(r.sink.events.at(-1)).toMatchObject({ kind: 'run.stopped', payload: { rule: 'gate.bad-input', message: 'no token' } });
+  });
+
+  it('a start refused before the run was saved leaves no record; driver.stop then writes a minimal stopped one (I-4)', async () => {
+    const models = { route: async (m: string) => { if (m === 'claude-opus-5-5') throw new Error('model.unknown: "claude-opus-5-5" is not provisioned in this deployment (GF_MODELS)'); return {}; } };
+    const r = rig({ models, doerModel: 'claude-opus-5-5' });
+    await r.ops.ops['driver.start']!(startBody());
+    await r.ops.idle();
+    expect(r.calls).toEqual([{ token: 'token-start', ok: false, error: 'model.unknown', cause: expect.any(String) }]);
+    expect(await r.store.load(RUN)).toBeNull();
+    const cause = 'worker "doer" uses model claude-opus-5-5: not provisioned';
+    await r.ops.ops['driver.stop']!({ op: 'driver.stop', run: RUN, taskToken: 'token-stop', tree: TREE, treeCommit: 'tc', automation: 'gate-demo/ask', rule: 'model.unknown', message: cause });
+    await r.ops.idle();
+    expect(r.calls.at(-1)).toEqual({ token: 'token-stop', ok: true, output: { status: 'stopped', stopReason: 'model.unknown' } });
+    const st = (await r.store.load(RUN))!;
+    expect(st).toMatchObject({ id: RUN, tree: TREE, treeCommit: 'tc', automation: 'gate-demo/ask', status: 'stopped', stopReason: 'model.unknown', version: 1, seq: 0 });
+    expect(st.startedAt).toBe(st.endedAt);
+    expect(r.engines).toEqual([{ tree: TREE, commit: 'tc' }]);
+    // A repeat stops nothing more: the record is stored, and stopped.
+    await r.ops.ops['driver.stop']!({ op: 'driver.stop', run: RUN, taskToken: 'token-stop-2', tree: TREE, rule: 'engine.error', message: 'x' });
+    await r.ops.idle();
+    expect(r.calls.at(-1)).toEqual({ token: 'token-stop-2', ok: true, output: { status: 'stopped', stopReason: 'model.unknown' } });
+    // A body without a rule or a tree is refused before anything runs.
+    await expect(r.ops.ops['driver.stop']!({ op: 'driver.stop', run: RUN, taskToken: 't3', tree: TREE, message: 'x' })).rejects.toThrow(/driver\.stop needs "rule"/);
+    await expect(r.ops.ops['driver.stop']!({ op: 'driver.stop', run: RUN, taskToken: 't4', rule: 'x', message: 'x' })).rejects.toThrow(/driver\.stop needs "tree"/);
+  });
+
   it('a RunConflict ends as superseded without events after it', async () => {
     // A store that lets another engine win the run's 3rd save (Review Focus 1).
     const inner = new MemoryRunStore();

@@ -1,8 +1,8 @@
-// The driver's ops: the carrier (Step Functions) asks the driver to start, answer, resume or expire a run, with a task
+// The driver's ops: the carrier (Step Functions) asks the driver to start, answer, resume, expire or stop a run, with a task
 // token. The op acks at once; the engine call runs in the background (the host is HealthyBusy meanwhile), heartbeats the
 // token, and ends by reporting the run's status to the token, or the engine's error. A dying process fails its tokens.
-// @anchor deviation D-1 D-22 D-30 L-16 L-19: the driver ops that run the engine for the carrier, one engine call per run at a time, including the gate expiry its timer sends, dropping a stale gate answer, and refusing a start whose tree names a model the deployment does not map
-import { answerGate, expireRun, limitsFor, resumeRun, RunConflict, RunRefused, sessionSpecFor, startRun } from '@glass-factory/runtime';
+// @anchor deviation D-1 D-22 D-30 L-16 L-19: the driver ops that run the engine for the carrier, one engine call per run at a time, including the gate expiry its timer sends and the stop it sends for a run it gives up on (saving a minimal stopped record for a run never saved), dropping a stale gate answer, and refusing a start whose tree names a model the deployment does not map
+import { answerGate, expireRun, limitsFor, resumeRun, RunConflict, RunRefused, sessionSpecFor, startRun, stopRun } from '@glass-factory/runtime';
 import type { DriverResult, EngineDeps, Entry, Match, RunState, RunStore, TaskCallback } from '@glass-factory/runtime';
 import { OpRefused } from './server.ts';
 import type { OpHandler } from './server.ts';
@@ -96,6 +96,26 @@ function describe(err: unknown): string {
   return err instanceof Error ? `${err.name}: ${err.message}` : String(err);
 }
 
+/** An optional string field: absent, null or a string; anything else is refused. */
+function optText(body: Record<string, unknown>, op: string, field: string): string {
+  const v = body[field];
+  if (v === undefined || v === null) return '';
+  if (typeof v !== 'string') throw new OpRefused('op.bad-body', `${op} takes "${field}" only as a string`);
+  return v;
+}
+
+/**
+ * The record of a run the carrier stops before any engine saved it (a start refused before its first save: a model the
+ * deployment does not provision, a tree it cannot load): the run's ids and the stop, no session, no event. Version 1, so
+ * it loses to any run saved meanwhile.
+ */
+function stoppedRecord(run: string, tree: string, treeCommit: string, automation: string, rule: string, at: string): RunState {
+  return {
+    id: run, tree, treeCommit, automation, mode: null, status: 'stopped', scopes: {}, gates: [], sessions: {}, outputs: {},
+    driver: { worker: '', scope: null }, inbox: {}, seq: 0, version: 1, stopReason: rule, startedAt: at, endedAt: at,
+  };
+}
+
 /** Step Functions' largest `TimeoutSeconds`. */
 export const SFN_TIMEOUT_MAX = 99_999_999;
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -141,10 +161,12 @@ async function within<T>(p: Promise<T>, ms: number): Promise<T | typeof LATE> {
 }
 
 /**
- * The four driver ops, each `{ op, run, taskToken, … }`:
+ * The five driver ops, each `{ op, run, taskToken, … }`:
  * - `driver.start { tree, treeCommit, match, mode?, entry? }` starts the run under the id the entry assigned;
  * - `driver.answer { stage, gate, answer, approver: { id, name }, reason, openedAt }` answers that opening of its gate;
- * - `driver.resume {}` picks it up after a restart; `driver.expire {}` ends it when the carrier's gate timer ran out.
+ * - `driver.resume {}` picks it up after a restart; `driver.expire {}` ends it when the carrier's gate timer ran out;
+ * - `driver.stop { tree, treeCommit?, automation?, rule, message }` saves it `stopped` with the carrier's rule when the
+ *   carrier gives up on it (`stopRun`); a run never saved gets a minimal stopped record (`stoppedRecord`).
  *
  * A body the op cannot act on is refused (`OpRefused`, 400) before anything runs. Otherwise the op answers
  * `{ accepted: true }` and the engine call runs in the background. It ends with
@@ -222,6 +244,35 @@ export class DriverOps {
         const token = str(b, 'driver.expire', 'taskToken');
         return this.launch('driver.expire', run, token, () => this.depsOf(run), (d) => expireRun(d, run));
       },
+      'driver.stop': async (b) => {
+        const op = 'driver.stop';
+        const run = str(b, op, 'run');
+        const token = str(b, op, 'taskToken');
+        const tree = str(b, op, 'tree');
+        const rule = str(b, op, 'rule');
+        const message = text(b, op, 'message');
+        const commit = optText(b, op, 'treeCommit');
+        const automation = optText(b, op, 'automation');
+        const stored = async (): Promise<EngineDeps | null> => {
+          const st = await this.o.runs.load(run);
+          return st === null ? null : this.o.engine(st.tree, st.treeCommit);
+        };
+        return this.launch(op, run, token, stored, async (d) => {
+          if (d !== null) return stopRun(d, run, rule, message);
+          const record = stoppedRecord(run, tree, commit, automation, rule, new Date().toISOString());
+          try {
+            await this.o.runs.save(record);
+            this.note({ op, run, record: 'minimal', rule });
+            return record;
+          } catch (err) {
+            // A run saved meanwhile (a start that went on after all) is stopped as a stored run.
+            if (!(err instanceof RunConflict)) throw err;
+            const again = await stored();
+            if (again === null) throw err;
+            return stopRun(again, run, rule, message);
+          }
+        });
+      },
     };
   }
 
@@ -295,8 +346,8 @@ export class DriverOps {
     return this.o.engine(st.tree, st.treeCommit);
   }
 
-  private async launch(
-    op: string, run: string, token: string, deps: () => Promise<EngineDeps>, work: (deps: EngineDeps) => Promise<RunState>,
+  private async launch<D extends EngineDeps | null>(
+    op: string, run: string, token: string, deps: () => Promise<D>, work: (deps: D) => Promise<RunState>,
   ): Promise<{ accepted: true }> {
     // A redelivered token (a retried invoke) is the same op: it is already running, or already reported.
     if (this.jobs.has(token) || this.done.has(token)) {
@@ -379,7 +430,7 @@ export class DriverOps {
     }
   }
 
-  private async settle(job: Job, deps: () => Promise<EngineDeps>, work: (deps: EngineDeps) => Promise<RunState>): Promise<void> {
+  private async settle<D extends EngineDeps | null>(job: Job, deps: () => Promise<D>, work: (deps: D) => Promise<RunState>): Promise<void> {
     const { op, run } = job;
     // Let the ack go out before the engine call starts its work.
     await Promise.resolve();
@@ -406,12 +457,13 @@ export class DriverOps {
   }
 
   /** One op's engine call, and what it reports: the run's status, the winner's (or `superseded`) after a conflict, or the error's rule. */
-  private async engineCall(job: Job, deps: () => Promise<EngineDeps>, work: (deps: EngineDeps) => Promise<RunState>): Promise<Ended> {
+  private async engineCall<D extends EngineDeps | null>(job: Job, deps: () => Promise<D>, work: (deps: D) => Promise<RunState>): Promise<Ended> {
     const { token } = job;
     let d: EngineDeps | undefined;
     try {
-      d = await deps();
-      const out = resultOf(await work(d), d);
+      const got = await deps();
+      d = got ?? undefined;
+      const out = resultOf(await work(got), d);
       return { report: () => this.o.tasks.success(token, out), outcome: { ...out } };
     } catch (err) {
       if (err instanceof RunConflict) {

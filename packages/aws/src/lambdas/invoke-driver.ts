@@ -1,4 +1,4 @@
-// The carrier's Drive task (Step Functions `.waitForTaskToken`): hand one driver op, with its task token, to the
+// The carrier's Drive and StopRun tasks (Step Functions `.waitForTaskToken`): hand one driver op, with its task token, to the
 // driver runtime. The driver acks at once and reports the run's status to the token later; this Lambda returns only
 // the ack. A failed invoke throws, so Step Functions retries the task.
 // @anchor support: the carrier's Drive task: sends a driver op with its task token to the driver runtime
@@ -8,7 +8,7 @@ import { boot, consoleLog, isObj, need, note } from './common.ts';
 import type { Env, Log } from './common.ts';
 
 /** The ops the driver serves. */
-export const DRIVER_OPS = ['driver.start', 'driver.answer', 'driver.resume', 'driver.expire'] as const;
+export const DRIVER_OPS = ['driver.start', 'driver.answer', 'driver.resume', 'driver.expire', 'driver.stop'] as const;
 
 export interface InvokeDriverDeps {
   client: BedrockAgentCoreClient;

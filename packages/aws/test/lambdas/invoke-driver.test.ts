@@ -22,7 +22,10 @@ describe('invoke-driver', () => {
     mock.on(InvokeAgentRuntimeCommand).resolves({ statusCode: 200, response: body('{"accepted":true}') } as never);
     await invoke({ op: 'driver.resume', run: 'r1', taskToken: 'tok-1' });
     await invoke({ op: 'driver.expire', run: 'r1', taskToken: 'tok-2' });
-    const [a, b] = mock.commandCalls(InvokeAgentRuntimeCommand).map((c) => c.args[0].input.runtimeSessionId!);
+    // The carrier's driver.stop (I-4) lands on the same session.
+    await invoke({ op: 'driver.stop', run: 'r1', taskToken: 'tok-3', tree: 't', rule: 'engine.error', message: 'm' });
+    const [a, b, c] = mock.commandCalls(InvokeAgentRuntimeCommand).map((c) => c.args[0].input.runtimeSessionId!);
+    expect(c).toBe(a);
     expect(a!.length).toBeGreaterThanOrEqual(33);
     expect(a).toBe(b);
     expect(a).toBe(agentcoreSessionId('r1'));

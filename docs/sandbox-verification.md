@@ -12,7 +12,7 @@ is described in [Glass Factory on AWS](aws.md).
   you what it printed. Never run them yourself, and never ask for the value.
 - Never fix a failure by weakening a check, a policy or a setting. Record it and bring it back to the build. Where a
   check names a fallback (a config switch), use it only when the owner agrees, and report that you did.
-- **Hand changes.** A few checks change a resource outside CloudFormation (MG-13, MG-19, IAM-14, CG-10, CG-14, WS-4). They are the
+- **Hand changes.** A few checks change a resource outside CloudFormation (MG-13, MG-19, IAM-14, CG-10, CG-14, CG-15, WS-4). They are the
   only hand changes allowed: each gives the command that makes the change and the one that undoes it. Run the undo
   as soon as the check is read, then part 2's step 10 drift check: every stack must be `IN_SYNC` again.
 - **Long blocks.** A smoke can take 15 minutes, and a Bash tool call ends after 10 at most. Run every block that
@@ -834,7 +834,8 @@ From: task 10 check 1.
   Then `smoke --tree minimal` (in the background). **Undo**, at once:
   `aws lambda update-function-configuration --function-name "$f" --environment file://env-saved.json --query LastUpdateStatus --output text && aws lambda wait function-updated --function-name "$f"`,
   delete both files, and run the drift check.
-- **Expect:** Drive fails with `DriverInvokeError`, is retried as defined, then PublishStopped; after the undo, drift
+- **Expect:** Drive fails with `DriverInvokeError`, is retried as defined, then StopRun (`driver.stop`, which fails
+  the same way: the driver is unreachable) and PublishStopped; after the undo, drift
   is `IN_SYNC` and `smoke --tree minimal` exits 0.
 - **If not:** report the error name the history shows.
 
@@ -857,6 +858,29 @@ From: task 10 check 16.
 - **Do:** `head -c 240000 /dev/zero | tr '\0' a > "$WORK/big.txt"`, `smoke --tree minimal --text-file "$WORK/big.txt"`, then delete the file.
 - **Expect:** the run starts and Drive's input stays under 256 KiB (`States.DataLimitExceeded` must not appear).
 - **If not:** report the state that failed.
+
+### CG-15 · A run the carrier stops is saved `stopped`; the smoke exits 1 with the reason (optional, check tree, hand change)
+From: final review I-4.
+- **Do:** break await-gate's runs table name, so AwaitGate fails after its retries and the carrier stops the run:
+
+  ```
+  cd "$WORK"
+  f=$(fn "$P-carrier-AwaitGate")
+  aws lambda get-function-configuration --function-name "$f" --query Environment --output json > env-saved.json
+  node -e 'const fs = require("fs"); const e = JSON.parse(fs.readFileSync("env-saved.json", "utf8"));
+    e.Variables.GF_RUNS_TABLE = e.Variables.GF_RUNS_TABLE + "-no-such-table"; fs.writeFileSync("env-broken.json", JSON.stringify(e));'
+  aws lambda update-function-configuration --function-name "$f" --environment file://env-broken.json --query LastUpdateStatus --output text
+  aws lambda wait function-updated --function-name "$f"
+  ```
+
+  Then `smoke --tree checks`, without `--answer`. **Undo**, as soon as it exits:
+  `aws lambda update-function-configuration --function-name "$f" --environment file://env-saved.json --query LastUpdateStatus --output text && aws lambda wait function-updated --function-name "$f"`,
+  delete both files, and run the drift check.
+- **Expect:** the history shows AwaitGate failing, then StopRun (`driver.stop`) succeeding, PublishStopped, and the
+  execution failing with AwaitGate's error; `runs <run>` shows `stopped` with that error as its `stopReason`; the
+  smoke exits 1 and prints the reason; `events <run>` ends with `run.stopped` (rule = the error). A gate answer for the
+  run is refused (it is not waiting).
+- **If not:** report the history and what `runs <run>` shows.
 
 ### CG-14 · A forced Drive retry ends `completed` (optional, hand change)
 From: final review I-1 (fix 3).

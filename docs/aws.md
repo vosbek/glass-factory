@@ -83,8 +83,12 @@ The main ones:
    - anything else → **UnknownStatus** → the run stops.
 5. **Failures.** A driver that is terminated or goes silent (no heartbeat for 20 minutes) gets the same op again,
    twice in all (**Terminated**); the new engine takes over the run's sessions on the runners (their steps carry its
-   epoch, the run version it loaded); a third time, or any other error, goes to **PublishStopped** (`run.stopped` with
-   the error) → **RunFailed**. An answer for a gate opening that has since closed is dropped and the run resumes
+   epoch, the run version it loaded); a third time, or any other error, goes to **StopRun**: the fifth driver op,
+   `driver.stop`, saves the run `stopped` with the error as its `stopReason` (settling stale reservations; a run never
+   saved, such as a start refused before its first save, gets a minimal stopped record), so `GET /runs/{run}` and
+   `gf smoke` (exit 1, with the reason) agree with the carrier. Then **PublishStopped** (`run.stopped` with the error)
+   → **RunFailed**; a `driver.stop` that fails goes there too. A run end that cannot be published fails the execution
+   (**PublishFailed**), naming the run's own end. An answer for a gate opening that has since closed is dropped and the run resumes
    (`gate.answer-stale`, D-30).
 6. **Events.** Every event goes through the SQS queue to the events table and the events bucket; `GET /runs/{run}/events`
    reads them back.

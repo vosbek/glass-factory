@@ -5857,6 +5857,14 @@
       }
     },
     {
+      "id": "rt:symbol:packages/runtime/src/engine.ts#stopRun",
+      "kind": "symbol",
+      "label": "stopRun",
+      "source": {
+        "file": "packages/runtime/src/engine.ts"
+      }
+    },
+    {
       "id": "rt:symbol:packages/runtime/src/events/bus.ts#EventBus",
       "kind": "symbol",
       "label": "EventBus",
@@ -12323,6 +12331,11 @@
     },
     {
       "from": "rt:module:packages/runtime/src/engine.ts",
+      "to": "rt:symbol:packages/runtime/src/engine.ts#stopRun",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/engine.ts",
       "to": "rt:module:packages/runtime/src/carrier/carrier.ts",
       "kind": "imports"
     },
@@ -12424,6 +12437,11 @@
     {
       "from": "rt:module:packages/runtime/src/engine.ts",
       "to": "spec:deviation:D-21",
+      "kind": "realizes"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/engine.ts",
+      "to": "spec:deviation:D-22",
       "kind": "realizes"
     },
     {

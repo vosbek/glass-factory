@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { loadTree } from '@glass-factory/tree';
 import { describe, expect, it } from 'vitest';
 import {
-  answerGate, compileGraph, DEFAULT_LIMITS, DEFAULT_PRICING, EventBus, expireRun, FileRunStore, Ledger, loadScript, matchEntry, MemoryLedgerStore,
+  answerGate, stopRun, compileGraph, DEFAULT_LIMITS, DEFAULT_PRICING, EventBus, expireRun, FileRunStore, Ledger, loadScript, matchEntry, MemoryLedgerStore,
   MemoryRunStore, MemorySink, MOVES_NOTE, NUDGE, REQUESTER_END, REQUESTER_HEADER, resumeRun, RunConflict, ScriptedHarness, startRun, toolsFor,
 } from '../src/index.ts';
 import type {
@@ -310,6 +310,30 @@ describe('gates: pause, restart, answer', () => {
     expect(kinds([...late.sink.events, ...again.sink.events]).filter((k) => k === 'run.stopped')).toHaveLength(1);
   });
 
+  it('stopRun: the carrier stops a run it can no longer carry: a waiting run is saved stopped with the carrier\'s rule, its stale reservation settled at $0 (I-4)', async () => {
+    const store = new MemoryRunStore();
+    const ledgerStore = new MemoryLedgerStore();
+    const a = rig(pass('gate'), 'gate', { store, ledgerStore });
+    const st = await startRun(a.deps, matchFor());
+    expect(st.status).toBe('waiting');
+    await a.deps.ledger.reserve(st.id, 1);
+    const b = rig(pass('gate'), 'gate', { store, ledgerStore });
+    const stopped = await stopRun(b.deps, st.id, 'driver.terminated', 'the driver was terminated 3 times');
+    expect(stopped).toMatchObject({ status: 'stopped', stopReason: 'driver.terminated' });
+    expect((await store.load(st.id))!).toMatchObject({ status: 'stopped', stopReason: 'driver.terminated', endedAt: expect.any(String) });
+    expect(kinds(b.sink.events)).toEqual(['cost.settled', 'run.stopped']);
+    expect(b.sink.events[1]).toMatchObject({ payload: { rule: 'driver.terminated', message: 'the driver was terminated 3 times' }, outcome: 'stopped' });
+    expect(await b.deps.ledger.openReservations(st.id)).toEqual([]);
+    // A repeat, or a run that ended meanwhile, is returned as it is: nothing more is written.
+    const again = rig(pass('gate'), 'gate', { store, ledgerStore });
+    expect(await stopRun(again.deps, st.id, 'engine.error', 'x')).toMatchObject({ status: 'stopped', stopReason: 'driver.terminated' });
+    expect(again.sink.events).toEqual([]);
+    const c = rig(pass('gate'), 'gate');
+    const st2 = await startRun(c.deps, matchFor());
+    await answerGate(c.deps, st2.id, 'draft', 'approval', { text: 'approve', approver, reason: 'Fine.' });
+    expect((await stopRun(c.deps, st2.id, 'engine.error', 'x')).status).toBe('completed');
+  });
+
   it('expireRun leaves a run that is not waiting as it is', async () => {
     const r = rig(pass('gate'), 'gate');
     const st = await startRun(r.deps, matchFor());
@@ -378,7 +402,7 @@ describe('gates: pause, restart, answer', () => {
   });
 
   it('a newcomer that loaded the run before a live engine saved it never settles that engine\'s reservation at $0: it loses the run first (task 5 M-2)', async () => {
-    for (const late of ['expire', 'resume'] as const) {
+    for (const late of ['expire', 'resume', 'stop'] as const) {
       const real = new MemoryRunStore();
       const ledgerStore = new MemoryLedgerStore();
       const a = rig(pass('gate'), 'gate', { store: real, ledgerStore });
@@ -392,7 +416,7 @@ describe('gates: pause, restart, answer', () => {
       await a.deps.ledger.reserve(st.id, 1);
       const store: RunStore = { load: async () => structuredClone(stale), list: () => real.list(), save: (x) => real.save(x) };
       const b = rig(pass('gate'), 'gate', { store, ledgerStore, clock: () => new Date(clock().getTime() + 8 * 24 * 60 * 60 * 1000) });
-      const call = late === 'expire' ? expireRun(b.deps, st.id) : resumeRun(b.deps, st.id);
+      const call = late === 'expire' ? expireRun(b.deps, st.id) : late === 'stop' ? stopRun(b.deps, st.id, 'engine.error', 'x') : resumeRun(b.deps, st.id);
       await expect(call, late).rejects.toBeInstanceOf(RunConflict);
       // The live engine's reservation is still open: the caps still count it, and its own settle books the turn.
       expect(await a.deps.ledger.openReservations(st.id), late).toEqual([1]);
