@@ -6,7 +6,7 @@ export { ScriptedSessionDriver } from './scripted-driver.ts';
 export { createServer, HOST, MAX_BODY_BYTES, OpRefused, PORT } from './server.ts';
 export type { HostHandlers, OpHandler } from './server.ts';
 export { runnerOps } from './runner-ops.ts';
-export { DriverOps, guardProcess, HEARTBEAT_MS, POLL_FIRST_MS, POLL_MAX_MS, SUPERSEDED_WAIT_MS, TERMINATE_GRACE_MS } from './driver-ops.ts';
+export { DriverOps, guardProcess, HEARTBEAT_MS, POLL_FIRST_MS, POLL_MAX_MS, SEND_GRACE_MS, SUPERSEDED_WAIT_MS, TERMINATE_GRACE_MS } from './driver-ops.ts';
 export type { DriverOpsOptions, DriverResult, ProcessLike, TaskCallback } from './driver-ops.ts';
 export { loadConfig, policyKey, runtimeArnFor, runtimeKey } from './config.ts';
 export type { HostConfig, HostRole } from './config.ts';

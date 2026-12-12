@@ -1041,6 +1041,14 @@
       }
     },
     {
+      "id": "rt:symbol:packages/agent-host/src/driver-ops.ts#SEND_GRACE_MS",
+      "kind": "symbol",
+      "label": "SEND_GRACE_MS",
+      "source": {
+        "file": "packages/agent-host/src/driver-ops.ts"
+      }
+    },
+    {
       "id": "rt:symbol:packages/agent-host/src/driver-ops.ts#SUPERSEDED_WAIT_MS",
       "kind": "symbol",
       "label": "SUPERSEDED_WAIT_MS",
@@ -4403,6 +4411,11 @@
     {
       "from": "rt:module:packages/agent-host/src/driver-ops.ts",
       "to": "rt:symbol:packages/agent-host/src/driver-ops.ts#ProcessLike",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/agent-host/src/driver-ops.ts",
+      "to": "rt:symbol:packages/agent-host/src/driver-ops.ts#SEND_GRACE_MS",
       "kind": "contains"
     },
     {

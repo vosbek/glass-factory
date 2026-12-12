@@ -31,6 +31,8 @@ export const SUPERSEDED_WAIT_MS = 10 * 60 * 1000;
 /** The first wait between reads of a conflicted run; each next one doubles, up to `POLL_MAX_MS`. */
 export const POLL_FIRST_MS = 1000;
 export const POLL_MAX_MS = 30_000;
+/** How long `terminate` waits for reports already being sent before it lets the process go. */
+export const SEND_GRACE_MS = 10_000;
 /** How many finished tokens the driver remembers, so a late duplicate delivery starts nothing. */
 const DONE_TOKENS = 1024;
 
@@ -48,6 +50,8 @@ export interface DriverOpsOptions {
   supersededWaitMs?: number;
   /** Default `POLL_FIRST_MS`. */
   pollMs?: number;
+  /** Default `SEND_GRACE_MS`. */
+  sendGraceMs?: number;
 }
 
 /** One op in flight: its token is reported once, by whichever of the op's end or `terminate` claims it first. */
@@ -58,6 +62,8 @@ interface Job {
   /** `running` until claimed; `gone` once the heartbeat found the task gone (nobody waits for a report). */
   state: 'running' | 'reported' | 'gone';
   done?: Promise<void>;
+  /** The op's own report while it is being sent (its retries included). */
+  sending?: Promise<void>;
 }
 
 const isObj = (v: unknown): v is Record<string, unknown> => v !== null && typeof v === 'object' && !Array.isArray(v);
@@ -85,7 +91,25 @@ function describe(err: unknown): string {
 }
 
 const resultOf = (st: RunState): DriverResult => (st.stopReason === undefined ? { status: st.status } : { status: st.status, stopReason: st.stopReason });
-const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+/** A wait that does not keep the process alive. */
+const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms).unref?.());
+
+const LATE = Symbol('late');
+/** Read through a call: the heartbeat can mark a job gone while its op awaits. */
+const gone = (job: Job): boolean => job.state === 'gone';
+/** `p`, or `LATE` once `ms` passed (on an unref'd timer, cleared when `p` settles first). */
+async function within<T>(p: Promise<T>, ms: number): Promise<T | typeof LATE> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<typeof LATE>((r) => {
+    timer = setTimeout(() => r(LATE), ms);
+    timer.unref?.();
+  });
+  try {
+    return await Promise.race([p, late]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
 
 /**
  * The four driver ops, each `{ op, run, taskToken, … }`:
@@ -160,19 +184,23 @@ export class DriverOps {
   }
 
   /**
-   * Fails every token in flight with `driver.terminated` (the process is going away: SIGTERM, or a crash). The engine
-   * calls keep running, but their results are not sent: each token is reported once.
+   * Fails every token in flight that no report has claimed with `driver.terminated` (the process is going away:
+   * SIGTERM, or a crash). The engine calls keep running, but their results are not sent: each token is reported once.
+   * A report already being sent is waited for, up to `sendGraceMs`, so a finished op's result is not lost.
    */
   async terminate(cause: string): Promise<void> {
-    const claimed = [...this.jobs.values()].filter((j) => this.claim(j));
-    await Promise.all(claimed.map(async (j) => {
+    const jobs = [...this.jobs.values()];
+    const sending = jobs.flatMap((j) => (j.sending ? [j.sending] : []));
+    const claimed = jobs.filter((j) => this.claim(j));
+    const pending = sending.length === 0 ? Promise.resolve() : within(Promise.all(sending), this.o.sendGraceMs ?? SEND_GRACE_MS);
+    await Promise.all([pending, ...claimed.map(async (j) => {
       try {
         await this.o.tasks.failure(j.token, 'driver.terminated', cause);
         this.note({ op: j.op, run: j.run, error: 'driver.terminated', callback: 'sent' });
       } catch (err) {
         this.note({ op: j.op, run: j.run, error: 'driver.terminated', callback: 'failed', message: describe(err).slice(0, 300) });
       }
-    }));
+    })]);
   }
 
   /** A log line that cannot take a job down: a throwing log is dropped. */
@@ -231,19 +259,23 @@ export class DriverOps {
     return () => clearInterval(timer);
   }
 
-  /** The status the winner of a conflict leaves the run in, once it is no longer `running`; `superseded` past the bound. */
-  private async afterConflict(run: string): Promise<DriverResult> {
+  /**
+   * The status the winner of a conflict leaves the run in, once it is no longer `running`; `superseded` past the bound
+   * (a read that hangs is cut there too). Reading stops once the heartbeat found the task gone: nobody waits.
+   */
+  private async afterConflict(job: Job): Promise<DriverResult> {
     const until = Date.now() + (this.o.supersededWaitMs ?? SUPERSEDED_WAIT_MS);
     let wait = this.o.pollMs ?? POLL_FIRST_MS;
     for (;;) {
+      if (gone(job)) return { status: 'superseded' };
       try {
-        const st = await this.o.runs.load(run);
-        if (st !== null && st.status !== 'running') return resultOf(st);
+        const st = await within(this.o.runs.load(job.run), Math.max(0, until - Date.now()));
+        if (st !== LATE && st !== null && st.status !== 'running') return resultOf(st);
       } catch {
         // A failed read is read again: the bound still holds.
       }
       const left = until - Date.now();
-      if (left <= 0) return { status: 'superseded' };
+      if (left <= 0 || gone(job)) return { status: 'superseded' };
       await sleep(Math.min(wait, left));
       wait = Math.min(wait * 2, POLL_MAX_MS);
     }
@@ -263,7 +295,7 @@ export class DriverOps {
         outcome = { ...out };
       } catch (err) {
         if (err instanceof RunConflict) {
-          const out = await this.afterConflict(run);
+          const out = await this.afterConflict(job);
           report = () => this.o.tasks.success(token, out);
           outcome = { ...out, conflict: true };
         } else if (err instanceof RunRefused) {
@@ -282,12 +314,11 @@ export class DriverOps {
       this.note({ op, run, ...outcome, callback: job.state === 'gone' ? 'abandoned' : 'terminated' });
       return;
     }
-    try {
-      await report();
-      this.note({ op, run, ...outcome, callback: 'sent' });
-    } catch (err) {
-      this.note({ op, run, ...outcome, callback: 'failed', message: describe(err).slice(0, 300) });
-    }
+    job.sending = report().then(
+      () => this.note({ op, run, ...outcome, callback: 'sent' }),
+      (err: unknown) => this.note({ op, run, ...outcome, callback: 'failed', message: describe(err).slice(0, 300) }),
+    );
+    await job.sending;
   }
 }
 
@@ -297,7 +328,7 @@ export interface ProcessLike {
   exit(code: number): void;
 }
 
-/** How long a dying driver waits for its `driver.terminated` callbacks before it exits anyway. */
+/** How long a dying driver waits for its callbacks (reports being sent, then `driver.terminated`) before it exits anyway. */
 export const TERMINATE_GRACE_MS = 20_000;
 
 /**

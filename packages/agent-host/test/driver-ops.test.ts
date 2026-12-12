@@ -7,8 +7,8 @@ import {
   DEFAULT_LIMITS, egressHook, fenceHook, Ledger, loadScript, LocalInvoker, MemoryLedgerStore, MemoryRunStore, MemorySink, RemoteHarness, RunConflict,
 } from '@glass-factory/runtime';
 import type { AgentInvoker, EngineDeps, Match, RunState, RunStore } from '@glass-factory/runtime';
-import { afterEach, describe, expect, it } from 'vitest';
-import { createServer, DriverOps, guardProcess, OpRefused, ScriptedSessionDriver, WorkerHost } from '../src/index.ts';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { createServer, DriverOps, guardProcess, OpRefused, ScriptedSessionDriver, SUPERSEDED_WAIT_MS, WorkerHost } from '../src/index.ts';
 import type { DriverResult, TaskCallback } from '../src/index.ts';
 
 const here = fileURLToPath(new URL('.', import.meta.url));
@@ -65,6 +65,9 @@ interface RigOpts {
   heartbeatMs?: number;
   supersededWaitMs?: number;
   log?: (r: Record<string, unknown>) => void;
+  /** Wraps the recording task callback (a send held mid-flight, say). */
+  tasks?: (inner: TaskCallback) => TaskCallback;
+  sendGraceMs?: number;
 }
 
 /** A driver host and a runner host in process: the driver's RemoteHarness reaches the runner's WorkerHost through a LocalInvoker. */
@@ -94,8 +97,9 @@ function rig(opts: RigOpts = {}) {
     };
   };
   const ops = new DriverOps({
-    engine, runs: store, tasks, log: opts.log ?? ((r) => logs.push(r)), pollMs: 2, supersededWaitMs: opts.supersededWaitMs ?? 2000,
+    engine, runs: store, tasks: opts.tasks ? opts.tasks(tasks) : tasks, log: opts.log ?? ((r) => logs.push(r)), pollMs: 2, supersededWaitMs: opts.supersededWaitMs ?? 2000,
     ...(opts.heartbeatMs === undefined ? {} : { heartbeatMs: opts.heartbeatMs }),
+    ...(opts.sendGraceMs === undefined ? {} : { sendGraceMs: opts.sendGraceMs }),
   });
   return { ops, calls, beats, sink, store, ledger, local, engines, logs, worker, advance: (ms: number) => (now += ms) };
 }
@@ -244,6 +248,33 @@ describe('DriverOps', () => {
     expect(r.calls).toHaveLength(1);
   });
 
+  it('terminate waits for a result already being sent: it is delivered, and no driver.terminated follows', async () => {
+    let release!: () => void;
+    const sending = new Promise<void>((ok) => (release = ok));
+    let started!: () => void;
+    const midSend = new Promise<void>((ok) => (started = ok));
+    const r = rig({ tasks: (inner) => ({ ...inner, success: async (t, o) => (started(), await sending, inner.success(t, o)) }) });
+    await r.ops.ops['driver.start']!(startBody());
+    await midSend;
+    let ended = false;
+    const term = r.ops.terminate('the driver got SIGTERM').then(() => (ended = true));
+    await pause(20);
+    expect(ended).toBe(false);
+    release();
+    await term;
+    expect(r.calls).toEqual([{ token: 'token-start', ok: true, output: { status: 'waiting' } }]);
+  });
+
+  it('terminate stops waiting for a send that hangs once sendGraceMs has passed', async () => {
+    let started!: () => void;
+    const midSend = new Promise<void>((ok) => (started = ok));
+    const r = rig({ sendGraceMs: 20, tasks: (inner) => ({ ...inner, success: () => (started(), new Promise<void>(() => undefined)) }) });
+    await r.ops.ops['driver.start']!(startBody());
+    await midSend;
+    await r.ops.terminate('the driver got SIGTERM');
+    expect(r.calls).toEqual([]);
+  });
+
   it('guardProcess: SIGTERM and a crash fail the in-flight tokens before the process exits', async () => {
     for (const [event, arg, code] of [['SIGTERM', undefined, 0], ['uncaughtException', new Error('boom'), 1], ['unhandledRejection', new Error('lost'), 1]] as const) {
       const h = holding();
@@ -262,6 +293,41 @@ describe('DriverOps', () => {
       h.release();
       await r.ops.idle();
     }
+  });
+
+  it('a conflict loser whose run read hangs still reports superseded at the bound', async () => {
+    vi.useFakeTimers();
+    try {
+      const { calls, tasks } = recordingTasks();
+      const hung: RunStore = { load: () => new Promise(() => undefined), save: async () => undefined, list: async () => [] };
+      const ops = new DriverOps({ engine: async () => { throw new RunConflict(`run "${RUN}" was saved by another engine`); }, runs: hung, tasks });
+      await ops.ops['driver.start']!(startBody());
+      await vi.advanceTimersByTimeAsync(SUPERSEDED_WAIT_MS + 1000);
+      expect(calls).toEqual([{ token: 'token-start', ok: true, output: { status: 'superseded' } }]);
+      expect(ops.busy).toBe(false);
+      expect(vi.getTimerCount()).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('a conflict loser stops reading the run once the heartbeat finds its task gone', async () => {
+    let loads = 0;
+    const running: RunStore = { load: async () => (++loads, { status: 'running' } as RunState), save: async () => undefined, list: async () => [] };
+    const { calls, tasks } = recordingTasks({ beat: async () => false });
+    const logs: Array<Record<string, unknown>> = [];
+    const ops = new DriverOps({
+      engine: async () => { throw new RunConflict(`run "${RUN}" was saved by another engine`); }, runs: running, tasks, log: (l) => logs.push(l),
+      heartbeatMs: 5, pollMs: 2, supersededWaitMs: 60_000,
+    });
+    await ops.ops['driver.start']!(startBody());
+    // Well inside the 60 s bound: polling ends as soon as the token is gone.
+    await ops.idle();
+    expect(calls).toEqual([]);
+    expect(logs.at(-1)).toMatchObject({ op: 'driver.start', callback: 'abandoned' });
+    const n = loads;
+    await pause(20);
+    expect(loads).toBe(n);
   });
 
   it('a log that throws does not take the job down', async () => {

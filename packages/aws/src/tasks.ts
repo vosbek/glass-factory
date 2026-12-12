@@ -22,6 +22,8 @@ function describe(e: unknown): string {
   return `${typeof err?.name === 'string' ? err.name : 'Error'}${typeof err?.message === 'string' ? `: ${err.message.slice(0, 300)}` : ''}`;
 }
 
+const LATE = Symbol('late');
+
 const gone = (e: unknown): boolean => GONE.has(String((e as { name?: unknown } | null)?.name));
 
 export interface SfnTaskCallbackOptions {
@@ -33,9 +35,9 @@ export interface SfnTaskCallbackOptions {
 
 /**
  * Sends a driver op's result to the carrier's task token. A callback that fails for a passing reason is retried with
- * backoff for up to `CALLBACK_RETRY_MS` (the caller keeps the job in flight meanwhile). A token Step Functions no
- * longer knows (`InvalidToken`, `TaskDoesNotExist`, `TaskTimedOut`), or a callback still failing past the bound, fails
- * with `tasks.callback`; the caller logs it, since the carrier no longer waits.
+ * backoff for up to `CALLBACK_RETRY_MS`, waits and sends included (the caller keeps the job in flight meanwhile). A
+ * token Step Functions no longer knows (`InvalidToken`, `TaskDoesNotExist`, `TaskTimedOut`), or a callback still
+ * failing or unanswered at the bound, fails with `tasks.callback`; the caller logs it, since the carrier no longer waits.
  */
 export class SfnTaskCallback implements TaskCallback {
   private readonly sleep: (ms: number) => Promise<void>;
@@ -72,14 +74,32 @@ export class SfnTaskCallback implements TaskCallback {
     const until = this.now() + CALLBACK_RETRY_MS;
     let wait = FIRST_WAIT_MS;
     for (;;) {
+      // Each send is raced against what is left of the bound, and aborted there: a send that never answers ends too.
+      const abort = new AbortController();
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const late = new Promise<typeof LATE>((r) => {
+        timer = setTimeout(() => {
+          abort.abort();
+          r(LATE);
+        }, Math.max(0, until - this.now()));
+        timer.unref?.();
+      });
       try {
-        await this.client.send(cmd as SendTaskSuccessCommand);
+        const call = this.client.send(cmd as SendTaskSuccessCommand, { abortSignal: abort.signal });
+        call.catch(() => undefined);
+        if ((await Promise.race([call, late])) === LATE) {
+          throw new Error(`tasks.callback: Step Functions gave no answer within ${CALLBACK_RETRY_MS} ms`);
+        }
         return;
       } catch (e) {
+        if (e instanceof Error && e.message.startsWith('tasks.callback: ')) throw e;
         if (gone(e) || this.now() >= until) throw new Error(`tasks.callback: Step Functions refused the task callback: ${describe(e)}`);
-        await this.sleep(wait);
-        wait = Math.min(wait * 2, MAX_WAIT_MS);
+      } finally {
+        clearTimeout(timer);
       }
+      // Each wait is cut to what is left of the bound.
+      await this.sleep(Math.min(wait, until - this.now()));
+      wait = Math.min(wait * 2, MAX_WAIT_MS);
     }
   }
 }

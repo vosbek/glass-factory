@@ -2,7 +2,7 @@ import {
   InvalidToken, SendTaskFailureCommand, SendTaskHeartbeatCommand, SendTaskSuccessCommand, SFNClient, TaskDoesNotExist, TaskTimedOut,
 } from '@aws-sdk/client-sfn';
 import { mockClient } from 'aws-sdk-client-mock';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { CALLBACK_RETRY_MS, SfnTaskCallback } from '../src/index.ts';
 import { OFFLINE } from './fakes.ts';
 
@@ -69,9 +69,30 @@ describe('SfnTaskCallback', () => {
     const { sfn, tasks, waits } = rig();
     sfn.on(SendTaskSuccessCommand).rejects(throttled());
     await expect(tasks.success('token-6', { status: 'waiting' })).rejects.toThrow(/^tasks\.callback: .*ThrottlingException/);
-    const waited = waits.reduce((a, b) => a + b, 0);
-    expect(waited).toBeGreaterThanOrEqual(CALLBACK_RETRY_MS);
-    expect(waited).toBeLessThan(CALLBACK_RETRY_MS + 60_000);
+    // Each wait is cut to what is left of the bound: together they never pass it.
+    expect(waits.reduce((a, b) => a + b, 0)).toBe(CALLBACK_RETRY_MS);
+  });
+
+  it('a callback send that never answers is given up at CALLBACK_RETRY_MS, and its request aborted', async () => {
+    vi.useFakeTimers();
+    try {
+      const client = new SFNClient(OFFLINE);
+      const sfn = mockClient(client);
+      const signals: AbortSignal[] = [];
+      sfn.on(SendTaskSuccessCommand).callsFake(() => new Promise(() => undefined));
+      const tasks = new SfnTaskCallback(client);
+      const spy = vi.spyOn(client, 'send');
+      const sent = tasks.success('token-8', { status: 'waiting' });
+      const failed = expect(sent).rejects.toThrow(/^tasks\.callback: .*no answer/);
+      await vi.advanceTimersByTimeAsync(CALLBACK_RETRY_MS + 1000);
+      await failed;
+      for (const c of spy.mock.calls) signals.push((c[1] as { abortSignal: AbortSignal }).abortSignal);
+      expect(signals.length).toBeGreaterThan(0);
+      expect(signals.every((x) => x.aborted)).toBe(true);
+      expect(vi.getTimerCount()).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('heartbeats the task: true while it waits, false once Step Functions says it is gone, a throw on a transient error', async () => {
