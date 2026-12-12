@@ -40,6 +40,8 @@ interface RigOpts {
   /** The worker host's clock and idle bound (default: the engine's clock, 15 minutes). */
   workerClock?: () => Date;
   idleMs?: number;
+  /** The worker host's secret values (default: none). */
+  workerSecrets?: string[];
 }
 
 /** Engine deps for the gate-demo tree: `scripted` is the plan 2 harness, `remote` the step protocol to an in-process worker host. */
@@ -53,7 +55,7 @@ function rig(kind: 'scripted' | 'remote', script: Script, opts: RigOpts = {}) {
   const steps: Array<{ body: StepRequest; response: StepResponse }> = [];
   const worker = new WorkerHost({
     driver: new ScriptedSessionDriver(script), hooks: opts.hooks ?? (() => [fenceHook(tree), egressHook()]), ledger,
-    secrets: async () => [], clock: opts.workerClock ?? clock, ...(opts.idleMs === undefined ? {} : { idleMs: opts.idleMs }),
+    secrets: async () => opts.workerSecrets ?? [], clock: opts.workerClock ?? clock, ...(opts.idleMs === undefined ? {} : { idleMs: opts.idleMs }),
     sandbox: { call: async (_s, c) => (sandbox.push(c), { id: c.id, ok: true, content: 'ran in the sandbox' }) },
   });
   const local = new LocalInvoker(worker);
@@ -184,6 +186,29 @@ describe('the step protocol end to end (RemoteHarness → LocalInvoker → Worke
     expect(st.stopReason).toBeUndefined();
     expect(st.status).toBe('completed');
     expect(ofKind(r.sink.events, 'child.completed')).toHaveLength(2);
+  });
+
+  it('a runtime call refused for a secret in its input counts as a turn: with maxTurns 1 the clean call after it never runs, and the run stops with ledger.max-turns', async () => {
+    const SECRET = 'worker-secret-value-0001';
+    const script: Script = {
+      workers: {
+        foreman: [[
+          { call: 'enter_scope', args: { scope: '/', verdicts: [], choice: 0, reason: `Start with ${SECRET}.` } },
+          { call: 'enter_scope', args: { scope: '/', verdicts: [], choice: 0, reason: 'Start.' } },
+          { say: 'Entered.' },
+        ]],
+      },
+    };
+    const r = rig('remote', script, { limits: { maxTurns: 1 }, workerSecrets: [SECRET] });
+    const st = await startRun(r.deps, match);
+    expect(st.status).toBe('stopped');
+    expect(st.stopReason).toBe('ledger.max-turns');
+    // The clean call never ran: no scope was entered, and the engine's host ran nothing.
+    expect(ofKind(r.sink.events, 'scope.entered')).toEqual([]);
+    expect(r.engineTools).toEqual([]);
+    expect(ofKind(r.sink.events, 'move.rejected').map((e) => e.payload.rule)).toContain('secret.in-output');
+    expect(JSON.stringify(r.sink.events)).not.toContain(SECRET);
+    expect((await r.ledger.snapshot()).turns).toMatchObject({ 'remote-2': 1 });
   });
 
   it('a session that used up its turns on the worker side stops the run with ledger.max-turns', async () => {

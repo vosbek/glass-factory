@@ -17,7 +17,9 @@ The deployment's overview is [Glass Factory on AWS](aws.md).
 - A refusal fails the step with `role.assume-denied`, naming the role and the worker. Throttling and network errors
   are retried 3 times, then fail the step with `role.assume-failed`.
 - A `roleArn` that is not an IAM role ARN (an unresolved `${NAME}` placeholder too) is refused at `gf infra-plan` and
-  at run start (`cloudProviders.aws-role-arn`). `cloudProviders.gcp` is refused there as well (L-3).
+  at run start (`cloudProviders.aws-role-arn`), and so is a tree whose name the `gf-tree` tag would alter (over 256
+  characters, or a character STS refuses: `cloudProviders.aws-tree-name`), so no two trees share a tag value.
+  `cloudProviders.gcp` is refused there as well (L-3).
 
 ## What the runner roles may do
 

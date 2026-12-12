@@ -161,6 +161,10 @@ describe('planInfra', () => {
     // A roleArn that is not one (an unresolved placeholder) is refused here, not at the first session.
     const ph = tree('placeholder', { ...files, 'factory.yaml': `schemaVersion: "0.1"\nname: placeholder\nrepositories:\n  - owner: example\n    name: x\ncloudProviders:\n  aws:\n    roleArn: "\${WORKER_ROLE_ARN}"\n` });
     expect(planInfra([ph]).refusals).toEqual([{ rule: 'cloudProviders.aws-role-arn', where: 'placeholder/factory.yaml', message: expect.stringContaining('is not an IAM role ARN') }]);
+    // A name the gf-tree session tag would cut (over 256 characters) could share its tag with another tree: refused.
+    const long = 'l'.repeat(257);
+    const lt = tree(long, { ...files, 'factory.yaml': `schemaVersion: "0.1"\nname: ${long}\nrepositories:\n  - owner: example\n    name: x\n${role}` });
+    expect(planInfra([lt]).refusals).toEqual([{ rule: 'cloudProviders.aws-tree-name', where: `${long}/factory.yaml`, message: expect.stringContaining('session tag gf-tree') }]);
     // GCP is not offered: refused, so no worker runs believing it holds GCP credentials (L-3).
     const gcp = 'cloudProviders:\n  gcp:\n    projectNumber: "123"\n    workloadIdentityFederationPoolId: p\n    workloadIdentityFederationProviderId: q\n';
     const g = tree('gcp', { ...files, 'factory.yaml': `schemaVersion: "0.1"\nname: gcp\nrepositories:\n  - owner: example\n    name: x\n${gcp}` });

@@ -134,6 +134,18 @@ describe('cloudProviderRefusals', () => {
     }
   });
 
+  it('refuses a tree with cloudProviders.aws whose name the gf-tree session tag would alter, so two trees never share a tag value; typical names pass', () => {
+    const aws = { cloudProviders: { aws: { roleArn: ROLE } } };
+    for (const name of ['acme-tree', 'minimal', 'Team_1.tools', 'x'.repeat(256)]) expect(cloudProviderRefusals({ name, factory: aws }), name).toEqual([]);
+    for (const name of ['x'.repeat(257), `${'a'.repeat(256)}-two`, 'tree#1', 'ünïcode?']) {
+      expect(cloudProviderRefusals({ name, factory: aws }), name).toEqual([{
+        rule: 'cloudProviders.aws-tree-name', message: expect.stringContaining('session tag gf-tree'),
+      }]);
+    }
+    // Without cloudProviders.aws no tag is sent: the name is not checked here.
+    expect(cloudProviderRefusals({ name: 'x'.repeat(300), factory: {} })).toEqual([]);
+  });
+
   it('refuseUnserved throws run.cloud-provider-unsupported for gcp and cloudProviders.aws-role-arn for a bad role ARN, and passes a servable tree', () => {
     const gcp = { projectNumber: '123', workloadIdentityFederationPoolId: 'p', workloadIdentityFederationProviderId: 'q' };
     expect(() => refuseUnserved({ name: 't', factory: { cloudProviders: { gcp } } })).toThrow(/^run\.cloud-provider-unsupported: tree "t" declares cloudProviders\.gcp/);

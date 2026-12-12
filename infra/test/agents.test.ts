@@ -224,6 +224,8 @@ describe('agents stack', () => {
 
   it('the policy\'s gf-tree value is the tag value assumeWorkerRole sends, for a tree name past the tag\'s 256 characters with every character a tree name may have', async () => {
     // Every class a deployable tree name may hold (deploy.config.schema.json: ^[A-Za-z0-9][A-Za-z0-9._-]*$), 300 long.
+    // The plan refuses such a tree when it declares cloudProviders.aws (cloudProviders.aws-tree-name); the stack, given
+    // one anyway, still allows only the value a runner sends.
     const tree = `Az09._-${'aZ9.-_'.repeat(49)}`.slice(0, 300);
     expect(tree).toHaveLength(300);
     const b = build(planOf([runtime({ tree })]));

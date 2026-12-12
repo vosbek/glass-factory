@@ -5073,6 +5073,9 @@
           "packages/harness-claude/test/driver.test.ts::ClaudeSessionDriver > a runtime call whose input holds a secret value is refused with secret.in-output and never reaches the driver; its arguments are never rewritten",
           "packages/harness-claude/test/driver.test.ts::ClaudeSessionDriver > credentials that expire while a session is paused on a runtime tool call are renewed before its tool-result step",
           "packages/aws/test/sts.test.ts::cloudProviderRefusals > refuses a roleArn that is not an IAM role ARN, an unresolved ${NAME} placeholder included, as cloudProviders.aws-role-arn",
+          "packages/aws/test/sts.test.ts::cloudProviderRefusals > refuses a tree with cloudProviders.aws whose name the gf-tree session tag would alter, so two trees never share a tag value; typical names pass",
+          "infra/test/agents.test.ts::agents stack > the policy's gf-tree value is the tag value assumeWorkerRole sends, for a tree name past the tag's 256 characters with every character a tree name may have",
+          "packages/agent-host/test/worker.test.ts::the step protocol end to end (RemoteHarness → LocalInvoker → WorkerHost) > a runtime call refused for a secret in its input counts as a turn: with maxTurns 1 the clean call after it never runs, and the run stops with ledger.max-turns",
           "tools/infra/plan.test.ts::planInfra > plans a tree with cloudProviders.aws (S-046: its worker runs assume the role), and refuses cloudProviders.gcp as L-3"
         ]
       }

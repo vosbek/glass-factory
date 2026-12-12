@@ -7701,6 +7701,14 @@
       }
     },
     {
+      "id": "rt:test:packages/agent-host/test/worker.test.ts",
+      "kind": "test",
+      "label": "packages/agent-host/test/worker.test.ts",
+      "source": {
+        "file": "packages/agent-host/test/worker.test.ts"
+      }
+    },
+    {
       "id": "rt:test:packages/aws/test/lambdas/entry.test.ts",
       "kind": "test",
       "label": "packages/aws/test/lambdas/entry.test.ts",
@@ -15800,6 +15808,11 @@
     {
       "from": "rt:test:packages/agent-host/test/runner-dockerfile.test.ts",
       "to": "spec:statement:S-098",
+      "kind": "proves"
+    },
+    {
+      "from": "rt:test:packages/agent-host/test/worker.test.ts",
+      "to": "spec:statement:S-046",
       "kind": "proves"
     },
     {

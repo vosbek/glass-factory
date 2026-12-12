@@ -129,8 +129,9 @@ export function workerRoleCreds(
 }
 
 /**
- * What a tree asks of `cloudProviders` that this deployment cannot serve: `gcp` (L-3), and an AWS `roleArn` that is not
- * an IAM role ARN (`cloudProviders.aws-role-arn`; `${NAME}` placeholders are not resolved in it). A valid AWS role is
+ * What a tree asks of `cloudProviders` that this deployment cannot serve: `gcp` (L-3), an AWS `roleArn` that is not
+ * an IAM role ARN (`cloudProviders.aws-role-arn`; `${NAME}` placeholders are not resolved in it), and an AWS role for a
+ * tree whose name the gf-tree session tag would alter (`cloudProviders.aws-tree-name`). A valid AWS role is
  * served (S-046). Refused at deploy (`gf infra-plan`) and at run start, so no worker runs believing it holds
  * credentials it was never given, and no run starts only to fail at its first session.
  */
@@ -141,6 +142,16 @@ export function cloudProviderRefusals(tree: Pick<Tree, 'name' | 'factory'>): Arr
     out.push({
       rule: 'cloudProviders.aws-role-arn',
       message: `tree "${tree.name}" has cloudProviders.aws.roleArn "${roleArn}", which is not an IAM role ARN (arn:<partition>:iam::<account>:role/<name>); \${NAME} placeholders are not resolved in it; write the role's ARN`,
+    });
+  }
+  // The runner role's policy allows the session tag gf-tree only with its own tree's value, and a role's trust policy
+  // may require it: the mapping must be one-to-one, or two trees could share a value. Tree names have no length cap of
+  // their own (deploy.config.schema.json's pattern has none, and runtimeName cuts and hashes the runtime key), so a
+  // name the tag would alter (a character STS refuses, or past 256) is refused.
+  if (roleArn !== null && sessionTagValue(tree.name) !== tree.name) {
+    out.push({
+      rule: 'cloudProviders.aws-tree-name',
+      message: `tree "${tree.name}" declares cloudProviders.aws, but its name cannot be the session tag gf-tree as it is (at most 256 characters: letters, digits, spaces and _.:/=+-@); rename the tree`,
     });
   }
   if (isObj(providersOf(tree).gcp)) {

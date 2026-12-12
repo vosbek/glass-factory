@@ -54,6 +54,11 @@ interface Slot {
   lastUsed: number;
   /** Steps taken in the current turn, its message included. */
   steps: number;
+  /**
+   * Where a runtime call refused for a secret in its input goes: the leak, tap and ledger hooks, so it is a turn of the
+   * session like any call (D-1) and its events are the usual ones, then a refusal in place of the tool.
+   */
+  refuse: ToolHost | null;
 }
 
 const messageOf = (err: unknown): string => (err instanceof Error ? err.message : String(err));
@@ -146,14 +151,17 @@ export class WorkerHost {
       res = await slot.live!.step(req.input);
       // A runtime call whose input holds a secret value is refused here and never forwarded: its arguments are what
       // the driver would run, so they are never rewritten. The session gets a tool error and goes on in this step.
+      // It is a turn of the session all the same: it passes the ledger hook like an own tool, and a refusal there (the
+      // session's turns used up) reaches the engine in its tool.result verdicts and stops the run, as for any call.
       while (res.kind === 'tool-call' && redact(res.call.args, slot.secrets, { emails: false }).count > 0) {
         slot.events.push(...res.events, {
           kind: 'move.rejected', source: 'runtime', component: 'agent-host', spec: ['DEVIATIONS.md D-2'],
           payload: { tool: res.call.name, call: res.call.id, rule: 'secret.in-output', message: SECRET_IN_INPUT },
         });
+        const answer = await slot.refuse!.call(req.session, res.call);
         slot.steps += 1;
         if (slot.steps > TURN_STEP_CAP) throw new Error(`step.cap: session "${req.session}" took ${TURN_STEP_CAP} steps in one turn; its turn ends here`);
-        res = await slot.live!.step({ kind: 'tool-result', result: { id: res.call.id, ok: false, content: SECRET_IN_INPUT } });
+        res = await slot.live!.step({ kind: 'tool-result', result: { id: res.call.id, ok: false, content: answer.content } });
       }
     } catch (err) {
       // Only the request holding the session's lock gets here: it drops the slot it stepped, never a newer one.
@@ -188,7 +196,7 @@ export class WorkerHost {
     const secrets = [...(await this.o.secrets())];
     const slot: Slot = {
       live: null, run: req.run, worker: req.worker, spec: req.spec, secrets, events: [], paused: false, hold: null,
-      lastUsed: this.o.clock().getTime(), steps: 0,
+      lastUsed: this.o.clock().getTime(), steps: 0, refuse: null,
     };
     const bus = { emit: (e: EventInput) => void slot.events.push(e) };
     const ctx = (session: string): HookContext => ({ run: slot.run, session, worker: slot.worker, spec: slot.spec, bus });
@@ -196,6 +204,8 @@ export class WorkerHost {
     // The leak hook only has a post, so it comes first and the tap reports the redacted result (as runHooks orders them).
     const hooks = [leakHook(secrets), tapHook(), ledgerHook(this.o.ledger, Number.POSITIVE_INFINITY), ...this.o.hooks(req.spec)];
     const host = wrapHost(inner, hooks, ctx);
+    const refusal: ToolHost = { call: async (_s, c) => ({ id: c.id, ok: false, content: SECRET_IN_INPUT }) };
+    slot.refuse = wrapHost(refusal, [leakHook(secrets), tapHook(), ledgerHook(this.o.ledger, Number.POSITIVE_INFINITY)], ctx);
     const sc = { run: req.run };
     slot.live = req.state ? await this.o.driver.resume(req.spec, req.state, host, sc) : await this.o.driver.start(req.spec, req.session, host, sc);
     // The same array the leak hook and the event redaction read: the session's own injected values join the host's.
