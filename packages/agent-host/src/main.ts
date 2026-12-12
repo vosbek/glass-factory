@@ -25,6 +25,7 @@ import type { Tree } from '@glass-factory/tree';
 import { capLimits, loadConfig } from './config.ts';
 import type { HostConfig } from './config.ts';
 import { DriverOps, guardProcess } from './driver-ops.ts';
+import { runnerHosts } from './runner-hosts.ts';
 import { runnerOps } from './runner-ops.ts';
 import { createServer, HOST, PORT } from './server.ts';
 import type { HostHandlers } from './server.ts';
@@ -127,41 +128,25 @@ async function runner(cfg: HostConfig, aws: Aws): Promise<HostHandlers> {
   const archive = new S3SessionArchive(cfg.sessionsBucket, TRANSCRIPTS_PREFIX, aws.s3);
   // One try per call: assumeWorkerRole retries throttling and network errors itself.
   const sts = new STSClient({ region: cfg.region, maxAttempts: 1 });
-  const hosts = new Map<string, Promise<WorkerHost>>();
-  /** The tree a run is pinned to never changes: read once per run, not at every step. */
-  const pins = new Map<string, { tree: string; treeCommit: string }>();
-  const hostFor = async (req: StepRequest): Promise<WorkerHost> => {
-    let run = pins.get(req.run);
-    if (run === undefined) {
-      const st = await store.load(req.run);
-      if (st === null) throw new Error(`step.no-run: run "${req.run}" is not stored`);
-      run = { tree: st.tree, treeCommit: st.treeCommit };
-      pins.set(req.run, run);
-    }
-    const key = `${run.tree}@${run.treeCommit}`;
-    let h = hosts.get(key);
-    if (h === undefined) {
-      h = (async () => {
-        const { tree, dir } = await trees(run!.tree, run!.treeCommit);
-        // The entry refuses such a tree at run start (L-3); a step of one never runs here either.
-        refuseUnserved(tree);
-        const clock = () => new Date();
-        const secrets = new SecretsManagerSecrets(cfg.prefix, tree.name, aws.secrets);
-        // Each worker session of a tree with cloudProviders.aws.roleArn assumes that role, as its gf-worker profile (S-046, D-27).
-        const driver = new ClaudeSessionDriver({
-          query, models, archive, workdir: cfg.workdir, region: cfg.region, treeDir: dir, secrets: (names) => secrets.values(names),
-          roleCreds: workerRoleCreds(sts, tree), clock,
-        });
-        return new WorkerHost({
-          driver, hooks: () => [fenceHook(tree), egressHook()], ledger: new Ledger(ledgerStore, capLimits(limitsFor(tree).limits, cfg.caps), clock),
-          secrets: () => secrets.all(), clock,
-        });
-      })();
-      h.catch(() => hosts.delete(key));
-      hosts.set(key, h);
-    }
-    return h;
-  };
+  const hostFor = runnerHosts<WorkerHost>({
+    runOf: (run) => store.load(run),
+    load: trees,
+    // The entry refuses such a tree at run start (L-3); a step of one never runs here either.
+    refuse: refuseUnserved,
+    make: (tree, dir) => {
+      const clock = () => new Date();
+      const secrets = new SecretsManagerSecrets(cfg.prefix, tree.name, aws.secrets);
+      // Each worker session of a tree with cloudProviders.aws.roleArn assumes that role, as its gf-worker profile (S-046, D-27).
+      const driver = new ClaudeSessionDriver({
+        query, models, archive, workdir: cfg.workdir, region: cfg.region, treeDir: dir, secrets: (names) => secrets.values(names),
+        roleCreds: workerRoleCreds(sts, tree), clock,
+      });
+      return new WorkerHost({
+        driver, hooks: () => [fenceHook(tree), egressHook()], ledger: new Ledger(ledgerStore, capLimits(limitsFor(tree).limits, cfg.caps), clock),
+        secrets: () => secrets.all(), clock,
+      });
+    },
+  });
   const ready: WorkerHost[] = [];
   const track = async (req: StepRequest) => {
     const h = await hostFor(req);

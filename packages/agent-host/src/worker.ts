@@ -6,6 +6,8 @@ import type { EventInput, Hook, HookContext, LedgerPort, SessionSpec, StepReques
 import type { LiveSession, SessionDriver } from './session-driver.ts';
 
 const NO_SANDBOX = 'not executed: this worker host has no tool sandbox';
+/** The tool error a runtime call gets when its input holds a secret value: it names the rule, never the value. */
+export const SECRET_IN_INPUT = "secret.in-output: the call's input contains a secret value; remove it and call again";
 /** AgentCore Runtime ends a session after 15 idle minutes; a session waiting that long for its next turn is dropped too. */
 const IDLE_MS = 15 * 60 * 1000;
 /**
@@ -142,6 +144,17 @@ export class WorkerHost {
         syncSecrets(slot);
       }
       res = await slot.live!.step(req.input);
+      // A runtime call whose input holds a secret value is refused here and never forwarded: its arguments are what
+      // the driver would run, so they are never rewritten. The session gets a tool error and goes on in this step.
+      while (res.kind === 'tool-call' && redact(res.call.args, slot.secrets, { emails: false }).count > 0) {
+        slot.events.push(...res.events, {
+          kind: 'move.rejected', source: 'runtime', component: 'agent-host', spec: ['DEVIATIONS.md D-2'],
+          payload: { tool: res.call.name, call: res.call.id, rule: 'secret.in-output', message: SECRET_IN_INPUT },
+        });
+        slot.steps += 1;
+        if (slot.steps > TURN_STEP_CAP) throw new Error(`step.cap: session "${req.session}" took ${TURN_STEP_CAP} steps in one turn; its turn ends here`);
+        res = await slot.live!.step({ kind: 'tool-result', result: { id: res.call.id, ok: false, content: SECRET_IN_INPUT } });
+      }
     } catch (err) {
       // Only the request holding the session's lock gets here: it drops the slot it stepped, never a newer one.
       if (this.sessions.get(req.session) === slot) this.drop(req.session, slot);
@@ -153,13 +166,14 @@ export class WorkerHost {
   }
 
   /**
-   * What the session said, with the secret values the slot knows replaced: a runtime call's arguments, a turn's text
-   * and final. A value the model repeats (one a failed tool showed it unredacted, L-17) never reaches the driver, its
-   * events or the run state. Only exact values, not email addresses; the saved state is the harness's own, kept as is.
+   * A turn's outcome (its text and final, which are shown, never run) with the secret values the slot knows replaced:
+   * a value the model repeats (one a failed tool showed it unredacted, L-17) never reaches the driver, its events or the
+   * run state. Only exact values, not email addresses. A runtime call is never rewritten (one with a secret value is
+   * refused before it gets here), and the saved state is the harness's own, kept as is so a resume still finds its
+   * transcript.
    */
   private scrub(slot: Slot, res: StepResponse): StepResponse {
-    const clean = <T>(v: T): T => redact(v, slot.secrets, { emails: false }).value as T;
-    return res.kind === 'tool-call' ? { ...res, call: clean(res.call) } : { ...res, outcome: clean(res.outcome) };
+    return res.kind === 'tool-call' ? res : { ...res, outcome: redact(res.outcome, slot.secrets, { emails: false }).value as typeof res.outcome };
   }
 
   /** The hook events not yet sent, then `more`, redacted; the slot keeps none. */

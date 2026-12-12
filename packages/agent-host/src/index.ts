@@ -6,6 +6,8 @@ export { ScriptedSessionDriver } from './scripted-driver.ts';
 export { createServer, HOST, MAX_BODY_BYTES, OpRefused, PORT } from './server.ts';
 export type { HostHandlers, OpHandler } from './server.ts';
 export { runnerOps } from './runner-ops.ts';
+export { runnerHosts } from './runner-hosts.ts';
+export type { RunnerHostsOptions } from './runner-hosts.ts';
 export { DriverOps, guardProcess, HEARTBEAT_MS, POLL_FIRST_MS, POLL_MAX_MS, SEND_GRACE_MS, SUPERSEDED_WAIT_MS, TERMINATE_GRACE_MS } from './driver-ops.ts';
 export type { DriverOpsOptions, ProcessLike } from './driver-ops.ts';
 export type { DriverResult, TaskCallback } from '@glass-factory/runtime';

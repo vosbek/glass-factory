@@ -11,7 +11,7 @@ The deployment's overview is [Glass Factory on AWS](aws.md).
 - The credentials go to the session's own credentials file as the profile `gf-worker`, with mode 0600 (D-27). A tool
   acts as the role with `--profile gf-worker`; Claude Code's own Bedrock calls keep the runner's role. The values are
   never in the environment or a log. A tool that prints them has them redacted, unless the tool fails (L-17), and
-  whatever the model repeats of them is redacted from what the runner sends back to the driver.
+  what the model repeats of them does not leave the runner: a runtime call holding one is refused (`secret.in-output`), and turn text is redacted.
 - Before each step, and when a paused session goes on, credentials that expire within 15 minutes are renewed and the
   file is replaced whole.
 - A refusal fails the step with `role.assume-denied`, naming the role and the worker. Throttling and network errors

@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { parseRuntimeMap } from '@glass-factory/aws';
+import { assumeWorkerRole, parseRuntimeMap, runtimeKey } from '@glass-factory/aws';
 import { loadConfig, MANAGED_SETTINGS, MANAGED_SETTINGS_PATH, renderRunnerDockerfile } from '@glass-factory/agent-host';
 import { describe, expect, it } from 'vitest';
 import { RUNTIME_NAME, runtimeName } from '../lib/agents-stack.ts';
@@ -220,6 +220,25 @@ describe('agents stack', () => {
     // The driver assumes no role.
     const driver = runtimeNamed(b, runtimeName('gf', 'driver'));
     expect(statementsOf(b, driver).some((s) => actionsOf(s).some((a) => a.startsWith('sts:')))).toBe(false);
+  });
+
+  it('the policy\'s gf-tree value is the tag value assumeWorkerRole sends, for a tree name past the tag\'s 256 characters with every character a tree name may have', async () => {
+    // Every class a deployable tree name may hold (deploy.config.schema.json: ^[A-Za-z0-9][A-Za-z0-9._-]*$), 300 long.
+    const tree = `Az09._-${'aZ9.-_'.repeat(49)}`.slice(0, 300);
+    expect(tree).toHaveLength(300);
+    const b = build(planOf([runtime({ tree })]));
+    const rt = runtimeNamed(b, runtimeName('gf', runtimeKey(tree, 'big-box', {})));
+    const sts = statementsOf(b, rt).filter((s) => actionsOf(s).some((a) => a.startsWith('sts:')));
+    const values = sts.map((s) => ((s.Condition as Record<string, Record<string, string>>).StringEquals!)['aws:RequestTag/gf-tree']);
+    // What the runner sends, as STS gets it.
+    let sent: string | undefined;
+    const fake = { send: async (c: { input: { Tags: Array<{ Key: string; Value: string }> } }) => {
+      sent = c.input.Tags.find((t) => t.Key === 'gf-tree')!.Value;
+      return { Credentials: { AccessKeyId: 'ASIAEXAMPLE', SecretAccessKey: 'k', SessionToken: 't' } };
+    } } as unknown as Parameters<typeof assumeWorkerRole>[0];
+    await assumeWorkerRole(fake, { roleArn: 'arn:aws:iam::111122223333:role/w', sessionId: 's', tree, worker: 'boss', run: 'r' });
+    expect(sent).toHaveLength(256);
+    expect(values).toEqual([sent, sent]);
   });
 
   it('IAM is scoped to the stack resources: spill listing by prefix, secrets by prefix, models by profile; the driver invokes runners and answers task tokens', () => {

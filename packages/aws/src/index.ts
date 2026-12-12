@@ -10,7 +10,7 @@ export type { RunSpill } from './run-store.ts';
 export { SecretsManagerSecrets } from './secrets.ts';
 export { SqsFifoSink } from './sinks.ts';
 export {
-  ASSUME_RETRIES, assumeWorkerRole, cloudProviderRefusals, refuseUnserved, ROLE_ARN, roleSessionName, runRefusalRule, WORKER_ROLE_SECONDS, workerRoleArn, workerRoleCreds,
+  ASSUME_RETRIES, assumeWorkerRole, cloudProviderRefusals, refuseUnserved, ROLE_ARN, roleSessionName, runRefusalRule, sessionTagValue, WORKER_ROLE_SECONDS, workerRoleArn, workerRoleCreds,
 } from './sts.ts';
 export type { AssumeOptions, WorkerRoleRequest } from './sts.ts';
 export {

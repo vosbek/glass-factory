@@ -1973,6 +1973,14 @@
       }
     },
     {
+      "id": "rt:module:packages/agent-host/src/runner-hosts.ts",
+      "kind": "module",
+      "label": "packages/agent-host/src/runner-hosts.ts",
+      "source": {
+        "file": "packages/agent-host/src/runner-hosts.ts"
+      }
+    },
+    {
       "id": "rt:module:packages/agent-host/src/runner-ops.ts",
       "kind": "module",
       "label": "packages/agent-host/src/runner-ops.ts",
@@ -3605,6 +3613,22 @@
       }
     },
     {
+      "id": "rt:symbol:packages/agent-host/src/runner-hosts.ts#RunnerHostsOptions",
+      "kind": "symbol",
+      "label": "RunnerHostsOptions",
+      "source": {
+        "file": "packages/agent-host/src/runner-hosts.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/agent-host/src/runner-hosts.ts#runnerHosts",
+      "kind": "symbol",
+      "label": "runnerHosts",
+      "source": {
+        "file": "packages/agent-host/src/runner-hosts.ts"
+      }
+    },
+    {
       "id": "rt:symbol:packages/agent-host/src/runner-ops.ts#runnerOps",
       "kind": "symbol",
       "label": "runnerOps",
@@ -3712,6 +3736,14 @@
       "id": "rt:symbol:packages/agent-host/src/worker.ts#PAUSED_SESSION_MS",
       "kind": "symbol",
       "label": "PAUSED_SESSION_MS",
+      "source": {
+        "file": "packages/agent-host/src/worker.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/agent-host/src/worker.ts#SECRET_IN_INPUT",
+      "kind": "symbol",
+      "label": "SECRET_IN_INPUT",
       "source": {
         "file": "packages/agent-host/src/worker.ts"
       }
@@ -4760,6 +4792,14 @@
       "id": "rt:symbol:packages/aws/src/sts.ts#runRefusalRule",
       "kind": "symbol",
       "label": "runRefusalRule",
+      "source": {
+        "file": "packages/aws/src/sts.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/aws/src/sts.ts#sessionTagValue",
+      "kind": "symbol",
+      "label": "sessionTagValue",
       "source": {
         "file": "packages/aws/src/sts.ts"
       }
@@ -9539,6 +9579,11 @@
     },
     {
       "from": "rt:module:packages/agent-host/src/index.ts",
+      "to": "rt:module:packages/agent-host/src/runner-hosts.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/agent-host/src/index.ts",
       "to": "rt:module:packages/agent-host/src/runner-ops.ts",
       "kind": "imports"
     },
@@ -9575,6 +9620,11 @@
     {
       "from": "rt:module:packages/agent-host/src/main.ts",
       "to": "rt:module:packages/agent-host/src/driver-ops.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/agent-host/src/main.ts",
+      "to": "rt:module:packages/agent-host/src/runner-hosts.ts",
       "kind": "imports"
     },
     {
@@ -9678,6 +9728,31 @@
       "kind": "realizes"
     },
     {
+      "from": "rt:module:packages/agent-host/src/runner-hosts.ts",
+      "to": "rt:symbol:packages/agent-host/src/runner-hosts.ts#RunnerHostsOptions",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/agent-host/src/runner-hosts.ts",
+      "to": "rt:symbol:packages/agent-host/src/runner-hosts.ts#runnerHosts",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/agent-host/src/runner-hosts.ts",
+      "to": "rt:package:runtime",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/agent-host/src/runner-hosts.ts",
+      "to": "rt:package:tree",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/agent-host/src/runner-hosts.ts",
+      "to": "spec:deviation:L-3",
+      "kind": "realizes"
+    },
+    {
       "from": "rt:module:packages/agent-host/src/runner-ops.ts",
       "to": "rt:symbol:packages/agent-host/src/runner-ops.ts#runnerOps",
       "kind": "contains"
@@ -9775,6 +9850,11 @@
     {
       "from": "rt:module:packages/agent-host/src/worker.ts",
       "to": "rt:symbol:packages/agent-host/src/worker.ts#PAUSED_SESSION_MS",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/agent-host/src/worker.ts",
+      "to": "rt:symbol:packages/agent-host/src/worker.ts#SECRET_IN_INPUT",
       "kind": "contains"
     },
     {
@@ -10820,6 +10900,11 @@
     {
       "from": "rt:module:packages/aws/src/sts.ts",
       "to": "rt:symbol:packages/aws/src/sts.ts#runRefusalRule",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/aws/src/sts.ts",
+      "to": "rt:symbol:packages/aws/src/sts.ts#sessionTagValue",
       "kind": "contains"
     },
     {
@@ -14100,6 +14185,11 @@
     {
       "from": "rt:package:agent-host",
       "to": "rt:module:packages/agent-host/src/runner-dockerfile.ts",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:agent-host",
+      "to": "rt:module:packages/agent-host/src/runner-hosts.ts",
       "kind": "contains"
     },
     {

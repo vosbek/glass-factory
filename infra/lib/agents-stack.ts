@@ -11,7 +11,7 @@ import { Platform } from 'aws-cdk-lib/aws-ecr-assets';
 import { PolicyStatement } from 'aws-cdk-lib/aws-iam';
 import { ParameterTier, StringParameter } from 'aws-cdk-lib/aws-ssm';
 import type { Construct } from 'constructs';
-import { SPILL_PREFIX, TRANSCRIPTS_PREFIX } from '@glass-factory/aws';
+import { sessionTagValue, SPILL_PREFIX, TRANSCRIPTS_PREFIX } from '@glass-factory/aws';
 import type { InfraPlan, PlannedRuntime } from '../../tools/infra/plan.ts';
 import { anchor } from './anchors.ts';
 import { azIdsFor } from './config.ts';
@@ -266,14 +266,16 @@ export class AgentsStack extends Stack {
     // session carries only the three tags the runtime sets (gf-tree, gf-run, gf-worker). Two statements: iam:ResourceTag
     // is the documented key for AssumeRole; whether TagSession evaluates it is a sandbox check (Task 12).
     const workerRoles = `arn:${Aws.PARTITION}:iam::*:role/*`;
+    // The tree as the runner tags it: the same sanitiser, so the allowed value is the value sent.
+    const treeTag = sessionTagValue(planned.tree);
     add(new PolicyStatement({
       sid: 'WorkerRoles', actions: ['sts:AssumeRole'], resources: [workerRoles],
-      conditions: { StringEquals: { [`iam:ResourceTag/${WORKER_ROLE_TAG}`]: 'true', 'aws:RequestTag/gf-tree': planned.tree } },
+      conditions: { StringEquals: { [`iam:ResourceTag/${WORKER_ROLE_TAG}`]: 'true', 'aws:RequestTag/gf-tree': treeTag } },
     }));
     add(new PolicyStatement({
       sid: 'WorkerRoleTags', actions: ['sts:TagSession'], resources: [workerRoles],
       conditions: {
-        StringEquals: { 'aws:RequestTag/gf-tree': planned.tree },
+        StringEquals: { 'aws:RequestTag/gf-tree': treeTag },
         'ForAllValues:StringEquals': { 'aws:TagKeys': [...WORKER_SESSION_TAGS] },
       },
     }));

@@ -42,8 +42,11 @@ const DENIED = new Set([
 /** The role session name: `gf-<session>`, each character STS refuses as `-`, cut to STS's 64. */
 export const roleSessionName = (sessionId: string): string => `gf-${sessionId}`.replace(/[^\w+=,.@-]/g, '-').slice(0, 64);
 
-/** A session tag value: each character STS refuses as `-`, cut to STS's 256. */
-const tagValue = (v: string): string => v.replace(/[^\p{L}\p{Z}\p{N}_.:/=+@-]/gu, '-').slice(0, 256);
+/**
+ * A session tag value: each character STS refuses as `-`, cut to STS's 256. The runner role's policy conditions on
+ * `aws:RequestTag/gf-tree` use it too (infra agents-stack), so the value it allows is the value a runner sends.
+ */
+export const sessionTagValue = (v: string): string => v.replace(/[^\p{L}\p{Z}\p{N}_.:/=+@-]/gu, '-').slice(0, 256);
 
 const nameOf = (err: unknown): string => {
   const n = (err as { name?: unknown } | null)?.name;
@@ -76,7 +79,7 @@ export async function assumeWorkerRole(sts: STSClient, req: WorkerRoleRequest, o
     RoleArn: req.roleArn,
     RoleSessionName: roleSessionName(req.sessionId),
     DurationSeconds: WORKER_ROLE_SECONDS,
-    Tags: [{ Key: 'gf-tree', Value: tagValue(req.tree) }, { Key: 'gf-run', Value: tagValue(req.run) }, { Key: 'gf-worker', Value: tagValue(req.worker) }],
+    Tags: [{ Key: 'gf-tree', Value: sessionTagValue(req.tree) }, { Key: 'gf-run', Value: sessionTagValue(req.run) }, { Key: 'gf-worker', Value: sessionTagValue(req.worker) }],
   };
   for (let attempt = 0; ; attempt++) {
     let out;

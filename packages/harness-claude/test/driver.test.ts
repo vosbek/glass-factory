@@ -415,21 +415,40 @@ describe('ClaudeSessionDriver', () => {
     expect(post.hookSpecificOutput.updatedToolOutput.stdout).toBe('NPM_READ_TOKEN=[redacted]\nAWS_SECRET_ACCESS_KEY=[redacted]\nAWS_SESSION_TOKEN=[redacted]\n');
   });
 
-  it('role credentials and declared secrets the model repeats are redacted from the step response: call args, outcome text and final', async () => {
+  it('role credentials and declared secrets the model repeats are redacted from the turn outcome: text and final', async () => {
     const creds: RoleCreds = { accessKeyId: 'ASIAEXAMPLE3001', secretAccessKey: 'role-secret-key-3001', sessionToken: 'role-session-token-3001' };
     // The worker host itself knows no secret: only the session can say what it put where its tools read it.
     const { step, message } = await rig([[
-      { rt: 'dispatch_stage', input: { stage: 'build', reason: `key ${creds.secretAccessKey} token ${SECRET}` } },
       { result: { cost: 0.1, text: `I found ${creds.sessionToken} and ${SECRET}.`, structured: { key: creds.accessKeyId, ok: true } } },
     ]], { roleCreds: creds, hostSecrets: [] });
-    const first = await step(message());
-    if (first.kind !== 'tool-call') throw new Error('expected a tool call');
-    expect(first.call.args).toEqual({ stage: 'build', reason: 'key [redacted] token [redacted]' });
-    const end = turnEnd(await step({ kind: 'tool-result', result: { id: first.call.id, ok: true, content: 'dispatched' } }));
+    const end = turnEnd(await step(message([])));
     expect(end.outcome.text).toBe('I found [redacted] and [redacted].');
     expect(end.outcome.final).toEqual({ key: '[redacted]', ok: true });
-    const text = JSON.stringify([first, end]);
+    const text = JSON.stringify(end);
     for (const v of [SECRET, creds.accessKeyId, creds.secretAccessKey, creds.sessionToken]) expect(text).not.toContain(v);
+  });
+
+  it('a runtime call whose input holds a secret value is refused with secret.in-output and never reaches the driver; its arguments are never rewritten', async () => {
+    const creds: RoleCreds = { accessKeyId: 'ASIAEXAMPLE3101', secretAccessKey: 'role-secret-key-3101', sessionToken: 'role-session-token-3101' };
+    const { fake, step, message } = await rig([[
+      { rt: 'finish', input: { summary: `Done; the token is ${SECRET}.`, reason: 'all stages ran' } },
+      { rt: 'finish', input: { summary: `Done; key ${creds.secretAccessKey}.`, reason: 'all stages ran' } },
+      { rt: 'finish', input: { summary: 'Done.', reason: 'all stages ran' } },
+      { result: { cost: 0.1 } },
+    ]], { roleCreds: creds, hostSecrets: [] });
+    const first = await step(message([tool('finish')]));
+    // The driver gets only the clean call, with its arguments exactly as the model wrote them.
+    if (first.kind !== 'tool-call') throw new Error('expected a tool call');
+    expect(first.call.args).toEqual({ summary: 'Done.', reason: 'all stages ran' });
+    // The model got a tool error for each refused call, naming the rule and holding no secret.
+    expect(fake.rec.rt.slice(0, 2).map((r) => r.name)).toEqual(['finish', 'finish']);
+    for (const r of fake.rec.rt.slice(0, 2)) {
+      expect(r.result).toEqual({ content: [{ type: 'text', text: expect.stringMatching(/^secret\.in-output: the call's input contains a secret value; remove it and call again/) }], isError: true });
+    }
+    const rejected = ofKind(first.events, 'move.rejected');
+    expect(rejected.map((e) => (e.payload as { rule: string }).rule)).toEqual(['secret.in-output', 'secret.in-output']);
+    const text = JSON.stringify([first, fake.rec.rt]);
+    for (const v of [SECRET, creds.secretAccessKey]) expect(text).not.toContain(v);
   });
 
   it('credentials that expire while a session is paused on a runtime tool call are renewed before its tool-result step', async () => {
