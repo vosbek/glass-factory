@@ -22,10 +22,16 @@ const UNPROVISIONED: Record<string, string> = { 'claude-fable-5-2': 'L-16' };
 export interface SsmModelResolverOptions {
   /** Milliseconds now. Default: `Date.now`. */
   clock?: () => number;
+  /**
+   * The logical models the deployment provisions (`GF_MODELS`): the role may read only their parameters, so any other
+   * name is refused as `model.unknown` before SSM is asked (a read would be AccessDenied, I-3). Default: no such list.
+   */
+  provisioned?: readonly string[];
 }
 
 /**
- * Reads `/<prefix>/models/route` and `/<prefix>/models/<logical>`, each kept for 5 minutes. The route is `direct`
+ * Reads `/<prefix>/models/route` and `/<prefix>/models/<logical>`, each kept for 5 minutes; with `provisioned`, only for
+ * a name in it (any other is `model.unknown` with no read). The route is `direct`
  * (Bedrock runtime) or the URL of the deployment's AgentCore gateway (D-25: the profile ARN is the gateway's model
  * name); anything else is refused (`model.route-bad`), and so is a missing route (`model.route-missing`). A name it
  * does not map (no parameter), or that is not a logical name, is refused (`model.unknown`); a parameter it cannot read
@@ -35,6 +41,7 @@ export interface SsmModelResolverOptions {
 export class SsmModelResolver implements ModelResolver {
   private readonly cache = new Map<string, { at: number; value: Promise<string | null> }>();
   private readonly clock: () => number;
+  private readonly provisioned: ReadonlySet<string> | null;
 
   constructor(
     private readonly prefix: string,
@@ -43,12 +50,14 @@ export class SsmModelResolver implements ModelResolver {
   ) {
     if (!/^[A-Za-z0-9_.-]+$/.test(prefix)) throw new Error(`model.bad-prefix: bad prefix "${prefix}"`);
     this.clock = options.clock ?? Date.now;
+    this.provisioned = options.provisioned === undefined ? null : new Set(options.provisioned);
   }
 
   async route(logical: string): Promise<ModelRoute> {
     const limit = UNPROVISIONED[logical];
     if (limit !== undefined) throw new Error(`model.unknown: "${logical}" is not provisioned in this deployment (${limit})`);
     if (!LOGICAL.test(logical) || logical === 'route') throw new Error(`model.unknown: "${logical}" is not a logical model name`);
+    if (this.provisioned !== null && !this.provisioned.has(logical)) throw new Error(`model.unknown: "${logical}" is not provisioned in this deployment (GF_MODELS)`);
     const [route, arn] = await Promise.all([this.param('route'), this.param(logical)]);
     if (route === null) throw new Error(`model.route-missing: no model route at /${this.prefix}/models/route`);
     if (route !== 'direct' && !GATEWAY_URL.test(route)) {

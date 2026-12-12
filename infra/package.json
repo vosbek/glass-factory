@@ -17,6 +17,7 @@
     "constructs": "10.8.1"
   },
   "devDependencies": {
+    "@glass-factory/harness-claude": "*",
     "jsonata": "2.0.6"
   }
 }

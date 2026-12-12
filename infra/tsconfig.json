@@ -3,5 +3,5 @@
   "compilerOptions": { "emitDeclarationOnly": true, "outDir": "../.tsbuild/infra", "rootDir": ".", "allowImportingTsExtensions": true },
   "include": ["bin", "lib", "test"],
   "exclude": ["cdk.out", "test/fixtures"],
-  "references": [{ "path": "../packages/tree" }, { "path": "../packages/runtime" }, { "path": "../packages/aws" }, { "path": "../packages/agent-host" }, { "path": "../tools" }]
+  "references": [{ "path": "../packages/tree" }, { "path": "../packages/runtime" }, { "path": "../packages/aws" }, { "path": "../packages/agent-host" }, { "path": "../packages/harness-claude" }, { "path": "../tools" }]
 }

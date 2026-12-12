@@ -3569,6 +3569,14 @@
       }
     },
     {
+      "id": "rt:symbol:packages/agent-host/src/config.ts#parseModels",
+      "kind": "symbol",
+      "label": "parseModels",
+      "source": {
+        "file": "packages/agent-host/src/config.ts"
+      }
+    },
+    {
       "id": "rt:symbol:packages/agent-host/src/driver-ops.ts#DriverOps",
       "kind": "symbol",
       "label": "DriverOps",
@@ -5316,6 +5324,14 @@
       "id": "rt:symbol:packages/harness-claude/src/driver.ts#gatewayFault",
       "kind": "symbol",
       "label": "gatewayFault",
+      "source": {
+        "file": "packages/harness-claude/src/driver.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/harness-claude/src/driver.ts#tierRoutes",
+      "kind": "symbol",
+      "label": "tierRoutes",
       "source": {
         "file": "packages/harness-claude/src/driver.ts"
       }
@@ -9952,6 +9968,11 @@
     },
     {
       "from": "rt:module:packages/agent-host/src/config.ts",
+      "to": "rt:symbol:packages/agent-host/src/config.ts#parseModels",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/agent-host/src/config.ts",
       "to": "rt:package:runtime",
       "kind": "imports"
     },
@@ -11678,6 +11699,11 @@
     {
       "from": "rt:module:packages/harness-claude/src/driver.ts",
       "to": "rt:symbol:packages/harness-claude/src/driver.ts#gatewayFault",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/harness-claude/src/driver.ts",
+      "to": "rt:symbol:packages/harness-claude/src/driver.ts#tierRoutes",
       "kind": "contains"
     },
     {

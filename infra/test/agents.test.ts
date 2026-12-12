@@ -1,7 +1,10 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { assumeWorkerRole, parseRuntimeMap, runtimeKey } from '@glass-factory/aws';
-import { loadConfig, MANAGED_SETTINGS, MANAGED_SETTINGS_PATH, renderRunnerDockerfile } from '@glass-factory/agent-host';
+import type { SSMClient } from '@aws-sdk/client-ssm';
+import { assumeWorkerRole, parseRuntimeMap, runtimeKey, SsmModelResolver } from '@glass-factory/aws';
+import { loadConfig, MANAGED_SETTINGS, MANAGED_SETTINGS_PATH, parseModels, renderRunnerDockerfile } from '@glass-factory/agent-host';
+import { sessionEnv, tierRoutes } from '@glass-factory/harness-claude';
+import type { SessionSpec } from '@glass-factory/runtime';
 import { describe, expect, it } from 'vitest';
 import { RUNTIME_NAME, runtimeName } from '../lib/agents-stack.ts';
 import { build, DRIVER_DOCKERFILE, exampleConfig, minimalPlan, ofType, planOf, runtime } from './support.ts';
@@ -57,6 +60,38 @@ const statementsOf = (b: Built, rt: Props): Props[] => {
   return policies(b).filter((p) => p.Roles.some((r) => r.Ref === role)).flatMap((p) => p.PolicyDocument.Statement);
 };
 const actionsOf = (s: Props): string[] => [s.Action].flat() as string[];
+
+describe('the runner\'s model parameters against its tiers (I-3 seam)', () => {
+  it('with two models provisioned, the runner role grants exactly the parameters the runner reads: tiers() never asks for an ungranted one, and every alias is a profile ARN', async () => {
+    const two = { 'claude-haiku-5-5': { copyFrom: 'global.anthropic.claude-haiku-5-5' }, 'claude-sonnet-5-5': { copyFrom: 'global.anthropic.claude-sonnet-5-5' } };
+    const b = build(minimalPlan(), { models: two, modelRoute: 'direct' });
+    const runner = runtimeNamed(b, runtimeName('gf', 'minimal-light-44136fa3'));
+    const granted = new Set([statementsOf(b, runner).find((s) => s.Sid === 'ModelParameters')!.Resource].flat().map(text).map((arn) => arn.replace(/^.*:parameter/, '')));
+    expect([...granted].sort()).toEqual(['/gf/models/claude-haiku-5-5', '/gf/models/claude-sonnet-5-5', '/gf/models/route']);
+    // The runner's GF_MODELS, read as the host reads it.
+    const env = runner.EnvironmentVariables as Record<string, unknown>;
+    const provisioned = parseModels(String(env.GF_MODELS));
+    expect(provisioned).toEqual(['claude-haiku-5-5', 'claude-sonnet-5-5']);
+    const asked: string[] = [];
+    const client = {
+      async send(cmd: { input: { Name?: string } }) {
+        const name = cmd.input.Name!;
+        asked.push(name);
+        if (!granted.has(name)) throw Object.assign(new Error(`not authorized to perform ssm:GetParameter on ${name}`), { name: 'AccessDeniedException' });
+        return { Parameter: { Name: name, Value: name.endsWith('/route') ? 'direct' : `arn:aws:bedrock:us-east-1:111122223333:application-inference-profile/${name.split('-')[1]}0` } };
+      },
+    } as unknown as SSMClient;
+    const resolver = new SsmModelResolver('gf', client, { provisioned });
+    const own = await resolver.route('claude-haiku-5-5');
+    const tiers = await tierRoutes(resolver, provisioned);
+    expect(asked.filter((n) => !granted.has(n))).toEqual([]);
+    expect(Object.keys(tiers).sort()).toEqual(['haiku', 'sonnet']);
+    const spec = { harness: { type: 'claude-code', model: 'claude-haiku-5-5', reasoningLevel: null, auth: null }, secrets: [] } as unknown as SessionSpec;
+    const vars = sessionEnv(spec, own, {}, undefined, { workdir: '/work', region: 'us-east-1', session: 's'.repeat(33), tiers, base: {} });
+    for (const k of Object.keys(vars).filter((x) => /^ANTHROPIC_.*MODEL$|^CLAUDE_CODE_SUBAGENT_MODEL$/.test(x))) expect(vars[k], k).toMatch(/^arn:aws:bedrock:/);
+    expect(vars.ANTHROPIC_DEFAULT_OPUS_MODEL).toBe(vars.ANTHROPIC_MODEL);
+  });
+});
 
 describe('agents stack', () => {
   it('minimal gives one runner runtime in VPC mode with a DNS firewall that blocks all but the regional endpoints it calls', () => {

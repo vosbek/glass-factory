@@ -106,6 +106,9 @@ export class AgentsStack extends Stack {
       GF_TREES_BUCKET: data.treesBucket.bucketName, GF_SESSIONS_BUCKET: data.sessionsBucket.bucketName,
       // The deployment's cost caps: both hosts' ledgers apply them under each tree's own limits (M-14).
       GF_CAPS: JSON.stringify({ runUsd: config.caps.runUsd, dayUsd: config.caps.dayUsd, totalUsd: config.caps.totalUsd }),
+      // The provisioned logical models: both roles may read only their parameters (modelParameters), so the hosts never
+      // ask SSM for another; a tree naming one is refused as model.unknown (I-3).
+      GF_MODELS: Object.keys(config.models).sort().join(','),
     };
 
     for (const rt of plan.runtimes) {

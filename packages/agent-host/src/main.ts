@@ -109,7 +109,7 @@ function driver(cfg: HostConfig, aws: Aws): HostHandlers {
     };
   };
   // Every model of a run's tree is mapped before the run starts: one the deployment cannot map refuses it (L-16).
-  const models = new SsmModelResolver(cfg.prefix, new SSMClient({ region: cfg.region }));
+  const models = new SsmModelResolver(cfg.prefix, new SSMClient({ region: cfg.region }), { provisioned: cfg.models });
   const ops = new DriverOps({ engine, runs: store, tasks: new SfnTaskCallback(new SFNClient({ region: cfg.region })), log, models });
   // A dying driver (SIGTERM at the session's end of life, or a crash) fails its in-flight tokens with driver.terminated
   // before it goes, so the carrier resumes the run instead of waiting out its heartbeat.
@@ -124,7 +124,8 @@ async function runner(cfg: HostConfig, aws: Aws): Promise<HostHandlers> {
   const trees = treeCache(cfg, aws);
   const store = runStore(cfg, aws);
   const ledgerStore = new DynamoLedgerStore(cfg.ledgerTable, aws.doc);
-  const models = new SsmModelResolver(cfg.prefix, new SSMClient({ region: cfg.region }));
+  // Only the provisioned models (GF_MODELS): the role reads no other parameter (I-3).
+  const models = new SsmModelResolver(cfg.prefix, new SSMClient({ region: cfg.region }), { provisioned: cfg.models });
   // One try per call: assumeWorkerRole retries throttling and network errors itself.
   const sts = new STSClient({ region: cfg.region, maxAttempts: 1 });
   const hostFor = runnerHosts<WorkerHost>({
@@ -139,7 +140,7 @@ async function runner(cfg: HostConfig, aws: Aws): Promise<HostHandlers> {
       const archive = new S3SessionArchive(cfg.sessionsBucket, transcriptsPrefix(tree.name), aws.s3);
       // Each worker session of a tree with cloudProviders.aws.roleArn assumes that role, as its gf-worker profile (S-046, D-27).
       const driver = new ClaudeSessionDriver({
-        query, models, archive, workdir: cfg.workdir, region: cfg.region, treeDir: dir, secrets: (names) => secrets.values(names),
+        query, models, provisioned: cfg.models, archive, workdir: cfg.workdir, region: cfg.region, treeDir: dir, secrets: (names) => secrets.values(names),
         roleCreds: workerRoleCreds(sts, tree), clock,
       });
       return new WorkerHost({

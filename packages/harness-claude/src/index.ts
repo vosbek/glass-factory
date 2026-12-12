@@ -1,5 +1,5 @@
 // @anchor support: the harness-claude package entry: the Claude Agent SDK session driver and its parts
-export { ClaudeSessionDriver, gatewayFault, HARNESS_TYPE, REPORTED_KEPT } from './driver.ts';
+export { ClaudeSessionDriver, gatewayFault, HARNESS_TYPE, REPORTED_KEPT, tierRoutes } from './driver.ts';
 export type { ClaudeSessionData, ClaudeSessionDriverOptions } from './driver.ts';
 export {
   awsFiles, configDir, effortFor, GATEWAY_URL, pluginDir, OWN_TOOL_TIMEOUT_MS, projectDirName, REQUEST_DEFAULTS, reservedSecretName, ROLE_RENEW_MS,

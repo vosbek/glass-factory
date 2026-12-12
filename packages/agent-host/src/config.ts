@@ -23,6 +23,20 @@ export interface HostConfig {
   workdir: string;
   /** The deployment's cost caps (`GF_CAPS`, from the deploy config), each at most its D-1 default; null when not set. */
   caps: Caps | null;
+  /**
+   * The logical models the deployment provisions (`GF_MODELS`, the deploy config's `models`), sorted: the role reads only
+   * their SSM parameters, so the hosts never ask for another (I-3).
+   */
+  models: string[];
+}
+
+/** `GF_MODELS`: logical model names separated by commas (spaces around them allowed), sorted; anything else is refused (`config.bad-models`). */
+export function parseModels(text: string): string[] {
+  const names = text.split(',').map((s) => s.trim());
+  for (const n of names) {
+    if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(n)) throw new Error(`config.bad-models: GF_MODELS must list logical model names separated by commas; "${n}" is not one`);
+  }
+  return [...new Set(names)].sort();
 }
 
 /** The cost caps a deployment sets (deploy config `caps`): a tree's own limits may lower them, never raise them. */
@@ -61,13 +75,14 @@ export function capLimits(limits: Limits, caps: Caps | null): Limits {
   return out;
 }
 
-const COMMON = ['GF_PREFIX', 'GF_ROLE', 'AWS_REGION', 'GF_RUNS_TABLE', 'GF_LEDGER_TABLE', 'GF_TREES_BUCKET', 'GF_SESSIONS_BUCKET'] as const;
+const COMMON = ['GF_PREFIX', 'GF_ROLE', 'AWS_REGION', 'GF_RUNS_TABLE', 'GF_LEDGER_TABLE', 'GF_TREES_BUCKET', 'GF_SESSIONS_BUCKET', 'GF_MODELS'] as const;
 const DRIVER = ['GF_EVENTS_QUEUE_URL', 'GF_RUNTIME_MAP'] as const;
 
 /**
  * Reads the configuration. A variable that is missing or blank is refused by name (`config.missing`); so is a role
  * other than driver or runner (`config.bad-role`), and a runtime map `parseRuntimeMap` refuses (the aws package's, which
- * the container entry passes). Only the driver reads the events queue and the runtime map. `GF_CAPS` is optional (`parseCaps`).
+ * the container entry passes). Only the driver reads the events queue and the runtime map. `GF_CAPS` is optional (`parseCaps`);
+ * `GF_MODELS` is not (`parseModels`).
  */
 export function loadConfig(
   env: Record<string, string | undefined>,
@@ -93,5 +108,6 @@ export function loadConfig(
   return {
     prefix: get('GF_PREFIX'), role, region: get('AWS_REGION'), runsTable: get('GF_RUNS_TABLE'), ledgerTable: get('GF_LEDGER_TABLE'),
     treesBucket: get('GF_TREES_BUCKET'), sessionsBucket: get('GF_SESSIONS_BUCKET'), eventsQueueUrl, runtimes, workdir, caps,
+    models: parseModels(get('GF_MODELS')),
   };
 }

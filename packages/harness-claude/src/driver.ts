@@ -82,6 +82,30 @@ export interface ClaudeSessionDriverOptions {
   runtimeToolTimeoutMs?: number;
   /** The ambient environment. Default: `process.env`. */
   baseEnv?: Record<string, string | undefined>;
+  /**
+   * The logical models the deployment provisions (`GF_MODELS`). Each Claude Code alias whose tier is not among them is
+   * set to the session's own profile, and the resolver is never asked for it (its parameter is not granted, I-3).
+   * Default: every tier is asked for, and one the resolver does not map stays on the session's profile.
+   */
+  provisioned?: readonly string[];
+}
+
+/**
+ * The route of each Claude Code alias (`TIER_MODELS`), for the tiers whose logical model is provisioned: the resolver is
+ * asked only for those. A tier left out takes the session's own profile in `sessionEnv`. Without `provisioned`, every
+ * tier is asked for, and a `model.unknown` leaves it out; any other failure is thrown.
+ */
+export async function tierRoutes(models: ModelResolver, provisioned?: readonly string[]): Promise<Partial<Record<Tier, ModelRoute>>> {
+  const out: Partial<Record<Tier, ModelRoute>> = {};
+  for (const [tier, logical] of Object.entries(TIER_MODELS) as Array<[Tier, string]>) {
+    if (provisioned !== undefined && !provisioned.includes(logical)) continue;
+    try {
+      out[tier] = await models.route(logical);
+    } catch (err) {
+      if (!(err instanceof Error && err.message.startsWith('model.unknown'))) throw err;
+    }
+  }
+  return out;
 }
 
 /** What `save()` returns in `SessionState.data`, and `resume` reads back. */
@@ -185,7 +209,7 @@ export class ClaudeSessionDriver implements SessionDriver {
     const roleCreds = this.o.roleCreds;
     const who = { session: id, run: ctx?.run ?? null };
     const creds = await roleCreds?.(spec, who);
-    const tiers = await this.tiers();
+    const tiers = await tierRoutes(this.o.models, this.o.provisioned);
     const env = sessionEnv(spec, route, secrets, creds, {
       workdir: this.o.workdir, region: this.o.region, session: id, tiers,
       ...(this.o.extraEnv ? { extraEnv: this.o.extraEnv } : {}), ...(this.o.baseEnv ? { base: this.o.baseEnv } : {}),
@@ -238,18 +262,6 @@ export class ClaudeSessionDriver implements SessionDriver {
     });
   }
 
-  /** The profile behind each model alias. A logical model this deployment does not map leaves its alias on the session's profile. */
-  private async tiers(): Promise<Partial<Record<Tier, ModelRoute>>> {
-    const out: Partial<Record<Tier, ModelRoute>> = {};
-    for (const [tier, logical] of Object.entries(TIER_MODELS) as Array<[Tier, string]>) {
-      try {
-        out[tier] = await this.o.models.route(logical);
-      } catch (err) {
-        if (!(err instanceof Error && err.message.startsWith('model.unknown'))) throw err;
-      }
-    }
-    return out;
-  }
 }
 
 // ---------------------------------------------------------------------------------------------------------------

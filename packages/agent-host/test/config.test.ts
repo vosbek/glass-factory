@@ -20,7 +20,7 @@ const load = (env: Record<string, string | undefined>) => loadConfig(env, { pars
 
 const RUNNER_ENV = {
   GF_PREFIX: 'gf', GF_ROLE: 'runner', AWS_REGION: 'region-1', GF_RUNS_TABLE: 'gf-runs', GF_LEDGER_TABLE: 'gf-ledger',
-  GF_TREES_BUCKET: 'gf-trees', GF_SESSIONS_BUCKET: 'gf-sessions',
+  GF_TREES_BUCKET: 'gf-trees', GF_SESSIONS_BUCKET: 'gf-sessions', GF_MODELS: 'claude-haiku-5-5,claude-sonnet-5-5',
 };
 const DRIVER_ENV = { ...RUNNER_ENV, GF_ROLE: 'driver', GF_EVENTS_QUEUE_URL: 'queue-ref', GF_RUNTIME_MAP: JSON.stringify({ 'minimal-light-0a1b2c3d': 'runtime-ref-1' }) };
 
@@ -28,7 +28,7 @@ describe('loadConfig', () => {
   it('reads a runner and a driver from the variables CDK sets', () => {
     expect(load(RUNNER_ENV)).toEqual({
       prefix: 'gf', role: 'runner', region: 'region-1', runsTable: 'gf-runs', ledgerTable: 'gf-ledger', treesBucket: 'gf-trees',
-      sessionsBucket: 'gf-sessions', eventsQueueUrl: null, runtimes: {}, workdir: '/work', caps: null,
+      sessionsBucket: 'gf-sessions', eventsQueueUrl: null, runtimes: {}, workdir: '/work', caps: null, models: ['claude-haiku-5-5', 'claude-sonnet-5-5'],
     });
     expect(load({ ...RUNNER_ENV, GF_WORKDIR: '/srv/work' }).workdir).toBe('/srv/work');
     expect(load(DRIVER_ENV)).toMatchObject({ role: 'driver', eventsQueueUrl: 'queue-ref', runtimes: { 'minimal-light-0a1b2c3d': 'runtime-ref-1' } });
@@ -50,6 +50,13 @@ describe('loadConfig', () => {
     expect(() => load({ ...RUNNER_ENV, GF_ROLE: 'boss' })).toThrow(/^config\.bad-role: GF_ROLE is "boss"/);
     for (const map of ['nope', '[]', '{"a":1}', 'null', '{}']) {
       expect(() => load({ ...DRIVER_ENV, GF_RUNTIME_MAP: map }), map).toThrow(/^config\.bad-runtime-map: GF_RUNTIME_MAP/);
+    }
+  });
+
+  it('GF_MODELS: the logical models the deployment provisions, comma-separated; anything else is refused', () => {
+    expect(load({ ...RUNNER_ENV, GF_MODELS: ' claude-opus-5-5 , claude-haiku-5-5' }).models).toEqual(['claude-haiku-5-5', 'claude-opus-5-5']);
+    for (const v of ['Claude-Haiku', 'claude-haiku-5-5,,x', 'a b', 'arn:aws:bedrock']) {
+      expect(() => load({ ...RUNNER_ENV, GF_MODELS: v }), v).toThrow(/^config\.bad-models: GF_MODELS/);
     }
   });
 

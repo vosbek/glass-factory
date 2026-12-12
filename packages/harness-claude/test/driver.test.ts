@@ -276,6 +276,21 @@ describe('ClaudeSessionDriver', () => {
     expect(o.settings).toBeUndefined();
   });
 
+  it('with the provisioned models (GF_MODELS), asks the resolver for those tiers only; an alias of a tier not provisioned is the session\'s own profile ARN', async () => {
+    const asked: string[] = [];
+    const counting: ModelResolver = { route: async (m) => (asked.push(m), models.route(m)) };
+    const fake = fakeQuery([[{ result: { cost: 0.1 } }]]);
+    const workdir = await mkdtemp(join(tmpdir(), 'gf-work-'));
+    const driver = new ClaudeSessionDriver({ query: fake.query, models: counting, provisioned: ['claude-sonnet-5-5'], archive: memoryArchive(), workdir, region: 'region-1', secrets: async (names) => Object.fromEntries(names.map((n) => [n, SECRET])) });
+    const host = new WorkerHost({ driver, hooks: () => [], ledger: new Ledger(new MemoryLedgerStore(), DEFAULT_LIMITS, clock), secrets: async () => [SECRET], clock });
+    await host.handle({ op: 'session.step', run: 'run-1', worker: 'foreman', session: SESSION, epoch: 0, spec: spec(), input: { kind: 'message', text: 'Go.', tools: [] } });
+    expect([...new Set(asked)].sort()).toEqual(['claude-sonnet-5-5']);
+    const env = fake.rec.options[0]!.env!;
+    for (const k of ['ANTHROPIC_MODEL', 'ANTHROPIC_DEFAULT_HAIKU_MODEL', 'ANTHROPIC_DEFAULT_SONNET_MODEL', 'ANTHROPIC_DEFAULT_OPUS_MODEL', 'ANTHROPIC_DEFAULT_FABLE_MODEL', 'CLAUDE_CODE_SUBAGENT_MODEL']) {
+      expect(env[k], k).toBe('arn:test:profile/claude-sonnet-5-5');
+    }
+  });
+
   it('refuses a model the resolver does not map', async () => {
     const { step, message } = await rig([[{ result: { cost: 0.1 } }]]);
     await expect(step(message([]), { spec: spec({ harness: { type: 'claude-code', model: 'claude-fable-5-2', reasoningLevel: null, auth: null } }) })).rejects.toThrow(/^model\.unknown/);

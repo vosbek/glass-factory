@@ -111,6 +111,16 @@ describe('SsmModelResolver', () => {
     expect(r.ssm.commandCalls(GetParameterCommand)).toHaveLength(4);
   });
 
+  it('with the provisioned names (GF_MODELS), refuses any other name with model.unknown before it reads SSM', async () => {
+    const client = new SSMClient(OFFLINE);
+    const ssm = mockClient(client);
+    ssm.on(GetParameterCommand).callsFake(async (i: { Name: string }) => ({ Parameter: { Name: i.Name, Value: i.Name.endsWith('/route') ? 'direct' : profile('p1') } }));
+    const resolver = new SsmModelResolver('gf', client, { provisioned: ['claude-haiku-5-5', 'claude-sonnet-5-5'] });
+    await expect(resolver.route('claude-opus-5-5')).rejects.toThrow(/^model\.unknown: "claude-opus-5-5" is not provisioned in this deployment \(GF_MODELS\)/);
+    expect(ssm.commandCalls(GetParameterCommand)).toHaveLength(0);
+    expect(await resolver.route('claude-sonnet-5-5')).toEqual({ mode: 'direct', arn: profile('p1') });
+  });
+
   it('refuses a bad prefix', () => {
     expect(() => new SsmModelResolver('a/b', new SSMClient(OFFLINE))).toThrow(/prefix/);
   });

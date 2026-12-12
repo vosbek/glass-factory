@@ -239,6 +239,24 @@ describe('DriverOps', () => {
     expect(r.calls[1]).toEqual({ token: 'token-fixed', ok: true, output: WAITING });
   });
 
+  it('driver.start refuses a tree model outside GF_MODELS with model.unknown before it reads SSM (a tree republished without a redeploy)', async () => {
+    const reads: string[] = [];
+    const client = {
+      async send(cmd: GetParameterCommand) {
+        const name = cmd.input.Name!;
+        reads.push(name);
+        if (name !== '/gf/models/route' && name !== '/gf/models/claude-haiku-5-5') throw Object.assign(new Error(`not authorized on ${name}`), { name: 'AccessDeniedException' });
+        return { Parameter: { Name: name, Value: name.endsWith('/route') ? 'direct' : ['arn', 'aws', 'bedrock', 'test-region-1', '111122223333', 'application-inference-profile/h1'].join(':') } };
+      },
+    } as unknown as SSMClient;
+    const models = new SsmModelResolver('gf', client, { provisioned: ['claude-haiku-5-5'] });
+    const r = rig({ models, doerModel: 'claude-opus-5-5' });
+    await r.ops.ops['driver.start']!(startBody());
+    await r.ops.idle();
+    expect(r.calls).toEqual([{ token: 'token-start', ok: false, error: 'model.unknown', cause: expect.stringContaining('worker "doer" uses model claude-opus-5-5') }]);
+    expect(reads).not.toContain('/gf/models/claude-opus-5-5');
+  });
+
   it('a RunConflict ends as superseded without events after it', async () => {
     // A store that lets another engine win the run's 3rd save (Review Focus 1).
     const inner = new MemoryRunStore();
