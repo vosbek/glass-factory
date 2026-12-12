@@ -1,5 +1,7 @@
 // @anchor deviation D-2: the redaction the leak hook and the event bus apply to tool results and events
-const EMAIL_SRC = '[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}';
+// An address starts only where a run of local-part characters starts (the lookbehind): the same matches as without it,
+// but a long run with no @ (a minified file, a base64 blob) is scanned once, not once per position (quadratic, I-5).
+const EMAIL_SRC = '(?<![A-Za-z0-9._%+-])[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}';
 export const REDACTED = '[redacted]';
 export const CIRCULAR = '[circular]';
 

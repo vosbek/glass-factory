@@ -2401,6 +2401,14 @@
       }
     },
     {
+      "id": "rt:module:packages/runtime/src/events/bound.ts",
+      "kind": "module",
+      "label": "packages/runtime/src/events/bound.ts",
+      "source": {
+        "file": "packages/runtime/src/events/bound.ts"
+      }
+    },
+    {
       "id": "rt:module:packages/runtime/src/events/bus.ts",
       "kind": "module",
       "label": "packages/runtime/src/events/bus.ts",
@@ -4993,6 +5001,14 @@
       }
     },
     {
+      "id": "rt:symbol:packages/aws/src/sinks.ts#SQS_MESSAGE_MAX",
+      "kind": "symbol",
+      "label": "SQS_MESSAGE_MAX",
+      "source": {
+        "file": "packages/aws/src/sinks.ts"
+      }
+    },
+    {
       "id": "rt:symbol:packages/aws/src/sinks.ts#SqsFifoSink",
       "kind": "adapter",
       "label": "SqsFifoSink",
@@ -5862,6 +5878,38 @@
       "label": "stopRun",
       "source": {
         "file": "packages/runtime/src/engine.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/runtime/src/events/bound.ts#EVENT_FIELD_MAX",
+      "kind": "symbol",
+      "label": "EVENT_FIELD_MAX",
+      "source": {
+        "file": "packages/runtime/src/events/bound.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/runtime/src/events/bound.ts#EVENT_MAX_BYTES",
+      "kind": "symbol",
+      "label": "EVENT_MAX_BYTES",
+      "source": {
+        "file": "packages/runtime/src/events/bound.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/runtime/src/events/bound.ts#boundPayload",
+      "kind": "symbol",
+      "label": "boundPayload",
+      "source": {
+        "file": "packages/runtime/src/events/bound.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/runtime/src/events/bound.ts#sha256",
+      "kind": "symbol",
+      "label": "sha256",
+      "source": {
+        "file": "packages/runtime/src/events/bound.ts"
       }
     },
     {
@@ -11466,6 +11514,11 @@
     },
     {
       "from": "rt:module:packages/aws/src/sinks.ts",
+      "to": "rt:symbol:packages/aws/src/sinks.ts#SQS_MESSAGE_MAX",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/aws/src/sinks.ts",
       "to": "rt:symbol:packages/aws/src/sinks.ts#SqsFifoSink",
       "kind": "contains"
     },
@@ -12465,6 +12518,31 @@
       "kind": "realizes"
     },
     {
+      "from": "rt:module:packages/runtime/src/events/bound.ts",
+      "to": "rt:symbol:packages/runtime/src/events/bound.ts#EVENT_FIELD_MAX",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/events/bound.ts",
+      "to": "rt:symbol:packages/runtime/src/events/bound.ts#EVENT_MAX_BYTES",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/events/bound.ts",
+      "to": "rt:symbol:packages/runtime/src/events/bound.ts#boundPayload",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/events/bound.ts",
+      "to": "rt:symbol:packages/runtime/src/events/bound.ts#sha256",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/events/bound.ts",
+      "to": "spec:deviation:D-2",
+      "kind": "realizes"
+    },
+    {
       "from": "rt:module:packages/runtime/src/events/bus.ts",
       "to": "rt:symbol:packages/runtime/src/events/bus.ts#EventBus",
       "kind": "contains"
@@ -12478,6 +12556,11 @@
       "from": "rt:module:packages/runtime/src/events/bus.ts",
       "to": "rt:symbol:packages/runtime/src/events/bus.ts#MemorySink",
       "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/events/bus.ts",
+      "to": "rt:module:packages/runtime/src/events/bound.ts",
+      "kind": "imports"
     },
     {
       "from": "rt:module:packages/runtime/src/events/bus.ts",
@@ -12907,6 +12990,11 @@
     {
       "from": "rt:module:packages/runtime/src/index.ts",
       "to": "rt:module:packages/runtime/src/engine.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/index.ts",
+      "to": "rt:module:packages/runtime/src/events/bound.ts",
       "kind": "imports"
     },
     {
@@ -15932,6 +16020,11 @@
     {
       "from": "rt:package:runtime",
       "to": "rt:module:packages/runtime/src/engine.ts",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:runtime",
+      "to": "rt:module:packages/runtime/src/events/bound.ts",
       "kind": "contains"
     },
     {
