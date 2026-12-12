@@ -3,7 +3,8 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { loadTree } from '@glass-factory/tree';
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_LIMITS, FileLedgerStore, Ledger, MemoryLedgerStore, limitsFor } from '../src/index.ts';
+import { DEFAULT_LIMITS, FileLedgerStore, Ledger, LedgerContention, MemoryLedgerStore, limitsFor } from '../src/index.ts';
+import type { LedgerState } from '../src/index.ts';
 
 const at = (iso: string) => () => new Date(iso);
 const mk = (limits = DEFAULT_LIMITS, clock = at('2026-12-11T10:00:00Z'), store = new MemoryLedgerStore()) => ({ store, ledger: new Ledger(store, limits, clock) });
@@ -229,5 +230,65 @@ describe('LedgerPort: settleStale, snapshot and one operation at a time', () => 
     const results = await Promise.all(Array.from({ length: 10 }, () => ledger.reserve('r', 1)));
     expect(results.filter((d) => d.ok)).toHaveLength(5);
     expect(await ledger.spent('r')).toEqual({ run: 5, day: 5, total: 5 });
+  });
+});
+
+describe('Ledger compare-and-set over its store', () => {
+  /** A memory store another writer gets to first, `n` times: each save after a load sees a newer version. */
+  class Contended extends MemoryLedgerStore {
+    saves = 0;
+    constructor(private n: number) {
+      super();
+    }
+    override async save(s: LedgerState, version: unknown): Promise<void> {
+      this.saves++;
+      if (this.n > 0) {
+        this.n--;
+        // Another writer's save lands between our load and our save.
+        const other = await super.load();
+        await super.save(other.state, other.version);
+      }
+      return super.save(s, version);
+    }
+  }
+  const noWait = { backoff: async () => {} };
+
+  it('a memory store refuses a save over a version it no longer holds, and keeps its state', async () => {
+    const store = new MemoryLedgerStore();
+    const a = await store.load();
+    const b = await store.load();
+    a.state.total = 1;
+    await store.save(a.state, a.version);
+    b.state.total = 2;
+    await expect(store.save(b.state, b.version)).rejects.toBeInstanceOf(LedgerContention);
+    expect((await store.load()).state.total).toBe(1);
+  });
+
+  it('a file store refuses a save over a version it no longer holds', async () => {
+    const path = join(mkdtempSync(join(tmpdir(), 'gf-ledger-cas-')), 'l.json');
+    const a = await new FileLedgerStore(path).load();
+    const b = await new FileLedgerStore(path).load();
+    await new FileLedgerStore(path).save({ ...a.state, total: 1 }, a.version);
+    await expect(new FileLedgerStore(path).save({ ...b.state, total: 2 }, b.version)).rejects.toBeInstanceOf(LedgerContention);
+    const back = await new FileLedgerStore(path).load();
+    expect(back.state).toEqual({ runs: {}, days: {}, total: 1, turns: {}, open: {} });
+  });
+
+  it('retries a contended operation from load and lands it', async () => {
+    const store = new Contended(2);
+    const ledger = new Ledger(store, DEFAULT_LIMITS, at('2026-12-11T10:00:00Z'), noWait);
+    expect(await ledger.reserve('r', 1)).toEqual({ ok: true });
+    expect(store.saves).toBe(3);
+    expect(await ledger.spent('r')).toEqual({ run: 1, day: 1, total: 1 });
+  });
+
+  it('refuses with ledger.busy after 5 retries, and settle throws it', async () => {
+    const store = new Contended(Infinity);
+    const ledger = new Ledger(store, DEFAULT_LIMITS, at('2026-12-11T10:00:00Z'), noWait);
+    expect(await ledger.reserve('r', 1)).toMatchObject({ ok: false, rule: 'ledger.busy', spec: 'DEVIATIONS.md D-1' });
+    expect(store.saves).toBe(6);
+    expect(await ledger.turn('s')).toMatchObject({ ok: false, rule: 'ledger.busy' });
+    await expect(ledger.settle('r', 1, 1)).rejects.toThrow(/^ledger\.busy/);
+    expect(await ledger.spent('r')).toEqual({ run: 0, day: 0, total: 0 });
   });
 });

@@ -399,7 +399,7 @@ register('runs', async (args) => {
   const { values } = parseArgs({ args, options: { 'state-dir': { type: 'string' } } });
   const stateDir = values['state-dir'] ?? DEFAULT_STATE;
   const runs = await new FileRunStore(path.join(stateDir, 'runs')).list();
-  const spent = (await new FileLedgerStore(path.join(stateDir, 'ledger.json')).load()).runs;
+  const spent = (await new FileLedgerStore(path.join(stateDir, 'ledger.json')).load()).state.runs;
   for (const r of runs.sort((a, b) => a.startedAt.localeCompare(b.startedAt) || a.id.localeCompare(b.id))) {
     process.stdout.write(`${r.id} ${r.tree} ${r.automation} ${r.status} $${(spent[r.id] ?? 0).toFixed(2)}\n`);
   }

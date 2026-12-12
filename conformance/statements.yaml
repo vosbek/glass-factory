@@ -511,11 +511,14 @@
   quote: "- `secrets` lists secret **names** only; secret values are managed by the runtime and MUST never appear in Factory files."
   summary: "`secrets` lists names only; values are runtime-managed and never in files."
   kind: execution
-  status: planned
-  carrier: harness-claude.env
+  status: carried
+  carrier: aws.secrets
   tests:
     - "packages/harness-claude/test/env.test.ts::sessionEnv > sessionEnv maps model, secrets and role credentials"
     - "packages/harness-claude/test/env.test.ts::sessionEnv > refuses a declared secret with no value, and one whose name the harness sets itself"
+    - "packages/aws/test/secrets.test.ts::SecretsManagerSecrets > reads each named secret from <prefix>/<tree>/<name>"
+    - "packages/aws/test/secrets.test.ts::SecretsManagerSecrets > refuses a missing secret, a binary one, and a name the harness reserves"
+    - "packages/aws/test/secrets.test.ts::SecretsManagerSecrets > all() returns every value under the tree prefix, for redaction"
   milestone: 4
 - id: S-042
   section: "5.1"

@@ -265,6 +265,78 @@
       }
     },
     {
+      "id": "rt:module:packages/aws/src/archive.ts",
+      "kind": "module",
+      "label": "packages/aws/src/archive.ts",
+      "source": {
+        "file": "packages/aws/src/archive.ts"
+      }
+    },
+    {
+      "id": "rt:module:packages/aws/src/index.ts",
+      "kind": "module",
+      "label": "packages/aws/src/index.ts",
+      "source": {
+        "file": "packages/aws/src/index.ts"
+      }
+    },
+    {
+      "id": "rt:module:packages/aws/src/invoker.ts",
+      "kind": "module",
+      "label": "packages/aws/src/invoker.ts",
+      "source": {
+        "file": "packages/aws/src/invoker.ts"
+      }
+    },
+    {
+      "id": "rt:module:packages/aws/src/ledger-store.ts",
+      "kind": "module",
+      "label": "packages/aws/src/ledger-store.ts",
+      "source": {
+        "file": "packages/aws/src/ledger-store.ts"
+      }
+    },
+    {
+      "id": "rt:module:packages/aws/src/models.ts",
+      "kind": "module",
+      "label": "packages/aws/src/models.ts",
+      "source": {
+        "file": "packages/aws/src/models.ts"
+      }
+    },
+    {
+      "id": "rt:module:packages/aws/src/run-store.ts",
+      "kind": "module",
+      "label": "packages/aws/src/run-store.ts",
+      "source": {
+        "file": "packages/aws/src/run-store.ts"
+      }
+    },
+    {
+      "id": "rt:module:packages/aws/src/secrets.ts",
+      "kind": "module",
+      "label": "packages/aws/src/secrets.ts",
+      "source": {
+        "file": "packages/aws/src/secrets.ts"
+      }
+    },
+    {
+      "id": "rt:module:packages/aws/src/sinks.ts",
+      "kind": "module",
+      "label": "packages/aws/src/sinks.ts",
+      "source": {
+        "file": "packages/aws/src/sinks.ts"
+      }
+    },
+    {
+      "id": "rt:module:packages/aws/src/trees.ts",
+      "kind": "module",
+      "label": "packages/aws/src/trees.ts",
+      "source": {
+        "file": "packages/aws/src/trees.ts"
+      }
+    },
+    {
       "id": "rt:module:packages/harness-claude/src/archive.ts",
       "kind": "module",
       "label": "packages/harness-claude/src/archive.ts",
@@ -769,6 +841,14 @@
       }
     },
     {
+      "id": "rt:package:aws",
+      "kind": "package",
+      "label": "aws",
+      "source": {
+        "file": "packages/aws/src"
+      }
+    },
+    {
       "id": "rt:package:harness-claude",
       "kind": "package",
       "label": "harness-claude",
@@ -857,8 +937,136 @@
       }
     },
     {
-      "id": "rt:symbol:packages/harness-claude/src/archive.ts#SessionArchive",
+      "id": "rt:symbol:packages/aws/src/archive.ts#S3SessionArchive",
+      "kind": "adapter",
+      "label": "S3SessionArchive",
+      "source": {
+        "file": "packages/aws/src/archive.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/aws/src/invoker.ts#AgentCoreInvoker",
+      "kind": "adapter",
+      "label": "AgentCoreInvoker",
+      "source": {
+        "file": "packages/aws/src/invoker.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/aws/src/invoker.ts#agentcoreSessionId",
       "kind": "symbol",
+      "label": "agentcoreSessionId",
+      "source": {
+        "file": "packages/aws/src/invoker.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/aws/src/ledger-store.ts#DynamoLedgerStore",
+      "kind": "adapter",
+      "label": "DynamoLedgerStore",
+      "source": {
+        "file": "packages/aws/src/ledger-store.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/aws/src/models.ts#MODEL_CACHE_MS",
+      "kind": "symbol",
+      "label": "MODEL_CACHE_MS",
+      "source": {
+        "file": "packages/aws/src/models.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/aws/src/models.ts#SsmModelResolver",
+      "kind": "adapter",
+      "label": "SsmModelResolver",
+      "source": {
+        "file": "packages/aws/src/models.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/aws/src/models.ts#SsmModelResolverOptions",
+      "kind": "symbol",
+      "label": "SsmModelResolverOptions",
+      "source": {
+        "file": "packages/aws/src/models.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/aws/src/run-store.ts#DynamoRunStore",
+      "kind": "adapter",
+      "label": "DynamoRunStore",
+      "source": {
+        "file": "packages/aws/src/run-store.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/aws/src/run-store.ts#RunSpill",
+      "kind": "symbol",
+      "label": "RunSpill",
+      "source": {
+        "file": "packages/aws/src/run-store.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/aws/src/run-store.ts#SPILL_BYTES",
+      "kind": "symbol",
+      "label": "SPILL_BYTES",
+      "source": {
+        "file": "packages/aws/src/run-store.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/aws/src/secrets.ts#SecretsManagerSecrets",
+      "kind": "symbol",
+      "label": "SecretsManagerSecrets",
+      "source": {
+        "file": "packages/aws/src/secrets.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/aws/src/sinks.ts#SqsFifoSink",
+      "kind": "adapter",
+      "label": "SqsFifoSink",
+      "source": {
+        "file": "packages/aws/src/sinks.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/aws/src/trees.ts#S3TreeSource",
+      "kind": "symbol",
+      "label": "S3TreeSource",
+      "source": {
+        "file": "packages/aws/src/trees.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/aws/src/trees.ts#TreeManifest",
+      "kind": "symbol",
+      "label": "TreeManifest",
+      "source": {
+        "file": "packages/aws/src/trees.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/aws/src/trees.ts#manifestHash",
+      "kind": "symbol",
+      "label": "manifestHash",
+      "source": {
+        "file": "packages/aws/src/trees.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/aws/src/trees.ts#snapshotPrefix",
+      "kind": "symbol",
+      "label": "snapshotPrefix",
+      "source": {
+        "file": "packages/aws/src/trees.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/harness-claude/src/archive.ts#SessionArchive",
+      "kind": "port",
       "label": "SessionArchive",
       "source": {
         "file": "packages/harness-claude/src/archive.ts"
@@ -922,7 +1130,7 @@
     },
     {
       "id": "rt:symbol:packages/harness-claude/src/env.ts#ModelResolver",
-      "kind": "symbol",
+      "kind": "port",
       "label": "ModelResolver",
       "source": {
         "file": "packages/harness-claude/src/env.ts"
@@ -1012,6 +1220,14 @@
       "id": "rt:symbol:packages/harness-claude/src/env.ts#projectDirName",
       "kind": "symbol",
       "label": "projectDirName",
+      "source": {
+        "file": "packages/harness-claude/src/env.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/harness-claude/src/env.ts#reservedSecretName",
+      "kind": "symbol",
+      "label": "reservedSecretName",
       "source": {
         "file": "packages/harness-claude/src/env.ts"
       }
@@ -1801,6 +2017,14 @@
       }
     },
     {
+      "id": "rt:symbol:packages/runtime/src/ledger.ts#LEDGER_RETRIES",
+      "kind": "symbol",
+      "label": "LEDGER_RETRIES",
+      "source": {
+        "file": "packages/runtime/src/ledger.ts"
+      }
+    },
+    {
       "id": "rt:symbol:packages/runtime/src/ledger.ts#Ledger",
       "kind": "adapter",
       "label": "Ledger",
@@ -1809,9 +2033,41 @@
       }
     },
     {
+      "id": "rt:symbol:packages/runtime/src/ledger.ts#LedgerContention",
+      "kind": "symbol",
+      "label": "LedgerContention",
+      "source": {
+        "file": "packages/runtime/src/ledger.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/runtime/src/ledger.ts#LedgerOptions",
+      "kind": "symbol",
+      "label": "LedgerOptions",
+      "source": {
+        "file": "packages/runtime/src/ledger.ts"
+      }
+    },
+    {
       "id": "rt:symbol:packages/runtime/src/ledger.ts#LedgerPort",
       "kind": "port",
       "label": "LedgerPort",
+      "source": {
+        "file": "packages/runtime/src/ledger.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/runtime/src/ledger.ts#LedgerRead",
+      "kind": "symbol",
+      "label": "LedgerRead",
+      "source": {
+        "file": "packages/runtime/src/ledger.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/runtime/src/ledger.ts#LedgerScope",
+      "kind": "symbol",
+      "label": "LedgerScope",
       "source": {
         "file": "packages/runtime/src/ledger.ts"
       }
@@ -3241,6 +3497,14 @@
       }
     },
     {
+      "id": "rt:test:packages/aws/test/secrets.test.ts",
+      "kind": "test",
+      "label": "packages/aws/test/secrets.test.ts",
+      "source": {
+        "file": "packages/aws/test/secrets.test.ts"
+      }
+    },
+    {
       "id": "rt:test:packages/harness-claude/test/driver.test.ts",
       "kind": "test",
       "label": "packages/harness-claude/test/driver.test.ts",
@@ -3743,6 +4007,171 @@
       "kind": "realizes"
     },
     {
+      "from": "rt:module:packages/aws/src/archive.ts",
+      "to": "rt:symbol:packages/aws/src/archive.ts#S3SessionArchive",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/aws/src/archive.ts",
+      "to": "rt:package:harness-claude",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/aws/src/index.ts",
+      "to": "rt:module:packages/aws/src/archive.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/aws/src/index.ts",
+      "to": "rt:module:packages/aws/src/invoker.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/aws/src/index.ts",
+      "to": "rt:module:packages/aws/src/ledger-store.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/aws/src/index.ts",
+      "to": "rt:module:packages/aws/src/models.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/aws/src/index.ts",
+      "to": "rt:module:packages/aws/src/run-store.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/aws/src/index.ts",
+      "to": "rt:module:packages/aws/src/secrets.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/aws/src/index.ts",
+      "to": "rt:module:packages/aws/src/sinks.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/aws/src/index.ts",
+      "to": "rt:module:packages/aws/src/trees.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/aws/src/invoker.ts",
+      "to": "rt:symbol:packages/aws/src/invoker.ts#AgentCoreInvoker",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/aws/src/invoker.ts",
+      "to": "rt:symbol:packages/aws/src/invoker.ts#agentcoreSessionId",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/aws/src/invoker.ts",
+      "to": "rt:package:runtime",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/aws/src/ledger-store.ts",
+      "to": "rt:symbol:packages/aws/src/ledger-store.ts#DynamoLedgerStore",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/aws/src/ledger-store.ts",
+      "to": "rt:package:runtime",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/aws/src/ledger-store.ts",
+      "to": "spec:deviation:D-1",
+      "kind": "realizes"
+    },
+    {
+      "from": "rt:module:packages/aws/src/models.ts",
+      "to": "rt:symbol:packages/aws/src/models.ts#MODEL_CACHE_MS",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/aws/src/models.ts",
+      "to": "rt:symbol:packages/aws/src/models.ts#SsmModelResolver",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/aws/src/models.ts",
+      "to": "rt:symbol:packages/aws/src/models.ts#SsmModelResolverOptions",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/aws/src/models.ts",
+      "to": "rt:package:harness-claude",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/aws/src/run-store.ts",
+      "to": "rt:symbol:packages/aws/src/run-store.ts#DynamoRunStore",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/aws/src/run-store.ts",
+      "to": "rt:symbol:packages/aws/src/run-store.ts#RunSpill",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/aws/src/run-store.ts",
+      "to": "rt:symbol:packages/aws/src/run-store.ts#SPILL_BYTES",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/aws/src/run-store.ts",
+      "to": "rt:package:runtime",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/aws/src/secrets.ts",
+      "to": "spec:statement:S-041",
+      "kind": "carries"
+    },
+    {
+      "from": "rt:module:packages/aws/src/secrets.ts",
+      "to": "rt:symbol:packages/aws/src/secrets.ts#SecretsManagerSecrets",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/aws/src/secrets.ts",
+      "to": "rt:package:harness-claude",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/aws/src/sinks.ts",
+      "to": "rt:symbol:packages/aws/src/sinks.ts#SqsFifoSink",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/aws/src/sinks.ts",
+      "to": "rt:package:runtime",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/aws/src/trees.ts",
+      "to": "rt:symbol:packages/aws/src/trees.ts#S3TreeSource",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/aws/src/trees.ts",
+      "to": "rt:symbol:packages/aws/src/trees.ts#TreeManifest",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/aws/src/trees.ts",
+      "to": "rt:symbol:packages/aws/src/trees.ts#manifestHash",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/aws/src/trees.ts",
+      "to": "rt:symbol:packages/aws/src/trees.ts#snapshotPrefix",
+      "kind": "contains"
+    },
+    {
       "from": "rt:module:packages/harness-claude/src/archive.ts",
       "to": "rt:symbol:packages/harness-claude/src/archive.ts#SessionArchive",
       "kind": "contains"
@@ -3824,11 +4253,6 @@
     },
     {
       "from": "rt:module:packages/harness-claude/src/env.ts",
-      "to": "spec:statement:S-041",
-      "kind": "carries"
-    },
-    {
-      "from": "rt:module:packages/harness-claude/src/env.ts",
       "to": "spec:statement:S-046",
       "kind": "carries"
     },
@@ -3895,6 +4319,11 @@
     {
       "from": "rt:module:packages/harness-claude/src/env.ts",
       "to": "rt:symbol:packages/harness-claude/src/env.ts#projectDirName",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/harness-claude/src/env.ts",
+      "to": "rt:symbol:packages/harness-claude/src/env.ts#reservedSecretName",
       "kind": "contains"
     },
     {
@@ -4934,12 +5363,37 @@
     },
     {
       "from": "rt:module:packages/runtime/src/ledger.ts",
+      "to": "rt:symbol:packages/runtime/src/ledger.ts#LEDGER_RETRIES",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/ledger.ts",
       "to": "rt:symbol:packages/runtime/src/ledger.ts#Ledger",
       "kind": "contains"
     },
     {
       "from": "rt:module:packages/runtime/src/ledger.ts",
+      "to": "rt:symbol:packages/runtime/src/ledger.ts#LedgerContention",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/ledger.ts",
+      "to": "rt:symbol:packages/runtime/src/ledger.ts#LedgerOptions",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/ledger.ts",
       "to": "rt:symbol:packages/runtime/src/ledger.ts#LedgerPort",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/ledger.ts",
+      "to": "rt:symbol:packages/runtime/src/ledger.ts#LedgerRead",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/ledger.ts",
+      "to": "rt:symbol:packages/runtime/src/ledger.ts#LedgerScope",
       "kind": "contains"
     },
     {
@@ -6493,6 +6947,51 @@
       "kind": "contains"
     },
     {
+      "from": "rt:package:aws",
+      "to": "rt:module:packages/aws/src/archive.ts",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:aws",
+      "to": "rt:module:packages/aws/src/index.ts",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:aws",
+      "to": "rt:module:packages/aws/src/invoker.ts",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:aws",
+      "to": "rt:module:packages/aws/src/ledger-store.ts",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:aws",
+      "to": "rt:module:packages/aws/src/models.ts",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:aws",
+      "to": "rt:module:packages/aws/src/run-store.ts",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:aws",
+      "to": "rt:module:packages/aws/src/secrets.ts",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:aws",
+      "to": "rt:module:packages/aws/src/sinks.ts",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:aws",
+      "to": "rt:module:packages/aws/src/trees.ts",
+      "kind": "contains"
+    },
+    {
       "from": "rt:package:harness-claude",
       "to": "rt:module:packages/harness-claude/src/archive.ts",
       "kind": "contains"
@@ -7063,6 +7562,36 @@
       "kind": "implements"
     },
     {
+      "from": "rt:symbol:packages/aws/src/archive.ts#S3SessionArchive",
+      "to": "rt:symbol:packages/harness-claude/src/archive.ts#SessionArchive",
+      "kind": "implements"
+    },
+    {
+      "from": "rt:symbol:packages/aws/src/invoker.ts#AgentCoreInvoker",
+      "to": "rt:symbol:packages/runtime/src/harness/remote.ts#AgentInvoker",
+      "kind": "implements"
+    },
+    {
+      "from": "rt:symbol:packages/aws/src/ledger-store.ts#DynamoLedgerStore",
+      "to": "rt:symbol:packages/runtime/src/ledger.ts#LedgerStore",
+      "kind": "implements"
+    },
+    {
+      "from": "rt:symbol:packages/aws/src/models.ts#SsmModelResolver",
+      "to": "rt:symbol:packages/harness-claude/src/env.ts#ModelResolver",
+      "kind": "implements"
+    },
+    {
+      "from": "rt:symbol:packages/aws/src/run-store.ts#DynamoRunStore",
+      "to": "rt:symbol:packages/runtime/src/store.ts#RunStore",
+      "kind": "implements"
+    },
+    {
+      "from": "rt:symbol:packages/aws/src/sinks.ts#SqsFifoSink",
+      "to": "rt:symbol:packages/runtime/src/events/envelope.ts#EventSink",
+      "kind": "implements"
+    },
+    {
       "from": "rt:symbol:packages/harness-claude/src/driver.ts#ClaudeSessionDriver",
       "to": "rt:symbol:packages/agent-host/src/session-driver.ts#SessionDriver",
       "kind": "implements"
@@ -7121,6 +7650,11 @@
       "from": "rt:symbol:packages/runtime/src/store.ts#MemoryRunStore",
       "to": "rt:symbol:packages/runtime/src/store.ts#RunStore",
       "kind": "implements"
+    },
+    {
+      "from": "rt:test:packages/aws/test/secrets.test.ts",
+      "to": "spec:statement:S-041",
+      "kind": "proves"
     },
     {
       "from": "rt:test:packages/harness-claude/test/driver.test.ts",

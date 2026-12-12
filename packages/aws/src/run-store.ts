@@ -1,0 +1,145 @@
+// Run states in DynamoDB, with the version check as the run lease (Review Focus 1): a save is a conditional put on the
+// run's item, so a second engine instance acting on a stale copy fails with run.conflict and stores nothing.
+// @anchor support: run states in DynamoDB behind a conditional put, gzipped, spilled to S3 when large
+import { createHash } from 'node:crypto';
+import { gunzipSync, gzipSync } from 'node:zlib';
+import { DeleteObjectCommand, GetObjectCommand, PutObjectCommand, type S3Client } from '@aws-sdk/client-s3';
+import { GetCommand, PutCommand, QueryCommand, type DynamoDBDocumentClient } from '@aws-sdk/lib-dynamodb';
+import { RunConflict, type RunState, type RunStore } from '@glass-factory/runtime';
+
+/** Above this many bytes of gzipped state, the state goes to S3 and the item keeps a pointer (items hold 400 KB). */
+export const SPILL_BYTES = 350 * 1024;
+
+/** Where large states go. */
+export interface RunSpill {
+  bucket: string;
+  s3: S3Client;
+}
+
+const sha256 = (b: Uint8Array): string => createHash('sha256').update(b).digest('hex');
+const isNamed = (e: unknown, name: string): boolean => e instanceof Error && e.name === name;
+
+/** Run ids name items and S3 keys, so they must be one plain path segment. */
+function checkId(id: string): string {
+  if (id === '' || id === '.' || id === '..' || /[\\/]/.test(id)) throw new Error(`run store: bad run id "${id}"`);
+  return id;
+}
+
+/**
+ * One item per run in `table`: `{ pk: 'RUN#<id>', version, status, tree, startedAt, gsi1pk: 'RUN', gsi1sk:
+ * '<startedAt>#<id>' }` plus the state as gzipped JSON, either inline (`state`, binary) or, when the gzipped state is
+ * over `SPILL_BYTES`, in S3 at `runs/<id>/v<version>-<sha256>.json.gz` (`stateRef`, with `stateSha256`).
+ *
+ * `save` is one conditional put: version 1 only where no item exists, any later version only over the version before
+ * it. The S3 object is written first under a key of its own (the version and the content's hash), so a writer that
+ * then loses the put leaves the stored run and the winner's object as they were; its object is left behind. After a
+ * winning put, the object of the version it replaced is deleted; a reader that loses that race reads the item again.
+ *
+ * `list` queries the `byStart` index (`gsi1pk`, `gsi1sk`, projecting all attributes).
+ */
+export class DynamoRunStore implements RunStore {
+  constructor(
+    private readonly table: string,
+    private readonly client: DynamoDBDocumentClient,
+    private readonly spill: RunSpill,
+  ) {}
+
+  async save(s: RunState): Promise<void> {
+    const id = checkId(s.id);
+    const v = s.version;
+    if (!Number.isInteger(v) || v < 1) throw new Error(`run store: run "${id}" has bad version ${String(v)}; a version is a whole number from 1`);
+    const body = gzipSync(JSON.stringify(s));
+    const item: Record<string, unknown> = {
+      pk: `RUN#${id}`, version: v, status: s.status, tree: s.tree, startedAt: s.startedAt, gsi1pk: 'RUN', gsi1sk: `${s.startedAt}#${id}`,
+    };
+    if (body.length > SPILL_BYTES) {
+      const hash = sha256(body);
+      const key = `runs/${id}/v${v}-${hash}.json.gz`;
+      await this.spill.s3.send(new PutObjectCommand({ Bucket: this.spill.bucket, Key: key, Body: body, ContentType: 'application/gzip' }));
+      item.stateRef = key;
+      item.stateSha256 = hash;
+    } else {
+      item.state = body;
+    }
+    let old: Record<string, unknown> | undefined;
+    try {
+      const res = await this.client.send(
+        new PutCommand({
+          TableName: this.table,
+          Item: item,
+          ...(v === 1
+            ? { ConditionExpression: 'attribute_not_exists(pk)' }
+            : { ConditionExpression: '#v = :prev', ExpressionAttributeNames: { '#v': 'version' }, ExpressionAttributeValues: { ':prev': v - 1 } }),
+          ReturnValues: 'ALL_OLD',
+        }),
+      );
+      old = res.Attributes;
+    } catch (e) {
+      if (isNamed(e, 'ConditionalCheckFailedException')) {
+        throw new RunConflict(
+          `Run "${id}" is not stored at version ${v === 1 ? 'none' : v - 1}, so version ${v} cannot be saved: another engine instance saved it first (run.conflict).`,
+        );
+      }
+      throw e;
+    }
+    const was = old?.stateRef;
+    if (typeof was === 'string' && was !== item.stateRef) {
+      // Best effort: a leftover object costs storage, never correctness.
+      await this.spill.s3.send(new DeleteObjectCommand({ Bucket: this.spill.bucket, Key: was })).catch(() => undefined);
+    }
+  }
+
+  async load(id: string): Promise<RunState | null> {
+    checkId(id);
+    for (let tries = 0; ; tries++) {
+      const { Item } = await this.client.send(new GetCommand({ TableName: this.table, Key: { pk: `RUN#${id}` }, ConsistentRead: true }));
+      if (Item === undefined) return null;
+      try {
+        return await this.decode(Item);
+      } catch (e) {
+        // The spilled object was replaced by a newer save between our two reads: read the item again.
+        if (isNamed(e, 'NoSuchKey') && tries < 2) continue;
+        throw e;
+      }
+    }
+  }
+
+  async list(): Promise<RunState[]> {
+    const out: RunState[] = [];
+    let start: Record<string, unknown> | undefined;
+    do {
+      const page = await this.client.send(
+        new QueryCommand({
+          TableName: this.table, IndexName: 'byStart', KeyConditionExpression: 'gsi1pk = :p', ExpressionAttributeValues: { ':p': 'RUN' }, ExclusiveStartKey: start,
+        }),
+      );
+      for (const item of page.Items ?? []) {
+        try {
+          out.push(await this.decode(item));
+        } catch (e) {
+          // A spilled object replaced since the index was read: take the run as it is now.
+          if (!isNamed(e, 'NoSuchKey')) throw e;
+          const now = await this.load(String(item.pk).slice('RUN#'.length));
+          if (now !== null) out.push(now);
+        }
+      }
+      start = page.LastEvaluatedKey;
+    } while (start !== undefined);
+    return out;
+  }
+
+  private async decode(item: Record<string, unknown>): Promise<RunState> {
+    let body: Uint8Array;
+    if (item.state instanceof Uint8Array) {
+      body = item.state;
+    } else if (typeof item.stateRef === 'string') {
+      const res = await this.spill.s3.send(new GetObjectCommand({ Bucket: this.spill.bucket, Key: item.stateRef }));
+      if (res.Body === undefined) throw new Error(`run store: the state object of ${String(item.pk)} has no body`);
+      body = await res.Body.transformToByteArray();
+      if (sha256(body) !== item.stateSha256) throw new Error(`run store: the state object of ${String(item.pk)} does not match its hash`);
+    } else {
+      throw new Error(`run store: item ${String(item.pk)} holds no state`);
+    }
+    return JSON.parse(gunzipSync(body).toString('utf8')) as RunState;
+  }
+}

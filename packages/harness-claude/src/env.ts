@@ -70,6 +70,20 @@ const ROLE_KEYS = ['AWS_ACCESS_KEY_ID', 'AWS_SECRET_ACCESS_KEY', 'AWS_SESSION_TO
 /** Variables that pick AWS credentials files or profiles: the harness owns them. */
 const PROFILE_KEYS = ['AWS_PROFILE', 'AWS_DEFAULT_PROFILE', 'AWS_SHARED_CREDENTIALS_FILE', 'AWS_CONFIG_FILE', 'GF_WORKER_AWS_PROFILE'];
 
+/** The variables `sessionEnv` sets itself. */
+const OWN_KEYS = [
+  'CLAUDE_CODE_USE_BEDROCK', 'AWS_REGION', 'ANTHROPIC_MODEL', 'ANTHROPIC_DEFAULT_HAIKU_MODEL', 'ANTHROPIC_DEFAULT_SONNET_MODEL',
+  'ANTHROPIC_DEFAULT_OPUS_MODEL', 'ANTHROPIC_DEFAULT_FABLE_MODEL', 'CLAUDE_CODE_SUBAGENT_MODEL', 'CLAUDE_CONFIG_DIR', 'CLAUDE_CODE_PROJECT_DIR_NAME',
+];
+
+/**
+ * True for a name a declared secret may not have: a variable the harness sets itself, owns, or never lets into a
+ * session. A secret store refuses such a name before it reads a value.
+ */
+export function reservedSecretName(name: string): boolean {
+  return OWN_KEYS.includes(name) || ROLE_KEYS.includes(name) || PROFILE_KEYS.includes(name) || NEVER.includes(name) || Object.hasOwn(REQUEST_DEFAULTS, name);
+}
+
 /** The named profile that holds the worker role's credentials, for the worker's own tools (`--profile gf-worker`). */
 export const WORKER_PROFILE = 'gf-worker';
 
@@ -165,7 +179,7 @@ export function sessionEnv(
 
   const declared: Record<string, string> = {};
   for (const name of spec.secrets) {
-    if (Object.hasOwn(own, name) || ROLE_KEYS.includes(name) || PROFILE_KEYS.includes(name) || NEVER.includes(name) || Object.hasOwn(REQUEST_DEFAULTS, name)) {
+    if (Object.hasOwn(own, name) || reservedSecretName(name)) {
       throw new Error(`secret.reserved-name: secret "${name}" has the name of a variable the harness sets itself`);
     }
     const value = Object.hasOwn(secrets, name) ? secrets[name] : undefined;

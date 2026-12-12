@@ -17,7 +17,10 @@ export interface StepRequest {
 export type StepResponse =
   | { kind: 'tool-call'; call: ToolCall; events: EventInput[] }          // a runtime tool: the driver runs it via its ToolHost, then steps again
   | { kind: 'turn-end'; outcome: TurnOutcome; state: SessionState; events: EventInput[] };
-export interface AgentInvoker { invoke(target: { runtime: string; session: string }, body: StepRequest): Promise<StepResponse> }
+export interface AgentInvoker { invoke(target: { runtime: string; session: string }, body: StepRequest, signal?: AbortSignal): Promise<StepResponse> }
+
+// `signal` (an addition to the plan's types): aborts the call in flight, so a step the driver gave up on (its timeout)
+// stops waiting on the transport too.
 
 // `hold` (an addition to the plan's types): the run stopped running during the runtime tool call this result answers
 // (a gate opened, a cap or a finish). The worker refuses every further tool call of the turn with that message, as the

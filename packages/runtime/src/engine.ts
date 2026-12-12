@@ -321,7 +321,7 @@ class Run {
 
   /** Reservations left open by an engine call that died mid-turn: settled at $0 so they do not count against the caps. */
   async settleStale(): Promise<void> {
-    const open = (await this.deps.ledger.snapshot()).open[this.state.id] ?? [];
+    const open = (await this.deps.ledger.snapshot({ runs: [this.state.id] })).open[this.state.id] ?? [];
     if (open.length === 0) return;
     await this.deps.ledger.settleStale(this.state.id);
     for (const r of open) this.note('cost.settled', null, { reservedUsd: r.usd, actualUsd: 0, stale: true }, { spec: [D1] });

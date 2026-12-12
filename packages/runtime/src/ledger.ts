@@ -56,39 +56,84 @@ export interface LedgerState {
 
 const emptyState = (): LedgerState => ({ runs: {}, days: {}, total: 0, turns: {}, open: {} });
 
-/** Where the ledger state lives. The `Ledger` does one load-modify-save per operation; an AWS store replaces it whole. */
-export interface LedgerStore {
-  load(): Promise<LedgerState>;
-  save(s: LedgerState): Promise<void>;
+/**
+ * The part of the ledger an operation reads and may write: the spend and open reservations of some runs, some days,
+ * the total, and the turns of some sessions. A store loads at least this (the memory and file stores load everything),
+ * and with each run the days of that run's open reservations, so a settle can book to the reservation's day.
+ */
+export interface LedgerScope {
+  runs?: string[];
+  days?: string[];
+  total?: boolean;
+  sessions?: string[];
 }
 
+/** What a store loaded, and the version it loaded it at: `save` takes that version back. Opaque to the `Ledger`. */
+export interface LedgerRead {
+  state: LedgerState;
+  version: unknown;
+}
+
+/**
+ * Where the ledger state lives. The `Ledger` does one load-modify-save per operation, and `save` is compare-and-set:
+ * it writes only if nothing the load read has changed since, and otherwise throws `LedgerContention` and writes
+ * nothing. The `Ledger` then retries the operation from a fresh load.
+ */
+export interface LedgerStore {
+  /** The ledger, or at least the part of it `scope` names; no scope: all of it. */
+  load(scope?: LedgerScope): Promise<LedgerRead>;
+  /** Writes `next` over what was loaded at `version`, or throws `LedgerContention` when another writer got there first. */
+  save(next: LedgerState, version: unknown): Promise<void>;
+}
+
+/** Another writer changed the ledger between this operation's load and its save: nothing was written. */
+export class LedgerContention extends Error {
+  readonly rule = 'ledger.contention';
+  constructor(message: string) {
+    super(message);
+    this.name = 'LedgerContention';
+  }
+}
+
+const contention = (): LedgerContention => new LedgerContention('ledger: another writer changed the ledger since it was loaded');
+
+/** In memory; the version counts saves. Every load and save copies, so callers never share an object with the store. */
 export class MemoryLedgerStore implements LedgerStore {
   private state: LedgerState = emptyState();
-  async load(): Promise<LedgerState> {
-    return structuredClone(this.state);
+  private version = 0;
+  async load(): Promise<LedgerRead> {
+    return { state: structuredClone(this.state), version: this.version };
   }
-  async save(s: LedgerState): Promise<void> {
+  async save(s: LedgerState, version: unknown): Promise<void> {
+    if (version !== this.version) throw contention();
     this.state = structuredClone(s);
+    this.version++;
   }
 }
 
-/** JSON file store. Writes a temp file then renames it over the target; a missing file loads as empty. */
+/**
+ * JSON file store, with the version kept in the file. Writes a temp file then renames it over the target; a missing
+ * file loads as empty, at version 0. The version check and the write are not atomic across processes (local runs have
+ * one writer; the AWS store does the compare-and-set in DynamoDB).
+ */
 export class FileLedgerStore implements LedgerStore {
   constructor(private readonly path: string) {}
-  async load(): Promise<LedgerState> {
+  async load(): Promise<LedgerRead> {
     let text: string;
     try {
       text = await readFile(this.path, 'utf8');
     } catch (e) {
-      if ((e as NodeJS.ErrnoException).code === 'ENOENT') return emptyState();
+      if ((e as NodeJS.ErrnoException).code === 'ENOENT') return { state: emptyState(), version: 0 };
       throw e;
     }
-    return { ...emptyState(), ...(JSON.parse(text) as Partial<LedgerState>) };
+    const { version, ...state } = JSON.parse(text) as Partial<LedgerState> & { version?: number };
+    return { state: { ...emptyState(), ...state }, version: version ?? 0 };
   }
-  async save(s: LedgerState): Promise<void> {
+  async save(s: LedgerState, version: unknown): Promise<void> {
+    if ((await this.load()).version !== version) throw contention();
     await mkdir(dirname(this.path), { recursive: true });
     const tmp = `${this.path}.${process.pid}.tmp`;
-    await writeFile(tmp, JSON.stringify(s));
+    await writeFile(tmp, JSON.stringify({ ...s, version: (version as number) + 1 }));
     await rename(tmp, this.path);
   }
 }
@@ -103,16 +148,34 @@ export interface LedgerPort {
   turn(session: string, maxTurns: number): Promise<Decision>;
   /** Settles every open reservation of the run at $0 and returns how many there were. */
   settleStale(run: string): Promise<number>;
-  snapshot(): Promise<LedgerState>;
+  /** The ledger, or at least the part `scope` names (a full read can be costly in a deployed store). */
+  snapshot(scope?: LedgerScope): Promise<LedgerState>;
 }
+
+/** How a `Ledger` retries an operation whose save met a concurrent change. */
+export interface LedgerOptions {
+  /** Retries after the first try; then the operation is refused with `ledger.busy`. Default 5. */
+  retries?: number;
+  /** Waits before retry `attempt` (from 1). Default: a random wait that doubles with each attempt, up to 25 ms times 2^attempt. */
+  backoff?: (attempt: number) => Promise<void>;
+}
+
+export const LEDGER_RETRIES = 5;
+
+const jitter = (attempt: number): Promise<void> => new Promise((done) => setTimeout(done, Math.random() * 25 * 2 ** attempt));
 
 const SPEC = 'DEVIATIONS.md D-1';
 const EPS = 1e-9;
 const refuse = (rule: string, message: string): Decision => ({ ok: false, rule, message, spec: SPEC });
+const busyError = (message: string): never => {
+  throw new Error(`ledger.busy: ${message}`);
+};
 
 /**
  * The cap rules over a `LedgerStore`. Each operation is one load-modify-save, and the operations of one `Ledger` run
- * one at a time (an in-process mutex), so concurrent calls never lose an update.
+ * one at a time (an in-process mutex), so concurrent calls never lose an update. Across processes the store's save is
+ * compare-and-set: an operation whose save meets another writer's change is retried from load, up to 5 times, and
+ * then refused with `ledger.busy` (`reserve`, `turn`) or thrown as `ledger.busy` (`settle`, `settleStale`).
  */
 export class Ledger implements LedgerPort {
   private tail: Promise<unknown> = Promise.resolve();
@@ -121,7 +184,31 @@ export class Ledger implements LedgerPort {
     private readonly store: LedgerStore,
     private readonly limits: Limits,
     private readonly clock: () => Date,
+    private readonly options: LedgerOptions = {},
   ) {}
+
+  /**
+   * One operation as load-modify-save under compare-and-set. `op` changes the state it is given and says whether
+   * there is anything to write; on contention it runs again on a fresh load.
+   */
+  private async cas<T>(scope: LedgerScope, op: (s: LedgerState) => { value: T; write: boolean }, busy: (message: string) => T): Promise<T> {
+    const retries = this.options.retries ?? LEDGER_RETRIES;
+    for (let attempt = 0; ; attempt++) {
+      if (attempt > 0) await (this.options.backoff ?? jitter)(attempt);
+      const { state, version } = await this.store.load(scope);
+      const { value, write } = op(state);
+      if (!write) return value;
+      try {
+        await this.store.save(state, version);
+        return value;
+      } catch (e) {
+        if (!(e instanceof LedgerContention)) throw e;
+        if (attempt >= retries) {
+          return busy(`The ledger is busy: ${attempt + 1} tries in a row met another writer's change, so nothing was written; try again.`);
+        }
+      }
+    }
+  }
 
   private day(): string {
     return this.clock().toISOString().slice(0, 10);
@@ -138,25 +225,26 @@ export class Ledger implements LedgerPort {
   reserve(run: string, usd: number): Promise<Decision> {
     return this.exclusive(async () => {
       if (!Number.isFinite(usd) || usd < 0) return refuse('ledger.bad-amount', `Reservation amount ${usd} is not a finite, non-negative number.`);
-      const s = await this.store.load();
       const day = this.day();
-      const runSpent = s.runs[run] ?? 0;
-      const daySpent = s.days[day] ?? 0;
-      if (runSpent + usd > this.limits.runUsd + EPS) {
-        return refuse('ledger.run-cap', `Run "${run}" would reach $${(runSpent + usd).toFixed(2)}, over its cap of $${this.limits.runUsd}.`);
-      }
-      if (daySpent + usd > this.limits.dayUsd + EPS) {
-        return refuse('ledger.day-cap', `Spend today (UTC) would reach $${(daySpent + usd).toFixed(2)}, over the daily cap of $${this.limits.dayUsd}.`);
-      }
-      if (s.total + usd > this.limits.totalUsd + EPS) {
-        return refuse('ledger.total-cap', `Total spend would reach $${(s.total + usd).toFixed(2)}, over the total cap of $${this.limits.totalUsd}.`);
-      }
-      s.runs[run] = runSpent + usd;
-      s.days[day] = daySpent + usd;
-      s.total += usd;
-      (s.open[run] ??= []).push({ usd, day });
-      await this.store.save(s);
-      return { ok: true };
+      const no = (d: Decision) => ({ value: d, write: false });
+      return this.cas<Decision>({ runs: [run], days: [day], total: true }, (s) => {
+        const runSpent = s.runs[run] ?? 0;
+        const daySpent = s.days[day] ?? 0;
+        if (runSpent + usd > this.limits.runUsd + EPS) {
+          return no(refuse('ledger.run-cap', `Run "${run}" would reach $${(runSpent + usd).toFixed(2)}, over its cap of $${this.limits.runUsd}.`));
+        }
+        if (daySpent + usd > this.limits.dayUsd + EPS) {
+          return no(refuse('ledger.day-cap', `Spend today (UTC) would reach $${(daySpent + usd).toFixed(2)}, over the daily cap of $${this.limits.dayUsd}.`));
+        }
+        if (s.total + usd > this.limits.totalUsd + EPS) {
+          return no(refuse('ledger.total-cap', `Total spend would reach $${(s.total + usd).toFixed(2)}, over the total cap of $${this.limits.totalUsd}.`));
+        }
+        s.runs[run] = runSpent + usd;
+        s.days[day] = daySpent + usd;
+        s.total += usd;
+        (s.open[run] ??= []).push({ usd, day });
+        return { value: { ok: true }, write: true };
+      }, (m) => refuse('ledger.busy', m));
     });
   }
 
@@ -169,9 +257,10 @@ export class Ledger implements LedgerPort {
       for (const [name, v] of [['reservedUsd', reservedUsd], ['actualUsd', actualUsd]] as const) {
         if (!Number.isFinite(v) || v < 0) throw new Error(`ledger: bad amount ${name}=${v}`);
       }
-      const s = await this.store.load();
-      this.settleIn(s, run, reservedUsd, actualUsd);
-      await this.store.save(s);
+      await this.cas({ runs: [run], days: [this.day()], total: true }, (s) => {
+        this.settleIn(s, run, reservedUsd, actualUsd);
+        return { value: undefined, write: true };
+      }, busyError);
     });
   }
 
@@ -199,37 +288,37 @@ export class Ledger implements LedgerPort {
   turn(session: string, maxTurns: number = this.limits.maxTurns): Promise<Decision> {
     return this.exclusive(async () => {
       const cap = Number.isNaN(maxTurns) ? this.limits.maxTurns : Math.min(maxTurns, this.limits.maxTurns);
-      const s = await this.store.load();
-      const n = s.turns[session] ?? 0;
-      if (n >= cap) return refuse('ledger.max-turns', `Session "${session}" has used its ${cap} turns.`);
-      s.turns[session] = n + 1;
-      await this.store.save(s);
-      return { ok: true };
+      return this.cas<Decision>({ sessions: [session] }, (s) => {
+        const n = s.turns[session] ?? 0;
+        if (n >= cap) return { value: refuse('ledger.max-turns', `Session "${session}" has used its ${cap} turns.`), write: false };
+        s.turns[session] = n + 1;
+        return { value: { ok: true }, write: true };
+      }, (m) => refuse('ledger.busy', m));
     });
   }
 
   settleStale(run: string): Promise<number> {
-    return this.exclusive(async () => {
-      const s = await this.store.load();
-      const open = (s.open[run] ?? []).map((r) => r.usd);
-      if (open.length === 0) return 0;
-      for (const usd of open) this.settleIn(s, run, usd, 0);
-      await this.store.save(s);
-      return open.length;
-    });
+    return this.exclusive(() =>
+      this.cas({ runs: [run], days: [this.day()], total: true }, (s) => {
+        const open = (s.open[run] ?? []).map((r) => r.usd);
+        for (const usd of open) this.settleIn(s, run, usd, 0);
+        return { value: open.length, write: open.length > 0 };
+      }, busyError),
+    );
   }
 
-  snapshot(): Promise<LedgerState> {
-    return this.exclusive(() => this.store.load());
+  snapshot(scope?: LedgerScope): Promise<LedgerState> {
+    return this.exclusive(async () => (await this.store.load(scope)).state);
   }
 
   /** The amounts of the run's reservations not yet settled, oldest first. */
   async openReservations(run: string): Promise<number[]> {
-    return ((await this.snapshot()).open[run] ?? []).map((r) => r.usd);
+    return ((await this.snapshot({ runs: [run] })).open[run] ?? []).map((r) => r.usd);
   }
 
   async spent(run: string): Promise<{ run: number; day: number; total: number }> {
-    const s = await this.snapshot();
-    return { run: s.runs[run] ?? 0, day: s.days[this.day()] ?? 0, total: s.total };
+    const day = this.day();
+    const s = await this.snapshot({ runs: [run], days: [day], total: true });
+    return { run: s.runs[run] ?? 0, day: s.days[day] ?? 0, total: s.total };
   }
 }

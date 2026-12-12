@@ -1,7 +1,7 @@
 import { join } from 'node:path';
 import type { SessionSpec } from '@glass-factory/runtime';
 import { describe, expect, it } from 'vitest';
-import { effortFor, sessionEnv, workerProfileFiles } from '../src/index.ts';
+import { effortFor, reservedSecretName, sessionEnv, workerProfileFiles } from '../src/index.ts';
 import type { EnvHost, ModelRoute } from '../src/index.ts';
 
 // Stand-ins for profile ARNs: the code never checks more than the `arn:` prefix, so tests use no real ARN shape.
@@ -122,6 +122,13 @@ describe('sessionEnv', () => {
     expect(() => sessionEnv(spec(), route, {}, undefined, host())).toThrow(/^secret\.missing: .*NPM_READ_TOKEN/);
     expect(() => sessionEnv(spec({ secrets: ['ANTHROPIC_MODEL'] }), route, { ANTHROPIC_MODEL: 'x' }, undefined, host())).toThrow(/^secret\.reserved-name/);
     expect(() => sessionEnv(spec({ secrets: ['AWS_SESSION_TOKEN'] }), route, { AWS_SESSION_TOKEN: 'x' }, undefined, host())).toThrow(/^secret\.reserved-name/);
+  });
+
+  it('reservedSecretName covers every variable sessionEnv sets, so a secret store can refuse them first', () => {
+    const env = sessionEnv(spec({ secrets: [] }), route, {}, { accessKeyId: 'a', secretAccessKey: 'b', sessionToken: 'c' }, host({ base: {} }));
+    for (const k of Object.keys(env)) expect(reservedSecretName(k), k).toBe(true);
+    for (const k of ['ANTHROPIC_API_KEY', 'AWS_BEARER_TOKEN_BEDROCK', 'AWS_PROFILE', 'AWS_SESSION_TOKEN']) expect(reservedSecretName(k), k).toBe(true);
+    expect(reservedSecretName('NPM_READ_TOKEN')).toBe(false);
   });
 
   it('refuses harness credentials from a managed secret (L-1)', () => {

@@ -1,0 +1,12 @@
+// @anchor support: the aws package entry: the AWS adapters behind the runtime's ports
+export { S3SessionArchive } from './archive.ts';
+export { AgentCoreInvoker, agentcoreSessionId } from './invoker.ts';
+export { DynamoLedgerStore } from './ledger-store.ts';
+export { MODEL_CACHE_MS, SsmModelResolver } from './models.ts';
+export type { SsmModelResolverOptions } from './models.ts';
+export { DynamoRunStore, SPILL_BYTES } from './run-store.ts';
+export type { RunSpill } from './run-store.ts';
+export { SecretsManagerSecrets } from './secrets.ts';
+export { SqsFifoSink } from './sinks.ts';
+export { manifestHash, S3TreeSource, snapshotPrefix } from './trees.ts';
+export type { TreeManifest } from './trees.ts';
