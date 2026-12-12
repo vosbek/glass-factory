@@ -1,9 +1,9 @@
 // Starting runs from an entry, shared by the entry Lambda (`POST /runs`) and the webhook and schedule Lambdas: match the
-// entry against the tree at its published commit, refuse a run that needs a runtime this deployment lacks (Review Focus
-// 5), and start one carrier execution per matched automation, named after its run id. The driver creates the run state
-// when its `driver.start` op runs (the first save is version 1), so `GET /runs/{run}` answers 404 until then. This
-// module has no handler: importing it builds nothing.
-// @anchor support: starts carrier executions for an entry: published tree, match, runtime check and idempotent run ids
+// entry against the tree at its published commit, refuse a tree whose cloudProviders this deployment cannot serve (L-3)
+// and a run that needs a runtime this deployment lacks (Review Focus 5), and start one carrier execution per matched
+// automation, named after its run id. The driver creates the run state when its `driver.start` op runs (the first save
+// is version 1), so `GET /runs/{run}` answers 404 until then. This module has no handler: importing it builds nothing.
+// @anchor deviation L-3: starts carrier executions for an entry: published tree, cloud providers and runtime checks, match and idempotent run ids
 import { createHash, randomUUID } from 'node:crypto';
 import { S3Client } from '@aws-sdk/client-s3';
 import { SFNClient, StartExecutionCommand } from '@aws-sdk/client-sfn';
@@ -12,6 +12,7 @@ import { explainMatch, matchEntry, sessionSpecFor } from '@glass-factory/runtime
 import type { Entry, Match } from '@glass-factory/runtime';
 import type { Tree } from '@glass-factory/tree';
 import { parseRuntimeMap, runtimeKey } from '../runtime-key.ts';
+import { cloudProviderRefusals } from '../sts.ts';
 import { consoleLog, isObj, need, note, Refusal, s3TreeLoader } from './common.ts';
 import type { Env, Log, TreeLoader } from './common.ts';
 
@@ -217,11 +218,12 @@ const nameOf = (e: unknown): string => {
 /**
  * Starts the runs of an entry: reads the tree's published commit, loads the tree there and matches the entry (with
  * `requester`, when given, as its requester). Refuses, with `EntryRefused` and before starting anything: a tree name
- * that is not one segment or a bad idempotency key (400), a tree never published (404 `tree.unpublished`), no matching
- * automation (422 `entry.no-match`, with `explainMatch` as `explain` and in the message), a run needing a runtime the
- * deployment lacks (409 `run.infra-stale`, naming each worker, runner and runtime key), and a start input over
- * `MAX_START_INPUT` (413 `request.too-large`). Then starts one carrier execution per match, named after its run id,
- * with the `driver.start` payload as its input, and resolves to `Started`.
+ * that is not one segment or a bad idempotency key (400), a tree never published (404 `tree.unpublished`), a tree
+ * whose `cloudProviders` the deployment cannot serve (422 `run.cloud-provider-unsupported`, naming the limit: L-3), no
+ * matching automation (422 `entry.no-match`, with `explainMatch` as `explain` and in the message), a run needing a
+ * runtime the deployment lacks (409 `run.infra-stale`, naming each worker, runner and runtime key), and a start input
+ * over `MAX_START_INPUT` (413 `request.too-large`). Then starts one carrier execution per match, named after its run
+ * id, with the `driver.start` payload as its input, and resolves to `Started`.
  *
  * Every match is tried. A start Step Functions refuses as `ExecutionAlreadyExists` (the key was used for another
  * request, or its run already ended) is 409 `run.duplicate` with that `run` and all `runs`; any other failed start is
@@ -241,6 +243,9 @@ export async function startRunFromEntry(
   }
   const e: Entry = requester === undefined ? entry : { ...entry, requester };
   const { commit, tree: t } = opts.pinned ?? (await loadPublishedTree(deps, tree));
+  // A tree published after deploy may declare what the deployment cannot serve (gcp, L-3): refused before it runs.
+  const unserved = cloudProviderRefusals(t);
+  if (unserved.length > 0) throw new EntryRefused(422, 'run.cloud-provider-unsupported', unserved.map((r) => r.message).join('; '));
   const matches = matchEntry(t, e).filter((m) => opts.only === undefined || m.automation === opts.only);
   if (matches.length === 0) {
     const explain = explainMatch(t, e);

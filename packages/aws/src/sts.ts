@@ -1,0 +1,138 @@
+// A tree's AWS role for its worker runs (`cloudProviders.aws.roleArn`, S-046): each worker session assumes the role
+// through STS, chained from the runner's own role (so for one hour at most), with session tags naming the tree, run and
+// worker. The credentials go to the session's gf-worker profile (D-27), never to an event or a log. Also: the
+// cloudProviders a deployment cannot serve (GCP, L-3), refused at deploy and at run start.
+// @anchor deviation L-3: assumes the tree's AWS role for each worker session with session tags (S-046), and refuses the cloudProviders this deployment cannot serve
+import { AssumeRoleCommand } from '@aws-sdk/client-sts';
+import type { STSClient } from '@aws-sdk/client-sts';
+import type { RoleCreds } from '@glass-factory/harness-claude';
+import type { SessionSpec } from '@glass-factory/runtime';
+import type { Tree } from '@glass-factory/tree';
+
+/** The life of the role's credentials: an hour, the most STS allows a chained role session. */
+export const WORKER_ROLE_SECONDS = 3600;
+/** Retries of a throttled or unreachable AssumeRole, after the first try. */
+export const ASSUME_RETRIES = 3;
+/** The first retry's wait; each next one doubles it. */
+const BACKOFF_MS = 250;
+
+/** What a worker session assumes, and the names its session is tagged with. */
+export interface WorkerRoleRequest {
+  roleArn: string;
+  /** The engine session id: the role session is named after it. */
+  sessionId: string;
+  tree: string;
+  worker: string;
+  run: string;
+}
+
+export interface AssumeOptions {
+  /** Waits between retries. Default: a timer. */
+  sleep?: (ms: number) => Promise<void>;
+}
+
+/** An IAM role ARN, path included: `arn:<partition>:iam::<12-digit account>:role/<path/name>`. */
+const ROLE_ARN = /^arn:aws[a-z-]*:iam::\d{12}:role\/[\w+=,.@/-]{1,512}$/;
+/** What STS answers when the caller may not assume the role, or the request names no valid role. */
+const DENIED = new Set([
+  'AccessDenied', 'AccessDeniedException', 'ValidationError', 'MalformedPolicyDocument', 'MalformedPolicyDocumentException',
+  'InvalidParameterValue', 'InvalidParameterValueException', 'InvalidIdentityToken',
+]);
+
+/** The role session name: `gf-<session>`, each character STS refuses as `-`, cut to STS's 64. */
+export const roleSessionName = (sessionId: string): string => `gf-${sessionId}`.replace(/[^\w+=,.@-]/g, '-').slice(0, 64);
+
+/** A session tag value: each character STS refuses as `-`, cut to STS's 256. */
+const tagValue = (v: string): string => v.replace(/[^\p{L}\p{Z}\p{N}_.:/=+@-]/gu, '-').slice(0, 256);
+
+const nameOf = (err: unknown): string => {
+  const n = (err as { name?: unknown } | null)?.name;
+  return typeof n === 'string' && n !== '' ? n : 'Error';
+};
+
+/** Throttling, a server fault, or no HTTP answer at all (a network error): worth another try. */
+function retryable(err: unknown): boolean {
+  const e = err as { $retryable?: unknown; $metadata?: { httpStatusCode?: number } } | null;
+  if (/Throttl|TooManyRequests|RequestLimitExceeded|SlowDown/.test(nameOf(err)) || e?.$retryable) return true;
+  const status = e?.$metadata?.httpStatusCode;
+  return status === undefined || status === 429 || status >= 500;
+}
+
+/**
+ * Assumes the worker role for one session. The role session is `gf-<session>` for `WORKER_ROLE_SECONDS`, tagged
+ * `gf-tree`, `gf-run` and `gf-worker` (so the role's trust policy must allow `sts:TagSession`); no source identity.
+ * A role ARN that is not one, or a refusal (AccessDenied, a validation error), is `role.assume-denied`, at once.
+ * Throttling and network errors are retried `ASSUME_RETRIES` times with doubling waits, then `role.assume-failed`, as
+ * is any other error and an answer without credentials. A message names the role, the worker and STS's error name;
+ * never a credential or STS's own message.
+ */
+export async function assumeWorkerRole(sts: STSClient, req: WorkerRoleRequest, opts: AssumeOptions = {}): Promise<RoleCreds> {
+  const who = `worker "${req.worker}" of tree "${req.tree}"`;
+  if (!ROLE_ARN.test(req.roleArn)) {
+    throw new Error(`role.assume-denied: ${who} could not assume "${req.roleArn}": it is not an IAM role ARN (arn:<partition>:iam::<account>:role/<name>)`);
+  }
+  const sleep = opts.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
+  const input = {
+    RoleArn: req.roleArn,
+    RoleSessionName: roleSessionName(req.sessionId),
+    DurationSeconds: WORKER_ROLE_SECONDS,
+    Tags: [{ Key: 'gf-tree', Value: tagValue(req.tree) }, { Key: 'gf-run', Value: tagValue(req.run) }, { Key: 'gf-worker', Value: tagValue(req.worker) }],
+  };
+  for (let attempt = 0; ; attempt++) {
+    let out;
+    try {
+      out = await sts.send(new AssumeRoleCommand(input));
+    } catch (err) {
+      const name = nameOf(err);
+      if (DENIED.has(name)) {
+        throw new Error(`role.assume-denied: ${who} may not assume role ${req.roleArn} (${name}); the role must trust this deployment's runner roles for sts:AssumeRole and sts:TagSession, and carry the tag glass-factory:worker-role=true`);
+      }
+      if (retryable(err) && attempt < ASSUME_RETRIES) {
+        await sleep(BACKOFF_MS * 2 ** attempt);
+        continue;
+      }
+      throw new Error(`role.assume-failed: ${who} could not assume role ${req.roleArn} (${name}${retryable(err) ? `, after ${ASSUME_RETRIES} retries` : ''})`);
+    }
+    const c = out.Credentials;
+    if (c?.AccessKeyId === undefined || c.SecretAccessKey === undefined || c.SessionToken === undefined) {
+      throw new Error(`role.assume-failed: STS gave ${who} no credentials for role ${req.roleArn}`);
+    }
+    return { accessKeyId: c.AccessKeyId, secretAccessKey: c.SecretAccessKey, sessionToken: c.SessionToken, ...(c.Expiration ? { expiration: c.Expiration } : {}) };
+  }
+}
+
+type Obj = Record<string, unknown>;
+const isObj = (v: unknown): v is Obj => v !== null && typeof v === 'object' && !Array.isArray(v);
+const providersOf = (tree: Pick<Tree, 'factory'>): Obj => (isObj(tree.factory.cloudProviders) ? tree.factory.cloudProviders : {});
+
+/** The tree's worker role (`cloudProviders.aws.roleArn`), or null when it declares none. */
+export function workerRoleArn(tree: Pick<Tree, 'factory'>): string | null {
+  const aws = providersOf(tree).aws;
+  return isObj(aws) && typeof aws.roleArn === 'string' ? aws.roleArn : null;
+}
+
+/**
+ * The `roleCreds` hook of a tree's worker sessions: the tree's role assumed for each session, or undefined, with no
+ * STS call, for a tree that declares no AWS role.
+ */
+export function workerRoleCreds(
+  sts: STSClient,
+  tree: Pick<Tree, 'name' | 'factory'>,
+  opts: AssumeOptions = {},
+): (spec: SessionSpec, session: { session: string; run: string | null }) => Promise<RoleCreds | undefined> {
+  const roleArn = workerRoleArn(tree);
+  return async (spec, s) =>
+    roleArn === null ? undefined : assumeWorkerRole(sts, { roleArn, sessionId: s.session, tree: tree.name, worker: spec.worker, run: s.run ?? '' }, opts);
+}
+
+/**
+ * What a tree asks of `cloudProviders` that this deployment cannot serve: `gcp` (L-3). AWS is served (S-046). Refused
+ * at deploy (`gf infra-plan`) and at run start, so no worker runs believing it holds credentials it was never given.
+ */
+export function cloudProviderRefusals(tree: Pick<Tree, 'name' | 'factory'>): Array<{ rule: string; message: string }> {
+  if (!isObj(providersOf(tree).gcp)) return [];
+  return [{
+    rule: 'L-3',
+    message: `tree "${tree.name}" declares cloudProviders.gcp; this deployment runs on AWS and has no GCP workload identity federation to give its worker runs (limit L-3); remove cloudProviders.gcp`,
+  }];
+}

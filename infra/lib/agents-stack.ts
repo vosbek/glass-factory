@@ -123,7 +123,7 @@ export class AgentsStack extends Stack {
         environmentVariables: { ...common, GF_ROLE: 'runner' },
       });
       anchor(runner, ['S-069', 'S-092', 'S-093', 'S-096', 'S-098', 'D-22', 'L-13']);
-      anchor(runner.role, ['S-041', 'L-18']);
+      anchor(runner.role, ['S-041', 'S-046']);
       this.runnerPolicy(runner, rt, config, data, models);
       this.runners[rt.key] = runner;
       this.runtimeMap[rt.key] = runner.agentRuntimeArn;
@@ -258,9 +258,10 @@ export class AgentsStack extends Stack {
       conditions: { StringEquals: { 'bedrock:InferenceProfileArn': profiles } },
     }));
     add(this.modelParameters(config));
-    // Worker runs federate only into roles the account marked for it (S-046).
+    // Worker runs federate only into roles marked for it, in this account or another (S-046). The session is tagged
+    // with the tree, run and worker, so the role's trust policy must allow sts:TagSession too.
     add(new PolicyStatement({
-      sid: 'WorkerRoles', actions: ['sts:AssumeRole'], resources: [`arn:${Aws.PARTITION}:iam::${Aws.ACCOUNT_ID}:role/*`],
+      sid: 'WorkerRoles', actions: ['sts:AssumeRole', 'sts:TagSession'], resources: [`arn:${Aws.PARTITION}:iam::*:role/*`],
       conditions: { StringEquals: { [`iam:ResourceTag/${WORKER_ROLE_TAG}`]: 'true' } },
     }));
     this.acknowledgeRuntimeRole(rt, [
@@ -273,8 +274,8 @@ export class AgentsStack extends Stack {
         `AwsSolutions-IAM5[Resource::arn:<AWS::Partition>:bedrock:*:<AWS::AccountId>:inference-profile/${src}]`,
         `The system-defined profile ${src}, which one of this deployment's application profiles copies, serves from any of its regions; it is usable only through this deployment's own profiles (condition on bedrock:InferenceProfileArn).`,
       ]),
-      ['AwsSolutions-IAM5[Resource::arn:<AWS::Partition>:iam::<AWS::AccountId>:role/*]',
-        `S-046: a runner may assume only roles of this account tagged ${WORKER_ROLE_TAG}=true (condition iam:ResourceTag); which roles carry the tag is the account owner's choice, so they cannot be listed at synth.`],
+      ['AwsSolutions-IAM5[Resource::arn:<AWS::Partition>:iam::*:role/*]',
+        `S-046: a runner may assume (and tag the session of) only roles tagged ${WORKER_ROLE_TAG}=true (condition iam:ResourceTag), in this account or another; which roles carry the tag, and which trust the runner, is the role owner's choice, so they cannot be listed at synth.`],
     ]);
   }
 

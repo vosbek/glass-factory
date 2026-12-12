@@ -7,7 +7,8 @@ import { loadTree } from '@glass-factory/tree';
 import type { Tree } from '@glass-factory/tree';
 import type { HttpEvent } from '../../src/lambdas/common.ts';
 
-const FILES: Record<string, string> = {
+/** The files of `acme-tree` (path to text). */
+export const ACME_FILES: Readonly<Record<string, string>> = {
   'factory.yaml': `schemaVersion: "0.1"
 name: acme-tree
 repositories:
@@ -65,7 +66,7 @@ export function writeTree(files: Record<string, string>): Tree {
 
 /** The invented tree `acme-tree`: a foreman `boss` (no runner) and `builder` on runner `big`; automation `build` moves it to `gpu`. */
 export function acmeTree(): Tree {
-  return writeTree(FILES);
+  return writeTree(ACME_FILES);
 }
 
 /** A run of `acme-tree` waiting on the given open gates. */

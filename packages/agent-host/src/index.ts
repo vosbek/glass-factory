@@ -1,7 +1,7 @@
 // @anchor support: the agent-host package entry: the worker host, its session drivers, and the container parts
 export { PAUSED_SESSION_MS, TURN_STEP_CAP, WorkerHost } from './worker.ts';
 export type { WorkerHostOptions } from './worker.ts';
-export type { LiveSession, SessionDriver, StepInput } from './session-driver.ts';
+export type { LiveSession, SessionContext, SessionDriver, StepInput } from './session-driver.ts';
 export { ScriptedSessionDriver } from './scripted-driver.ts';
 export { createServer, HOST, MAX_BODY_BYTES, OpRefused, PORT } from './server.ts';
 export type { HostHandlers, OpHandler } from './server.ts';

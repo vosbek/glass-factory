@@ -2,19 +2,19 @@
 // its next runtime tool call (the tool's MCP handler waits for the driver's result) or the end of its turn (the next
 // `result` message). Own tools run inside Claude Code behind the worker host's hooks (hooks.ts); models are Bedrock
 // application inference profiles (env.ts); transcripts outlive the host through the archive (archive.ts).
-// @anchor deviation D-22 D-28: the Claude Agent SDK session driver behind the step protocol, with no settings sources and the skills in a plugin per session
+// @anchor deviation D-22 D-27 D-28: the Claude Agent SDK session driver behind the step protocol, with no settings sources, the skills in a plugin per session, and the worker role renewed into the gf-worker profile
 import { randomUUID } from 'node:crypto';
-import { mkdir, readdir, rm, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, rename, rm, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import type { Options, Query, query as sdkQuery, SDKMessage, SDKResultMessage, SDKUserMessage } from '@anthropic-ai/claude-agent-sdk';
 import { PAUSED_SESSION_MS } from '@glass-factory/agent-host';
-import type { LiveSession, SessionDriver, StepInput } from '@glass-factory/agent-host';
+import type { LiveSession, SessionContext, SessionDriver, StepInput } from '@glass-factory/agent-host';
 import type { Hook } from '@glass-factory/runtime';
 import { STEP_TIMEOUT_MS } from '@glass-factory/runtime';
 import type { SessionSpec, SessionState, StepResponse, ToolCall, ToolDef, ToolHost, ToolResult, TurnOutcome } from '@glass-factory/runtime';
 import { findTranscript, restoreTranscript } from './archive.ts';
 import type { SessionArchive } from './archive.ts';
-import { awsFiles, configDir, effortFor, pluginDir, projectDirName, sessionEnv, TIER_MODELS, workerProfileFiles } from './env.ts';
+import { awsFiles, configDir, effortFor, pluginDir, projectDirName, ROLE_RENEW_MS, sessionEnv, TIER_MODELS, workerProfileFiles } from './env.ts';
 import type { ModelResolver, ModelRoute, RoleCreds, Tier } from './env.ts';
 import { configDirFence, OwnToolBridge, sessionHooks } from './hooks.ts';
 import type { SessionHooks } from './hooks.ts';
@@ -36,8 +36,14 @@ export interface ClaudeSessionDriverOptions {
   treeDir?: string;
   /** The values of a session's declared secrets, by name. Default: none (a session that declares one is refused). */
   secrets?: (names: string[]) => Promise<Record<string, string>>;
-  /** The worker's assumed-role credentials, when it has `cloudProviders.aws.roleArn`. Default: none (the ambient role). */
-  roleCreds?: (spec: SessionSpec) => Promise<RoleCreds | undefined>;
+  /**
+   * The worker's assumed-role credentials, when its tree has `cloudProviders.aws.roleArn` (S-046); undefined: none.
+   * Asked when a session opens, and again before a step when the last ones expire within `ROLE_RENEW_MS`. `run` is
+   * null when the host named no run. Default: none (the ambient role).
+   */
+  roleCreds?: (spec: SessionSpec, session: { session: string; run: string | null }) => Promise<RoleCreds | undefined>;
+  /** The clock role credentials are renewed by. Default: the system clock. */
+  clock?: () => Date;
   /**
    * How long one step may wait for the session's next runtime tool call or turn end. Past it the step fails
    * (`harness.step-timeout`) and the session is closed. Default: one minute under `STEP_TIMEOUT_MS`, the driver's own bound.
@@ -84,6 +90,33 @@ async function resetConfigDir(config: string): Promise<void> {
   for (const name of await readdir(config)) if (name !== 'projects') await rm(join(config, name), { recursive: true, force: true });
 }
 
+/** The values of role credentials a tool could print: each is redacted. */
+const credValues = (c: RoleCreds): string[] => [c.accessKeyId, c.secretAccessKey, c.sessionToken];
+
+/** Writes a file whole or not at all: a temporary file with mode 0600 beside it, renamed over it. */
+async function writeAtomic(file: string, body: string): Promise<void> {
+  const tmp = `${file}.${randomUUID()}.tmp`;
+  try {
+    await writeFile(tmp, body, { mode: 0o600, flag: 'wx' });
+    await rename(tmp, file);
+  } catch (err) {
+    await rm(tmp, { force: true });
+    throw err;
+  }
+}
+
+/**
+ * Writes the session's gf-worker profile (D-27): its credentials and config files, each replaced atomically, so a tool
+ * reading the profile while it is renewed sees the old credentials or the new ones, never a part of either.
+ */
+async function writeWorkerProfile(config: string, creds: RoleCreds, region: string): Promise<void> {
+  const files = awsFiles(config);
+  const body = workerProfileFiles(creds, region);
+  await mkdir(dirname(files.credentials), { recursive: true, mode: 0o700 });
+  await writeAtomic(files.credentials, body.credentials);
+  await writeAtomic(files.config, body.config);
+}
+
 /** Deletes the session's gf-worker profile files (its role credentials): on close, and when an open fails. */
 async function removeWorkerProfile(config: string): Promise<void> {
   await rm(dirname(awsFiles(config).credentials), { recursive: true, force: true });
@@ -97,20 +130,22 @@ export class ClaudeSessionDriver implements SessionDriver {
 
   constructor(private readonly o: ClaudeSessionDriverOptions) {}
 
-  start(spec: SessionSpec, sessionId: string, sandboxHost: ToolHost): Promise<LiveSession> {
-    return this.open(spec, sessionId, sandboxHost, EMPTY);
+  start(spec: SessionSpec, sessionId: string, sandboxHost: ToolHost, ctx?: SessionContext): Promise<LiveSession> {
+    return this.open(spec, sessionId, sandboxHost, EMPTY, ctx);
   }
 
-  resume(spec: SessionSpec, state: SessionState, sandboxHost: ToolHost): Promise<LiveSession> {
-    return this.open(spec, state.id, sandboxHost, dataOf(state));
+  resume(spec: SessionSpec, state: SessionState, sandboxHost: ToolHost, ctx?: SessionContext): Promise<LiveSession> {
+    return this.open(spec, state.id, sandboxHost, dataOf(state), ctx);
   }
 
-  private async open(spec: SessionSpec, id: string, sandboxHost: ToolHost, saved: ClaudeSessionData): Promise<LiveSession> {
+  private async open(spec: SessionSpec, id: string, sandboxHost: ToolHost, saved: ClaudeSessionData, ctx: SessionContext | undefined): Promise<LiveSession> {
     if (spec.harness.type !== HARNESS_TYPE) throw new Error(`harness.type: this worker host runs ${HARNESS_TYPE} sessions, not "${spec.harness.type}"`);
     const effort = effortFor(spec.harness.reasoningLevel);
     const route = await this.o.models.route(spec.harness.model);
     const secrets = await (this.o.secrets ?? (async () => ({})))(spec.secrets);
-    const creds = await this.o.roleCreds?.(spec);
+    const roleCreds = this.o.roleCreds;
+    const who = { session: id, run: ctx?.run ?? null };
+    const creds = await roleCreds?.(spec, who);
     const env = sessionEnv(spec, route, secrets, creds, {
       workdir: this.o.workdir, region: this.o.region, session: id, tiers: await this.tiers(),
       ...(this.o.extraEnv ? { extraEnv: this.o.extraEnv } : {}), ...(this.o.baseEnv ? { base: this.o.baseEnv } : {}),
@@ -123,13 +158,7 @@ export class ClaudeSessionDriver implements SessionDriver {
     await resetConfigDir(config);
     const skills = await placeSkillsPlugin(spec.skills, this.o.treeDir ?? this.o.workdir, plugin);
     try {
-      if (creds !== undefined) {
-        const files = awsFiles(config);
-        const body = workerProfileFiles(creds, this.o.region);
-        await mkdir(join(config, 'aws'), { recursive: true });
-        await writeFile(files.credentials, body.credentials, { mode: 0o600 });
-        await writeFile(files.config, body.config, { mode: 0o600 });
-      }
+      if (creds !== undefined) await writeWorkerProfile(config, creds, this.o.region);
       if (saved.archiveKey !== null && saved.transcript !== null) await restoreTranscript(this.o.archive, saved.archiveKey, config, saved.transcript);
     } catch (err) {
       // A session that never opened leaves no role credentials behind.
@@ -159,7 +188,10 @@ export class ClaudeSessionDriver implements SessionDriver {
       timeoutMs: this.o.runtimeToolTimeoutMs ?? PAUSED_SESSION_MS, stepTimeoutMs: this.o.stepTimeoutMs ?? STEP_TIMEOUT_MS - 60_000,
       bridge: this.bridge, sandboxHost, fence: configDirFence(config, cwd, [plugin]),
       // What the session's tools can read in their environment: the host redacts these too.
-      injected: [...spec.secrets.map((n) => env[n]!), ...(creds ? [creds.accessKeyId, creds.secretAccessKey, creds.sessionToken] : [])],
+      injected: [...spec.secrets.map((n) => env[n]!), ...(creds ? credValues(creds) : [])],
+      role: creds === undefined || roleCreds === undefined
+        ? null
+        : { creds, renew: () => roleCreds(spec, who), write: (c) => writeWorkerProfile(config, c, this.o.region), clock: this.o.clock ?? (() => new Date()) },
     });
   }
 
@@ -243,6 +275,8 @@ interface SessionDeps {
   timeoutMs: number;
   stepTimeoutMs: number;
   injected: string[];
+  /** The session's role credentials and how to renew and write them; null when it has none. */
+  role: { creds: RoleCreds; renew: () => Promise<RoleCreds | undefined>; write: (c: RoleCreds) => Promise<void>; clock: () => Date } | null;
   fence: Hook;
   bridge: OwnToolBridge;
   sandboxHost: ToolHost;
@@ -313,6 +347,21 @@ class ClaudeLiveSession implements LiveSession {
 
   secretValues(): string[] {
     return [...this.d.injected];
+  }
+
+  /**
+   * Renews the role credentials when they expire within `ROLE_RENEW_MS` (S-046): assumes the role again and rewrites
+   * the gf-worker profile. Earlier values stay in `secretValues()`, so an old value a tool printed is still redacted.
+   */
+  async renew(): Promise<void> {
+    const role = this.d.role;
+    if (this.closed || role === null || role.creds.expiration === undefined) return;
+    if (role.creds.expiration.getTime() - role.clock().getTime() > ROLE_RENEW_MS) return;
+    const next = await role.renew();
+    if (next === undefined) throw new Error(`role.renew-failed: session "${this.id}" got no role credentials to renew its expiring ones`);
+    for (const v of credValues(next)) if (!this.d.injected.includes(v)) this.d.injected.push(v);
+    await role.write(next);
+    role.creds = next;
   }
 
   policyHooks(): Hook[] {

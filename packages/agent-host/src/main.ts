@@ -12,10 +12,11 @@ import { SecretsManagerClient } from '@aws-sdk/client-secrets-manager';
 import { SFNClient } from '@aws-sdk/client-sfn';
 import { SQSClient } from '@aws-sdk/client-sqs';
 import { SSMClient } from '@aws-sdk/client-ssm';
+import { STSClient } from '@aws-sdk/client-sts';
 import { DynamoDBDocumentClient } from '@aws-sdk/lib-dynamodb';
 import {
-  AgentCoreInvoker, DynamoLedgerStore, DynamoRunStore, parseRuntimeMap, runtimeArnFor, S3SessionArchive, S3TreeSource, SecretsManagerSecrets,
-  SfnTaskCallback, SqsFifoSink, SsmModelResolver, TRANSCRIPTS_PREFIX,
+  AgentCoreInvoker, cloudProviderRefusals, DynamoLedgerStore, DynamoRunStore, parseRuntimeMap, runtimeArnFor, S3SessionArchive, S3TreeSource,
+  SecretsManagerSecrets, SfnTaskCallback, SqsFifoSink, SsmModelResolver, TRANSCRIPTS_PREFIX, workerRoleCreds,
 } from '@glass-factory/aws';
 import { egressHook, fenceHook, Ledger, limitsFor, RemoteHarness } from '@glass-factory/runtime';
 import type { EngineDeps, StepRequest } from '@glass-factory/runtime';
@@ -124,6 +125,8 @@ async function runner(cfg: HostConfig, aws: Aws): Promise<HostHandlers> {
   const ledgerStore = new DynamoLedgerStore(cfg.ledgerTable, aws.doc);
   const models = new SsmModelResolver(cfg.prefix, new SSMClient({ region: cfg.region }));
   const archive = new S3SessionArchive(cfg.sessionsBucket, TRANSCRIPTS_PREFIX, aws.s3);
+  // One try per call: assumeWorkerRole retries throttling and network errors itself.
+  const sts = new STSClient({ region: cfg.region, maxAttempts: 1 });
   const hosts = new Map<string, Promise<WorkerHost>>();
   /** The tree a run is pinned to never changes: read once per run, not at every step. */
   const pins = new Map<string, { tree: string; treeCommit: string }>();
@@ -140,10 +143,15 @@ async function runner(cfg: HostConfig, aws: Aws): Promise<HostHandlers> {
     if (h === undefined) {
       h = (async () => {
         const { tree, dir } = await trees(run!.tree, run!.treeCommit);
+        // The entry refuses such a tree at run start (L-3); a step of one never runs here either.
+        const unserved = cloudProviderRefusals(tree);
+        if (unserved.length > 0) throw new Error(`run.cloud-provider-unsupported: ${unserved.map((r) => r.message).join('; ')}`);
         const clock = () => new Date();
         const secrets = new SecretsManagerSecrets(cfg.prefix, tree.name, aws.secrets);
+        // Each worker session of a tree with cloudProviders.aws.roleArn assumes that role, as its gf-worker profile (S-046, D-27).
         const driver = new ClaudeSessionDriver({
           query, models, archive, workdir: cfg.workdir, region: cfg.region, treeDir: dir, secrets: (names) => secrets.values(names),
+          roleCreds: workerRoleCreds(sts, tree), clock,
         });
         return new WorkerHost({
           driver, hooks: () => [fenceHook(tree), egressHook()], ledger: new Ledger(ledgerStore, capLimits(limitsFor(tree).limits, cfg.caps), clock),

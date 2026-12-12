@@ -443,7 +443,7 @@
       },
       "data": {
         "type": "AWS::IAM::Policy",
-        "anchor": "S-041 L-18"
+        "anchor": "S-041 S-046"
       }
     },
     {
@@ -455,7 +455,7 @@
       },
       "data": {
         "type": "AWS::IAM::Role",
-        "anchor": "S-041 L-18"
+        "anchor": "S-041 S-046"
       }
     },
     {
@@ -2181,6 +2181,14 @@
       }
     },
     {
+      "id": "rt:module:packages/aws/src/sts.ts",
+      "kind": "module",
+      "label": "packages/aws/src/sts.ts",
+      "source": {
+        "file": "packages/aws/src/sts.ts"
+      }
+    },
+    {
       "id": "rt:module:packages/aws/src/tables.ts",
       "kind": "module",
       "label": "packages/aws/src/tables.ts",
@@ -3669,6 +3677,14 @@
       }
     },
     {
+      "id": "rt:symbol:packages/agent-host/src/session-driver.ts#SessionContext",
+      "kind": "symbol",
+      "label": "SessionContext",
+      "source": {
+        "file": "packages/agent-host/src/session-driver.ts"
+      }
+    },
+    {
       "id": "rt:symbol:packages/agent-host/src/session-driver.ts#SessionDriver",
       "kind": "port",
       "label": "SessionDriver",
@@ -4661,6 +4677,78 @@
       }
     },
     {
+      "id": "rt:symbol:packages/aws/src/sts.ts#ASSUME_RETRIES",
+      "kind": "symbol",
+      "label": "ASSUME_RETRIES",
+      "source": {
+        "file": "packages/aws/src/sts.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/aws/src/sts.ts#AssumeOptions",
+      "kind": "symbol",
+      "label": "AssumeOptions",
+      "source": {
+        "file": "packages/aws/src/sts.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/aws/src/sts.ts#WORKER_ROLE_SECONDS",
+      "kind": "symbol",
+      "label": "WORKER_ROLE_SECONDS",
+      "source": {
+        "file": "packages/aws/src/sts.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/aws/src/sts.ts#WorkerRoleRequest",
+      "kind": "symbol",
+      "label": "WorkerRoleRequest",
+      "source": {
+        "file": "packages/aws/src/sts.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/aws/src/sts.ts#assumeWorkerRole",
+      "kind": "symbol",
+      "label": "assumeWorkerRole",
+      "source": {
+        "file": "packages/aws/src/sts.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/aws/src/sts.ts#cloudProviderRefusals",
+      "kind": "symbol",
+      "label": "cloudProviderRefusals",
+      "source": {
+        "file": "packages/aws/src/sts.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/aws/src/sts.ts#roleSessionName",
+      "kind": "symbol",
+      "label": "roleSessionName",
+      "source": {
+        "file": "packages/aws/src/sts.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/aws/src/sts.ts#workerRoleArn",
+      "kind": "symbol",
+      "label": "workerRoleArn",
+      "source": {
+        "file": "packages/aws/src/sts.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/aws/src/sts.ts#workerRoleCreds",
+      "kind": "symbol",
+      "label": "workerRoleCreds",
+      "source": {
+        "file": "packages/aws/src/sts.ts"
+      }
+    },
+    {
       "id": "rt:symbol:packages/aws/src/tables.ts#BY_START_INDEX",
       "kind": "symbol",
       "label": "BY_START_INDEX",
@@ -4888,6 +4976,14 @@
       "id": "rt:symbol:packages/harness-claude/src/env.ts#REQUEST_DEFAULTS",
       "kind": "symbol",
       "label": "REQUEST_DEFAULTS",
+      "source": {
+        "file": "packages/harness-claude/src/env.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/harness-claude/src/env.ts#ROLE_RENEW_MS",
+      "kind": "symbol",
+      "label": "ROLE_RENEW_MS",
       "source": {
         "file": "packages/harness-claude/src/env.ts"
       }
@@ -7533,6 +7629,14 @@
       }
     },
     {
+      "id": "rt:test:packages/aws/test/lambdas/entry.test.ts",
+      "kind": "test",
+      "label": "packages/aws/test/lambdas/entry.test.ts",
+      "source": {
+        "file": "packages/aws/test/lambdas/entry.test.ts"
+      }
+    },
+    {
       "id": "rt:test:packages/aws/test/lambdas/webhook.test.ts",
       "kind": "test",
       "label": "packages/aws/test/lambdas/webhook.test.ts",
@@ -7546,6 +7650,14 @@
       "label": "packages/aws/test/secrets.test.ts",
       "source": {
         "file": "packages/aws/test/secrets.test.ts"
+      }
+    },
+    {
+      "id": "rt:test:packages/aws/test/sts.test.ts",
+      "kind": "test",
+      "label": "packages/aws/test/sts.test.ts",
+      "source": {
+        "file": "packages/aws/test/sts.test.ts"
       }
     },
     {
@@ -8230,8 +8342,8 @@
     },
     {
       "from": "rt:aws:gf-agents/Runnergfminimallight44136fa3503c4447ExecutionRoleDefaultPolicy6B8DE82B",
-      "to": "spec:deviation:L-18",
-      "kind": "realizes"
+      "to": "spec:statement:S-046",
+      "kind": "carries"
     },
     {
       "from": "rt:aws:gf-agents/Runnergfminimallight44136fa3503c4447ExecutionRoleF575C884",
@@ -8240,8 +8352,8 @@
     },
     {
       "from": "rt:aws:gf-agents/Runnergfminimallight44136fa3503c4447ExecutionRoleF575C884",
-      "to": "spec:deviation:L-18",
-      "kind": "realizes"
+      "to": "spec:statement:S-046",
+      "kind": "carries"
     },
     {
       "from": "rt:aws:gf-api/AnswerGate5AB5E56A",
@@ -9605,6 +9717,11 @@
     },
     {
       "from": "rt:module:packages/agent-host/src/session-driver.ts",
+      "to": "rt:symbol:packages/agent-host/src/session-driver.ts#SessionContext",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/agent-host/src/session-driver.ts",
       "to": "rt:symbol:packages/agent-host/src/session-driver.ts#SessionDriver",
       "kind": "contains"
     },
@@ -9706,6 +9823,11 @@
     {
       "from": "rt:module:packages/aws/src/index.ts",
       "to": "rt:module:packages/aws/src/sinks.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/aws/src/index.ts",
+      "to": "rt:module:packages/aws/src/sts.ts",
       "kind": "imports"
     },
     {
@@ -10370,6 +10492,11 @@
     },
     {
       "from": "rt:module:packages/aws/src/lambdas/start-run.ts",
+      "to": "rt:module:packages/aws/src/sts.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/aws/src/lambdas/start-run.ts",
       "to": "rt:package:runtime",
       "kind": "imports"
     },
@@ -10377,6 +10504,11 @@
       "from": "rt:module:packages/aws/src/lambdas/start-run.ts",
       "to": "rt:package:tree",
       "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/aws/src/lambdas/start-run.ts",
+      "to": "spec:deviation:L-3",
+      "kind": "realizes"
     },
     {
       "from": "rt:module:packages/aws/src/lambdas/webhook.ts",
@@ -10599,6 +10731,76 @@
       "kind": "imports"
     },
     {
+      "from": "rt:module:packages/aws/src/sts.ts",
+      "to": "spec:statement:S-046",
+      "kind": "carries"
+    },
+    {
+      "from": "rt:module:packages/aws/src/sts.ts",
+      "to": "rt:symbol:packages/aws/src/sts.ts#ASSUME_RETRIES",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/aws/src/sts.ts",
+      "to": "rt:symbol:packages/aws/src/sts.ts#AssumeOptions",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/aws/src/sts.ts",
+      "to": "rt:symbol:packages/aws/src/sts.ts#WORKER_ROLE_SECONDS",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/aws/src/sts.ts",
+      "to": "rt:symbol:packages/aws/src/sts.ts#WorkerRoleRequest",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/aws/src/sts.ts",
+      "to": "rt:symbol:packages/aws/src/sts.ts#assumeWorkerRole",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/aws/src/sts.ts",
+      "to": "rt:symbol:packages/aws/src/sts.ts#cloudProviderRefusals",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/aws/src/sts.ts",
+      "to": "rt:symbol:packages/aws/src/sts.ts#roleSessionName",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/aws/src/sts.ts",
+      "to": "rt:symbol:packages/aws/src/sts.ts#workerRoleArn",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/aws/src/sts.ts",
+      "to": "rt:symbol:packages/aws/src/sts.ts#workerRoleCreds",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/aws/src/sts.ts",
+      "to": "rt:package:harness-claude",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/aws/src/sts.ts",
+      "to": "rt:package:runtime",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/aws/src/sts.ts",
+      "to": "rt:package:tree",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/aws/src/sts.ts",
+      "to": "spec:deviation:L-3",
+      "kind": "realizes"
+    },
+    {
       "from": "rt:module:packages/aws/src/tables.ts",
       "to": "rt:symbol:packages/aws/src/tables.ts#BY_START_INDEX",
       "kind": "contains"
@@ -10765,6 +10967,11 @@
     },
     {
       "from": "rt:module:packages/harness-claude/src/driver.ts",
+      "to": "spec:deviation:D-27",
+      "kind": "realizes"
+    },
+    {
+      "from": "rt:module:packages/harness-claude/src/driver.ts",
       "to": "spec:deviation:D-28",
       "kind": "realizes"
     },
@@ -10801,6 +11008,11 @@
     {
       "from": "rt:module:packages/harness-claude/src/env.ts",
       "to": "rt:symbol:packages/harness-claude/src/env.ts#REQUEST_DEFAULTS",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/harness-claude/src/env.ts",
+      "to": "rt:symbol:packages/harness-claude/src/env.ts#ROLE_RENEW_MS",
       "kind": "contains"
     },
     {
@@ -13395,7 +13607,7 @@
     },
     {
       "from": "rt:module:tools/infra/plan.ts",
-      "to": "spec:deviation:L-18",
+      "to": "spec:deviation:L-3",
       "kind": "realizes"
     },
     {
@@ -13966,6 +14178,11 @@
     {
       "from": "rt:package:aws",
       "to": "rt:module:packages/aws/src/sinks.ts",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:aws",
+      "to": "rt:module:packages/aws/src/sts.ts",
       "kind": "contains"
     },
     {
@@ -15420,6 +15637,11 @@
     },
     {
       "from": "rt:test:infra/test/agents.test.ts",
+      "to": "spec:statement:S-046",
+      "kind": "proves"
+    },
+    {
+      "from": "rt:test:infra/test/agents.test.ts",
       "to": "spec:statement:S-097",
       "kind": "proves"
     },
@@ -15436,6 +15658,11 @@
     {
       "from": "rt:test:packages/agent-host/test/runner-dockerfile.test.ts",
       "to": "spec:statement:S-098",
+      "kind": "proves"
+    },
+    {
+      "from": "rt:test:packages/aws/test/lambdas/entry.test.ts",
+      "to": "spec:statement:S-047",
       "kind": "proves"
     },
     {
@@ -15464,8 +15691,18 @@
       "kind": "proves"
     },
     {
+      "from": "rt:test:packages/aws/test/sts.test.ts",
+      "to": "spec:statement:S-046",
+      "kind": "proves"
+    },
+    {
       "from": "rt:test:packages/harness-claude/test/driver.test.ts",
       "to": "spec:statement:S-029",
+      "kind": "proves"
+    },
+    {
+      "from": "rt:test:packages/harness-claude/test/driver.test.ts",
+      "to": "spec:statement:S-046",
       "kind": "proves"
     },
     {
@@ -15931,6 +16168,11 @@
     {
       "from": "rt:test:tools/infra/plan.test.ts",
       "to": "spec:statement:S-046",
+      "kind": "proves"
+    },
+    {
+      "from": "rt:test:tools/infra/plan.test.ts",
+      "to": "spec:statement:S-047",
       "kind": "proves"
     },
     {

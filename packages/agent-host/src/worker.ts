@@ -56,6 +56,11 @@ interface Slot {
 
 const messageOf = (err: unknown): string => (err instanceof Error ? err.message : String(err));
 
+/** Adds the values the session injected that the slot's redaction list lacks, in place: the hooks read this same array. */
+function syncSecrets(slot: Slot): void {
+  for (const v of slot.live?.secretValues?.() ?? []) if (!slot.secrets.includes(v)) slot.secrets.push(v);
+}
+
 export class WorkerHost {
   private readonly sessions = new Map<string, Slot>();
   /** Sessions with a step in progress: one request at a time per session. */
@@ -131,6 +136,11 @@ export class WorkerHost {
     // parallel tool calls): they go out with this step.
     let res: StepResponse;
     try {
+      // What expires is renewed first (role credentials), and its new values are redacted before any tool runs.
+      if (slot.live!.renew !== undefined) {
+        await slot.live!.renew();
+        syncSecrets(slot);
+      }
       res = await slot.live!.step(req.input);
     } catch (err) {
       // Only the request holding the session's lock gets here: it drops the slot it stepped, never a newer one.
@@ -162,9 +172,10 @@ export class WorkerHost {
     // The leak hook only has a post, so it comes first and the tap reports the redacted result (as runHooks orders them).
     const hooks = [leakHook(secrets), tapHook(), ledgerHook(this.o.ledger, Number.POSITIVE_INFINITY), ...this.o.hooks(req.spec)];
     const host = wrapHost(inner, hooks, ctx);
-    slot.live = req.state ? await this.o.driver.resume(req.spec, req.state, host) : await this.o.driver.start(req.spec, req.session, host);
+    const sc = { run: req.run };
+    slot.live = req.state ? await this.o.driver.resume(req.spec, req.state, host, sc) : await this.o.driver.start(req.spec, req.session, host, sc);
     // The same array the leak hook and the event redaction read: the session's own injected values join the host's.
-    secrets.push(...(slot.live.secretValues?.() ?? []));
+    syncSecrets(slot);
     // The same array the wrapped host reads at each call.
     hooks.push(...(slot.live.policyHooks?.() ?? []));
     this.sessions.set(req.session, slot);

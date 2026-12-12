@@ -54,19 +54,19 @@ describe('the app', () => {
     expect(() => buildApp(new App({ outdir }), { config, plan: wrong, driverDockerfile: DRIVER_DOCKERFILE, agentHostDist: fakeDist() })).toThrow(/plan\.refused/);
   });
 
-  it('a tree gf infra-plan refuses (L-16, L-18) is refused at synth too, naming each limit, and adds no stack', () => {
+  it('a tree gf infra-plan refuses (L-16, L-3) is refused at synth too, naming each limit, and adds no stack', () => {
     const config = exampleConfig();
     const dir = mkdtempSync(join(tmpdir(), 'gf-trees-'));
     cpSync(join(config.trees.dir, 'minimal'), join(dir, 'minimal'), { recursive: true });
     const factory = join(dir, 'minimal', 'factory.yaml');
     writeFileSync(factory, readFileSync(factory, 'utf8')
       .replace('model: claude-haiku-5-5', 'model: claude-fable-5-2')
-      .concat('cloudProviders:\n  aws:\n    roleArn: "${WORKER_ROLE_ARN}"\n'));
+      .concat('cloudProviders:\n  gcp:\n    projectNumber: "123"\n    workloadIdentityFederationPoolId: p\n    workloadIdentityFederationProviderId: q\n'));
     const plan = planFromConfig({ ...config, trees: { dir, names: ['minimal'] } });
-    expect(plan.refusals.map((r) => r.rule)).toEqual(expect.arrayContaining(['L-16', 'L-18']));
+    expect(plan.refusals.map((r) => r.rule)).toEqual(expect.arrayContaining(['L-16', 'L-3']));
     const app = new App({ outdir: mkdtempSync(join(tmpdir(), 'gf-cdk-')) });
     expect(() => buildApp(app, { config, plan, driverDockerfile: DRIVER_DOCKERFILE, agentHostDist: fakeDist() }))
-      .toThrow(/^plan\.refused: [\s\S]*\(limit L-18\)[\s\S]*$/);
+      .toThrow(/^plan\.refused: [\s\S]*\(limit L-3\)[\s\S]*$/);
     expect(() => buildApp(new App({ outdir: mkdtempSync(join(tmpdir(), 'gf-cdk-')) }), { config, plan, driverDockerfile: DRIVER_DOCKERFILE, agentHostDist: fakeDist() }))
       .toThrow(/claude-fable-5-2, which is not provisioned/);
     expect(app.node.children).toEqual([]);

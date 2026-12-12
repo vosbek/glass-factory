@@ -7,7 +7,7 @@ import { entryDepsFromEnv, EntryRefused, RUN_ID_NAMESPACE, runtimeMapOf, startRu
 import type { EntryDeps } from '../../src/lambdas/start-run.ts';
 import { runtimeKey } from '../../src/index.ts';
 import { OFFLINE } from '../fakes.ts';
-import { acmeTree, httpEvent, logs } from './support.ts';
+import { ACME_FILES, acmeTree, httpEvent, logs, writeTree } from './support.ts';
 
 const tree = acmeTree();
 const BOSS = runtimeKey('acme-tree', null, null);
@@ -15,7 +15,7 @@ const BIG = runtimeKey('acme-tree', 'big', null);
 const GPU = runtimeKey('acme-tree', 'gpu', null);
 const ARN = (k: string) => `arn:example:runtime/${k}`;
 
-function rig(keys: string[] = [BOSS, BIG, GPU]) {
+function rig(keys: string[] = [BOSS, BIG, GPU], t: typeof tree = tree) {
   const ssm = new SSMClient(OFFLINE);
   const sfn = new SFNClient(OFFLINE);
   const ssmMock = mockClient(ssm);
@@ -42,7 +42,7 @@ function rig(keys: string[] = [BOSS, BIG, GPU]) {
     prefix: 'gf', ssm, sfn, stateMachineArn: 'arn:example:carrier', runtimes: Object.fromEntries(keys.map((k) => [k, ARN(k)])),
     trees: async (name, commit) => {
       loaded.push(`${name}@${commit}`);
-      return tree;
+      return t;
     },
     newId: () => `run-${++n}`,
     log: l.log,
@@ -82,6 +82,19 @@ describe('entry', () => {
     expect(body.message).toContain('runner "big"');
     expect(body.message).toContain(`"${BIG}"`);
     expect(sfnMock.commandCalls(StartExecutionCommand)).toHaveLength(0);
+  });
+
+  it('refuses a tree whose cloudProviders this deployment cannot serve (gcp, L-3) before starting anything; cloudProviders.aws is served', async () => {
+    const withProviders = (yaml: string) => writeTree({ ...ACME_FILES, 'factory.yaml': `${ACME_FILES['factory.yaml']}cloudProviders:\n${yaml}` });
+    const gcp = rig(undefined, withProviders('  gcp:\n    projectNumber: "123"\n    workloadIdentityFederationPoolId: p\n    workloadIdentityFederationProviderId: q\n'));
+    const res = await makeEntry(gcp.deps)(httpEvent('POST /runs', { body: { tree: 'acme-tree', entry: ship } }));
+    expect(res.statusCode).toBe(422);
+    const body = JSON.parse(res.body);
+    expect(body.error).toBe('run.cloud-provider-unsupported');
+    expect(body.message).toMatch(/cloudProviders\.gcp.*\(limit L-3\)/);
+    expect(gcp.sfnMock.commandCalls(StartExecutionCommand)).toHaveLength(0);
+    const aws = rig(undefined, withProviders('  aws:\n    roleArn: "arn:aws:iam::111122223333:role/gf-worker-example"\n'));
+    expect((await makeEntry(aws.deps)(httpEvent('POST /runs', { body: { tree: 'acme-tree', entry: ship } }))).statusCode).toBe(202);
   });
 
   it('checks the runtime of the target worker as the automation resolves it, and the default runner by its key', async () => {

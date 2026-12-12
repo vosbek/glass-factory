@@ -19,7 +19,12 @@ export interface RoleCreds {
   accessKeyId: string;
   secretAccessKey: string;
   sessionToken: string;
+  /** When they expire. The driver renews them before a step when they expire within `ROLE_RENEW_MS`; none: never renewed. */
+  expiration?: Date;
 }
+
+/** Role credentials that expire within this long are renewed before the session's next step: 15 minutes. */
+export const ROLE_RENEW_MS = 15 * 60 * 1000;
 
 export type Tier = 'haiku' | 'sonnet' | 'opus';
 

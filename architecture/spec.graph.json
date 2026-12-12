@@ -1002,21 +1002,6 @@
       }
     },
     {
-      "id": "spec:deviation:L-18",
-      "kind": "deviation",
-      "label": "AWS role federation for worker runs",
-      "source": {
-        "file": "DEVIATIONS.md",
-        "line": 367
-      },
-      "data": {
-        "class": [
-          "limit"
-        ],
-        "status": "approved"
-      }
-    },
-    {
       "id": "spec:deviation:L-2",
       "kind": "deviation",
       "label": "Code forges other than GitHub",
@@ -5069,23 +5054,36 @@
     {
       "id": "spec:statement:S-046",
       "kind": "statement",
-      "label": "`cloudProviders.aws.roleArn` federates worker runs into AWS. Not offered yet: a tree that declares it is refused at deploy (L-18), so no worker runs on the runner's own role in its place.",
+      "label": "`cloudProviders.aws.roleArn` federates worker runs into AWS: each worker session assumes the role (one hour, session tags gf-tree, gf-run, gf-worker, renewed before a step when it expires within 15 minutes), and its tools get it as the profile gf-worker (D-27). Runners may assume only roles tagged glass-factory:worker-role=true.",
       "data": {
-        "status": "limit",
+        "status": "carried",
         "kind": "execution",
         "milestone": 4,
+        "carrier": "aws.sts",
         "tests": [
-          "tools/infra/plan.test.ts::planInfra > refuses cloudProviders.aws as L-18: worker runs cannot assume a role yet, and must not run on the runner role instead"
+          "packages/aws/test/sts.test.ts::assumeWorkerRole > sends the exact RoleSessionName, duration and session tags, and returns the credentials with their expiry",
+          "packages/aws/test/sts.test.ts::assumeWorkerRole > AccessDenied gives role.assume-denied naming the role, with no credential in the message, and is not retried",
+          "packages/aws/test/sts.test.ts::workerRoleCreds > a tree with cloudProviders.aws.roleArn assumes its role for each worker session, tagged with the tree, run and worker",
+          "packages/aws/test/sts.test.ts::workerRoleCreds > a tree without cloudProviders makes no STS call and gives no credentials",
+          "packages/harness-claude/test/driver.test.ts::ClaudeSessionDriver > the roleCreds hook is asked for the session and its run; the session env points at the gf-worker profile file, never at role keys",
+          "packages/harness-claude/test/driver.test.ts::ClaudeSessionDriver > credentials that expire within 15 minutes are renewed before the next step: the file is rewritten and the new values are redacted",
+          "packages/harness-claude/test/driver.test.ts::ClaudeSessionDriver > values the session injected are redacted from env output in the events and to the model",
+          "infra/test/agents.test.ts::agents stack > runner role may assume and tag sessions of only tagged worker roles, in any account",
+          "tools/infra/plan.test.ts::planInfra > plans a tree with cloudProviders.aws (S-046: its worker runs assume the role), and refuses cloudProviders.gcp as L-3"
         ]
       }
     },
     {
       "id": "spec:statement:S-047",
       "kind": "statement",
-      "label": "GCP workload identity federation (`cloudProviders.gcp`) is valid in a tree but not offered by this runtime.",
+      "label": "GCP workload identity federation (`cloudProviders.gcp`) is valid in a tree but not offered by this runtime; a tree that declares it is refused at deploy and at run start.",
       "data": {
         "status": "limit",
-        "kind": "execution"
+        "kind": "execution",
+        "tests": [
+          "tools/infra/plan.test.ts::planInfra > plans a tree with cloudProviders.aws (S-046: its worker runs assume the role), and refuses cloudProviders.gcp as L-3",
+          "packages/aws/test/lambdas/entry.test.ts::entry > refuses a tree whose cloudProviders this deployment cannot serve (gcp, L-3) before starting anything; cloudProviders.aws is served"
+        ]
       }
     },
     {
@@ -6578,11 +6576,6 @@
     {
       "from": "spec:deviation:L-14",
       "to": "spec:statement:S-095",
-      "kind": "deviates"
-    },
-    {
-      "from": "spec:deviation:L-18",
-      "to": "spec:statement:S-046",
       "kind": "deviates"
     },
     {

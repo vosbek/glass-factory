@@ -20,6 +20,7 @@
     "@aws-sdk/client-sfn": "3.1189.0",
     "@aws-sdk/client-sqs": "3.1189.0",
     "@aws-sdk/client-ssm": "3.1189.0",
+    "@aws-sdk/client-sts": "3.1189.0",
     "@aws-sdk/lib-dynamodb": "3.1189.0",
     "@glass-factory/aws": "*",
     "@glass-factory/harness-claude": "*",

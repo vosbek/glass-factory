@@ -1,5 +1,5 @@
 import { existsSync } from 'node:fs';
-import { mkdir, mkdtemp, readdir, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, readFile, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { WorkerHost } from '@glass-factory/agent-host';
@@ -8,7 +8,7 @@ import type { EventInput, SessionSpec, SessionState, StepRequest, StepResponse, 
 import type { Tree } from '@glass-factory/tree';
 import { describe, expect, it } from 'vitest';
 import { ClaudeSessionDriver, OWN_TOOL_TIMEOUT_MS, SKILLS_PLUGIN, treeMcpServers } from '../src/index.ts';
-import type { ModelResolver, RoleCreds, SessionArchive } from '../src/index.ts';
+import type { ClaudeSessionDriverOptions, ModelResolver, RoleCreds, SessionArchive } from '../src/index.ts';
 import { FAKE_SESSION, fakeQuery } from './fake-query.ts';
 import type { Action } from './fake-query.ts';
 
@@ -52,7 +52,10 @@ interface RigOpts {
   archive?: ReturnType<typeof memoryArchive>;
   workdir?: string;
   treeDir?: string;
-  roleCreds?: RoleCreds;
+  /** The worker's role credentials, or the driver's roleCreds hook itself. */
+  roleCreds?: RoleCreds | NonNullable<ClaudeSessionDriverOptions['roleCreds']>;
+  /** The driver's clock (the worker host keeps the fixed one). */
+  driverClock?: () => Date;
   /** The worker host's own secret values (default: SECRET). */
   hostSecrets?: string[];
   stepTimeoutMs?: number;
@@ -65,7 +68,8 @@ async function rig(turns: Action[][], o: RigOpts = {}) {
   const driver = new ClaudeSessionDriver({
     query: fake.query, models, archive, workdir, region: 'region-1', ...(o.treeDir === undefined ? {} : { treeDir: o.treeDir }),
     secrets: async (names) => Object.fromEntries(names.map((n) => [n, SECRET])),
-    ...(o.roleCreds ? { roleCreds: async () => o.roleCreds } : {}), ...(o.stepTimeoutMs === undefined ? {} : { stepTimeoutMs: o.stepTimeoutMs }),
+    ...(o.roleCreds === undefined ? {} : { roleCreds: typeof o.roleCreds === 'function' ? o.roleCreds : async () => o.roleCreds as RoleCreds }),
+    ...(o.stepTimeoutMs === undefined ? {} : { stepTimeoutMs: o.stepTimeoutMs }), ...(o.driverClock === undefined ? {} : { clock: o.driverClock }),
   });
   const host = new WorkerHost({
     driver, hooks: () => [fenceHook(tree)], ledger: new Ledger(new MemoryLedgerStore(), DEFAULT_LIMITS, clock), secrets: async () => o.hostSecrets ?? [SECRET], clock,
@@ -459,6 +463,76 @@ describe('ClaudeSessionDriver', () => {
     expect(file.match(/^\[.*\]$/gm)).toEqual(['[gf-worker]']);
     expect(file).toContain('aws_secret_access_key = role-secret-key-0002');
     expect(await readFile(join(aws, 'config'), 'utf8')).toBe('[profile gf-worker]\nregion = region-1\n');
+  });
+
+  it('the roleCreds hook is asked for the session and its run; the session env points at the gf-worker profile file, never at role keys', async () => {
+    const asked: unknown[] = [];
+    const creds: RoleCreds = { accessKeyId: 'ASIAEXAMPLE0005', secretAccessKey: 'role-secret-key-0005', sessionToken: 'role-session-token-0005' };
+    const { fake, step, message, workdir } = await rig([[{ result: { cost: 0.1 } }]], {
+      roleCreds: async (s, ctx) => {
+        asked.push([s.worker, ctx]);
+        return creds;
+      },
+    });
+    await step(message([]));
+    expect(asked).toEqual([['foreman', { session: SESSION, run: 'run-1' }]]);
+    const env = fake.rec.options[0]!.env!;
+    const aws = join(workdir, '.claude-config', SESSION, 'aws');
+    expect(env).toMatchObject({ AWS_SHARED_CREDENTIALS_FILE: join(aws, 'credentials'), GF_WORKER_AWS_PROFILE: 'gf-worker' });
+    expect(env).not.toHaveProperty('AWS_ACCESS_KEY_ID');
+    expect(await readFile(join(aws, 'credentials'), 'utf8')).toContain('[gf-worker]\naws_access_key_id = ASIAEXAMPLE0005\n');
+    if (process.platform !== 'win32') expect((await stat(join(aws, 'credentials'))).mode & 0o777).toBe(0o600);
+  });
+
+  it('credentials that expire within 15 minutes are renewed before the next step: the file is rewritten and the new values are redacted', async () => {
+    let now = Date.parse('2026-12-11T10:00:00.000Z');
+    let n = 0;
+    const issue = async (): Promise<RoleCreds> => {
+      n += 1;
+      return { accessKeyId: `ASIAEXAMPLE100${n}`, secretAccessKey: `role-secret-key-100${n}`, sessionToken: `role-session-token-100${n}`, expiration: new Date(now + 60 * 60 * 1000) };
+    };
+    const echo = 'AWS_SECRET_ACCESS_KEY=role-secret-key-1002\n';
+    const { fake, step, message, workdir } = await rig([
+      [{ result: { cost: 0.1 } }], [{ result: { cost: 0.2 } }], [{ own: 'Bash', input: { command: 'cat creds' }, output: { stdout: echo } }, { result: { cost: 0.3 } }],
+    ], { roleCreds: issue, driverClock: () => new Date(now), hostSecrets: [] });
+    const file = join(workdir, '.claude-config', SESSION, 'aws', 'credentials');
+    await step(message([]));
+    expect(n).toBe(1);
+    // 45 minutes left: kept.
+    now += 15 * 60 * 1000;
+    await step(message([]));
+    expect(n).toBe(1);
+    expect(await readFile(file, 'utf8')).toContain('aws_access_key_id = ASIAEXAMPLE1001');
+    // 10 minutes left: renewed before the step runs.
+    now += 35 * 60 * 1000;
+    const end = turnEnd(await step(message([])));
+    expect(n).toBe(2);
+    const body = await readFile(file, 'utf8');
+    expect(body).toContain('aws_access_key_id = ASIAEXAMPLE1002');
+    expect(body).not.toContain('ASIAEXAMPLE1001');
+    expect(body.match(/^\[.*\]$/gm)).toEqual(['[gf-worker]']);
+    if (process.platform !== 'win32') expect((await stat(file)).mode & 0o777).toBe(0o600);
+    // No temporary file is left beside it.
+    expect((await readdir(join(workdir, '.claude-config', SESSION, 'aws'))).sort()).toEqual(['config', 'credentials']);
+    // The renewed values are redacted like the first ones.
+    expect(JSON.stringify(end.events)).not.toContain('role-secret-key-1002');
+    const post = fake.rec.hooks.find((h) => h.event === 'PostToolUse')!.out as { hookSpecificOutput: { updatedToolOutput: { stdout: string } } };
+    expect(post.hookSpecificOutput.updatedToolOutput.stdout).toBe('AWS_SECRET_ACCESS_KEY=[redacted]\n');
+  });
+
+  it('a renewal the role refuses fails the step with the refusal, and the session is dropped', async () => {
+    let now = Date.parse('2026-12-11T10:00:00.000Z');
+    let n = 0;
+    const issue = async (): Promise<RoleCreds> => {
+      n += 1;
+      if (n > 1) throw new Error('role.assume-denied: worker "foreman" of tree "t" could not assume role arn:aws:iam::111122223333:role/x (AccessDenied)');
+      return { accessKeyId: 'ASIAEXAMPLE2001', secretAccessKey: 'role-secret-key-2001', sessionToken: 'role-session-token-2001', expiration: new Date(now + 60 * 60 * 1000) };
+    };
+    const { step, message, host } = await rig([[{ result: { cost: 0.1 } }], [{ result: { cost: 0.2 } }]], { roleCreds: issue, driverClock: () => new Date(now) });
+    await step(message([]));
+    now += 50 * 60 * 1000;
+    await expect(step(message([]))).rejects.toThrow(/^role\.assume-denied: .*arn:aws:iam::111122223333:role\/x/);
+    expect(host.size).toBe(0);
   });
 
   it('an agent cannot alter its config dir: writes, edits and shell redirections there are fenced', async () => {

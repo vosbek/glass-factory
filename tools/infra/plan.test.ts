@@ -151,18 +151,20 @@ describe('planInfra', () => {
     expect(plan.runtimes).toEqual([]);
   });
 
-  it('refuses cloudProviders.aws as L-18: worker runs cannot assume a role yet, and must not run on the runner role instead', () => {
+  it('plans a tree with cloudProviders.aws (S-046: its worker runs assume the role), and refuses cloudProviders.gcp as L-3', () => {
     const files = { 'workers/boss/worker.md': worker('workerRole: foreman') };
-    const role = 'cloudProviders:\n  aws:\n    roleArn: "${WORKER_ROLE_ARN}"\n';
+    const role = 'cloudProviders:\n  aws:\n    roleArn: "arn:aws:iam::111122223333:role/gf-worker-example"\n';
     const t = tree('federated', { ...files, 'factory.yaml': `schemaVersion: "0.1"\nname: federated\nrepositories:\n  - owner: example\n    name: x\n${role}` });
-    expect(planInfra([t]).refusals).toEqual([{
-      rule: 'L-18', where: 'federated/factory.yaml',
-      message: expect.stringMatching(/^tree "federated" declares cloudProviders\.aws; worker runs in this deployment cannot assume that role yet \(limit L-18\)/),
-    }]);
-    // GCP alone is valid and not refused (L-3: a run gets no GCP credentials, so nothing runs as the wrong identity)
+    const plan = planInfra([t]);
+    expect(plan.refusals).toEqual([]);
+    expect(plan.runtimes.map((r) => r.tree)).toEqual(['federated']);
+    // GCP is not offered: refused, so no worker runs believing it holds GCP credentials (L-3).
     const gcp = 'cloudProviders:\n  gcp:\n    projectNumber: "123"\n    workloadIdentityFederationPoolId: p\n    workloadIdentityFederationProviderId: q\n';
     const g = tree('gcp', { ...files, 'factory.yaml': `schemaVersion: "0.1"\nname: gcp\nrepositories:\n  - owner: example\n    name: x\n${gcp}` });
-    expect(planInfra([g]).refusals).toEqual([]);
+    expect(planInfra([g]).refusals).toEqual([{
+      rule: 'L-3', where: 'gcp/factory.yaml',
+      message: expect.stringMatching(/^tree "gcp" declares cloudProviders\.gcp; .*\(limit L-3\)/),
+    }]);
   });
 
   it('x86_64 is kept for platform V2', () => {

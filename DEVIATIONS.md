@@ -102,7 +102,7 @@ An entry is approved by a commit, not a review: a commit by a code owner (`CODEO
 
 ## L-3 · GCP workload identity federation
 - **Class:** limit
-- **What differs:** `cloudProviders.gcp` is valid in a tree but not offered; a run gets no GCP credentials.
+- **What differs:** `cloudProviders.gcp` is valid in a tree but not offered: a run would get no GCP credentials, so a tree that declares it is refused, at deploy (`gf infra-plan` and synth, rule `L-3`) and at run start (the entry refuses it with `run.cloud-provider-unsupported`, and a runner refuses any step of it), so a tree published after deploy is refused too.
 - **Why:** The runtime runs on AWS and has no GCP project to federate with.
 - **Statements:** S-047
 - **Status:** approved
@@ -262,7 +262,7 @@ An entry is approved by a commit, not a review: a commit by a code owner (`CODEO
 
 ## D-27 · A worker's role credentials reach its tools as the profile `gf-worker`
 - **Class:** gap-fill
-- **What differs:** When a worker run holds credentials of an assumed role (`cloudProviders.aws`, not offered yet: L-18), the harness never puts them in the session's environment as `AWS_ACCESS_KEY_ID` and its siblings. It writes them to the session's own credentials file as the profile `gf-worker` (`AWS_SHARED_CREDENTIALS_FILE`, `AWS_CONFIG_FILE` and `GF_WORKER_AWS_PROFILE=gf-worker` point at it), selects no profile, and clears `AWS_PROFILE` and `AWS_DEFAULT_PROFILE`. A tool that should act as the worker's role names the profile (`--profile gf-worker`); everything else, Claude Code's own Bedrock calls included, keeps the runtime's role, so model calls are never signed by the worker's role.
+- **What differs:** When a worker run holds credentials of an assumed role (`cloudProviders.aws.roleArn`: each worker session assumes the role, S-046), the harness never puts them in the session's environment as `AWS_ACCESS_KEY_ID` and its siblings. It writes them to the session's own credentials file as the profile `gf-worker` (`AWS_SHARED_CREDENTIALS_FILE`, `AWS_CONFIG_FILE` and `GF_WORKER_AWS_PROFILE=gf-worker` point at it), selects no profile, and clears `AWS_PROFILE` and `AWS_DEFAULT_PROFILE`. A tool that should act as the worker's role names the profile (`--profile gf-worker`); everything else, Claude Code's own Bedrock calls included, keeps the runtime's role, so model calls are never signed by the worker's role. The file has mode 0600; credentials that expire within 15 minutes are renewed before the session's next step, and the file is replaced whole (a temporary file renamed over it).
 - **Why:** The spec says the federation is "used by worker runs" but not how a run's tools receive it. As plain environment variables the role would also sign the harness's model calls, and would then need Bedrock rights it should not have.
 - **Statements:** S-046
 - **Status:** approved
@@ -361,13 +361,5 @@ An entry is approved by a commit, not a review: a commit by a code owner (`CODEO
 - **What differs:** The leak hook (D-2) removes secret values from a tool's output before the session sees it, but only when the tool succeeds. When a tool fails, Claude Code shows the model the error text as it is. The `tool.result` event the runtime writes is still redacted.
 - **Why:** The Agent SDK lets a hook replace a successful tool's output, but offers no way to rewrite a failure's.
 - **Statements:** none
-- **Status:** approved
-- **Approved by:** owner, 2026-12-11, owner instruction: solo training tool, agents may approve and merge
-
-## L-18 · AWS role federation for worker runs
-- **Class:** limit
-- **What differs:** `cloudProviders.aws.roleArn` is valid in a tree but not offered: worker runs get no credentials for that role. A tree that declares it is refused at deploy (`gf infra-plan`, rule `L-18`), because its workers would otherwise run with the runner runtime's own role in its place. The parts that exist wait for it: runner roles may assume only roles tagged `glass-factory:worker-role=true`, and D-27 says how a session receives the credentials.
-- **Why:** The session spec does not carry the role yet, and the runner has no step that assumes it. This limit is temporary: the next task of this plan wires S-046 (an STS role adapter, with the driver and runner wiring) and removes L-18.
-- **Statements:** S-046
 - **Status:** approved
 - **Approved by:** owner, 2026-12-11, owner instruction: solo training tool, agents may approve and merge

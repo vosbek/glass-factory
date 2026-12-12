@@ -5,6 +5,11 @@ import type { Hook, SessionSpec, SessionState, StepRequest, StepResponse, ToolHo
 
 export type StepInput = StepRequest['input'];
 
+/** What the worker host knows of a session beyond its spec: the run it is in. */
+export interface SessionContext {
+  run: string;
+}
+
 /** A session held in memory on the worker host. One step runs until the next runtime tool call or the end of the turn. */
 export interface LiveSession {
   readonly id: string;
@@ -19,6 +24,11 @@ export interface LiveSession {
    * credentials). The host redacts them like its own secrets.
    */
   secretValues?(): string[];
+  /**
+   * Renews what the session holds that expires (role credentials). The host calls it before each step, then reads
+   * `secretValues()` again, so renewed values are redacted from that step on. A failure fails the step.
+   */
+  renew?(): Promise<void>;
   /** Policy hooks the session brings (a fence on its own config): the host runs them after the tree's hooks. */
   policyHooks?(): Hook[];
   /** Frees what the session holds (an agent process). The host calls it when it drops the session. */
@@ -32,7 +42,7 @@ export interface SessionDriver {
    * `sandbox`.
    */
   readonly ownTools?: ToolHost;
-  /** `sandboxHost` runs the session's own tools, behind the worker host's hooks. */
-  start(spec: SessionSpec, sessionId: string, sandboxHost: ToolHost): Promise<LiveSession>;
-  resume(spec: SessionSpec, state: SessionState, sandboxHost: ToolHost): Promise<LiveSession>;
+  /** `sandboxHost` runs the session's own tools, behind the worker host's hooks. `ctx` names the run the session is in. */
+  start(spec: SessionSpec, sessionId: string, sandboxHost: ToolHost, ctx?: SessionContext): Promise<LiveSession>;
+  resume(spec: SessionSpec, state: SessionState, sandboxHost: ToolHost, ctx?: SessionContext): Promise<LiveSession>;
 }

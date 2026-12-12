@@ -202,14 +202,15 @@ describe('agents stack', () => {
     }
   });
 
-  it('runner role may assume only tagged worker roles', () => {
+  it('runner role may assume and tag sessions of only tagged worker roles, in any account', () => {
     const b = build(minimalPlan());
     const runner = runtimeNamed(b, runtimeName('gf', 'minimal-light-44136fa3'));
     const assume = statementsOf(b, runner).filter((s) => actionsOf(s).some((a) => a.startsWith('sts:')));
     expect(assume).toHaveLength(1);
-    expect(actionsOf(assume[0]!)).toEqual(['sts:AssumeRole']);
+    expect(actionsOf(assume[0]!)).toEqual(['sts:AssumeRole', 'sts:TagSession']);
     expect(assume[0]!.Condition).toEqual({ StringEquals: { 'iam:ResourceTag/glass-factory:worker-role': 'true' } });
-    expect(JSON.stringify(assume[0]!.Resource)).toMatch(/:iam::.*:role\/\*/);
+    // Cross-account roles are allowed when tagged: the account is a wildcard, the partition the stack's own.
+    expect(assume[0]!.Resource).toEqual({ 'Fn::Join': ['', ['arn:', { Ref: 'AWS::Partition' }, ':iam::*:role/*']] });
     // The driver assumes no role.
     const driver = runtimeNamed(b, runtimeName('gf', 'driver'));
     expect(statementsOf(b, driver).some((s) => actionsOf(s).some((a) => a.startsWith('sts:')))).toBe(false);
