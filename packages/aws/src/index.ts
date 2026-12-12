@@ -10,7 +10,8 @@ export type { RunSpill } from './run-store.ts';
 export { SecretsManagerSecrets } from './secrets.ts';
 export { SqsFifoSink } from './sinks.ts';
 export {
-  ASSUME_RETRIES, assumeWorkerRole, cloudProviderRefusals, refuseUnserved, ROLE_ARN, roleSessionName, runRefusalRule, sessionTagValue, WORKER_ROLE_SECONDS, workerRoleArn, workerRoleCreds,
+  ASSUME_RETRIES, assumeWorkerRole, cloudProviderRefusals, refuseUnserved, ROLE_ARN, roleSessionName, runRefusalRule, sessionTagValue, STS_TIMEOUTS, stsClient, WORKER_ROLE_SECONDS, workerRoleArn,
+  workerRoleCreds,
 } from './sts.ts';
 export type { AssumeOptions, WorkerRoleRequest } from './sts.ts';
 export {
@@ -21,3 +22,5 @@ export { CALLBACK_RETRY_MS, SfnTaskCallback } from './tasks.ts';
 export type { SfnTaskCallbackOptions } from './tasks.ts';
 export { manifestHash, S3TreeSource, snapshotPrefix } from './trees.ts';
 export type { TreeManifest } from './trees.ts';
+export { deployedParameter, parseDeployed, scheduleKey, webhookKey } from './deployed.ts';
+export type { Deployed } from './deployed.ts';

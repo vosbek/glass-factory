@@ -12,11 +12,10 @@ import { SecretsManagerClient } from '@aws-sdk/client-secrets-manager';
 import { SFNClient } from '@aws-sdk/client-sfn';
 import { SQSClient } from '@aws-sdk/client-sqs';
 import { SSMClient } from '@aws-sdk/client-ssm';
-import { STSClient } from '@aws-sdk/client-sts';
 import { DynamoDBDocumentClient } from '@aws-sdk/lib-dynamodb';
 import {
   AgentCoreInvoker, DynamoLedgerStore, DynamoRunStore, parseRuntimeMap, runtimeArnFor, S3SessionArchive, S3TreeSource,
-  refuseUnserved, SecretsManagerSecrets, SfnTaskCallback, SqsFifoSink, SsmModelResolver, transcriptsPrefix, workerRoleCreds,
+  refuseUnserved, SecretsManagerSecrets, SfnTaskCallback, SqsFifoSink, SsmModelResolver, stsClient, transcriptsPrefix, workerRoleCreds,
 } from '@glass-factory/aws';
 import { egressHook, fenceHook, Ledger, limitsFor, RemoteHarness } from '@glass-factory/runtime';
 import type { EngineDeps, StepRequest } from '@glass-factory/runtime';
@@ -126,8 +125,8 @@ async function runner(cfg: HostConfig, aws: Aws): Promise<HostHandlers> {
   const ledgerStore = new DynamoLedgerStore(cfg.ledgerTable, aws.doc);
   // Only the provisioned models (GF_MODELS): the role reads no other parameter (I-3).
   const models = new SsmModelResolver(cfg.prefix, new SSMClient({ region: cfg.region }), { provisioned: cfg.models });
-  // One try per call: assumeWorkerRole retries throttling and network errors itself.
-  const sts = new STSClient({ region: cfg.region, maxAttempts: 1 });
+  // One try per call, each bounded (M-5): assumeWorkerRole retries throttling, network errors and timeouts itself.
+  const sts = stsClient(cfg.region);
   const hostFor = runnerHosts<WorkerHost>({
     runOf: (run) => store.load(run),
     load: trees,

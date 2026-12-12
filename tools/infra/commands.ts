@@ -1,14 +1,16 @@
 // `gf infra-plan --trees <dirs…> [--json]` prints what a deployment of the trees needs and exits 1 when a tree fails
 // validation or the deployment cannot provide some of it; `gf publish-tree --tree <dir> --out <dir>` writes a tree
-// snapshot to upload. Neither makes an AWS call. `gf smoke` (smoke.ts) is the one command that calls a deployment:
+// snapshot to upload (with `--deployed <file>`, warning when the tree needs a redeploy). Neither makes an AWS call. `gf smoke` (smoke.ts) is the one command that calls a deployment:
 // its own signed HTTP API, from the deploy machine.
 // @anchor support: the infra-plan, publish-tree and smoke commands over the infra plan, tree snapshots and a deployed API
+import { readFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
+import { parseDeployed } from '@glass-factory/aws';
 import { defaultCredentials } from '@glass-factory/aws/sigv4';
-import { checkTree, loadVocabulary } from '@glass-factory/tree';
+import { checkTree, loadTree, loadVocabulary } from '@glass-factory/tree';
 import type { Tree } from '@glass-factory/tree';
 import { register } from '../gf.ts';
-import { planInfra, withRefusals } from './plan.ts';
+import { planInfra, redeployNeeds, withRefusals } from './plan.ts';
 import type { InfraPlan } from './plan.ts';
 import { publishTree } from './publish.ts';
 import { runSmoke } from './smoke.ts';
@@ -73,15 +75,26 @@ register('infra-plan', async (args) => {
 });
 
 register('publish-tree', async (args) => {
-  let values: { tree?: string; out?: string } = {};
+  let values: { tree?: string; out?: string; deployed?: string } = {};
   try {
-    ({ values } = parseArgs({ args, options: { tree: { type: 'string' }, out: { type: 'string' } } }));
+    ({ values } = parseArgs({ args, options: { tree: { type: 'string' }, out: { type: 'string' }, deployed: { type: 'string' } } }));
   } catch (e) {
     process.stderr.write(`${message(e)}\n`);
   }
   if (values.tree === undefined || values.out === undefined) {
-    process.stderr.write('usage: gf publish-tree --tree <dir> --out <dir>\n');
+    process.stderr.write('usage: gf publish-tree --tree <dir> --out <dir> [--deployed <file>]\n');
     return 2;
+  }
+  // The deployment's /<prefix>/deployed list, saved by the operator (this tool makes no AWS call): a tree that needs
+  // what the deployment lacks is published with a warning to redeploy first (M-2).
+  let deployed;
+  if (values.deployed !== undefined) {
+    try {
+      deployed = parseDeployed(readFileSync(values.deployed, 'utf8'));
+    } catch (e) {
+      process.stderr.write(`cannot read the deployed list ${values.deployed}: ${message(e)}\n`);
+      return 2;
+    }
   }
   let m;
   try {
@@ -95,6 +108,12 @@ register('publish-tree', async (args) => {
     + (/^[0-9a-f]{40}$/.test(m.treeCommit) ? '' : 'note: the tree is not committed in git as it is, so its commit names its files\' content\n')
     + 'upload it with: aws s3 sync <out> s3://<trees bucket>/, then set /<prefix>/trees/<tree>/commit to the commit above\n',
   );
+  if (deployed !== undefined) {
+    const needs = redeployNeeds(planInfra([loadTree(values.tree)]), deployed);
+    if (needs.length > 0) {
+      process.stderr.write(`warning: tree ${m.tree} needs a redeploy before its runs can start (run.infra-stale):\n${needs.map((n) => `  ${n}\n`).join('')}`);
+    }
+  }
   return 0;
 });
 

@@ -2,6 +2,7 @@
 // ledger, events, deliveries, shaped by packages/aws TABLES), the SQS FIFO events queue and its DLQ, the events-ingest
 // Lambda, and the monthly cost budget.
 // @anchor support: the data stack: key, buckets, tables, events queue and ingest, and the cost budget
+import { dlqAlarm } from './alarms.ts';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { TABLES } from '@glass-factory/aws';
@@ -139,6 +140,7 @@ export class DataStack extends Stack {
       fifo: true, encryption: QueueEncryption.KMS, encryptionMasterKey: this.key, enforceSSL: true, retentionPeriod: Duration.days(14),
     });
     const dlq: DeadLetterQueue = { queue: this.eventsDlq, maxReceiveCount: 5 };
+    dlqAlarm(this, 'EventsDlqAlarm', this.eventsDlq, 'A run event the ingest could not store');
     this.eventsQueue = new Queue(this, 'EventsQueue', {
       fifo: true, contentBasedDeduplication: false, encryption: QueueEncryption.KMS, encryptionMasterKey: this.key, enforceSSL: true,
       // Six times the ingest's timeout, as the Lambda event source asks.

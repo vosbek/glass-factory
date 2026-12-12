@@ -11,6 +11,8 @@ import { GetParameterCommand, SSMClient } from '@aws-sdk/client-ssm';
 import { explainMatch, matchEntry, sessionSpecFor } from '@glass-factory/runtime';
 import type { Entry, Match } from '@glass-factory/runtime';
 import type { Tree } from '@glass-factory/tree';
+import { parseDeployed } from '../deployed.ts';
+import type { Deployed } from '../deployed.ts';
 import { parseRuntimeMap, runtimeKey } from '../runtime-key.ts';
 import { cloudProviderRefusals, runRefusalRule } from '../sts.ts';
 import { consoleLog, isObj, need, note, Refusal, s3TreeLoader } from './common.ts';
@@ -49,17 +51,42 @@ export interface EntryDeps {
    * SSM parameter, once per container: `ssmRuntimeMap`).
    */
   runtimes: Record<string, string> | RuntimeMapReader;
+  /**
+   * What the deployment provisions (`/<prefix>/deployed`), or how to read it (`ssmDeployed`): a tree model it lacks is
+   * refused as `run.infra-stale` (M-2). Absent: no such check (the driver still refuses the model, I-3).
+   */
+  deployed?: Deployed | DeployedReader;
   trees: TreeLoader;
   /** Default: a random UUID. */
   newId?: () => string;
   log?: Log;
 }
 
-/** A runtime map read lazily; `fresh` skips what is kept (the read before a `run.infra-stale` refusal). */
-export type RuntimeMapReader = (opts?: { fresh?: boolean }) => Promise<Record<string, string>>;
+/** A parameter read lazily; `fresh` skips what is kept (the read before a `run.infra-stale` refusal). */
+export type ParameterReader<T> = (opts?: { fresh?: boolean }) => Promise<T>;
+export type RuntimeMapReader = ParameterReader<Record<string, string>>;
+export type DeployedReader = ParameterReader<Deployed>;
 
 /** How long an entry container keeps the runtime map it read (I-6). */
 export const RUNTIME_MAP_TTL_MS = 60_000;
+
+/** The deps' deployed list (`fresh`: read again, not the one kept); the deps must have one. */
+export async function deployedOf(deps: Pick<EntryDeps, 'deployed'>, opts: { fresh?: boolean } = {}): Promise<Deployed> {
+  const d = deps.deployed!;
+  return typeof d === 'function' ? d(opts) : d;
+}
+
+/** Every logical model a run of these matches may use, with a worker that uses it: each worker's own, and under each automation. */
+function modelsOf(tree: Tree, matches: Match[]): Map<string, string> {
+  const out = new Map<string, string>();
+  for (const w of Object.keys(tree.workers).sort()) {
+    for (const a of [undefined, ...matches.map((m) => m.automation)]) {
+      const m = sessionSpecFor(tree, w, a).harness.model;
+      if (m !== '' && !out.has(m)) out.set(m, w);
+    }
+  }
+  return out;
+}
 
 /** The deps' runtime map, read when it is read lazily (`fresh`: read again, not the one kept). */
 export async function runtimeMapOf(deps: Pick<EntryDeps, 'runtimes'>, opts: { fresh?: boolean } = {}): Promise<Record<string, string>> {
@@ -74,16 +101,25 @@ export async function runtimeMapOf(deps: Pick<EntryDeps, 'runtimes'>, opts: { fr
  * `config.bad-runtime-map`, any other error is passed on.
  */
 export function ssmRuntimeMap(ssm: SSMClient, name: string, opts: { clock?: () => number } = {}): RuntimeMapReader {
+  return ssmParameter(ssm, name, parseRuntimeMap, 'config.runtime-map: the runtime map parameter', opts);
+}
+
+/** The deployed list in SSM parameter `name` (`/<prefix>/deployed`), read and kept as `ssmRuntimeMap` keeps the map. */
+export function ssmDeployed(ssm: SSMClient, name: string, opts: { clock?: () => number } = {}): DeployedReader {
+  return ssmParameter(ssm, name, parseDeployed, 'config.deployed: the deployed list parameter', opts);
+}
+
+function ssmParameter<T>(ssm: SSMClient, name: string, parse: (text: string) => T, missing: string, opts: { clock?: () => number }): ParameterReader<T> {
   const clock = opts.clock ?? Date.now;
-  const read = async (): Promise<Record<string, string>> => {
+  const read = async (): Promise<T> => {
     let value: string | undefined;
     try {
       value = (await ssm.send(new GetParameterCommand({ Name: name }))).Parameter?.Value;
     } catch (e) {
       if ((e as { name?: unknown } | null)?.name !== 'ParameterNotFound') throw e;
     }
-    if (value === undefined || value === '') throw new Error(`config.runtime-map: the runtime map parameter ${name} is missing or empty; deploy the agents stack first`);
-    return parseRuntimeMap(value);
+    if (value === undefined || value === '') throw new Error(`${missing} ${name} is missing or empty; deploy the agents stack first`);
+    return parse(value);
   };
   let at = 0;
   const start = () => {
@@ -93,7 +129,7 @@ export function ssmRuntimeMap(ssm: SSMClient, name: string, opts: { clock?: () =
     p.catch(() => undefined);
     return p;
   };
-  let kept: Promise<Record<string, string>> | null = start();
+  let kept: Promise<T> | null = start();
   return async (o = {}) => {
     if (o.fresh === true || clock() - at >= RUNTIME_MAP_TTL_MS) kept = null;
     kept ??= start();
@@ -276,6 +312,17 @@ export async function startRunFromEntry(
       `${missing.join('; ')}, which this deployment does not have; redeploy the infrastructure for tree "${tree}"`,
     );
   }
+  if (deps.deployed !== undefined) {
+    const unprovisioned = (d: Deployed) => [...modelsOf(t, matches)].filter(([m]) => !d.models.includes(m)).map(([m, w]) => `worker "${w}" uses model ${m}`);
+    let lack = unprovisioned(await deployedOf(deps));
+    if (lack.length > 0 && typeof deps.deployed === 'function') lack = unprovisioned(await deployedOf(deps, { fresh: true }));
+    if (lack.length > 0) {
+      throw new EntryRefused(
+        409, 'run.infra-stale',
+        `${lack.join('; ')}, which this deployment does not provision; add it to the deploy config's models and redeploy for tree "${tree}"`,
+      );
+    }
+  }
   const newId = deps.newId ?? randomUUID;
   const starts = matches.map((match) => {
     const run = key === undefined ? newId() : uuidV5(`${key}\n${tree}/${match.automation}`, RUN_ID_NAMESPACE);
@@ -320,7 +367,8 @@ export async function startRunFromEntry(
 /**
  * The entry's deps from its environment: `AWS_REGION`, `GF_PREFIX`, `GF_TREES_BUCKET`, `GF_STATE_MACHINE_ARN` and
  * `GF_RUNTIME_MAP_PARAM`, the SSM parameter of the driver's runtime map (R4), read from here, at cold start, and again
- * after 60 seconds or before a `run.infra-stale` refusal (`ssmRuntimeMap`). Webhook and schedule Lambdas build theirs with it too.
+ * after 60 seconds or before a `run.infra-stale` refusal (`ssmRuntimeMap`), and `GF_DEPLOYED_PARAM`, the deployed list
+ * (`ssmDeployed`), read the same way. Webhook and schedule Lambdas build theirs with it too.
  */
 export function entryDepsFromEnv(env: Env): EntryDeps {
   const region = { region: need(env, 'AWS_REGION') };
@@ -328,8 +376,9 @@ export function entryDepsFromEnv(env: Env): EntryDeps {
   const bucket = need(env, 'GF_TREES_BUCKET');
   const stateMachineArn = need(env, 'GF_STATE_MACHINE_ARN');
   const mapParam = need(env, 'GF_RUNTIME_MAP_PARAM');
+  const deployedParam = need(env, 'GF_DEPLOYED_PARAM');
   const ssm = new SSMClient(region);
   return {
-    prefix, stateMachineArn, runtimes: ssmRuntimeMap(ssm, mapParam), ssm, sfn: new SFNClient(region), trees: s3TreeLoader(bucket, new S3Client(region)), log: consoleLog,
+    prefix, stateMachineArn, runtimes: ssmRuntimeMap(ssm, mapParam), deployed: ssmDeployed(ssm, deployedParam), ssm, sfn: new SFNClient(region), trees: s3TreeLoader(bucket, new S3Client(region)), log: consoleLog,
   };
 }

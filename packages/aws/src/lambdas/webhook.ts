@@ -13,11 +13,12 @@ import { DynamoDBDocumentClient, GetCommand, PutCommand } from '@aws-sdk/lib-dyn
 import { unmarshall } from '@aws-sdk/util-dynamodb';
 import { matchEntry } from '@glass-factory/runtime';
 import type { Entry } from '@glass-factory/runtime';
+import { webhookKey } from '../deployed.ts';
 import { SecretsManagerSecrets } from '../secrets.ts';
 import { TTL_ATTRIBUTE } from '../tables.ts';
 import { bootHttp, consoleLog, guarded, isObj, need, note, pathParam, Refusal, reply, ruleOf } from './common.ts';
 import type { HttpEvent, HttpResult, Log } from './common.ts';
-import { entryDepsFromEnv, EntryRefused, isIdempotencyKey, isTreeName, loadPublishedTree, startRunFromEntry } from './start-run.ts';
+import { deployedOf, entryDepsFromEnv, EntryRefused, isIdempotencyKey, isTreeName, loadPublishedTree, startRunFromEntry } from './start-run.ts';
 import type { EntryDeps } from './start-run.ts';
 
 /** The largest delivery body taken, in bytes. The body rides twice in the start input (entry and match payload). */
@@ -243,6 +244,19 @@ async function recordStarted(deps: WebhookDeps, pk: string, tree: string, webhoo
  * `event: delivery` whose `filter.webhook` is its name (or that has no filter: an absent key is a wildcard, §5.4).
  * A repeat of a started delivery answers `duplicate` even when no automation listens any more.
  */
+/**
+ * A webhook the deployment does not have (the tree was republished with it after the last deploy) has no secret grant,
+ * so it could only fail as `webhook.secret-unavailable`: it is refused as 409 `run.infra-stale` before any secret is
+ * read, after reading the deployed list again (M-2). No deployed list in the deps: no check.
+ */
+async function requireDeployed(deps: WebhookDeps, tree: string, name: string): Promise<void> {
+  if (deps.entry.deployed === undefined) return;
+  const key = webhookKey(tree, name);
+  if ((await deployedOf(deps.entry)).webhooks.includes(key)) return;
+  if (typeof deps.entry.deployed === 'function' && (await deployedOf(deps.entry, { fresh: true })).webhooks.includes(key)) return;
+  throw new EntryRefused(409, 'run.infra-stale', `webhook "${name}" of tree "${tree}" is not deployed (its secret is not granted to the webhook function); redeploy the infrastructure for tree "${tree}"`);
+}
+
 export function makeWebhook(deps: WebhookDeps): (e: HttpEvent) => Promise<HttpResult> {
   const now = deps.now ?? (() => new Date());
   const secrets: SecretCache = new Map();
@@ -252,6 +266,7 @@ export function makeWebhook(deps: WebhookDeps): (e: HttpEvent) => Promise<HttpRe
     const bytes = bodyBytes(ev);
     const pinned = await loadPublishedTree(deps.entry, treeName);
     const w = webhookOf(pinned.tree.webhooks, treeName, name);
+    await requireDeployed(deps, treeName, name);
     await authenticate(deps, secrets, now().getTime(), ev, treeName, w);
     const text = bodyText(bytes);
     const deliveryId = deliveryIdOf(ev, w);

@@ -12,6 +12,7 @@ import { loadTree } from '@glass-factory/tree';
 import { main } from '../gf.ts';
 import '../commands.ts';
 import { treeCommitOf } from '../run/tree-pin.ts';
+import { planInfra, redeployNeeds } from './plan.ts';
 import { publishTree } from './publish.ts';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -239,6 +240,39 @@ describe('gf publish-tree', () => {
     expect(r.out).toContain(`minimal ${commit}`);
     expect(r.out).toContain(m.hash);
     expect(r.out).toContain(`${m.files.length} files`);
+  });
+
+  it('--deployed <file> (the /<prefix>/deployed parameter\'s value) warns when the tree needs a redeploy, and still publishes (M-2)', async () => {
+    const plan = planInfra([loadTree(MINIMAL)]);
+    const full = { runtimes: plan.runtimes.map((r) => r.key), models: plan.models, webhooks: [], schedules: [] };
+    const file = path.join(temp('deployed'), 'deployed.json');
+    writeFileSync(file, JSON.stringify(full));
+    const ok = await gf('publish-tree', '--tree', MINIMAL, '--out', temp('out'), '--deployed', file);
+    expect(ok.code).toBe(0);
+    expect(ok.err).not.toContain('redeploy');
+    writeFileSync(file, JSON.stringify({ ...full, runtimes: [], models: [] }));
+    const stale = await gf('publish-tree', '--tree', MINIMAL, '--out', temp('out'), '--deployed', file);
+    expect(stale.code).toBe(0);
+    expect(stale.err).toContain('warning: tree minimal needs a redeploy before its runs can start (run.infra-stale):');
+    expect(stale.err).toContain(`runtime ${plan.runtimes[0]!.key}`);
+    expect(stale.err).toContain(`model ${plan.models[0]}`);
+    writeFileSync(file, 'nope');
+    const bad = await gf('publish-tree', '--tree', MINIMAL, '--out', temp('out'), '--deployed', file);
+    expect(bad.code).toBe(2);
+    expect(bad.err).toContain('config.bad-deployed');
+  });
+
+  it('redeployNeeds names every runtime, model, webhook and schedule the deployment lacks', () => {
+    const plan = { ...planInfra([loadTree(MINIMAL)]),
+      webhooks: [{ tree: 'minimal', name: 'alerts', authMode: 'token', secretName: 'T', enabled: true }],
+      schedules: [{ tree: 'minimal', automation: 'nightly', schedule: null, cron: '0 3 * * *', timezone: 'UTC' }] };
+    const none = { runtimes: [], models: [], webhooks: [], schedules: [] };
+    expect(redeployNeeds(plan, none)).toEqual([
+      ...plan.runtimes.map((r) => `runtime ${r.key} (workers ${r.workers.join(', ')})`),
+      ...plan.models.map((m) => `model ${m}`),
+      'webhook minimal/alerts', 'schedule minimal/nightly (0 3 * * * UTC; it never fires)',
+    ]);
+    expect(redeployNeeds(plan, { runtimes: plan.runtimes.map((r) => r.key), models: plan.models, webhooks: ['minimal/alerts'], schedules: ['minimal/nightly'] })).toEqual([]);
   });
 
   it('exits 2 on a usage error or a folder that is no tree', async () => {

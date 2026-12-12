@@ -28,7 +28,7 @@ region and ask me to confirm this is the sandbox account. Stop if I say no.
 Step 1. Model access. List the system-defined inference profiles for these models and note the
 profile id you would copy from for each (prefer the global. profile, else us.):
   claude-haiku-5-5, claude-sonnet-5-5, claude-opus-5-5, claude-fable-5-2
-  (Bedrock ids look like anthropic.claude-sonnet-5-5 and global.anthropic.claude-sonnet-5-5.)
+  (A model's global system profile id is its Bedrock model id with a `global.` prefix; infra/deploy.config.example.json, marked example, shows them.)
 Record any model that is missing or needs an access request or a data-retention setting
 (Fable 5.2 may need one), and tell me exactly what to click if so.
 

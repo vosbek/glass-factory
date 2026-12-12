@@ -775,8 +775,10 @@ out() { aws cloudformation describe-stacks --stack-name "$1" --query "Stacks[0].
 bucket=$(out "$P-data" TreesBucketName)
 pub="$WORK/published"
 rm -rf "$pub"
+# What the deployment provisions: publish-tree warns when a tree needs a redeploy first (run.infra-stale).
+aws ssm get-parameter --name "/$P/deployed" --query Parameter.Value --output text > "$WORK/deployed.json"
 for tree in $TREES; do
-  npm run gf -- publish-tree --tree "$TREES_DIR/$tree" --out "$pub"
+  npm run gf -- publish-tree --tree "$TREES_DIR/$tree" --out "$pub" --deployed "$WORK/deployed.json"
   [ "$(ls "$pub/$tree" | wc -l)" -eq 1 ] || { echo "STOP: expected one snapshot of $tree" >&2; exit 1; }
 done
 aws s3 sync "$pub" "s3://$bucket/" --only-show-errors
@@ -784,6 +786,9 @@ for tree in $TREES; do
   aws ssm put-parameter --name "/$P/trees/$tree/commit" --type String --value "$(ls "$pub/$tree")" --overwrite --query Version --output text
 done
 ```
+
+A `warning: tree … needs a redeploy` line means the deployment lacks something that tree needs (a runtime, a model,
+a webhook or a schedule): stop and report it; the deploy step's trees and this step's must be the same.
 
 A tree is published under its git commit when its folder is clean (part 1 left `minimal` so), and under a hash of
 its files otherwise (the check trees).

@@ -6,7 +6,8 @@
 // the secret names, the logical models, and, in plain words, what this deployment cannot provide (refusals).
 // The plan is sorted and holds no path of this machine, so it is byte-identical on every run and every OS.
 // @anchor deviation D-22 L-1 L-3 L-6 L-7 L-8 L-13 L-14 L-16: plans one runtime per runner and network policy of a tree, its schedules, webhooks, secrets and models, and refuses the harness, runner and identity features this deployment does not offer
-import { cloudProviderRefusals, policyKey, runtimeKey } from '@glass-factory/aws';
+import { cloudProviderRefusals, policyKey, runtimeKey, scheduleKey, webhookKey } from '@glass-factory/aws';
+import type { Deployed } from '@glass-factory/aws';
 import { sessionSpecFor } from '@glass-factory/runtime';
 import type { SessionSpec } from '@glass-factory/runtime';
 import type { Tree } from '@glass-factory/tree';
@@ -262,4 +263,19 @@ export function withRefusals(plan: InfraPlan, more: InfraPlan['refusals']): Infr
     return seen.has(k) ? false : (seen.add(k), true);
   });
   return { ...plan, refusals };
+}
+
+/**
+ * What `plan` needs that the deployment (`deployed`, its `/<prefix>/deployed` list) lacks, one line each: runtimes and
+ * models (the entry refuses such a run as `run.infra-stale`), webhooks (refused the same way at delivery) and schedules
+ * (a cron trigger with no EventBridge schedule never fires, and nothing else says so). Empty when nothing is missing (M-2).
+ */
+export function redeployNeeds(plan: InfraPlan, deployed: Deployed): string[] {
+  return [
+    ...plan.runtimes.filter((r) => !deployed.runtimes.includes(r.key)).map((r) => `runtime ${r.key} (workers ${r.workers.join(', ')})`),
+    ...plan.models.filter((m) => !deployed.models.includes(m)).map((m) => `model ${m}`),
+    ...plan.webhooks.filter((w) => !deployed.webhooks.includes(webhookKey(w.tree, w.name))).map((w) => `webhook ${webhookKey(w.tree, w.name)}`),
+    ...plan.schedules.filter((s) => !deployed.schedules.includes(scheduleKey(s.tree, s.automation)))
+      .map((s) => `schedule ${scheduleKey(s.tree, s.automation)} (${s.cron} ${s.timezone}; it never fires)`),
+  ];
 }

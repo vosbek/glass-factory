@@ -1,8 +1,10 @@
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { AssumeRoleCommand, STSClient } from '@aws-sdk/client-sts';
 import type { SessionSpec } from '@glass-factory/runtime';
 import { mockClient } from 'aws-sdk-client-mock';
 import { describe, expect, it } from 'vitest';
-import { assumeWorkerRole, cloudProviderRefusals, refuseUnserved, roleSessionName, WORKER_ROLE_SECONDS, workerRoleCreds } from '../src/index.ts';
+import { assumeWorkerRole, cloudProviderRefusals, refuseUnserved, roleSessionName, STS_TIMEOUTS, stsClient, WORKER_ROLE_SECONDS, workerRoleCreds } from '../src/index.ts';
 import { OFFLINE } from './fakes.ts';
 
 const ROLE = 'arn:aws:iam::111122223333:role/gf-worker-example';
@@ -91,6 +93,28 @@ describe('assumeWorkerRole', () => {
     const { sts, mock } = rig();
     mock.on(AssumeRoleCommand).resolves({});
     await expect(assumeWorkerRole(sts, req, noSleep)).rejects.toThrow(/^role\.assume-failed: /);
+  });
+});
+
+describe('stsClient (final review M-5)', () => {
+  it('bounds each STS call: a connection that never answers fails within the request timeout, so no step lock is held for hours', async () => {
+    expect(STS_TIMEOUTS.connectionTimeout).toBeLessThanOrEqual(5_000);
+    expect(STS_TIMEOUTS.requestTimeout).toBeLessThanOrEqual(15_000);
+    const held: Array<() => void> = [];
+    const server = createServer((_req, res) => held.push(() => res.end()));
+    await new Promise<void>((ok) => server.listen(0, '127.0.0.1', ok));
+    try {
+      const { port } = server.address() as AddressInfo;
+      const sts = stsClient('test-region-1', { connectionTimeout: 200, requestTimeout: 300 }, { endpoint: `http://127.0.0.1:${port}`, credentials: OFFLINE.credentials });
+      const t0 = Date.now();
+      await expect(sts.send(new AssumeRoleCommand({ RoleArn: 'arn:aws:iam::111122223333:role/x', RoleSessionName: 's' }))).rejects.toThrow();
+      expect(Date.now() - t0).toBeLessThan(3_000);
+      expect(await sts.config.maxAttempts()).toBe(1);
+    } finally {
+      for (const end of held) end();
+      server.closeAllConnections();
+      await new Promise((r) => server.close(r));
+    }
   });
 });
 

@@ -33,6 +33,14 @@ const envOf = (p: Props) => (p.Environment as { Variables: Record<string, unknow
 
 describe('api stack', () => {
   const built = build(plan());
+
+  it('an alarm watches the schedule DLQ (final review M-9)', () => {
+    const [dlqId] = ofType(built.api, 'AWS::SQS::Queue').find(([id]) => id.startsWith('ScheduleDlq'))!;
+    built.api.hasResourceProperties('AWS::CloudWatch::Alarm', {
+      MetricName: 'ApproximateNumberOfMessagesVisible', Namespace: 'AWS/SQS', Threshold: 0, ComparisonOperator: 'GreaterThanThreshold',
+      Dimensions: [{ Name: 'QueueName', Value: { 'Fn::GetAtt': [dlqId, 'QueueName'] } }],
+    });
+  });
   const { api } = built;
   const policyOf = (prefix: string) => ofType(api, 'AWS::IAM::Policy').filter(([id]) => id.startsWith(prefix)).map(([, r]) => JSON.stringify(r.Properties!.PolicyDocument)).join('\n');
 
@@ -118,6 +126,9 @@ describe('api stack', () => {
       for (const v of ['GF_PREFIX', 'GF_TREES_BUCKET', 'GF_STATE_MACHINE_ARN']) expect(env[v], `${name} ${v}`).toBeDefined();
       // The map is read from SSM once per container, never passed in the environment (I-3).
       expect(env.GF_RUNTIME_MAP_PARAM, name).toBe('/gf/runtime-map');
+      // What the deployment provisions, read the same way (M-2).
+      expect(env.GF_DEPLOYED_PARAM, name).toBe('/gf/deployed');
+      expect(policyOf(`${name}Role`), name).toContain(':parameter/gf/deployed"');
       expect(env.GF_RUNTIME_MAP, name).toBeUndefined();
       expect(env.AWS_REGION, name).toBeUndefined();
       const doc = policyOf(`${name}Role`);

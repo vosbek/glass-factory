@@ -39,6 +39,8 @@ describe('sessionEnv', () => {
       API_TIMEOUT_MS: '300000',
       CLAUDE_CODE_MAX_RETRIES: '3',
       CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: '1',
+      // No telemetry, error reporting or update checks from a session, on any runner (final review M-8).
+      CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1',
       MCP_TOOL_TIMEOUT: '600000',
       CLAUDE_CONFIG_DIR: join('/work', '.claude-config', 'sess-0001'),
       CLAUDE_CODE_PROJECT_DIR_NAME: 'sess-0001',

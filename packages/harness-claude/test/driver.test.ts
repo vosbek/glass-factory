@@ -118,6 +118,8 @@ describe('ClaudeSessionDriver', () => {
     // The runtime tools load up front, not behind tool search.
     expect(fake.rec.rtTools[0]!.map((t) => [t.name, t._meta?.['anthropic/alwaysLoad']])).toEqual([['dispatch_stage', true]]);
     expect(fake.rec.prompts).toEqual(['Run the build.']);
+    // Stamped as the human's turn, so the result that ends it is ours (final review M-4).
+    expect(fake.rec.origins).toEqual([{ kind: 'human' }]);
   });
 
   it('a runtime tool result that is not ok reaches the model as an error', async () => {

@@ -37,6 +37,8 @@ export interface Recorded {
   prompts: string[];
   /** Each user message's content as sent. */
   contents: unknown[];
+  /** Each user message's origin as sent (undefined when it carries none). */
+  origins: unknown[];
   hooks: Array<{ event: string; tool: string; out: HookJSONOutput }>;
   rt: Array<{ name: string; result: unknown }>;
   rtTools: Array<Array<{ name: string; _meta?: Record<string, unknown> }>>;
@@ -48,7 +50,7 @@ export const FAKE_SESSION = 'sdk-session-1';
 export const PROFILE = 'arn:test:profile/claude-sonnet-5-5';
 
 export function fakeQuery(turns: Action[][]) {
-  const rec: Recorded = { options: [], prompts: [], contents: [], hooks: [], rt: [], rtTools: [], setMcpServers: [], closed: 0 };
+  const rec: Recorded = { options: [], prompts: [], contents: [], origins: [], hooks: [], rt: [], rtTools: [], setMcpServers: [], closed: 0 };
   // Turns run in order across query() calls, so a resumed session continues the script.
   let next = 0;
   let toolN = 0;
@@ -104,6 +106,7 @@ export function fakeQuery(turns: Action[][]) {
         if (m.done) return;
         const content = m.value.message.content;
         rec.contents.push(content);
+        rec.origins.push((m.value as { origin?: unknown }).origin);
         rec.prompts.push(typeof content === 'string' ? content : content.map((b) => (b.type === 'text' ? b.text : JSON.stringify(b))).join(''));
         for (const a of turns[next++]!) {
           if ('say' in a) yield assistant([{ type: 'text', text: a.say }]);

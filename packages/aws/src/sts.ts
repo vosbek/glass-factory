@@ -3,11 +3,25 @@
 // worker. The credentials go to the session's gf-worker profile (D-27), never to an event or a log. Also: the
 // cloudProviders a deployment cannot serve (GCP, L-3), refused at deploy and at run start.
 // @anchor deviation L-3: assumes the tree's AWS role for each worker session with session tags (S-046), and refuses the cloudProviders this deployment cannot serve
-import { AssumeRoleCommand } from '@aws-sdk/client-sts';
-import type { STSClient } from '@aws-sdk/client-sts';
+import { AssumeRoleCommand, STSClient } from '@aws-sdk/client-sts';
+import type { STSClientConfig } from '@aws-sdk/client-sts';
 import type { RoleCreds } from '@glass-factory/harness-claude';
 import type { SessionSpec } from '@glass-factory/runtime';
 import type { Tree } from '@glass-factory/tree';
+
+/**
+ * The bounds of one STS call. Without them a hung connection held the step lock, and kept the runner HealthyBusy, for
+ * up to 8 hours (final review M-5); `assumeWorkerRole` retries a timed-out call like any network error.
+ */
+export const STS_TIMEOUTS = { connectionTimeout: 3_000, requestTimeout: 10_000 } as const;
+
+/** The runner's STS client: one try per call (`assumeWorkerRole` retries itself), each bounded by `timeouts`. */
+export function stsClient(
+  region: string, timeouts: { connectionTimeout: number; requestTimeout: number } = STS_TIMEOUTS, extra: Partial<STSClientConfig> = {},
+): STSClient {
+  // throwOnRequestTimeout: without it, this SDK only logs a warning when requestTimeout passes, and the call hangs on.
+  return new STSClient({ region, maxAttempts: 1, requestHandler: { ...timeouts, throwOnRequestTimeout: true }, ...extra });
+}
 
 /** The life of the role's credentials: an hour, the most STS allows a chained role session. */
 export const WORKER_ROLE_SECONDS = 3600;

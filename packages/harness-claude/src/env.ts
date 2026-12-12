@@ -60,12 +60,15 @@ export const OWN_TOOL_TIMEOUT_MS = 10 * 60 * 1000;
  *   retries of a failed request (default 10): without them one call hung for over four minutes in the sandbox spike;
  * - `CLAUDE_CODE_DISABLE_BACKGROUND_TASKS` removes background runs, whose completions start turns of their own between
  *   the runtime's turns;
- * - `MCP_TOOL_TIMEOUT` bounds an MCP tool call (default about 28 hours).
+ * - `MCP_TOOL_TIMEOUT` bounds an MCP tool call (default about 28 hours);
+ * - `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC` switches off telemetry, error reporting and update checks, so a session
+ *   on an open-network runner does not rely on the Bedrock provider's defaults for them (final review M-8).
  */
 export const REQUEST_DEFAULTS: Readonly<Record<string, string>> = {
   API_TIMEOUT_MS: '300000',
   CLAUDE_CODE_MAX_RETRIES: '3',
   CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: '1',
+  CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1',
   MCP_TOOL_TIMEOUT: String(OWN_TOOL_TIMEOUT_MS),
 };
 

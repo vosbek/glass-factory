@@ -386,8 +386,9 @@ class ClaudeLiveSession implements LiveSession {
       this.turn = { toolCalls: 0 };
       this.fold();
       await this.offer(input.tools);
-      // A text block, not a prompt string: a string that starts with `/` would run as a slash command.
-      this.input.send({ type: 'user', message: { role: 'user', content: [{ type: 'text', text: input.text }] }, parent_tool_use_id: null });
+      // A text block, not a prompt string: a string that starts with `/` would run as a slash command. Stamped as the
+      // human's turn: an unstamped message is unattributed, and the result that ends this turn must read as ours (M-4).
+      this.input.send({ type: 'user', message: { role: 'user', content: [{ type: 'text', text: input.text }] }, parent_tool_use_id: null, origin: { kind: 'human' } });
     } else {
       const w = this.waiting;
       if (w === null) throw new Error(`session "${this.id}" has no tool call waiting for a result`);

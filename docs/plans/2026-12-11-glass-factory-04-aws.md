@@ -513,7 +513,7 @@ Behaviour:
   - **migration-prompt.md** gains part 2, "Stand up the AWS sandbox". Each step is a `set -euo pipefail` block with checks, and the prompt names no company. The steps:
     1. Prerequisites: Docker with buildx for arm64, the AWS CLI v2, a logged-in profile, and Node 22.
     2. Identity and region check: `aws sts get-caller-identity` and the region; the owner confirms the sandbox account.
-    3. Bedrock model access for the four logical models, with the check `aws bedrock get-inference-profile --inference-profile-identifier global.anthropic.claude-sonnet-5-5`. Fable 5.2 also needs its data retention setting; the prompt stops and asks the owner if this fails.
+    3. Bedrock model access for the four logical models, with the check `aws bedrock get-inference-profile --inference-profile-identifier <the global system profile id of claude-sonnet-5-5>`. Fable 5.2 also needs its data retention setting; the prompt stops and asks the owner if this fails.
     4. Write `deploy.config.json` from the example, asking the owner for prefix, budget email and caps.
     5. `cdk bootstrap`, then `cdk deploy --all --require-approval broadening`. The owner approves IAM changes.
     6. Create secrets for any tree secrets and webhooks with `aws secretsmanager create-secret`. Values are typed by the owner, never echoed.

@@ -75,6 +75,15 @@ describe('data stack', () => {
     expect(actions).not.toMatch(/dynamodb:\*|s3:\*|"dynamodb:DeleteItem"/);
   });
 
+  it('an alarm watches the events DLQ: one message there is a permanent gap in a run\'s events (final review M-9)', () => {
+    const [dlqId] = ofType(data, 'AWS::SQS::Queue').find(([, r]) => r.Properties!.RedrivePolicy === undefined)!;
+    data.hasResourceProperties('AWS::CloudWatch::Alarm', {
+      MetricName: 'ApproximateNumberOfMessagesVisible', Namespace: 'AWS/SQS', Statistic: 'Maximum', Threshold: 0,
+      ComparisonOperator: 'GreaterThanThreshold', EvaluationPeriods: 1, TreatMissingData: 'notBreaching',
+      Dimensions: [{ Name: 'QueueName', Value: { 'Fn::GetAtt': [dlqId, 'QueueName'] } }],
+    });
+  });
+
   it('a monthly cost budget mails the owner at 80% and 100%', () => {
     data.hasResourceProperties('AWS::Budgets::Budget', {
       // Named per prefix and region: budget names are account-wide, and two regions may share a prefix.

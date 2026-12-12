@@ -3,6 +3,18 @@
   "name": "runtime",
   "nodes": [
     {
+      "id": "rt:aws:gf-agents/DeployedParameter5A5E6E96",
+      "kind": "aws",
+      "label": "gf-agents/DeployedParameter5A5E6E96",
+      "source": {
+        "file": ".glass/anchors-cdk.out/gf-agents.template.json"
+      },
+      "data": {
+        "type": "AWS::SSM::Parameter",
+        "anchor": "support"
+      }
+    },
+    {
       "id": "rt:aws:gf-agents/Driver24866893",
       "kind": "aws",
       "label": "gf-agents/Driver24866893",
@@ -915,6 +927,18 @@
       }
     },
     {
+      "id": "rt:aws:gf-api/ScheduleDlqAlarm5369ED2C",
+      "kind": "aws",
+      "label": "gf-api/ScheduleDlqAlarm5369ED2C",
+      "source": {
+        "file": ".glass/anchors-cdk.out/gf-api.template.json"
+      },
+      "data": {
+        "type": "AWS::CloudWatch::Alarm",
+        "anchor": "support"
+      }
+    },
+    {
       "id": "rt:aws:gf-api/ScheduleDlqBC80447A",
       "kind": "aws",
       "label": "gf-api/ScheduleDlqBC80447A",
@@ -1331,6 +1355,18 @@
       },
       "data": {
         "type": "AWS::SQS::Queue",
+        "anchor": "support"
+      }
+    },
+    {
+      "id": "rt:aws:gf-data/EventsDlqAlarm6E127A7F",
+      "kind": "aws",
+      "label": "gf-data/EventsDlqAlarm6E127A7F",
+      "source": {
+        "file": ".glass/anchors-cdk.out/gf-data.template.json"
+      },
+      "data": {
+        "type": "AWS::CloudWatch::Alarm",
         "anchor": "support"
       }
     },
@@ -1905,6 +1941,14 @@
       }
     },
     {
+      "id": "rt:module:infra/lib/alarms.ts",
+      "kind": "module",
+      "label": "infra/lib/alarms.ts",
+      "source": {
+        "file": "infra/lib/alarms.ts"
+      }
+    },
+    {
       "id": "rt:module:infra/lib/anchors.ts",
       "kind": "module",
       "label": "infra/lib/anchors.ts",
@@ -2086,6 +2130,14 @@
       "label": "packages/aws/src/archive.ts",
       "source": {
         "file": "packages/aws/src/archive.ts"
+      }
+    },
+    {
+      "id": "rt:module:packages/aws/src/deployed.ts",
+      "kind": "module",
+      "label": "packages/aws/src/deployed.ts",
+      "source": {
+        "file": "packages/aws/src/deployed.ts"
       }
     },
     {
@@ -3009,6 +3061,14 @@
       }
     },
     {
+      "id": "rt:symbol:infra/lib/alarms.ts#dlqAlarm",
+      "kind": "symbol",
+      "label": "dlqAlarm",
+      "source": {
+        "file": "infra/lib/alarms.ts"
+      }
+    },
+    {
       "id": "rt:symbol:infra/lib/anchors.ts#ANCHOR_TAG",
       "kind": "symbol",
       "label": "ANCHOR_TAG",
@@ -3929,6 +3989,46 @@
       }
     },
     {
+      "id": "rt:symbol:packages/aws/src/deployed.ts#Deployed",
+      "kind": "symbol",
+      "label": "Deployed",
+      "source": {
+        "file": "packages/aws/src/deployed.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/aws/src/deployed.ts#deployedParameter",
+      "kind": "symbol",
+      "label": "deployedParameter",
+      "source": {
+        "file": "packages/aws/src/deployed.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/aws/src/deployed.ts#parseDeployed",
+      "kind": "symbol",
+      "label": "parseDeployed",
+      "source": {
+        "file": "packages/aws/src/deployed.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/aws/src/deployed.ts#scheduleKey",
+      "kind": "symbol",
+      "label": "scheduleKey",
+      "source": {
+        "file": "packages/aws/src/deployed.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/aws/src/deployed.ts#webhookKey",
+      "kind": "symbol",
+      "label": "webhookKey",
+      "source": {
+        "file": "packages/aws/src/deployed.ts"
+      }
+    },
+    {
       "id": "rt:symbol:packages/aws/src/invoker.ts#AgentCoreInvoker",
       "kind": "adapter",
       "label": "AgentCoreInvoker",
@@ -4617,6 +4717,14 @@
       }
     },
     {
+      "id": "rt:symbol:packages/aws/src/lambdas/start-run.ts#DeployedReader",
+      "kind": "symbol",
+      "label": "DeployedReader",
+      "source": {
+        "file": "packages/aws/src/lambdas/start-run.ts"
+      }
+    },
+    {
       "id": "rt:symbol:packages/aws/src/lambdas/start-run.ts#EntryDeps",
       "kind": "symbol",
       "label": "EntryDeps",
@@ -4636,6 +4744,14 @@
       "id": "rt:symbol:packages/aws/src/lambdas/start-run.ts#MAX_START_INPUT",
       "kind": "symbol",
       "label": "MAX_START_INPUT",
+      "source": {
+        "file": "packages/aws/src/lambdas/start-run.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/aws/src/lambdas/start-run.ts#ParameterReader",
+      "kind": "symbol",
+      "label": "ParameterReader",
       "source": {
         "file": "packages/aws/src/lambdas/start-run.ts"
       }
@@ -4689,6 +4805,14 @@
       }
     },
     {
+      "id": "rt:symbol:packages/aws/src/lambdas/start-run.ts#deployedOf",
+      "kind": "symbol",
+      "label": "deployedOf",
+      "source": {
+        "file": "packages/aws/src/lambdas/start-run.ts"
+      }
+    },
+    {
       "id": "rt:symbol:packages/aws/src/lambdas/start-run.ts#entryDepsFromEnv",
       "kind": "symbol",
       "label": "entryDepsFromEnv",
@@ -4732,6 +4856,14 @@
       "id": "rt:symbol:packages/aws/src/lambdas/start-run.ts#runtimeMapOf",
       "kind": "symbol",
       "label": "runtimeMapOf",
+      "source": {
+        "file": "packages/aws/src/lambdas/start-run.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/aws/src/lambdas/start-run.ts#ssmDeployed",
+      "kind": "symbol",
+      "label": "ssmDeployed",
       "source": {
         "file": "packages/aws/src/lambdas/start-run.ts"
       }
@@ -5057,6 +5189,14 @@
       }
     },
     {
+      "id": "rt:symbol:packages/aws/src/sts.ts#STS_TIMEOUTS",
+      "kind": "symbol",
+      "label": "STS_TIMEOUTS",
+      "source": {
+        "file": "packages/aws/src/sts.ts"
+      }
+    },
+    {
       "id": "rt:symbol:packages/aws/src/sts.ts#WORKER_ROLE_SECONDS",
       "kind": "symbol",
       "label": "WORKER_ROLE_SECONDS",
@@ -5116,6 +5256,14 @@
       "id": "rt:symbol:packages/aws/src/sts.ts#sessionTagValue",
       "kind": "symbol",
       "label": "sessionTagValue",
+      "source": {
+        "file": "packages/aws/src/sts.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/aws/src/sts.ts#stsClient",
+      "kind": "symbol",
+      "label": "stsClient",
       "source": {
         "file": "packages/aws/src/sts.ts"
       }
@@ -7673,6 +7821,14 @@
       }
     },
     {
+      "id": "rt:symbol:tools/infra/plan.ts#redeployNeeds",
+      "kind": "symbol",
+      "label": "redeployNeeds",
+      "source": {
+        "file": "tools/infra/plan.ts"
+      }
+    },
+    {
       "id": "rt:symbol:tools/infra/plan.ts#withRefusals",
       "kind": "symbol",
       "label": "withRefusals",
@@ -7924,6 +8080,14 @@
       "id": "rt:symbol:tools/run/tree-pin.ts#layoutFiles",
       "kind": "symbol",
       "label": "layoutFiles",
+      "source": {
+        "file": "tools/run/tree-pin.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/run/tree-pin.ts#makeGit",
+      "kind": "symbol",
+      "label": "makeGit",
       "source": {
         "file": "tools/run/tree-pin.ts"
       }
@@ -9479,6 +9643,11 @@
       "kind": "realizes"
     },
     {
+      "from": "rt:module:infra/lib/alarms.ts",
+      "to": "rt:symbol:infra/lib/alarms.ts#dlqAlarm",
+      "kind": "contains"
+    },
+    {
       "from": "rt:module:infra/lib/anchors.ts",
       "to": "rt:symbol:infra/lib/anchors.ts#ANCHOR_TAG",
       "kind": "contains"
@@ -9536,6 +9705,11 @@
     {
       "from": "rt:module:infra/lib/api-stack.ts",
       "to": "rt:module:infra/lib/agents-stack.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:infra/lib/api-stack.ts",
+      "to": "rt:module:infra/lib/alarms.ts",
       "kind": "imports"
     },
     {
@@ -9852,6 +10026,11 @@
       "from": "rt:module:infra/lib/data-stack.ts",
       "to": "rt:symbol:infra/lib/data-stack.ts#repoFunction",
       "kind": "contains"
+    },
+    {
+      "from": "rt:module:infra/lib/data-stack.ts",
+      "to": "rt:module:infra/lib/alarms.ts",
+      "kind": "imports"
     },
     {
       "from": "rt:module:infra/lib/data-stack.ts",
@@ -10494,8 +10673,43 @@
       "kind": "realizes"
     },
     {
+      "from": "rt:module:packages/aws/src/deployed.ts",
+      "to": "rt:symbol:packages/aws/src/deployed.ts#Deployed",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/aws/src/deployed.ts",
+      "to": "rt:symbol:packages/aws/src/deployed.ts#deployedParameter",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/aws/src/deployed.ts",
+      "to": "rt:symbol:packages/aws/src/deployed.ts#parseDeployed",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/aws/src/deployed.ts",
+      "to": "rt:symbol:packages/aws/src/deployed.ts#scheduleKey",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/aws/src/deployed.ts",
+      "to": "rt:symbol:packages/aws/src/deployed.ts#webhookKey",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/aws/src/deployed.ts",
+      "to": "spec:deviation:D-22",
+      "kind": "realizes"
+    },
+    {
       "from": "rt:module:packages/aws/src/index.ts",
       "to": "rt:module:packages/aws/src/archive.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/aws/src/index.ts",
+      "to": "rt:module:packages/aws/src/deployed.ts",
       "kind": "imports"
     },
     {
@@ -11160,6 +11374,11 @@
     },
     {
       "from": "rt:module:packages/aws/src/lambdas/start-run.ts",
+      "to": "rt:symbol:packages/aws/src/lambdas/start-run.ts#DeployedReader",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/aws/src/lambdas/start-run.ts",
       "to": "rt:symbol:packages/aws/src/lambdas/start-run.ts#EntryDeps",
       "kind": "contains"
     },
@@ -11171,6 +11390,11 @@
     {
       "from": "rt:module:packages/aws/src/lambdas/start-run.ts",
       "to": "rt:symbol:packages/aws/src/lambdas/start-run.ts#MAX_START_INPUT",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/aws/src/lambdas/start-run.ts",
+      "to": "rt:symbol:packages/aws/src/lambdas/start-run.ts#ParameterReader",
       "kind": "contains"
     },
     {
@@ -11205,6 +11429,11 @@
     },
     {
       "from": "rt:module:packages/aws/src/lambdas/start-run.ts",
+      "to": "rt:symbol:packages/aws/src/lambdas/start-run.ts#deployedOf",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/aws/src/lambdas/start-run.ts",
       "to": "rt:symbol:packages/aws/src/lambdas/start-run.ts#entryDepsFromEnv",
       "kind": "contains"
     },
@@ -11235,6 +11464,11 @@
     },
     {
       "from": "rt:module:packages/aws/src/lambdas/start-run.ts",
+      "to": "rt:symbol:packages/aws/src/lambdas/start-run.ts#ssmDeployed",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/aws/src/lambdas/start-run.ts",
       "to": "rt:symbol:packages/aws/src/lambdas/start-run.ts#ssmRuntimeMap",
       "kind": "contains"
     },
@@ -11247,6 +11481,11 @@
       "from": "rt:module:packages/aws/src/lambdas/start-run.ts",
       "to": "rt:symbol:packages/aws/src/lambdas/start-run.ts#uuidV5",
       "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/aws/src/lambdas/start-run.ts",
+      "to": "rt:module:packages/aws/src/deployed.ts",
+      "kind": "imports"
     },
     {
       "from": "rt:module:packages/aws/src/lambdas/start-run.ts",
@@ -11347,6 +11586,11 @@
       "from": "rt:module:packages/aws/src/lambdas/webhook.ts",
       "to": "rt:symbol:packages/aws/src/lambdas/webhook.ts#webhookDepsFromEnv",
       "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/aws/src/lambdas/webhook.ts",
+      "to": "rt:module:packages/aws/src/deployed.ts",
+      "kind": "imports"
     },
     {
       "from": "rt:module:packages/aws/src/lambdas/webhook.ts",
@@ -11575,6 +11819,11 @@
     },
     {
       "from": "rt:module:packages/aws/src/sts.ts",
+      "to": "rt:symbol:packages/aws/src/sts.ts#STS_TIMEOUTS",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/aws/src/sts.ts",
       "to": "rt:symbol:packages/aws/src/sts.ts#WORKER_ROLE_SECONDS",
       "kind": "contains"
     },
@@ -11611,6 +11860,11 @@
     {
       "from": "rt:module:packages/aws/src/sts.ts",
       "to": "rt:symbol:packages/aws/src/sts.ts#sessionTagValue",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/aws/src/sts.ts",
+      "to": "rt:symbol:packages/aws/src/sts.ts#stsClient",
       "kind": "contains"
     },
     {
@@ -14500,6 +14754,11 @@
     },
     {
       "from": "rt:module:tools/infra/plan.ts",
+      "to": "rt:symbol:tools/infra/plan.ts#redeployNeeds",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/infra/plan.ts",
       "to": "rt:symbol:tools/infra/plan.ts#withRefusals",
       "kind": "contains"
     },
@@ -14805,6 +15064,11 @@
     },
     {
       "from": "rt:module:tools/run/tree-pin.ts",
+      "to": "rt:symbol:tools/run/tree-pin.ts#makeGit",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/run/tree-pin.ts",
       "to": "rt:symbol:tools/run/tree-pin.ts#treeCommitOf",
       "kind": "contains"
     },
@@ -15100,6 +15364,11 @@
     },
     {
       "from": "rt:package:aws",
+      "to": "rt:module:packages/aws/src/deployed.ts",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:aws",
       "to": "rt:module:packages/aws/src/index.ts",
       "kind": "contains"
     },
@@ -15266,6 +15535,11 @@
     {
       "from": "rt:package:harness-claude",
       "to": "rt:module:packages/harness-claude/src/tools.ts",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:infra",
+      "to": "rt:aws:gf-agents/DeployedParameter5A5E6E96",
       "kind": "contains"
     },
     {
@@ -15650,6 +15924,11 @@
     },
     {
       "from": "rt:package:infra",
+      "to": "rt:aws:gf-api/ScheduleDlqAlarm5369ED2C",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:infra",
       "to": "rt:aws:gf-api/ScheduleDlqBC80447A",
       "kind": "contains"
     },
@@ -15825,6 +16104,11 @@
     },
     {
       "from": "rt:package:infra",
+      "to": "rt:aws:gf-data/EventsDlqAlarm6E127A7F",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:infra",
       "to": "rt:aws:gf-data/EventsDlqPolicy08A3B1A0",
       "kind": "contains"
     },
@@ -15966,6 +16250,11 @@
     {
       "from": "rt:package:infra",
       "to": "rt:module:infra/lib/agents-stack.ts",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:infra",
+      "to": "rt:module:infra/lib/alarms.ts",
       "kind": "contains"
     },
     {

@@ -11,7 +11,8 @@ import { Platform } from 'aws-cdk-lib/aws-ecr-assets';
 import { PolicyStatement } from 'aws-cdk-lib/aws-iam';
 import { ParameterTier, StringParameter } from 'aws-cdk-lib/aws-ssm';
 import type { Construct } from 'constructs';
-import { sessionTagValue, SPILL_PREFIX, TRANSCRIPTS_PREFIX } from '@glass-factory/aws';
+import { deployedParameter, scheduleKey, sessionTagValue, SPILL_PREFIX, TRANSCRIPTS_PREFIX, webhookKey } from '@glass-factory/aws';
+import type { Deployed } from '@glass-factory/aws';
 import type { InfraPlan, PlannedRuntime } from '../../tools/infra/plan.ts';
 import { anchor } from './anchors.ts';
 import { azIdsFor } from './config.ts';
@@ -29,6 +30,8 @@ export const RUNTIME_NAME = /^[a-zA-Z][a-zA-Z0-9_]{0,47}$/;
 export const ENV_VALUE_MAX = 2048;
 /** The SSM parameter holding the runtime map, which the entry, webhook and schedule Lambdas read (`GF_RUNTIME_MAP_PARAM`). */
 export const runtimeMapParameter = (prefix: string): string => `/${prefix}/runtime-map`;
+/** A standard SSM parameter's largest value. */
+const DEPLOYED_MAX = 4096;
 /** Sessions idle this long end; no session lives longer than the maximum. */
 export const IDLE_TIMEOUT = Duration.minutes(15);
 export const MAX_LIFETIME = Duration.hours(8);
@@ -145,6 +148,22 @@ export class AgentsStack extends Stack {
     new StringParameter(this, 'RuntimeMapParameter', {
       parameterName: runtimeMapParameter(config.prefix), stringValue: this.runtimeMapJson, tier: ParameterTier.STANDARD,
       description: 'GF_RUNTIME_MAP: runtime key to runner runtime ARN, for the entry, webhook and schedule Lambdas',
+    });
+    // What this deployment provisions, so the entry and webhook Lambdas refuse a tree republished without a redeploy
+    // (run.infra-stale) and gf publish-tree --deployed warns before publishing one (M-2).
+    const deployed: Deployed = {
+      runtimes: plan.runtimes.map((r) => r.key).sort(),
+      models: Object.keys(config.models).sort(),
+      webhooks: [...new Set(plan.webhooks.map((w) => webhookKey(w.tree, w.name)))].sort(),
+      schedules: [...new Set(plan.schedules.map((s) => scheduleKey(s.tree, s.automation)))].sort(),
+    };
+    const deployedJson = JSON.stringify(deployed);
+    if (deployedJson.length > DEPLOYED_MAX) {
+      throw new Error(`agents: the deployed list is ${deployedJson.length} characters, over the ${DEPLOYED_MAX} of a standard SSM parameter; deploy fewer trees per deployment`);
+    }
+    new StringParameter(this, 'DeployedParameter', {
+      parameterName: deployedParameter(config.prefix), stringValue: deployedJson, tier: ParameterTier.STANDARD,
+      description: 'What this deployment provisions: runtime keys, models, webhooks and schedules (run.infra-stale)',
     });
 
     const driverName = runtimeName(config.prefix, 'driver');
@@ -311,10 +330,14 @@ export class AgentsStack extends Stack {
         resources: runners.flatMap((r) => [r.agentRuntimeArn, `${r.agentRuntimeArn}/runtime-endpoint/*`]),
       }));
     }
-    // Task tokens name the task, not a resource: Step Functions callbacks take no resource-level scoping.
-    add(new PolicyStatement({ sid: 'CarrierCallbacks', actions: ['states:SendTaskSuccess', 'states:SendTaskFailure', 'states:SendTaskHeartbeat'], resources: ['*'] }));
+    // The carrier's callbacks, on the carrier by its name (a reference would make the stacks depend on each other in a
+    // cycle): the scope answer-gate's SendTaskSuccess has, so every core smoke proves both (final review M-3).
+    add(new PolicyStatement({
+      sid: 'CarrierCallbacks', actions: ['states:SendTaskSuccess', 'states:SendTaskFailure', 'states:SendTaskHeartbeat'],
+      resources: [`arn:${Aws.PARTITION}:states:${Aws.REGION}:${Aws.ACCOUNT_ID}:stateMachine:${config.prefix}-carrier`],
+    }));
     this.acknowledgeRuntimeRole(rt, [
-      ...AgentsStack.sharedAcks(config, ', and states:SendTaskSuccess, SendTaskFailure and SendTaskHeartbeat, whose task token names the carrier task (callbacks take no resource)', ''),
+      ...AgentsStack.sharedAcks(config, '', ''),
       ...runners.map((r): [string, string] => [
         `AwsSolutions-IAM5[Resource::<${this.getLogicalId(r.node.findChild('Resource') as CfnElement)}.AgentRuntimeArn>/runtime-endpoint/*]`,
         `The driver steps sessions on runner runtime ${r.node.id} through its endpoints, which AgentCore creates (DEFAULT and per version); only that runtime's endpoints are granted.`,

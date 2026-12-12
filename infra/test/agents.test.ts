@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { SSMClient } from '@aws-sdk/client-ssm';
-import { assumeWorkerRole, parseRuntimeMap, runtimeKey, SsmModelResolver } from '@glass-factory/aws';
+import { assumeWorkerRole, parseDeployed, parseRuntimeMap, runtimeKey, SsmModelResolver } from '@glass-factory/aws';
 import { loadConfig, MANAGED_SETTINGS, MANAGED_SETTINGS_PATH, parseModels, renderRunnerDockerfile } from '@glass-factory/agent-host';
 import { sessionEnv, tierRoutes } from '@glass-factory/harness-claude';
 import type { SessionSpec } from '@glass-factory/runtime';
@@ -63,7 +63,8 @@ const actionsOf = (s: Props): string[] => [s.Action].flat() as string[];
 
 describe('the runner\'s model parameters against its tiers (I-3 seam)', () => {
   it('with two models provisioned, the runner role grants exactly the parameters the runner reads: tiers() never asks for an ungranted one, and every alias is a profile ARN', async () => {
-    const two = { 'claude-haiku-5-5': { copyFrom: 'global.anthropic.claude-haiku-5-5' }, 'claude-sonnet-5-5': { copyFrom: 'global.anthropic.claude-sonnet-5-5' } };
+    const ex = exampleConfig().models;
+    const two = { 'claude-haiku-5-5': ex['claude-haiku-5-5']!, 'claude-sonnet-5-5': ex['claude-sonnet-5-5']! };
     const b = build(minimalPlan(), { models: two, modelRoute: 'direct' });
     const runner = runtimeNamed(b, runtimeName('gf', 'minimal-light-44136fa3'));
     const granted = new Set([statementsOf(b, runner).find((s) => s.Sid === 'ModelParameters')!.Resource].flat().map(text).map((arn) => arn.replace(/^.*:parameter/, '')));
@@ -180,6 +181,23 @@ describe('agents stack', () => {
     expect(param.Type).toBe('String');
     expect(param.Tier ?? 'Standard').toBe('Standard');
     expect(ofType(b.agents, 'AWS::SSM::Parameter')[0]![1].Metadata?.['glass-factory:anchor']).toBeDefined();
+  });
+
+  it('/<prefix>/deployed lists what the deployment provisions: runtime keys, models, webhooks and schedules (M-2)', () => {
+    const rt = runtime({ tree: 'acme-tree', runner: 'big-box' });
+    const plan = {
+      ...planOf([rt]),
+      webhooks: [{ tree: 'acme-tree', name: 'alerts', authMode: 'token', secretName: 'ALERTS_TOKEN', enabled: true }],
+      schedules: [{ tree: 'acme-tree', automation: 'nightly', schedule: null, cron: '0 3 * * *', timezone: 'UTC' }],
+    };
+    const b = build(plan);
+    const params = ofType(b.agents, 'AWS::SSM::Parameter').filter(([, r]) => r.Properties!.Name === '/gf/deployed');
+    expect(params).toHaveLength(1);
+    const value = parseDeployed(params[0]![1].Properties!.Value as string);
+    expect(value).toEqual({
+      runtimes: [rt.key], models: Object.keys(exampleConfig().models).sort(), webhooks: ['acme-tree/alerts'], schedules: ['acme-tree/nightly'],
+    });
+    expect(params[0]![1].Properties!.Tier ?? 'Standard').toBe('Standard');
   });
 
   it('the driver: Dockerfile.driver image on ARM64, public network, idle 15 minutes, life 8 hours, and the variables loadConfig reads', () => {
@@ -359,7 +377,11 @@ describe('agents stack', () => {
     expect(JSON.stringify(dst.find((s) => actionsOf(s).includes('ssm:GetParameter') && JSON.stringify(s.Resource).includes('/models/'))?.Resource)).toBe(params);
     const call = dst.find((s) => actionsOf(s).includes('bedrock-agentcore:InvokeAgentRuntime'))!;
     expect(JSON.stringify(call.Resource)).toContain(runner.id);
-    expect(dst.some((s) => actionsOf(s).includes('states:SendTaskSuccess') && actionsOf(s).includes('states:SendTaskFailure') && actionsOf(s).includes('states:SendTaskHeartbeat'))).toBe(true);
+    // Scoped to the carrier by its name, as answer-gate's SendTaskSuccess is (final review M-3): one grant shape, which
+    // every core smoke exercises through the driver's own callbacks.
+    const callbacks = dst.find((s) => actionsOf(s).includes('states:SendTaskSuccess'))!;
+    expect(actionsOf(callbacks).sort()).toEqual(['states:SendTaskFailure', 'states:SendTaskHeartbeat', 'states:SendTaskSuccess']);
+    expect([callbacks.Resource].flat().map(text)).toEqual(['arn:<AWS::Partition>:states:<AWS::Region>:<AWS::AccountId>:stateMachine:gf-carrier']);
     expect(dst.some((s) => actionsOf(s).includes('sqs:SendMessage'))).toBe(true);
     expect(rst.some((s) => actionsOf(s).includes('sqs:SendMessage'))).toBe(false);
   });

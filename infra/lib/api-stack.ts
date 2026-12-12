@@ -3,6 +3,7 @@
 // and one EventBridge Scheduler schedule per cron trigger of the planned trees, which starts runs through the schedule
 // Lambda.
 // @anchor support: the runs and webhooks HTTP API, its Lambdas, and the schedules of the trees' cron triggers
+import { dlqAlarm } from './alarms.ts';
 import { ArnFormat, Aws, CfnOutput, Duration, RemovalPolicy, Stack, Token, Validations } from 'aws-cdk-lib';
 import type { StackProps } from 'aws-cdk-lib';
 import { AccessLogFormat } from 'aws-cdk-lib/aws-apigateway';
@@ -17,7 +18,7 @@ import { LogGroup, RetentionDays } from 'aws-cdk-lib/aws-logs';
 import { CfnSchedule } from 'aws-cdk-lib/aws-scheduler';
 import { Queue, QueueEncryption } from 'aws-cdk-lib/aws-sqs';
 import type { Construct } from 'constructs';
-import { BY_START_SUMMARY_INDEX } from '@glass-factory/aws';
+import { BY_START_SUMMARY_INDEX, deployedParameter } from '@glass-factory/aws';
 import type { InfraPlan } from '../../tools/infra/plan.ts';
 import { runtimeMapParameter } from './agents-stack.ts';
 import type { AgentsStack } from './agents-stack.ts';
@@ -77,9 +78,12 @@ export class ApiStack extends Stack {
       GF_PREFIX: config.prefix, GF_TREES_BUCKET: data.treesBucket.bucketName, GF_STATE_MACHINE_ARN: carrier.stateMachine.stateMachineArn,
       // The runtime map by its parameter, read once per container: no export from the agents stack to import (I-3).
       GF_RUNTIME_MAP_PARAM: runtimeMapParameter(config.prefix),
+      // What the deployment provisions (models, webhooks), read the same way (M-2).
+      GF_DEPLOYED_PARAM: deployedParameter(config.prefix),
     };
     this.addStackDependency(agents, 'the runtime map parameter the entry Lambdas read');
     const runtimeMapArn = this.formatArn({ service: 'ssm', resource: 'parameter', resourceName: runtimeMapParameter(config.prefix).slice(1) });
+    const deployedArn = this.formatArn({ service: 'ssm', resource: 'parameter', resourceName: deployedParameter(config.prefix).slice(1) });
     const treeObjects = `arn:${Aws.PARTITION}:s3:::${dataBucketName(config.prefix, 'trees', config.region)}/*`;
     const nagTreeObjects = `arn:<AWS::Partition>:s3:::${config.prefix}-trees-<AWS::AccountId>-${config.region}/*`;
     const commitParameters = this.formatArn({ service: 'ssm', resource: 'parameter', resourceName: `${config.prefix}/trees/*/commit` });
@@ -91,7 +95,7 @@ export class ApiStack extends Stack {
     ];
     const starts = (f: NodejsFunction) => {
       add(f, new PolicyStatement({ sid: 'TreeCommits', actions: ['ssm:GetParameter'], resources: [commitParameters] }));
-      add(f, new PolicyStatement({ sid: 'RuntimeMap', actions: ['ssm:GetParameter'], resources: [runtimeMapArn] }));
+      add(f, new PolicyStatement({ sid: 'RuntimeMap', actions: ['ssm:GetParameter'], resources: [runtimeMapArn, deployedArn] }));
       add(f, new PolicyStatement({ sid: 'TreeSnapshots', actions: ['s3:GetObject'], resources: [treeObjects] }));
       carrier.stateMachine.grantStartExecution(f);
     };
@@ -124,6 +128,7 @@ export class ApiStack extends Stack {
     starts(this.schedule);
     add(this.schedule, new PolicyStatement({ sid: 'DataKey', actions: ['kms:Decrypt'], resources: [data.key.keyArn] }));
     // Scheduler invokes it asynchronously: a firing it fails is retried, then kept on the DLQ.
+    dlqAlarm(this, 'ScheduleDlqAlarm', this.scheduleDlq, 'A schedule firing that could not start its run');
     this.schedule.configureAsyncInvoke({ retryAttempts: 2, maxEventAge: SCHEDULE_EVENT_AGE, onFailure: new SqsDestination(this.scheduleDlq) });
     acknowledgeFunction(this.schedule, startAcks);
 

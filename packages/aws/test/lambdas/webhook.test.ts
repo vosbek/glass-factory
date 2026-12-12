@@ -122,6 +122,19 @@ describe('webhook', () => {
     expect(input.match.payload).toMatchObject({ requesterContent: true, text: BODY });
   });
 
+  it('a webhook the deployment does not have (published after the deploy) → 409 run.infra-stale, before any secret read (M-2)', async () => {
+    const { deps, secretReads, starts } = rig();
+    let hooks: string[] = [];
+    const entry = { ...deps.entry, deployed: async () => ({ runtimes: [LEAD], models: ['claude-haiku-5-5'], webhooks: hooks, schedules: [] }) };
+    const res = await makeWebhook({ ...deps, entry })(alerts('d-1'));
+    expect(res.statusCode).toBe(409);
+    expect(JSON.parse(res.body)).toEqual({ error: 'run.infra-stale', message: expect.stringContaining('webhook "alerts" of tree "hook-tree" is not deployed') });
+    expect(secretReads()).toBe(0);
+    expect(starts()).toHaveLength(0);
+    hooks = ['hook-tree/alerts'];
+    expect((await makeWebhook({ ...deps, entry })(alerts('d-2'))).statusCode).toBe(202);
+  });
+
   it('disabled webhook → 404 and no secret read', async () => {
     const { deps, secretReads, starts } = rig();
     const res = await makeWebhook(deps)(hook('off', { headers: bearer('off-token') }));

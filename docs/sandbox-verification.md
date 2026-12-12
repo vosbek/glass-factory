@@ -620,17 +620,20 @@ From: task 10 check 7 (second half).
 - **If not:** a route lacks IAM auth: report it at once.
 
 ### IAM-2 · The carrier and driver grants are enough (core)
-From: task 9 (InvokeAgentRuntime on `runtime-endpoint/*`; `states:SendTask*` on `*`).
+From: task 9 (InvokeAgentRuntime on `runtime-endpoint/*`); final review M-3 (`states:SendTask*` on the carrier's
+state machine ARN, the scope answer-gate's `SendTaskSuccess` has too).
 - **Do:** after the smokes, `logs AccessDenied`.
-- **Expect:** nothing from the invoke-driver function or the driver.
-- **If not:** report the action and resource type (not the ARN).
+- **Expect:** nothing from the invoke-driver function or the driver. Every smoke's run ends through the driver's
+  `SendTaskSuccess` on the carrier ARN, so a green smoke proves the gate answer's grant shape as well.
+- **If not:** report the action and resource type (not the ARN). A `states:SendTask*` denial means the callbacks
+  need `*`: widen both grants (agents-stack `CarrierCallbacks`, api-stack `GateAnswers`) together.
 
 ### IAM-3 · Gate answers are scoped and name the caller (optional, check tree)
 From: task 10 checks 2 and 9, task 6.
 - **Do:** `smoke --tree checks --answer approve`, once with the sandbox profile (a role) and once with
   `--profile <an IAM user's profile>` if the owner has one; read each run's `gate.answered` event.
 - **Expect:** each answer is accepted (no `503 gate.send-failed`), and its approver is the caller.
-- **If not:** if the send failed, `states:SendTaskSuccess` needs a wider resource; report it.
+- **If not:** if the send failed while IAM-2 passed, report it: the two grants have the same scope (M-3).
 
 ### IAM-4 · The runner role names fit the trust pattern (core)
 From: task 11b (check 5 and the new checks).

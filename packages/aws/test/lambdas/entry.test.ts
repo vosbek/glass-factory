@@ -239,20 +239,21 @@ describe('entry', () => {
     expect(() => entryDepsFromEnv({})).toThrow(/^config\.missing: /);
     const env = { AWS_REGION: 'test-region-1', GF_PREFIX: 'gf', GF_TREES_BUCKET: 'trees', GF_STATE_MACHINE_ARN: 'arn:example:carrier' };
     expect(() => entryDepsFromEnv(env)).toThrow(/^config\.missing: GF_RUNTIME_MAP_PARAM/);
+    expect(() => entryDepsFromEnv({ ...env, GF_RUNTIME_MAP_PARAM: '/gf/runtime-map' })).toThrow(/^config\.missing: GF_DEPLOYED_PARAM/);
   });
 
   it('reads the runtime map from the GF_RUNTIME_MAP_PARAM parameter from cold start and keeps it; a failed read is tried again', async () => {
-    const env = { AWS_REGION: 'test-region-1', GF_PREFIX: 'gf', GF_TREES_BUCKET: 'trees', GF_STATE_MACHINE_ARN: 'arn:example:carrier', GF_RUNTIME_MAP_PARAM: '/gf/runtime-map' };
+    const env = { AWS_REGION: 'test-region-1', GF_PREFIX: 'gf', GF_TREES_BUCKET: 'trees', GF_STATE_MACHINE_ARN: 'arn:example:carrier', GF_RUNTIME_MAP_PARAM: '/gf/runtime-map', GF_DEPLOYED_PARAM: '/gf/deployed' };
     const ssmMock = mockClient(SSMClient);
     try {
       let answer: () => unknown = () => ({ Parameter: { Value: JSON.stringify({ [BOSS]: ARN(BOSS) }) } });
       ssmMock.on(GetParameterCommand, { Name: '/gf/runtime-map' }).callsFake(async () => answer());
       const deps = entryDepsFromEnv(env);
       // The read starts at boot, before any request.
-      expect(ssmMock.commandCalls(GetParameterCommand)).toHaveLength(1);
+      expect(ssmMock.commandCalls(GetParameterCommand).filter((c) => c.args[0].input.Name === '/gf/runtime-map')).toHaveLength(1);
       expect(await runtimeMapOf(deps)).toEqual({ [BOSS]: ARN(BOSS) });
       expect(await runtimeMapOf(deps)).toEqual({ [BOSS]: ARN(BOSS) });
-      expect(ssmMock.commandCalls(GetParameterCommand)).toHaveLength(1);
+      expect(ssmMock.commandCalls(GetParameterCommand).filter((c) => c.args[0].input.Name === '/gf/runtime-map')).toHaveLength(1);
       // A malformed map is refused by name; a missing parameter too; the next call reads again.
       answer = () => ({ Parameter: { Value: '[]' } });
       const bad = entryDepsFromEnv(env);
@@ -275,6 +276,22 @@ describe('entry', () => {
     await expect(startRunFromEntry(lazy, 'acme-tree', ship)).rejects.toMatchObject({ rule: 'run.infra-stale' });
     // Read, then read again (fresh) before the refusal (I-6).
     expect(reads).toBe(2);
+  });
+
+  it('refuses run.infra-stale for a tree model the deployment does not provision, after reading what is deployed again (M-2)', async () => {
+    const { deps, sfnMock } = rig();
+    let reads = 0;
+    let models = ['claude-sonnet-5-5'];
+    const deployed = async () => (++reads, { runtimes: [BOSS, BIG, GPU], models, webhooks: [], schedules: [] });
+    await expect(startRunFromEntry({ ...deps, deployed }, 'acme-tree', ship)).rejects.toMatchObject({
+      rule: 'run.infra-stale', message: expect.stringContaining('uses model claude-haiku-5-5, which this deployment does not provision'),
+    });
+    expect(reads).toBe(2);
+    expect(sfnMock.commandCalls(StartExecutionCommand)).toHaveLength(0);
+    models = ['claude-haiku-5-5'];
+    expect((await startRunFromEntry({ ...deps, deployed }, 'acme-tree', ship)).status).toBe('running');
+    // No deployed list (an older deployment): no model check here; the driver still refuses it (I-3).
+    expect((await startRunFromEntry(deps, 'acme-tree', ship)).status).toBe('running');
   });
 
   it('the runtime map is kept for 60 seconds, then read again; a refusal reads it again first, so a redeploy is seen at once (I-6)', async () => {
