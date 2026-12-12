@@ -1,17 +1,19 @@
 // Tree snapshots for a deployment: `gf publish-tree` writes a tree's SPEC.md §2 layout files and their manifest in
 // the layout S3TreeSource reads (packages/aws trees.ts), under the tree's pin (the plan-2 rule, `treeCommitOf`). The
 // owner's deploy step uploads the folder with `aws s3 sync` and sets `/<prefix>/trees/<tree>/commit`; this tool makes
-// no AWS call. A tree that fails validation is refused (the deploy check), and so is a link anywhere in its layout
-// (SPEC.md §2: links are not followed). A clean commit is read from git, so the snapshot is exactly that commit:
+// no AWS call. A snapshot that fails validation is refused (the deploy check, run on the files published), and so is
+// a link anywhere in its layout (SPEC.md §2: links are not followed). A clean commit is read from git, so the snapshot is exactly that commit:
 // no ignored file, and the committed bytes whatever the checkout's line endings. A dirty or local tree is read from
 // disk, byte for byte. The hashes are over the bytes published.
 // @anchor support: writes a tree snapshot (layout files and manifest) that S3TreeSource loads, pinned by the tree pin rule
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { manifestHash, snapshotPrefix } from '@glass-factory/aws';
 import type { TreeManifest } from '@glass-factory/aws';
+import type { Tree } from '@glass-factory/tree';
 import { checkTree, loadVocabulary } from '@glass-factory/tree';
 import { LAYOUT, treeCommitOf, walkLayout } from '../run/tree-pin.ts';
 
@@ -61,34 +63,56 @@ function fromDisk(dir: string): { path: string; body: Buffer }[] {
   return files.map((p) => ({ path: p, body: readFileSync(path.join(dir, ...p.split('/'))) }));
 }
 
+/** Writes `entries` under `base` (each at `<base>/<path>`). */
+function writeEntries(base: string, entries: { path: string; body: Buffer }[]): void {
+  for (const e of entries) {
+    const file = path.join(base, ...e.path.split('/'));
+    mkdirSync(path.dirname(file), { recursive: true });
+    writeFileSync(file, e.body);
+  }
+}
+
+/**
+ * The deploy check on exactly what will be published: `entries` are written to a temp folder and checked there, so a
+ * file the snapshot lacks (an ignored, untracked stage prompt of a clean commit) fails as it would after deploy.
+ * Refuses (`tree.invalid`) a snapshot that fails validation; returns the tree it holds.
+ */
+function validated(entries: { path: string; body: Buffer }[]): Tree {
+  const tmp = mkdtempSync(path.join(tmpdir(), 'gf-publish-check-'));
+  try {
+    writeEntries(tmp, entries);
+    const { tree, findings, ok } = checkTree(tmp, loadVocabulary());
+    if (!ok) {
+      const errors = findings.filter((f) => f.level === 'error');
+      throw new Error(`tree.invalid: the tree fails validation with ${errors.length} error${errors.length === 1 ? '' : 's'}, first ${errors[0]!.rule} in ${errors[0]!.file}: ${errors[0]!.message} (see gf check-tree)`);
+    }
+    return tree;
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
+  }
+}
+
 /**
  * Writes the snapshot of the tree in `dir` to `<out>/<tree>/<treeCommit>/`: `manifest.json` and each layout file at
- * `files/<path>`, replacing an earlier snapshot of the same commit. Refuses, writing nothing: a tree that fails
- * validation (`tree.invalid`), a link in its layout (`tree.snapshot-symlink`), a submodule (`tree.snapshot-submodule`),
- * a file path S3TreeSource would refuse and a tree name or commit that is not one plain segment
- * (`tree.snapshot-path`). Returns the manifest.
+ * `files/<path>`, replacing an earlier snapshot of the same commit. Refuses, writing nothing: a snapshot that fails
+ * validation (`tree.invalid`; the files published are the files checked), a link in its layout
+ * (`tree.snapshot-symlink`), a submodule (`tree.snapshot-submodule`), a file path S3TreeSource would refuse and a tree
+ * name or commit that is not one plain segment (`tree.snapshot-path`). Returns the manifest.
  */
 export function publishTree(dir: string, out: string): TreeManifest {
-  const { tree, findings, ok } = checkTree(dir, loadVocabulary()); // throws when dir holds no factory.yaml
-  if (!ok) {
-    const errors = findings.filter((f) => f.level === 'error');
-    throw new Error(`tree.invalid: the tree fails validation with ${errors.length} error${errors.length === 1 ? '' : 's'}, first ${errors[0]!.rule} in ${errors[0]!.file}: ${errors[0]!.message} (see gf check-tree)`);
-  }
+  if (!existsSync(path.join(dir, 'factory.yaml'))) throw new Error(`no factory.yaml in ${path.resolve(dir)}`);
   const treeCommit = treeCommitOf(dir);
-  const prefix = snapshotPrefix(tree.name, treeCommit);
   const entries = (/^[0-9a-f]{40}$/.test(treeCommit) ? fromGit(dir, treeCommit) : fromDisk(dir)).sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
   const bad = entries.find((e) => !loadable(e.path));
   if (bad !== undefined) throw new Error(`tree.snapshot-path: "${bad.path}" cannot be published: each part of a tree file's path must be letters, digits, ".", "_" or "-"`);
+  const tree = validated(entries);
+  const prefix = snapshotPrefix(tree.name, treeCommit);
   const files = entries.map((e) => ({ path: e.path, sha256: createHash('sha256').update(e.body).digest('hex') }));
   const manifest: TreeManifest = { tree: tree.name, treeCommit, files, hash: manifestHash(files) };
 
   const base = path.join(out, ...prefix.split('/').filter((s) => s !== ''));
   rmSync(base, { recursive: true, force: true });
-  for (const e of entries) {
-    const file = path.join(base, 'files', ...e.path.split('/'));
-    mkdirSync(path.dirname(file), { recursive: true });
-    writeFileSync(file, e.body);
-  }
+  writeEntries(path.join(base, 'files'), entries);
   writeFileSync(path.join(base, 'manifest.json'), `${JSON.stringify(manifest, null, 2)}\n`);
   return manifest;
 }

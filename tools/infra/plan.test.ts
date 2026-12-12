@@ -138,6 +138,19 @@ describe('planInfra', () => {
     expect(plan.models).toContain('claude-fable-5-2');
   });
 
+  it('refuses a runner with registry credentials as L-14', () => {
+    const t = tree('private', {
+      'runners/vault.yaml': 'platform:\n  linux:\n    dockerImage: registry.example.org/team/image:1\n    registryCredentialSecretName: REGISTRY_LOGIN\n',
+      'workers/boss/worker.md': worker('workerRole: foreman\nrunner: vault'),
+    });
+    const plan = planInfra([t]);
+    expect(plan.refusals).toEqual([{
+      rule: 'L-14', where: 'private/runners/vault.yaml',
+      message: expect.stringMatching(/runner "vault" pulls a private registry image with credentials; private registry images need deploy-time credentials, not supported yet \(limit L-14\)/),
+    }]);
+    expect(plan.runtimes).toEqual([]);
+  });
+
   it('x86_64 is kept for platform V2', () => {
     const t = tree('arch', {
       'runners/intel.yaml': `platform:\n  arch: x86_64\n  linux:\n    dockerImage: ubuntu:24.04\nsetupCommands:\n  - apt-get update\n  - null\n  - apt-get install -y git\n`,

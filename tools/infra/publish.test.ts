@@ -189,6 +189,19 @@ describe('publishTree', () => {
     expect(readdirSync(out)).toEqual([]);
   });
 
+  it('validates the snapshot it publishes: a stage prompt that is ignored and untracked is tree.invalid, and nothing is written', () => {
+    const tree = stagedTree();
+    write(tree, { '.gitignore': 'stages/\n' });
+    git(tree, 'init', '-q');
+    git(tree, 'config', 'core.autocrlf', 'false');
+    git(tree, 'add', '-A');
+    git(tree, 'commit', '-q', '-m', 'tree without its stage prompt');
+    expect(git(tree, 'status', '--porcelain')).toBe('');
+    const out = temp('out');
+    expect(() => publishTree(tree, out)).toThrow(/^tree\.invalid: .*blueprint\.prompt-file-missing/);
+    expect(readdirSync(out)).toEqual([]);
+  });
+
   it('refuses a tree that fails validation, and leaves no snapshot', () => {
     const tree = stagedTree();
     write(tree, { 'workers/boss/worker.md': '---\nworkerRole: foreman\nmodel: 42\n---\nBoss.\n' });

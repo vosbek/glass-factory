@@ -97,6 +97,13 @@ function runnerRefusals(tree: string, name: string, raw: unknown): InfraPlan['re
   } else if (os === 'windows') {
     out.push({ rule: 'L-7', where, message: `runner "${name}" asks for a Windows sandbox; this deployment has no Windows hosts (limit L-7)` });
   }
+  const linux = isObj(r.platform) && isObj(r.platform.linux) ? r.platform.linux : undefined;
+  if (linux !== undefined && typeof linux.registryCredentialSecretName === 'string' && linux.registryCredentialSecretName !== '') {
+    out.push({
+      rule: 'L-14', where,
+      message: `runner "${name}" pulls a private registry image with credentials; private registry images need deploy-time credentials, not supported yet (limit L-14)`,
+    });
+  }
   if (isObj(r.capabilities) && r.capabilities.computerUse === true) {
     out.push({ rule: 'L-8', where, message: `runner "${name}" asks for computer-use (GUI) tooling; this deployment's sandboxes have none (limit L-8)` });
   }
