@@ -92,9 +92,17 @@ export interface ClaudeSessionData {
   transcript: string | null;
   /** The cumulative `total_cost_usd` so far: a resumed session's first total carries the earlier turns. */
   usd: number;
+  /**
+   * The message ids of the last `REPORTED_KEPT` model calls reported as `model.call` events: a resumed session that
+   * sees one again (Claude Code replaying its transcript) never reports it twice. A state saved without it reads as none.
+   */
+  reported: string[];
 }
 
-const EMPTY: ClaudeSessionData = { sdkSessionId: null, archiveKey: null, transcript: null, usd: 0 };
+/** How many reported model-call ids a saved state keeps: enough for any replay, small enough for the runs table. */
+export const REPORTED_KEPT = 256;
+
+const EMPTY: ClaudeSessionData = { sdkSessionId: null, archiveKey: null, transcript: null, usd: 0, reported: [] };
 const isObj = (v: unknown): v is Record<string, unknown> => v !== null && typeof v === 'object' && !Array.isArray(v);
 /** JSON with object keys sorted: the model's key order and the schema's need not agree. */
 const canonical = (v: unknown): string =>
@@ -103,10 +111,12 @@ const strOrNull = (v: unknown): v is string | null => v === null || typeof v ===
 
 function dataOf(state: SessionState): ClaudeSessionData {
   const d = state.data;
-  if (state.harnessType !== HARNESS_TYPE || !isObj(d) || !strOrNull(d.sdkSessionId) || !strOrNull(d.archiveKey) || !strOrNull(d.transcript) || typeof d.usd !== 'number' || !Number.isFinite(d.usd) || d.usd < 0) {
+  const reported = isObj(d) ? (d.reported ?? []) : null;
+  if (state.harnessType !== HARNESS_TYPE || !isObj(d) || !strOrNull(d.sdkSessionId) || !strOrNull(d.archiveKey) || !strOrNull(d.transcript) || typeof d.usd !== 'number' || !Number.isFinite(d.usd) || d.usd < 0
+    || !Array.isArray(reported) || !reported.every((r) => typeof r === 'string')) {
     throw new Error(`session.state: session "${state.id}" was not saved by the ${HARNESS_TYPE} harness`);
   }
-  return { sdkSessionId: d.sdkSessionId, archiveKey: d.archiveKey, transcript: d.transcript, usd: d.usd };
+  return { sdkSessionId: d.sdkSessionId, archiveKey: d.archiveKey, transcript: d.transcript, usd: d.usd, reported: (reported as string[]).slice(-REPORTED_KEPT) };
 }
 
 /**
@@ -336,7 +346,7 @@ class ClaudeLiveSession implements LiveSession {
    * of a call, each with the call's usage, so the last one seen is kept. `reported`: ids already sent, never twice.
    */
   private readonly calls = new Map<string, { reported: string; usage: Record<string, unknown> }>();
-  private readonly reported = new Set<string>();
+  private readonly reported: Set<string>;
 
   constructor(
     readonly id: string,
@@ -345,6 +355,7 @@ class ClaudeLiveSession implements LiveSession {
   ) {
     this.saved = d.saved;
     this.sdkSessionId = d.saved.sdkSessionId;
+    this.reported = new Set(d.saved.reported);
     this.hooks = sessionHooks(
       d.bridge, id, d.sandboxHost,
       // Only a tool offered in this turn is a runtime tool: a tree server named to take the prefix gets no bypass.
@@ -380,9 +391,9 @@ class ClaudeLiveSession implements LiveSession {
       const transcript = await findTranscript(this.d.configDir, this.sdkSessionId);
       if (transcript === null) throw new Error(`session.no-transcript: Claude Code wrote no transcript for session "${this.id}"`);
       const archiveKey = await this.d.archive.put(this.id, join(this.d.configDir, ...transcript.split('/')));
-      this.saved = { sdkSessionId: this.sdkSessionId, archiveKey, transcript, usd: this.saved.usd };
+      this.saved = { ...this.saved, sdkSessionId: this.sdkSessionId, archiveKey, transcript };
     }
-    return { id: this.id, worker: this.worker, harnessType: HARNESS_TYPE, data: { ...this.saved } };
+    return { id: this.id, worker: this.worker, harnessType: HARNESS_TYPE, data: { ...this.saved, reported: [...this.reported] } };
   }
 
   secretValues(): string[] {
@@ -477,6 +488,8 @@ class ClaudeLiveSession implements LiveSession {
         },
       });
       this.reported.add(id);
+      // Only the most recent ids are kept (a Set iterates in insertion order).
+      if (this.reported.size > REPORTED_KEPT) this.reported.delete(this.reported.values().next().value!);
     }
     this.calls.clear();
     return out;
@@ -570,6 +583,15 @@ class ClaudeLiveSession implements LiveSession {
     };
     this.turn = null;
     this.runtimeIds.length = 0;
-    return { kind: 'turn-end', outcome, state: await this.save(), events: this.modelCalls() };
+    // The turn's model calls are taken before the save, so the saved state lists them as reported, and a save that
+    // fails still reports them, on the step error.
+    const events = this.modelCalls();
+    let state: SessionState;
+    try {
+      state = await this.save();
+    } catch (err) {
+      throw new StepFailed(err instanceof Error ? err.message : String(err), events);
+    }
+    return { kind: 'turn-end', outcome, state, events };
   }
 }

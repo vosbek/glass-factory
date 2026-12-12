@@ -7,7 +7,7 @@ import { DEFAULT_LIMITS, fenceHook, FOREMAN_TOOLS, Ledger, MemoryLedgerStore, St
 import type { EventInput, SessionSpec, SessionState, StepRequest, StepResponse, ToolDef } from '@glass-factory/runtime';
 import type { Tree } from '@glass-factory/tree';
 import { describe, expect, it } from 'vitest';
-import { ClaudeSessionDriver, OWN_TOOL_TIMEOUT_MS, SKILLS_PLUGIN, treeMcpServers } from '../src/index.ts';
+import { ClaudeSessionDriver, OWN_TOOL_TIMEOUT_MS, REPORTED_KEPT, SKILLS_PLUGIN, treeMcpServers } from '../src/index.ts';
 import type { ClaudeSessionDriverOptions, ModelResolver, RoleCreds, SessionArchive } from '../src/index.ts';
 import { FAKE_SESSION, fakeQuery } from './fake-query.ts';
 import type { Action } from './fake-query.ts';
@@ -506,6 +506,46 @@ describe('ClaudeSessionDriver', () => {
       call('claude-haiku-5-5', haiku, haiku, 'msg_2', [7, 3, 0, 0]),
       call('claude-sonnet-5-5', sonnet, 'unlisted-model', 'msg_3', [1, 2, 0, 0]),
     ]);
+  });
+
+  it('a resumed session never reports again a model call it reported before the save', async () => {
+    const archive = memoryArchive();
+    const sonnet = 'arn:test:profile/claude-sonnet-5-5';
+    const a = await rig([[{ call: { id: 'msg_1', model: sonnet, input: 5, output: 1 } }, { result: { cost: 0.1, text: 'one' } }]], { archive });
+    const one = turnEnd(await a.step(a.message([])));
+    expect(ofKind(one.events, 'model.call').map((e) => e.payload!.call)).toEqual(['msg_1']);
+    expect((one.state.data as { reported: string[] }).reported).toEqual(['msg_1']);
+    // Another worker host resumes the saved state; Claude Code replays msg_1 before the new call.
+    const b = await rig([[
+      { call: { id: 'msg_1', model: sonnet, input: 5, output: 1 } },
+      { call: { id: 'msg_2', model: sonnet, input: 6, output: 2 } },
+      { result: { cost: 0.2, text: 'two' } },
+    ]], { archive });
+    const two = turnEnd(await b.step(b.message([]), { state: one.state }));
+    expect(ofKind(two.events, 'model.call').map((e) => e.payload!.call)).toEqual(['msg_2']);
+    expect((two.state.data as { reported: string[] }).reported).toEqual(['msg_1', 'msg_2']);
+  });
+
+  it('keeps only the most recent REPORTED_KEPT reported ids in the saved state, and reads a state saved without them', async () => {
+    const sonnet = 'arn:test:profile/claude-sonnet-5-5';
+    const calls: Action[] = Array.from({ length: REPORTED_KEPT + 2 }, (_, i) => ({ call: { id: `msg_${i}`, model: sonnet, input: 1, output: 1 } }));
+    const { step, message } = await rig([[...calls, { result: { cost: 0.1 } }]]);
+    const state: SessionState = { id: SESSION, worker: 'foreman', harnessType: 'claude-code', data: { sdkSessionId: null, archiveKey: null, transcript: null, usd: 0 } };
+    const end = turnEnd(await step(message([]), { state }));
+    expect(ofKind(end.events, 'model.call')).toHaveLength(REPORTED_KEPT + 2);
+    const kept = (end.state.data as { reported: string[] }).reported;
+    expect(kept).toHaveLength(REPORTED_KEPT);
+    expect(kept.at(-1)).toBe(`msg_${REPORTED_KEPT + 1}`);
+    expect(kept[0]).toBe('msg_2');
+  });
+
+  it('a turn whose save fails still reports its model calls, on the step error', async () => {
+    const failing: SessionArchive = { put: async () => { throw new Error('archive.unavailable: the bucket refused the put'); }, get: async () => undefined };
+    const { step, message } = await rig([[{ call: { id: 'msg_1', model: 'arn:test:profile/claude-sonnet-5-5', input: 3, output: 1 } }, { result: { cost: 0.1 } }]], { archive: failing as ReturnType<typeof memoryArchive> });
+    const err = await step(message([])).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(StepFailed);
+    expect((err as Error).message).toMatch(/archive\.unavailable/);
+    expect(ofKind((err as StepFailed).events, 'model.call').map((e) => e.payload!.call)).toEqual(['msg_1']);
   });
 
   it('a step that fails on a gateway fault still reports the model calls before it', async () => {

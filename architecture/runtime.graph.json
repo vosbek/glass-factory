@@ -5209,6 +5209,14 @@
       }
     },
     {
+      "id": "rt:symbol:packages/harness-claude/src/driver.ts#REPORTED_KEPT",
+      "kind": "symbol",
+      "label": "REPORTED_KEPT",
+      "source": {
+        "file": "packages/harness-claude/src/driver.ts"
+      }
+    },
+    {
       "id": "rt:symbol:packages/harness-claude/src/driver.ts#gatewayFault",
       "kind": "symbol",
       "label": "gatewayFault",
@@ -11395,6 +11403,11 @@
     {
       "from": "rt:module:packages/harness-claude/src/driver.ts",
       "to": "rt:symbol:packages/harness-claude/src/driver.ts#HARNESS_TYPE",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/harness-claude/src/driver.ts",
+      "to": "rt:symbol:packages/harness-claude/src/driver.ts#REPORTED_KEPT",
       "kind": "contains"
     },
     {
