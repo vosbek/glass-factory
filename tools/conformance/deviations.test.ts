@@ -348,12 +348,12 @@ describe('the repository', () => {
     expect(lintDeviations(devs, statements, [], loadVocabulary(), { strict: true })).toEqual([]);
   });
 
-  it('logs D-1 to D-21, D-25, L-1 to L-11 and L-15, one L- entry per limit statement, every entry approved under the owner\'s delegation', () => {
+  it('logs D-1 to D-21, D-26, L-1 to L-11 and L-15, one L- entry per limit statement, every entry approved under the owner\'s delegation', () => {
     const byId = new Map(devs.map((d) => [d.id, d]));
     for (let n = 1; n <= 21; n++) expect(byId.get(`D-${n}`)?.status, `D-${n}`).toBe('approved');
     for (let n = 1; n <= 11; n++) expect(byId.get(`L-${n}`)?.status, `L-${n}`).toBe('approved');
     expect(byId.get('L-15')?.status, 'L-15').toBe('approved');
-    expect(byId.get('D-25')?.status, 'D-25').toBe('approved');
+    expect(byId.get('D-26')?.status, 'D-26').toBe('approved');
     expect(devs).toHaveLength(34);
     for (const d of devs) {
       expect(d.status, d.id).toBe('approved');

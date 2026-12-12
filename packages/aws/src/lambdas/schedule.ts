@@ -21,7 +21,20 @@ export interface ScheduleResult {
 const badInput = (message: string) => new RuleError('schedule.bad-input', message);
 
 /** An ISO-8601 time in UTC, as Scheduler writes `<aws.scheduler.scheduled-time>` (`2026-12-11T02:00:00Z`). */
-const UTC_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,9})?Z$/;
+const UTC_TIME = /^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2})(?:\.(\d{1,3}))?Z$/;
+
+/**
+ * The firing's instant in canonical form (`toISOString`, milliseconds always written), or undefined when `s` is not
+ * an ISO-8601 UTC time or names an impossible one (`2026-02-30`, `24:00:00`): it must round-trip to the same fields.
+ */
+function canonicalTime(s: string): string | undefined {
+  const m = UTC_TIME.exec(s);
+  if (m === null) return undefined;
+  const t = Date.parse(s);
+  if (!Number.isFinite(t)) return undefined;
+  const iso = new Date(t).toISOString();
+  return iso === `${m[1]}.${(m[2] ?? '').padEnd(3, '0')}Z` ? iso : undefined;
+}
 
 /** The firing the schedule sent, or `schedule.bad-input`. */
 function parseInput(v: unknown): { tree: string; automation: string; schedule: string | undefined; scheduledTime: string } {
@@ -30,10 +43,11 @@ function parseInput(v: unknown): { tree: string; automation: string; schedule: s
   if (typeof tree !== 'string' || !isTreeName(tree)) throw badInput('the schedule input has no "tree", or it is not a tree name');
   if (typeof automation !== 'string' || automation === '') throw badInput('the schedule input has no "automation"');
   if (schedule !== undefined && (typeof schedule !== 'string' || schedule === '')) throw badInput('"schedule", when given, is the trigger\'s schedule name');
-  if (typeof scheduledTime !== 'string' || !UTC_TIME.test(scheduledTime) || !Number.isFinite(Date.parse(scheduledTime))) {
-    throw badInput('the schedule input needs "scheduledTime", an ISO-8601 time in UTC such as 2026-12-11T02:00:00Z (the schedule sets it from <aws.scheduler.scheduled-time>)');
+  const canonical = typeof scheduledTime === 'string' ? canonicalTime(scheduledTime) : undefined;
+  if (canonical === undefined) {
+    throw badInput('the schedule input needs "scheduledTime", a real ISO-8601 time in UTC such as 2026-12-11T02:00:00Z (the schedule sets it from <aws.scheduler.scheduled-time>)');
   }
-  return { tree, automation, schedule, scheduledTime };
+  return { tree, automation, schedule, scheduledTime: canonical };
 }
 
 const isCron = (t: unknown): t is Record<string, unknown> => isObj(t) && t.provider === 'schedule' && t.event === 'cron_fired';
@@ -43,7 +57,8 @@ const scheduleName = (t: Record<string, unknown>): string | undefined =>
   isObj(t.schedule) && typeof t.schedule.name === 'string' && t.schedule.name !== '' ? t.schedule.name : undefined;
 
 /**
- * The start's idempotency key for one firing: a hash of `tree/automation/scheduledTime`, plus `/<schedule>` for a
+ * The start's idempotency key for one firing (`scheduledTime` in canonical `toISOString` form, so two spellings of
+ * one instant are one firing): a hash of `tree/automation/scheduledTime`, plus `/<schedule>` for a
  * named schedule, so it is always a valid key and two schedules of one automation never share a firing.
  */
 export const firingIdempotencyKey = (tree: string, automation: string, scheduledTime: string, schedule?: string): string =>

@@ -415,12 +415,21 @@ describe('webhook', () => {
     expect(gets).toEqual([{ TableName: 'gf-deliveries', Key: { pk: deliveryKey('hook-tree', 'alerts', 'd-5') }, ConsistentRead: true }]);
   });
 
-  it('a request with no token still reaches the constant-time compare', async () => {
-    const { deps } = rig();
-    const spy = vi.mocked(crypto.timingSafeEqual);
-    spy.mockClear();
-    expect((await makeWebhook(deps)(hook('alerts', { headers: { 'x-delivery-id': 'd-1' } }))).statusCode).toBe(401);
-    expect(spy).toHaveBeenCalledTimes(1);
+  it('a request with no token, or an empty one, is 401 before any secret lookup', async () => {
+    const { deps, secretReads } = rig();
+    const h = makeWebhook(deps);
+    for (const e of [
+      hook('alerts', { headers: { 'x-delivery-id': 'd-1' } }),
+      hook('alerts', { headers: { authorization: 'Bearer ', 'x-delivery-id': 'd-1' } }),
+      hook('alerts', { headers: { authorization: 'Bearer', 'x-delivery-id': 'd-1' } }),
+      hook('links', {}),
+      hook('links', { query: { token: '' } }),
+    ]) {
+      const res = await h(e);
+      expect(res.statusCode).toBe(401);
+      expect(JSON.parse(res.body).error).toBe('webhook.unauthorized');
+    }
+    expect(secretReads()).toBe(0);
   });
 
   it('caches a webhook secret per container for five minutes', async () => {

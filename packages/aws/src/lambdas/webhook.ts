@@ -142,7 +142,10 @@ async function secretOf(deps: WebhookDeps, cache: SecretCache, tree: string, sec
   return secret;
 }
 
-/** Authenticates the delivery (S-104, S-105): reads the webhook's secret only now, and fails closed if it cannot. */
+/**
+ * Authenticates the delivery (S-104, S-105): a delivery that presents a token has it compared, in constant time, with
+ * the webhook's secret, read only now; a secret that cannot be read fails closed.
+ */
 async function authenticate(deps: WebhookDeps, cache: SecretCache, now: number, e: HttpEvent, tree: string, w: Webhook): Promise<void> {
   if (w.authMode === 'signature') {
     throw new Refusal(
@@ -153,11 +156,12 @@ async function authenticate(deps: WebhookDeps, cache: SecretCache, now: number, 
   if (w.authMode !== 'token' && w.authMode !== 'url-token') {
     throw new Refusal(501, 'webhook.auth-mode-unsupported', 'this webhook\'s authMode is not one this deployment supports (token, url-token)');
   }
-  const secret = await secretOf(deps, cache, tree, w.secretName, now);
+  // No token, or an empty one, is refused before any secret lookup: the caller knows it sent none, so answering
+  // sooner tells it nothing, and an anonymous flood costs no secret reads.
   const given = presentedToken(e, w.authMode);
-  // Always compare, also when no token was presented, so a missing token costs what a wrong one does.
-  const ok = tokensMatch(given ?? '', secret);
-  if (given === undefined || !ok) throw unauthorized();
+  if (given === undefined || given === '') throw unauthorized();
+  const secret = await secretOf(deps, cache, tree, w.secretName, now);
+  if (!tokensMatch(given, secret)) throw unauthorized();
 }
 
 /** The body as UTF-8 text, or 400 `request.bad-body`. */

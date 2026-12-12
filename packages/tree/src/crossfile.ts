@@ -3,7 +3,7 @@
 // stamps each result with the rule id, its spec section and level 'error' (no §5 rule is a SHOULD).
 // Several rules restate something a schema also enforces. That is deliberate: each rule has a conformance
 // case named after it, and checkTree reports both findings.
-// @anchor deviation D-11 D-12 D-14 D-25: the runtime's own cross-file rules: a scorer's runner, a benchmark suite's target and a webhook trigger's webhook must exist, and deliveryIdHeader must not name a credential-bearing header
+// @anchor deviation D-11 D-12 D-14 D-26: the runtime's own cross-file rules: a scorer's runner, a benchmark suite's target and a webhook trigger's webhook must exist, and deliveryIdHeader must not name a credential-bearing header
 import path from 'node:path';
 import { endReachable, hasNested, targets, walkBlueprint } from './blueprint.ts';
 import type { Scope, Stage } from './blueprint.ts';

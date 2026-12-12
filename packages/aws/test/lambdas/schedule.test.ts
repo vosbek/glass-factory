@@ -181,6 +181,9 @@ describe('schedule', () => {
       { tree: 'clock-tree', automation: 'nightly', schedule: 'nightly', scheduledTime: '2026-12-11 02:00:00' },
       { tree: 'clock-tree', automation: 'nightly', schedule: 'nightly', scheduledTime: '2026-12-11T02:00:00+01:00' },
       { tree: 'clock-tree', automation: 'nightly', schedule: 'nightly', scheduledTime: '2026-13-40T02:00:00Z' },
+      { tree: 'clock-tree', automation: 'nightly', schedule: 'nightly', scheduledTime: '2026-02-30T02:00:00Z' },
+      { tree: 'clock-tree', automation: 'nightly', schedule: 'nightly', scheduledTime: '2026-12-11T24:00:00Z' },
+      { tree: 'clock-tree', automation: 'nightly', schedule: 'nightly', scheduledTime: '2026-12-11T02:00:60Z' },
     ]) {
       expect((await rejection(s(input))).name, JSON.stringify(input)).toBe('schedule.bad-input');
     }
@@ -194,5 +197,16 @@ describe('schedule', () => {
     expect(e.name).toBe('config.missing');
     expect(e.message.startsWith('config.missing: ')).toBe(true);
     expect(e.message.startsWith('config.missing: config.missing')).toBe(false);
+  });
+
+  it('keys a firing by its instant: 02:00:00Z and 02:00:00.000Z are one firing, one run', async () => {
+    const { deps, executions } = rig();
+    const s = makeSchedule(deps);
+    const a = await s({ tree: 'clock-tree', automation: 'nightly', schedule: 'nightly', scheduledTime: '2026-12-11T02:00:00Z' });
+    const b = await s({ tree: 'clock-tree', automation: 'nightly', schedule: 'nightly', scheduledTime: '2026-12-11T02:00:00.000Z' });
+    const c = await s({ tree: 'clock-tree', automation: 'nightly', schedule: 'nightly', scheduledTime: '2026-12-11T02:00:00.0Z' });
+    expect(b.runs).toEqual(a.runs);
+    expect(c.runs).toEqual(a.runs);
+    expect(executions.size).toBe(1);
   });
 });

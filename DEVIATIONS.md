@@ -236,7 +236,7 @@ An entry is approved by a commit, not a review: a commit by a code owner (`CODEO
 - **Status:** approved
 - **Approved by:** owner, 2026-12-11, owner instruction: solo training tool, agents may approve and merge
 
-## D-25 · A webhook trigger's webhook must exist
+## D-26 · A webhook trigger's webhook must exist
 - **Class:** gap-fill
 - **What differs:** `check-tree` fails a tree in which an automation's `provider: webhook` trigger has a `filter.webhook` that names no `webhooks/<name>.yaml` (rule `runtime.webhook-missing`). The spec accepts such a tree.
 - **Why:** SPEC.md §5.4 leaves filter keys to the provider, and §5.6 never says how an automation names a webhook. This runtime's vocabulary gives a webhook delivery the field `webhook` (the webhook's name), so a trigger can pick its source with `filter.webhook`. A name that matches no webhook could never fire, so the runtime refuses the tree up front.
