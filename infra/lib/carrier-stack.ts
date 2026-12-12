@@ -145,13 +145,13 @@ export class CarrierStack extends Stack {
     drive.addCatch(publishStopped, { errors: ['States.ALL'], assign: keepFailure });
 
     const awaitGate = LambdaInvoke.jsonata(states, 'AwaitGate', {
-      comment: 'Keep a task token where the gate answer finds it; the answer is the next op, driver.answer',
+      comment: 'Keep a task token where the gate answer finds it; the answer is the next op, driver.answer, naming the gate opening it answers',
       lambdaFunction: this.awaitGate, integrationPattern: IntegrationPattern.WAIT_FOR_TASK_TOKEN, retryOnServiceExceptions: false,
       payload: TaskInput.fromObject({ run: '{% $run %}', taskToken: '{% $states.context.Task.Token %}' }),
       // The seconds left of the gate's wait, as the driver reports them from the tree (D-1): its only source.
       taskTimeout: Timeout.jsonata(`{% $type($states.input.gateTimeoutSeconds) = "number" ? $max([1, $min([${GATE_TIMEOUT_MAX}, $ceil($states.input.gateTimeoutSeconds)])]) : ${GATE_TIMEOUT_FALLBACK} %}`),
       assign: {
-        op: '{% {"op": "driver.answer", "run": $run, "stage": $states.result.stage, "gate": $states.result.gate, "answer": $states.result.answer, "approver": $states.result.approver, "reason": $states.result.reason} %}',
+        op: '{% {"op": "driver.answer", "run": $run, "stage": $states.result.stage, "gate": $states.result.gate, "answer": $states.result.answer, "approver": $states.result.approver, "reason": $states.result.reason, "openedAt": $states.result.openedAt} %}',
         noGate: 0,
       },
     });

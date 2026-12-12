@@ -112,7 +112,7 @@ function rig(opts: RigOpts = {}) {
 const startBody = (token = 'token-start') => ({ op: 'driver.start', run: RUN, taskToken: token, tree: TREE, treeCommit: 'tc', match });
 const answerBody = (token = 'token-answer') => ({
   op: 'driver.answer', run: RUN, taskToken: token, stage: 'draft', gate: 'approval', answer: 'approve',
-  approver: { id: 'p1', name: 'Grace' }, reason: 'Looks right.',
+  approver: { id: 'p1', name: 'Grace' }, reason: 'Looks right.', openedAt: new Date(T0).toISOString(),
 });
 
 const servers: Server[] = [];
@@ -433,7 +433,7 @@ describe('DriverOps', () => {
     await r.ops.idle();
     expect(r.calls[2]).toEqual({ token: 'token-replay', ok: true, output: { status: 'completed' } });
     expect(r.sink.events.filter((e) => e.kind === 'gate.answered')).toHaveLength(answered);
-    expect(r.logs).toContainEqual(expect.objectContaining({ op: 'driver.answer', run: RUN, replay: 'resume' }));
+    expect(r.logs).toContainEqual(expect.objectContaining({ op: 'driver.answer', run: RUN, answer: 'dropped', reason: 'gate.answer-stale' }));
   });
 
   it('a replayed driver.answer whose answer was saved before the driver died picks the run up and finishes it', async () => {
@@ -451,6 +451,38 @@ describe('DriverOps', () => {
     await r.ops.ops['driver.answer']!(answerBody('token-replay'));
     await r.ops.idle();
     expect(r.calls[1]).toEqual({ token: 'token-replay', ok: true, output: { status: 'completed' } });
+  });
+
+  it('an answer applies only to the gate opening it answers: approved, looped back, the gate reopened, the replay is dropped and the run resumes', async () => {
+    const r = rig();
+    await r.ops.ops['driver.start']!(startBody());
+    await r.ops.idle();
+    // The approval was taken, the stage looped back and opened its gate again an hour later; then the driver died.
+    r.advance(60 * 60 * 1000);
+    const st = (await r.store.load(RUN))!;
+    const reopened = new Date(T0 + 60 * 60 * 1000).toISOString();
+    st.gates = [{ stage: 'draft', gate: 'approval', status: 'open', openedAt: reopened }];
+    st.version += 1;
+    await r.store.save(st);
+    const answered = r.sink.events.filter((e) => e.kind === 'gate.answered').length;
+    // The carrier re-sends the old answer (the first opening's): not applied to the new gate.
+    await r.ops.ops['driver.answer']!(answerBody('token-replay'));
+    await r.ops.idle();
+    expect(r.calls[1]).toEqual({ token: 'token-replay', ok: true, output: { status: 'waiting', gateTimeoutSeconds: 7 * 86400 } });
+    expect(r.sink.events.filter((e) => e.kind === 'gate.answered')).toHaveLength(answered);
+    expect((await r.store.load(RUN))!.gates).toEqual([{ stage: 'draft', gate: 'approval', status: 'open', openedAt: reopened }]);
+    expect(r.logs).toContainEqual(expect.objectContaining({ op: 'driver.answer', run: RUN, answer: 'dropped', reason: 'gate.answer-stale' }));
+    // An answer to this opening applies.
+    await r.ops.ops['driver.answer']!({ ...answerBody('token-new'), openedAt: reopened });
+    await r.ops.idle();
+    expect(r.calls[2]).toEqual({ token: 'token-new', ok: true, output: { status: 'completed' } });
+  });
+
+  it('driver.answer needs the gate opening it answers: openedAt as a string, or null', async () => {
+    const r = rig();
+    const { openedAt: _, ...noOpening } = answerBody();
+    await expect(r.ops.ops['driver.answer']!(noOpening)).rejects.toThrow(OpRefused);
+    await expect(r.ops.ops['driver.answer']!({ ...answerBody(), openedAt: 5 })).rejects.toThrow(/openedAt/);
   });
 
   it('a replayed driver.start of a run already saved reports the status the run is in (the superseded path); a start with no saved run starts it', async () => {

@@ -836,18 +836,26 @@ export async function startRun(deps: EngineDeps, match: Match, mode: string | nu
 
 /**
  * Answer an open gate (D-7: the approver is recorded). An answer outside the gate's `outputs` keeps the run waiting and
- * emits only `gate.answered` with `accepted: false`; an accepted one resumes the run.
+ * emits only `gate.answered` with `accepted: false`; an accepted one resumes the run. An answer that names the gate
+ * opening it answers (`openedAt`, null for a gate saved without one) applies to that opening only: another opening of
+ * the same gate (the stage looped back and opened it again) is refused with `gate.answer-stale`, and nothing is written.
  */
 export async function answerGate(
   deps: EngineDeps,
   runId: string,
   stage: string,
   gate: string,
-  answer: { text: string; approver: { id: string; name: string }; reason: string },
+  answer: { text: string; approver: { id: string; name: string }; reason: string; openedAt?: string | null },
 ): Promise<RunState> {
   const { state, staleWritten } = await loadRun(deps, runId);
   const rec = state.gates.find((g) => g.stage === stage && g.gate === gate && g.status === 'open');
   if (state.status !== 'waiting' || !rec) throw new RunRefused('gate.not-open', `Gate "${gate}" of stage "${stage}" is not open in run "${runId}".`);
+  if (answer.openedAt !== undefined && (rec.openedAt ?? null) !== answer.openedAt) {
+    throw new RunRefused(
+      'gate.answer-stale',
+      `The answer is for the opening of gate "${gate}" of stage "${stage}" at ${answer.openedAt ?? 'an unknown time'}; the gate open now opened at ${rec.openedAt ?? 'an unknown time'}: answer the new gate.`,
+    );
+  }
   const run = await Run.open(deps, state, staleWritten);
   return run.guard(async () => {
     await run.settleStale();

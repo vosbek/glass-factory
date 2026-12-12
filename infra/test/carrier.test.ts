@@ -10,7 +10,7 @@ const START = {
   op: 'driver.start', run: 'run-1', tree: 'acme', treeCommit: 'c0ffee', mode: null,
   match: { automation: 'acme/ask', target: { kind: 'worker', name: 'boss' }, prompt: 'p', payload: {}, treeRef: {} }, entry: { provider: 'chat' },
 };
-const ANSWER = { op: 'driver.answer', run: 'run-1', stage: 'review', gate: 'ship', answer: 'yes', approver: { id: 'arn:x', name: 'ana' }, reason: 'looks good' };
+const ANSWER = { op: 'driver.answer', run: 'run-1', stage: 'review', gate: 'ship', answer: 'yes', approver: { id: 'arn:x', name: 'ana' }, reason: 'looks good', openedAt: '2026-12-11T10:00:00.000Z' };
 
 describe('carrier stack', () => {
   const built = build(minimalPlan());
@@ -85,8 +85,8 @@ describe('carrier stack', () => {
     expect(r.calls[1]!).toMatchObject({ state: 'AwaitGate', callback: true });
     expect(r.calls[1]!.payload).toEqual({ run: 'run-1', taskToken: expect.stringMatching(/^token-/) });
     // The run is the execution's own, whatever the answer says; only the answer's fields are carried.
-    const { op, stage, gate, answer, approver, reason } = ANSWER;
-    expect(r.calls[2]!.payload).toEqual({ op, run: 'run-1', stage, gate, answer, approver, reason, taskToken: expect.any(String) });
+    const { op, stage, gate, answer, approver, reason, openedAt } = ANSWER;
+    expect(r.calls[2]!.payload).toEqual({ op, run: 'run-1', stage, gate, answer, approver, reason, openedAt, taskToken: expect.any(String) });
   });
 
   it('AwaitGate times out after the gate wait the driver reports (gateTimeoutSeconds, from the tree), and routes to Drive expire', async () => {
@@ -172,11 +172,34 @@ describe('carrier stack', () => {
       ['PublishEnd', { result: {} }],
     ]);
     expect(r.status).toBe('SUCCEEDED');
-    const { op, stage, gate, answer, approver, reason } = ANSWER;
-    const sent = { op, run: 'run-1', stage, gate, answer, approver, reason, taskToken: expect.any(String) };
+    const { op, stage, gate, answer, approver, reason, openedAt } = ANSWER;
+    const sent = { op, run: 'run-1', stage, gate, answer, approver, reason, openedAt, taskToken: expect.any(String) };
     expect(r.calls[2]!.payload).toEqual(sent);
     expect(r.calls[3]!.payload).toEqual(sent);
     expect(r.calls[3]!.payload.taskToken).not.toBe(r.calls[2]!.payload.taskToken);
+  });
+
+  it('a re-sent answer names the gate opening it answers; the next opening of the same gate gets the next answer', async () => {
+    const reopened = { ...ANSWER, openedAt: '2026-12-11T11:00:00.000Z', answer: 'no' };
+    const r = await run([
+      ['Drive', { result: { status: 'waiting', gateTimeoutSeconds: 600 } }],
+      ['AwaitGate', { result: ANSWER }],
+      // The approval was taken and the stage looped back to the same gate; the driver died before reporting.
+      ['Drive', { error: 'driver.terminated' }],
+      // The re-sent answer (the first opening's) is dropped by the driver: the run waits on the new opening.
+      ['Drive', { result: { status: 'waiting', gateTimeoutSeconds: 3600 } }],
+      ['AwaitGate', { result: reopened }],
+      ['Drive', { result: { status: 'completed' } }],
+      ['PublishEnd', { result: {} }],
+    ]);
+    expect(r.status).toBe('SUCCEEDED');
+    expect(r.calls[2]!.payload.openedAt).toBe(ANSWER.openedAt);
+    expect(r.calls[3]!.payload.openedAt).toBe(ANSWER.openedAt);
+    expect(r.calls[4]!.timeoutSeconds).toBe(3600);
+    expect(r.calls[5]!.payload).toMatchObject({ op: 'driver.answer', answer: 'no', openedAt: reopened.openedAt });
+    // A gate saved without an opening time is answered with null, which the driver matches to it.
+    const legacy = await run([['Drive', { result: { status: 'waiting' } }], ['AwaitGate', { result: { ...ANSWER, openedAt: null } }], ['Drive', { result: { status: 'completed' } }], ['PublishEnd', { result: {} }]]);
+    expect(legacy.calls[2]!.payload.openedAt).toBeNull();
   });
 
   it('a resume or an expiry whose driver died is sent again as itself', async () => {

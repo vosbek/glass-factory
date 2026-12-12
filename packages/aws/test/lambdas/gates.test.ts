@@ -81,7 +81,10 @@ describe('answer-gate', () => {
     expect(input!.taskToken).toBe('tok-1');
     expect(JSON.parse(input!.output!)).toEqual({
       op: 'driver.answer', run: 'run-1', stage: 'draft', gate: 'approval', answer: 'Approve.', approver: { id: CALLER, name: 'dana.lee' }, reason: 'reads well',
+      // The gate instance answered: its openedAt, from the wait (the driver applies the answer to that opening only).
+      openedAt: (await r.runs.load('run-1'))!.gates[0]!.openedAt,
     });
+    expect(typeof JSON.parse(input!.output!).openedAt).toBe('string');
     expect(r.loaded).toEqual(['acme-tree@c0ffee']);
     // A used token is gone: the same answer again is a closed gate, not a second send.
     expect(parse(await r.post('run-1', 'draft', 'approval', { answer: 'approve', reason: 'again' }))).toMatchObject({ status: 409, error: 'gate.closed' });

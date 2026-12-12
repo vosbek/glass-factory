@@ -120,7 +120,7 @@ async function within<T>(p: Promise<T>, ms: number): Promise<T | typeof LATE> {
 /**
  * The four driver ops, each `{ op, run, taskToken, … }`:
  * - `driver.start { tree, treeCommit, match, mode?, entry? }` starts the run under the id the entry assigned;
- * - `driver.answer { stage, gate, answer, approver: { id, name }, reason }` answers its open gate;
+ * - `driver.answer { stage, gate, answer, approver: { id, name }, reason, openedAt }` answers that opening of its gate;
  * - `driver.resume {}` picks it up after a restart; `driver.expire {}` ends it when the carrier's gate timer ran out.
  *
  * A body the op cannot act on is refused (`OpRefused`, 400) before anything runs. Otherwise the op answers
@@ -134,7 +134,8 @@ async function within<T>(p: Promise<T>, ms: number): Promise<T | typeof LATE> {
  * A token already in flight, or lately finished, is acked and starts nothing. While an op runs its token is heartbeaten
  * every `heartbeatMs`; a heartbeat that finds the task gone ends the op's reporting. `terminate` fails every token in
  * flight with `driver.terminated`: the carrier re-sends the op that was in flight. A re-sent start meets the saved run as a
- * `RunConflict`; a re-sent answer whose gate is no longer open goes on as `driver.resume`.
+ * `RunConflict`; an answer whose gate opening is no longer open
+ * (re-sent, or the gate reopened) is dropped (`gate.answer-stale`) and goes on as `driver.resume`.
  */
 export class DriverOps {
   private readonly jobs = new Map<string, Job>();
@@ -167,14 +168,17 @@ export class DriverOps {
         const a = b.approver;
         if (!isObj(a) || typeof a.id !== 'string' || typeof a.name !== 'string') throw new OpRefused('op.bad-body', 'driver.answer needs "approver" as { id, name }');
         const approver = { id: a.id, name: a.name };
+        const openedAt = b.openedAt;
+        if (openedAt !== null && typeof openedAt !== 'string') throw new OpRefused('op.bad-body', 'driver.answer needs "openedAt" (the gate opening it answers) as a string or null');
         return this.launch(op, run, token, () => this.depsOf(run), async (d) => {
           try {
-            return await answerGate(d, run, stage, gate, { text: answer, approver, reason });
+            return await answerGate(d, run, stage, gate, { text: answer, approver, reason, openedAt });
           } catch (err) {
-            // The carrier re-sends an answer whose driver died (driver.terminated, a heartbeat timeout): when the answer
-            // was already taken, or the gate is otherwise closed, the run goes on as a resume instead of failing.
-            if (!(err instanceof RunRefused) || err.rule !== 'gate.not-open') throw err;
-            this.note({ op, run, replay: 'resume' });
+            // An answer for a gate opening that is no longer open is never applied: the carrier re-sent it after its
+            // driver died (the answer was taken, or the stage looped back and opened the gate again), or the gate was
+            // reopened between the click and this op. The run goes on as a resume; the approver answers the new gate.
+            if (!(err instanceof RunRefused) || (err.rule !== 'gate.not-open' && err.rule !== 'gate.answer-stale')) throw err;
+            this.note({ op, run, stage, gate, answer: 'dropped', reason: 'gate.answer-stale', rule: err.rule });
             return resumeRun(d, run);
           }
         });

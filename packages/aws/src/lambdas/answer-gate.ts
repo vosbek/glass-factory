@@ -43,7 +43,7 @@ export const MAX_ANSWER_BYTES = 32 * 1024;
  * 422 `gate.reason-missing`; an answer and reason over `MAX_ANSWER_BYTES` 413 `request.too-large`; an unknown run 404 `run.unknown`;
  * a run not waiting on that gate 409 `gate.closed`; an answer the carrier refuses 422 with its rule and the gate's
  * `alternatives`; no wait stored for exactly this (run, stage, gate), or one stored for an earlier opening of the gate,
- * 409 `gate.closed`. Then `SendTaskSuccess(token, { op: 'driver.answer', run, stage, gate, answer, approver, reason })`,
+ * 409 `gate.closed`. Then `SendTaskSuccess(token, { op: 'driver.answer', run, stage, gate, answer, approver, reason, openedAt })`,
  * the carrier's next Drive input. A gone task is 409 `gate.closed` and its wait is deleted; any other send failure is
  * 503 `gate.send-failed` and the wait is kept. A sent answer deletes the wait and answers 202.
  */
@@ -83,7 +83,8 @@ export function makeAnswerGate(deps: AnswerGateDeps): (e: HttpEvent) => Promise<
     if (wait === null || wait.stage !== stage || wait.gate !== gate || wait.openedAt !== (rec.openedAt ?? null)) {
       throw closed(`gate "${gate}" of stage "${stage}" of run "${run}" has no wait for this opening: it ended, or has not started yet; try again shortly`);
     }
-    const output = { op: 'driver.answer', run, stage, gate, answer, approver, reason };
+    // The gate instance answered (its openedAt, from the wait): the driver applies the answer to that opening only.
+    const output = { op: 'driver.answer', run, stage, gate, answer, approver, reason, openedAt: wait.openedAt };
     try {
       await deps.sfn.send(new SendTaskSuccessCommand({ taskToken: wait.taskToken, output: JSON.stringify(output) }));
     } catch (e) {
