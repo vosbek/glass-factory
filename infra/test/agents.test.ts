@@ -202,15 +202,21 @@ describe('agents stack', () => {
     }
   });
 
-  it('runner role may assume and tag sessions of only tagged worker roles, in any account', () => {
+  it('runner role may assume only tagged worker roles, in any account, and only as its own tree with the three session tags', () => {
     const b = build(minimalPlan());
     const runner = runtimeNamed(b, runtimeName('gf', 'minimal-light-44136fa3'));
-    const assume = statementsOf(b, runner).filter((s) => actionsOf(s).some((a) => a.startsWith('sts:')));
-    expect(assume).toHaveLength(1);
-    expect(actionsOf(assume[0]!)).toEqual(['sts:AssumeRole', 'sts:TagSession']);
-    expect(assume[0]!.Condition).toEqual({ StringEquals: { 'iam:ResourceTag/glass-factory:worker-role': 'true' } });
+    const sts = statementsOf(b, runner).filter((s) => actionsOf(s).some((a) => a.startsWith('sts:')));
+    expect(sts.map(actionsOf)).toEqual([['sts:AssumeRole'], ['sts:TagSession']]);
+    const [assume, tag] = sts as [Props, Props];
+    // AssumeRole: a tagged role, and the session's gf-tree tag is this runner's tree (minimal), so no tree reaches another's role.
+    expect(assume.Condition).toEqual({ StringEquals: { 'iam:ResourceTag/glass-factory:worker-role': 'true', 'aws:RequestTag/gf-tree': 'minimal' } });
+    // TagSession: the same gf-tree value, and no tag key but the three the runtime sets.
+    expect(tag.Condition).toEqual({
+      StringEquals: { 'aws:RequestTag/gf-tree': 'minimal' },
+      'ForAllValues:StringEquals': { 'aws:TagKeys': ['gf-tree', 'gf-run', 'gf-worker'] },
+    });
     // Cross-account roles are allowed when tagged: the account is a wildcard, the partition the stack's own.
-    expect(assume[0]!.Resource).toEqual({ 'Fn::Join': ['', ['arn:', { Ref: 'AWS::Partition' }, ':iam::*:role/*']] });
+    for (const s of sts) expect(s.Resource).toEqual({ 'Fn::Join': ['', ['arn:', { Ref: 'AWS::Partition' }, ':iam::*:role/*']] });
     // The driver assumes no role.
     const driver = runtimeNamed(b, runtimeName('gf', 'driver'));
     expect(statementsOf(b, driver).some((s) => actionsOf(s).some((a) => a.startsWith('sts:')))).toBe(false);

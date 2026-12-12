@@ -2,7 +2,7 @@ import { AssumeRoleCommand, STSClient } from '@aws-sdk/client-sts';
 import type { SessionSpec } from '@glass-factory/runtime';
 import { mockClient } from 'aws-sdk-client-mock';
 import { describe, expect, it } from 'vitest';
-import { assumeWorkerRole, cloudProviderRefusals, roleSessionName, WORKER_ROLE_SECONDS, workerRoleCreds } from '../src/index.ts';
+import { assumeWorkerRole, cloudProviderRefusals, refuseUnserved, roleSessionName, WORKER_ROLE_SECONDS, workerRoleCreds } from '../src/index.ts';
 import { OFFLINE } from './fakes.ts';
 
 const ROLE = 'arn:aws:iam::111122223333:role/gf-worker-example';
@@ -124,5 +124,21 @@ describe('cloudProviderRefusals', () => {
     const [r, ...rest] = cloudProviderRefusals({ name: 't', factory: { cloudProviders: { aws: { roleArn: ROLE }, gcp } } });
     expect(rest).toEqual([]);
     expect(r).toEqual({ rule: 'L-3', message: expect.stringMatching(/^tree "t" declares cloudProviders\.gcp; .*\(limit L-3\)/) });
+  });
+
+  it('refuses a roleArn that is not an IAM role ARN, an unresolved ${NAME} placeholder included, as cloudProviders.aws-role-arn', () => {
+    for (const roleArn of ['${WORKER_ROLE_ARN}', 'arn:aws:iam::1234:role/x', 'arn:aws:s3:::bucket']) {
+      expect(cloudProviderRefusals({ name: 't', factory: { cloudProviders: { aws: { roleArn } } } })).toEqual([{
+        rule: 'cloudProviders.aws-role-arn', message: expect.stringContaining(`tree "t" has cloudProviders.aws.roleArn "${roleArn}", which is not an IAM role ARN`),
+      }]);
+    }
+  });
+
+  it('refuseUnserved throws run.cloud-provider-unsupported for gcp and cloudProviders.aws-role-arn for a bad role ARN, and passes a servable tree', () => {
+    const gcp = { projectNumber: '123', workloadIdentityFederationPoolId: 'p', workloadIdentityFederationProviderId: 'q' };
+    expect(() => refuseUnserved({ name: 't', factory: { cloudProviders: { gcp } } })).toThrow(/^run\.cloud-provider-unsupported: tree "t" declares cloudProviders\.gcp/);
+    expect(() => refuseUnserved({ name: 't', factory: { cloudProviders: { aws: { roleArn: '${X}' } } } })).toThrow(/^cloudProviders\.aws-role-arn: /);
+    expect(() => refuseUnserved({ name: 't', factory: { cloudProviders: { aws: { roleArn: ROLE } } } })).not.toThrow();
+    expect(() => refuseUnserved({ name: 't', factory: {} })).not.toThrow();
   });
 });

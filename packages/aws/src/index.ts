@@ -9,7 +9,9 @@ export { parseRuntimeMap, policyKey, runtimeArnFor, runtimeKey } from './runtime
 export type { RunSpill } from './run-store.ts';
 export { SecretsManagerSecrets } from './secrets.ts';
 export { SqsFifoSink } from './sinks.ts';
-export { ASSUME_RETRIES, assumeWorkerRole, cloudProviderRefusals, roleSessionName, WORKER_ROLE_SECONDS, workerRoleArn, workerRoleCreds } from './sts.ts';
+export {
+  ASSUME_RETRIES, assumeWorkerRole, cloudProviderRefusals, refuseUnserved, ROLE_ARN, roleSessionName, runRefusalRule, WORKER_ROLE_SECONDS, workerRoleArn, workerRoleCreds,
+} from './sts.ts';
 export type { AssumeOptions, WorkerRoleRequest } from './sts.ts';
 export {
   BY_START_INDEX, BY_START_SUMMARY_INDEX, RUN_SUMMARY_ATTRIBUTES, SPILL_PREFIX, TABLES, TRANSCRIPTS_PREFIX, TTL_ATTRIBUTE,

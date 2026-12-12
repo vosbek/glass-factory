@@ -95,6 +95,12 @@ describe('entry', () => {
     expect(gcp.sfnMock.commandCalls(StartExecutionCommand)).toHaveLength(0);
     const aws = rig(undefined, withProviders('  aws:\n    roleArn: "arn:aws:iam::111122223333:role/gf-worker-example"\n'));
     expect((await makeEntry(aws.deps)(httpEvent('POST /runs', { body: { tree: 'acme-tree', entry: ship } }))).statusCode).toBe(202);
+    // A roleArn that is not an IAM role ARN (an unresolved placeholder) is refused before any run starts.
+    const bad = rig(undefined, withProviders('  aws:\n    roleArn: "${WORKER_ROLE_ARN}"\n'));
+    const refused = await makeEntry(bad.deps)(httpEvent('POST /runs', { body: { tree: 'acme-tree', entry: ship } }));
+    expect(refused.statusCode).toBe(422);
+    expect(JSON.parse(refused.body)).toMatchObject({ error: 'cloudProviders.aws-role-arn', message: expect.stringContaining('is not an IAM role ARN') });
+    expect(bad.sfnMock.commandCalls(StartExecutionCommand)).toHaveLength(0);
   });
 
   it('checks the runtime of the target worker as the automation resolves it, and the default runner by its key', async () => {

@@ -12,7 +12,7 @@ import { explainMatch, matchEntry, sessionSpecFor } from '@glass-factory/runtime
 import type { Entry, Match } from '@glass-factory/runtime';
 import type { Tree } from '@glass-factory/tree';
 import { parseRuntimeMap, runtimeKey } from '../runtime-key.ts';
-import { cloudProviderRefusals } from '../sts.ts';
+import { cloudProviderRefusals, runRefusalRule } from '../sts.ts';
 import { consoleLog, isObj, need, note, Refusal, s3TreeLoader } from './common.ts';
 import type { Env, Log, TreeLoader } from './common.ts';
 
@@ -219,7 +219,8 @@ const nameOf = (e: unknown): string => {
  * Starts the runs of an entry: reads the tree's published commit, loads the tree there and matches the entry (with
  * `requester`, when given, as its requester). Refuses, with `EntryRefused` and before starting anything: a tree name
  * that is not one segment or a bad idempotency key (400), a tree never published (404 `tree.unpublished`), a tree
- * whose `cloudProviders` the deployment cannot serve (422 `run.cloud-provider-unsupported`, naming the limit: L-3), no
+ * whose `cloudProviders` the deployment cannot serve (422 `run.cloud-provider-unsupported` naming L-3, or
+ * `cloudProviders.aws-role-arn` for a roleArn that is not an IAM role ARN), no
  * matching automation (422 `entry.no-match`, with `explainMatch` as `explain` and in the message), a run needing a
  * runtime the deployment lacks (409 `run.infra-stale`, naming each worker, runner and runtime key), and a start input
  * over `MAX_START_INPUT` (413 `request.too-large`). Then starts one carrier execution per match, named after its run
@@ -243,9 +244,10 @@ export async function startRunFromEntry(
   }
   const e: Entry = requester === undefined ? entry : { ...entry, requester };
   const { commit, tree: t } = opts.pinned ?? (await loadPublishedTree(deps, tree));
-  // A tree published after deploy may declare what the deployment cannot serve (gcp, L-3): refused before it runs.
+  // A tree published after deploy may declare what the deployment cannot serve (gcp, L-3; a roleArn that is no role
+  // ARN): refused before it runs.
   const unserved = cloudProviderRefusals(t);
-  if (unserved.length > 0) throw new EntryRefused(422, 'run.cloud-provider-unsupported', unserved.map((r) => r.message).join('; '));
+  if (unserved.length > 0) throw new EntryRefused(422, runRefusalRule(unserved[0]!), unserved.map((r) => r.message).join('; '));
   const matches = matchEntry(t, e).filter((m) => opts.only === undefined || m.automation === opts.only);
   if (matches.length === 0) {
     const explain = explainMatch(t, e);

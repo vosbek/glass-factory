@@ -32,7 +32,7 @@ export interface AssumeOptions {
 }
 
 /** An IAM role ARN, path included: `arn:<partition>:iam::<12-digit account>:role/<path/name>`. */
-const ROLE_ARN = /^arn:aws[a-z-]*:iam::\d{12}:role\/[\w+=,.@/-]{1,512}$/;
+export const ROLE_ARN = /^arn:aws[a-z-]*:iam::\d{12}:role\/[\w+=,.@/-]{1,512}$/;
 /** What STS answers when the caller may not assume the role, or the request names no valid role. */
 const DENIED = new Set([
   'AccessDenied', 'AccessDeniedException', 'ValidationError', 'MalformedPolicyDocument', 'MalformedPolicyDocumentException',
@@ -126,13 +126,34 @@ export function workerRoleCreds(
 }
 
 /**
- * What a tree asks of `cloudProviders` that this deployment cannot serve: `gcp` (L-3). AWS is served (S-046). Refused
- * at deploy (`gf infra-plan`) and at run start, so no worker runs believing it holds credentials it was never given.
+ * What a tree asks of `cloudProviders` that this deployment cannot serve: `gcp` (L-3), and an AWS `roleArn` that is not
+ * an IAM role ARN (`cloudProviders.aws-role-arn`; `${NAME}` placeholders are not resolved in it). A valid AWS role is
+ * served (S-046). Refused at deploy (`gf infra-plan`) and at run start, so no worker runs believing it holds
+ * credentials it was never given, and no run starts only to fail at its first session.
  */
 export function cloudProviderRefusals(tree: Pick<Tree, 'name' | 'factory'>): Array<{ rule: string; message: string }> {
-  if (!isObj(providersOf(tree).gcp)) return [];
-  return [{
-    rule: 'L-3',
-    message: `tree "${tree.name}" declares cloudProviders.gcp; this deployment runs on AWS and has no GCP workload identity federation to give its worker runs (limit L-3); remove cloudProviders.gcp`,
-  }];
+  const out: Array<{ rule: string; message: string }> = [];
+  const roleArn = workerRoleArn(tree);
+  if (roleArn !== null && !ROLE_ARN.test(roleArn)) {
+    out.push({
+      rule: 'cloudProviders.aws-role-arn',
+      message: `tree "${tree.name}" has cloudProviders.aws.roleArn "${roleArn}", which is not an IAM role ARN (arn:<partition>:iam::<account>:role/<name>); \${NAME} placeholders are not resolved in it; write the role's ARN`,
+    });
+  }
+  if (isObj(providersOf(tree).gcp)) {
+    out.push({
+      rule: 'L-3',
+      message: `tree "${tree.name}" declares cloudProviders.gcp; this deployment runs on AWS and has no GCP workload identity federation to give its worker runs (limit L-3); remove cloudProviders.gcp`,
+    });
+  }
+  return out;
+}
+
+/** The rule a run start refuses a cloud-provider refusal with: a limit is `run.cloud-provider-unsupported`. */
+export const runRefusalRule = (r: { rule: string }): string => (r.rule.startsWith('L-') ? 'run.cloud-provider-unsupported' : r.rule);
+
+/** Throws, as `<rule>: <messages>`, when `cloudProviderRefusals` refuses the tree: what a runner does before it hosts one. */
+export function refuseUnserved(tree: Pick<Tree, 'name' | 'factory'>): void {
+  const refused = cloudProviderRefusals(tree);
+  if (refused.length > 0) throw new Error(`${runRefusalRule(refused[0]!)}: ${refused.map((r) => r.message).join('; ')}`);
 }

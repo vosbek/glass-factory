@@ -38,6 +38,8 @@ export const MAX_LIFETIME = Duration.hours(8);
 export const MAX_VPCS = 4;
 /** The tag a role must carry for a runner to assume it (S-046). */
 export const WORKER_ROLE_TAG = 'glass-factory:worker-role';
+/** The session tags a runner sets when it assumes a worker role (packages/aws sts.ts), and the only ones it may set. */
+export const WORKER_SESSION_TAGS = ['gf-tree', 'gf-run', 'gf-worker'] as const;
 
 /**
  * The AgentCore name of a runtime: `<prefix>_<key>_<hash>`, every character AgentCore refuses (a runtime key has
@@ -258,11 +260,22 @@ export class AgentsStack extends Stack {
       conditions: { StringEquals: { 'bedrock:InferenceProfileArn': profiles } },
     }));
     add(this.modelParameters(config));
-    // Worker runs federate only into roles marked for it, in this account or another (S-046). The session is tagged
-    // with the tree, run and worker, so the role's trust policy must allow sts:TagSession too.
+    // Worker runs federate only into roles marked for it, in this account or another (S-046), and only as this
+    // runner's own tree: the session's gf-tree tag must be the tree, so a role whose trust policy requires
+    // aws:RequestTag/gf-tree is out of every other tree's reach, a worker tool's hand-made AssumeRole included. The
+    // session carries only the three tags the runtime sets (gf-tree, gf-run, gf-worker). Two statements: iam:ResourceTag
+    // is the documented key for AssumeRole; whether TagSession evaluates it is a sandbox check (Task 12).
+    const workerRoles = `arn:${Aws.PARTITION}:iam::*:role/*`;
     add(new PolicyStatement({
-      sid: 'WorkerRoles', actions: ['sts:AssumeRole', 'sts:TagSession'], resources: [`arn:${Aws.PARTITION}:iam::*:role/*`],
-      conditions: { StringEquals: { [`iam:ResourceTag/${WORKER_ROLE_TAG}`]: 'true' } },
+      sid: 'WorkerRoles', actions: ['sts:AssumeRole'], resources: [workerRoles],
+      conditions: { StringEquals: { [`iam:ResourceTag/${WORKER_ROLE_TAG}`]: 'true', 'aws:RequestTag/gf-tree': planned.tree } },
+    }));
+    add(new PolicyStatement({
+      sid: 'WorkerRoleTags', actions: ['sts:TagSession'], resources: [workerRoles],
+      conditions: {
+        StringEquals: { 'aws:RequestTag/gf-tree': planned.tree },
+        'ForAllValues:StringEquals': { 'aws:TagKeys': [...WORKER_SESSION_TAGS] },
+      },
     }));
     this.acknowledgeRuntimeRole(rt, [
       ...AgentsStack.sharedAcks(config, '', tree),
@@ -275,7 +288,7 @@ export class AgentsStack extends Stack {
         `The system-defined profile ${src}, which one of this deployment's application profiles copies, serves from any of its regions; it is usable only through this deployment's own profiles (condition on bedrock:InferenceProfileArn).`,
       ]),
       ['AwsSolutions-IAM5[Resource::arn:<AWS::Partition>:iam::*:role/*]',
-        `S-046: a runner may assume (and tag the session of) only roles tagged ${WORKER_ROLE_TAG}=true (condition iam:ResourceTag), in this account or another; which roles carry the tag, and which trust the runner, is the role owner's choice, so they cannot be listed at synth.`],
+        `S-046: a runner may assume only roles tagged ${WORKER_ROLE_TAG}=true (condition iam:ResourceTag), in this account or another, and tag the session only with its own tree (aws:RequestTag/gf-tree) and the runtime's three keys (aws:TagKeys); which roles carry the tag, and which trust the runner, is the role owner's choice, so they cannot be listed at synth.`],
     ]);
   }
 

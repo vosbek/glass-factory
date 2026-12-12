@@ -5054,7 +5054,7 @@
     {
       "id": "spec:statement:S-046",
       "kind": "statement",
-      "label": "`cloudProviders.aws.roleArn` federates worker runs into AWS: each worker session assumes the role (one hour, session tags gf-tree, gf-run, gf-worker, renewed before a step when it expires within 15 minutes), and its tools get it as the profile gf-worker (D-27). Runners may assume only roles tagged glass-factory:worker-role=true.",
+      "label": "`cloudProviders.aws.roleArn` federates worker runs into AWS: each worker session assumes the role (one hour, session tags gf-tree, gf-run, gf-worker, renewed before a step when it expires within 15 minutes), and its tools get it as the profile gf-worker (D-27). Runners may assume only roles tagged glass-factory:worker-role=true, and only with gf-tree set to their own tree.",
       "data": {
         "status": "carried",
         "kind": "execution",
@@ -5068,7 +5068,10 @@
           "packages/harness-claude/test/driver.test.ts::ClaudeSessionDriver > the roleCreds hook is asked for the session and its run; the session env points at the gf-worker profile file, never at role keys",
           "packages/harness-claude/test/driver.test.ts::ClaudeSessionDriver > credentials that expire within 15 minutes are renewed before the next step: the file is rewritten and the new values are redacted",
           "packages/harness-claude/test/driver.test.ts::ClaudeSessionDriver > values the session injected are redacted from env output in the events and to the model",
-          "infra/test/agents.test.ts::agents stack > runner role may assume and tag sessions of only tagged worker roles, in any account",
+          "infra/test/agents.test.ts::agents stack > runner role may assume only tagged worker roles, in any account, and only as its own tree with the three session tags",
+          "packages/harness-claude/test/driver.test.ts::ClaudeSessionDriver > role credentials and declared secrets the model repeats are redacted from the step response: call args, outcome text and final",
+          "packages/harness-claude/test/driver.test.ts::ClaudeSessionDriver > credentials that expire while a session is paused on a runtime tool call are renewed before its tool-result step",
+          "packages/aws/test/sts.test.ts::cloudProviderRefusals > refuses a roleArn that is not an IAM role ARN, an unresolved ${NAME} placeholder included, as cloudProviders.aws-role-arn",
           "tools/infra/plan.test.ts::planInfra > plans a tree with cloudProviders.aws (S-046: its worker runs assume the role), and refuses cloudProviders.gcp as L-3"
         ]
       }

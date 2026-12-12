@@ -158,6 +158,9 @@ describe('planInfra', () => {
     const plan = planInfra([t]);
     expect(plan.refusals).toEqual([]);
     expect(plan.runtimes.map((r) => r.tree)).toEqual(['federated']);
+    // A roleArn that is not one (an unresolved placeholder) is refused here, not at the first session.
+    const ph = tree('placeholder', { ...files, 'factory.yaml': `schemaVersion: "0.1"\nname: placeholder\nrepositories:\n  - owner: example\n    name: x\ncloudProviders:\n  aws:\n    roleArn: "\${WORKER_ROLE_ARN}"\n` });
+    expect(planInfra([ph]).refusals).toEqual([{ rule: 'cloudProviders.aws-role-arn', where: 'placeholder/factory.yaml', message: expect.stringContaining('is not an IAM role ARN') }]);
     // GCP is not offered: refused, so no worker runs believing it holds GCP credentials (L-3).
     const gcp = 'cloudProviders:\n  gcp:\n    projectNumber: "123"\n    workloadIdentityFederationPoolId: p\n    workloadIdentityFederationProviderId: q\n';
     const g = tree('gcp', { ...files, 'factory.yaml': `schemaVersion: "0.1"\nname: gcp\nrepositories:\n  - owner: example\n    name: x\n${gcp}` });

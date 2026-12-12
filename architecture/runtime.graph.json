@@ -2877,6 +2877,14 @@
       }
     },
     {
+      "id": "rt:symbol:infra/lib/agents-stack.ts#WORKER_SESSION_TAGS",
+      "kind": "symbol",
+      "label": "WORKER_SESSION_TAGS",
+      "source": {
+        "file": "infra/lib/agents-stack.ts"
+      }
+    },
+    {
       "id": "rt:symbol:infra/lib/agents-stack.ts#runtimeMapParameter",
       "kind": "symbol",
       "label": "runtimeMapParameter",
@@ -4693,6 +4701,14 @@
       }
     },
     {
+      "id": "rt:symbol:packages/aws/src/sts.ts#ROLE_ARN",
+      "kind": "symbol",
+      "label": "ROLE_ARN",
+      "source": {
+        "file": "packages/aws/src/sts.ts"
+      }
+    },
+    {
       "id": "rt:symbol:packages/aws/src/sts.ts#WORKER_ROLE_SECONDS",
       "kind": "symbol",
       "label": "WORKER_ROLE_SECONDS",
@@ -4725,9 +4741,25 @@
       }
     },
     {
+      "id": "rt:symbol:packages/aws/src/sts.ts#refuseUnserved",
+      "kind": "symbol",
+      "label": "refuseUnserved",
+      "source": {
+        "file": "packages/aws/src/sts.ts"
+      }
+    },
+    {
       "id": "rt:symbol:packages/aws/src/sts.ts#roleSessionName",
       "kind": "symbol",
       "label": "roleSessionName",
+      "source": {
+        "file": "packages/aws/src/sts.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/aws/src/sts.ts#runRefusalRule",
+      "kind": "symbol",
+      "label": "runRefusalRule",
       "source": {
         "file": "packages/aws/src/sts.ts"
       }
@@ -8802,6 +8834,11 @@
     },
     {
       "from": "rt:module:infra/lib/agents-stack.ts",
+      "to": "rt:symbol:infra/lib/agents-stack.ts#WORKER_SESSION_TAGS",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:infra/lib/agents-stack.ts",
       "to": "rt:symbol:infra/lib/agents-stack.ts#runtimeMapParameter",
       "kind": "contains"
     },
@@ -10747,6 +10784,11 @@
     },
     {
       "from": "rt:module:packages/aws/src/sts.ts",
+      "to": "rt:symbol:packages/aws/src/sts.ts#ROLE_ARN",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/aws/src/sts.ts",
       "to": "rt:symbol:packages/aws/src/sts.ts#WORKER_ROLE_SECONDS",
       "kind": "contains"
     },
@@ -10767,7 +10809,17 @@
     },
     {
       "from": "rt:module:packages/aws/src/sts.ts",
+      "to": "rt:symbol:packages/aws/src/sts.ts#refuseUnserved",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/aws/src/sts.ts",
       "to": "rt:symbol:packages/aws/src/sts.ts#roleSessionName",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/aws/src/sts.ts",
+      "to": "rt:symbol:packages/aws/src/sts.ts#runRefusalRule",
       "kind": "contains"
     },
     {

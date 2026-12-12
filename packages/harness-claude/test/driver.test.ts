@@ -415,6 +415,45 @@ describe('ClaudeSessionDriver', () => {
     expect(post.hookSpecificOutput.updatedToolOutput.stdout).toBe('NPM_READ_TOKEN=[redacted]\nAWS_SECRET_ACCESS_KEY=[redacted]\nAWS_SESSION_TOKEN=[redacted]\n');
   });
 
+  it('role credentials and declared secrets the model repeats are redacted from the step response: call args, outcome text and final', async () => {
+    const creds: RoleCreds = { accessKeyId: 'ASIAEXAMPLE3001', secretAccessKey: 'role-secret-key-3001', sessionToken: 'role-session-token-3001' };
+    // The worker host itself knows no secret: only the session can say what it put where its tools read it.
+    const { step, message } = await rig([[
+      { rt: 'dispatch_stage', input: { stage: 'build', reason: `key ${creds.secretAccessKey} token ${SECRET}` } },
+      { result: { cost: 0.1, text: `I found ${creds.sessionToken} and ${SECRET}.`, structured: { key: creds.accessKeyId, ok: true } } },
+    ]], { roleCreds: creds, hostSecrets: [] });
+    const first = await step(message());
+    if (first.kind !== 'tool-call') throw new Error('expected a tool call');
+    expect(first.call.args).toEqual({ stage: 'build', reason: 'key [redacted] token [redacted]' });
+    const end = turnEnd(await step({ kind: 'tool-result', result: { id: first.call.id, ok: true, content: 'dispatched' } }));
+    expect(end.outcome.text).toBe('I found [redacted] and [redacted].');
+    expect(end.outcome.final).toEqual({ key: '[redacted]', ok: true });
+    const text = JSON.stringify([first, end]);
+    for (const v of [SECRET, creds.accessKeyId, creds.secretAccessKey, creds.sessionToken]) expect(text).not.toContain(v);
+  });
+
+  it('credentials that expire while a session is paused on a runtime tool call are renewed before its tool-result step', async () => {
+    let now = Date.parse('2026-12-11T10:00:00.000Z');
+    let n = 0;
+    const issue = async (): Promise<RoleCreds> => {
+      n += 1;
+      return { accessKeyId: `ASIAEXAMPLE400${n}`, secretAccessKey: `role-secret-key-400${n}`, sessionToken: `role-session-token-400${n}`, expiration: new Date(now + 60 * 60 * 1000) };
+    };
+    const { step, message, workdir } = await rig([[
+      { rt: 'dispatch_stage', input: { stage: 'build', reason: 'first stage' } },
+      { result: { cost: 0.1 } },
+    ]], { roleCreds: issue, driverClock: () => new Date(now) });
+    const first = await step(message());
+    expect(first.kind).toBe('tool-call');
+    expect(n).toBe(1);
+    // The driver ran a child run for 50 minutes: 10 minutes are left when the result comes.
+    now += 50 * 60 * 1000;
+    if (first.kind !== 'tool-call') return;
+    turnEnd(await step({ kind: 'tool-result', result: { id: first.call.id, ok: true, content: 'done' } }));
+    expect(n).toBe(2);
+    expect(await readFile(join(workdir, '.claude-config', SESSION, 'aws', 'credentials'), 'utf8')).toContain('aws_access_key_id = ASIAEXAMPLE4002');
+  });
+
   it('a step that hangs ends as a harness error and closes the session', async () => {
     const { fake, step, message, host } = await rig([[{ hang: true }]], { stepTimeoutMs: 50 });
     await expect(step(message([]))).rejects.toThrow(/^harness\.step-timeout/);

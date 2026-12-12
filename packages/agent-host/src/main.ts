@@ -15,8 +15,8 @@ import { SSMClient } from '@aws-sdk/client-ssm';
 import { STSClient } from '@aws-sdk/client-sts';
 import { DynamoDBDocumentClient } from '@aws-sdk/lib-dynamodb';
 import {
-  AgentCoreInvoker, cloudProviderRefusals, DynamoLedgerStore, DynamoRunStore, parseRuntimeMap, runtimeArnFor, S3SessionArchive, S3TreeSource,
-  SecretsManagerSecrets, SfnTaskCallback, SqsFifoSink, SsmModelResolver, TRANSCRIPTS_PREFIX, workerRoleCreds,
+  AgentCoreInvoker, DynamoLedgerStore, DynamoRunStore, parseRuntimeMap, runtimeArnFor, S3SessionArchive, S3TreeSource,
+  refuseUnserved, SecretsManagerSecrets, SfnTaskCallback, SqsFifoSink, SsmModelResolver, TRANSCRIPTS_PREFIX, workerRoleCreds,
 } from '@glass-factory/aws';
 import { egressHook, fenceHook, Ledger, limitsFor, RemoteHarness } from '@glass-factory/runtime';
 import type { EngineDeps, StepRequest } from '@glass-factory/runtime';
@@ -144,8 +144,7 @@ async function runner(cfg: HostConfig, aws: Aws): Promise<HostHandlers> {
       h = (async () => {
         const { tree, dir } = await trees(run!.tree, run!.treeCommit);
         // The entry refuses such a tree at run start (L-3); a step of one never runs here either.
-        const unserved = cloudProviderRefusals(tree);
-        if (unserved.length > 0) throw new Error(`run.cloud-provider-unsupported: ${unserved.map((r) => r.message).join('; ')}`);
+        refuseUnserved(tree);
         const clock = () => new Date();
         const secrets = new SecretsManagerSecrets(cfg.prefix, tree.name, aws.secrets);
         // Each worker session of a tree with cloudProviders.aws.roleArn assumes that role, as its gf-worker profile (S-046, D-27).
