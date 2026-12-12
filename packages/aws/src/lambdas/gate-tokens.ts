@@ -3,6 +3,7 @@
 // @anchor support: the gate-wait task tokens, one item per run, stage and gate in the runs table
 import { DeleteCommand, GetCommand, PutCommand, type DynamoDBDocumentClient } from '@aws-sdk/lib-dynamodb';
 import { DEFAULT_LIMITS } from '@glass-factory/runtime';
+import { TTL_ATTRIBUTE } from '../tables.ts';
 
 /**
  * The key of a gate wait's item: `GATE#<run>#<stage>#<gate>`, each part URI-encoded so a `#` in a name cannot make two
@@ -33,7 +34,7 @@ export class GateTokens {
   /** Stores (or replaces) the wait of one gate, with `ttl` (epoch seconds) `GATE_TOKEN_TTL_SECONDS` after `storedAt`. */
   async put(t: GateToken): Promise<void> {
     const ttl = Math.floor(Date.parse(t.storedAt) / 1000) + GATE_TOKEN_TTL_SECONDS;
-    await this.client.send(new PutCommand({ TableName: this.table, Item: { pk: gateTokenKey(t.run, t.stage, t.gate), ...t, ttl } }));
+    await this.client.send(new PutCommand({ TableName: this.table, Item: { pk: gateTokenKey(t.run, t.stage, t.gate), ...t, [TTL_ATTRIBUTE]: ttl } }));
   }
 
   /** The wait stored for exactly this gate of this run, or null. */

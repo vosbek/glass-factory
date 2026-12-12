@@ -7,6 +7,7 @@ import { DeleteObjectCommand, GetObjectCommand, PutObjectCommand, type S3Client 
 import { GetCommand, PutCommand, QueryCommand, type DynamoDBDocumentClient } from '@aws-sdk/lib-dynamodb';
 import { unmarshall } from '@aws-sdk/util-dynamodb';
 import { RunConflict, type RunState, type RunStore } from '@glass-factory/runtime';
+import { BY_START_INDEX, SPILL_PREFIX } from './tables.ts';
 
 /** Above this many bytes of gzipped state, the state goes to S3 and the item keeps a pointer (items hold 400 KB). */
 export const SPILL_BYTES = 350 * 1024;
@@ -87,7 +88,7 @@ export class DynamoRunStore implements RunStore {
     if (s.stopReason !== undefined) item.stopReason = capped(s.stopReason, SUMMARY_CAPS.stopReason);
     if (body.length > SPILL_BYTES) {
       const hash = sha256(body);
-      const key = `runs/${id}/v${v}-${hash}.json.gz`;
+      const key = `${SPILL_PREFIX}/${id}/v${v}-${hash}.json.gz`;
       await this.spill.s3.send(new PutObjectCommand({ Bucket: this.spill.bucket, Key: key, Body: body, ContentType: 'application/gzip' }));
       item.stateRef = key;
       item.stateSha256 = hash;
@@ -151,7 +152,7 @@ export class DynamoRunStore implements RunStore {
     do {
       const page = await this.client.send(
         new QueryCommand({
-          TableName: this.table, IndexName: 'byStart', KeyConditionExpression: 'gsi1pk = :p', ExpressionAttributeValues: { ':p': 'RUN' }, ExclusiveStartKey: start,
+          TableName: this.table, IndexName: BY_START_INDEX, KeyConditionExpression: 'gsi1pk = :p', ExpressionAttributeValues: { ':p': 'RUN' }, ExclusiveStartKey: start,
         }),
       );
       for (const item of page.Items ?? []) {

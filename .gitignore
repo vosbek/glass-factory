@@ -6,3 +6,4 @@ dist/
 .tsbuild/
 *.tsbuildinfo
 .glass/
+cdk.out/

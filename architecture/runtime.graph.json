@@ -233,6 +233,78 @@
       "label": "schema:webhook"
     },
     {
+      "id": "rt:module:infra/bin/app.ts",
+      "kind": "module",
+      "label": "infra/bin/app.ts",
+      "source": {
+        "file": "infra/bin/app.ts"
+      }
+    },
+    {
+      "id": "rt:module:infra/lib/agents-stack.ts",
+      "kind": "module",
+      "label": "infra/lib/agents-stack.ts",
+      "source": {
+        "file": "infra/lib/agents-stack.ts"
+      }
+    },
+    {
+      "id": "rt:module:infra/lib/anchors.ts",
+      "kind": "module",
+      "label": "infra/lib/anchors.ts",
+      "source": {
+        "file": "infra/lib/anchors.ts"
+      }
+    },
+    {
+      "id": "rt:module:infra/lib/app.ts",
+      "kind": "module",
+      "label": "infra/lib/app.ts",
+      "source": {
+        "file": "infra/lib/app.ts"
+      }
+    },
+    {
+      "id": "rt:module:infra/lib/config.ts",
+      "kind": "module",
+      "label": "infra/lib/config.ts",
+      "source": {
+        "file": "infra/lib/config.ts"
+      }
+    },
+    {
+      "id": "rt:module:infra/lib/data-stack.ts",
+      "kind": "module",
+      "label": "infra/lib/data-stack.ts",
+      "source": {
+        "file": "infra/lib/data-stack.ts"
+      }
+    },
+    {
+      "id": "rt:module:infra/lib/images.ts",
+      "kind": "module",
+      "label": "infra/lib/images.ts",
+      "source": {
+        "file": "infra/lib/images.ts"
+      }
+    },
+    {
+      "id": "rt:module:infra/lib/models-stack.ts",
+      "kind": "module",
+      "label": "infra/lib/models-stack.ts",
+      "source": {
+        "file": "infra/lib/models-stack.ts"
+      }
+    },
+    {
+      "id": "rt:module:infra/lib/network.ts",
+      "kind": "module",
+      "label": "infra/lib/network.ts",
+      "source": {
+        "file": "infra/lib/network.ts"
+      }
+    },
+    {
       "id": "rt:module:packages/agent-host/src/config.ts",
       "kind": "module",
       "label": "packages/agent-host/src/config.ts",
@@ -369,6 +441,14 @@
       }
     },
     {
+      "id": "rt:module:packages/aws/src/lambdas/events-ingest.ts",
+      "kind": "module",
+      "label": "packages/aws/src/lambdas/events-ingest.ts",
+      "source": {
+        "file": "packages/aws/src/lambdas/events-ingest.ts"
+      }
+    },
+    {
       "id": "rt:module:packages/aws/src/lambdas/gate-tokens.ts",
       "kind": "module",
       "label": "packages/aws/src/lambdas/gate-tokens.ts",
@@ -470,6 +550,14 @@
       "label": "packages/aws/src/sinks.ts",
       "source": {
         "file": "packages/aws/src/sinks.ts"
+      }
+    },
+    {
+      "id": "rt:module:packages/aws/src/tables.ts",
+      "kind": "module",
+      "label": "packages/aws/src/tables.ts",
+      "source": {
+        "file": "packages/aws/src/tables.ts"
       }
     },
     {
@@ -1049,6 +1137,14 @@
       }
     },
     {
+      "id": "rt:package:infra",
+      "kind": "package",
+      "label": "infra",
+      "source": {
+        "file": "infra/bin"
+      }
+    },
+    {
       "id": "rt:package:runtime",
       "kind": "package",
       "label": "runtime",
@@ -1070,6 +1166,326 @@
       "label": "tree",
       "source": {
         "file": "packages/tree/src"
+      }
+    },
+    {
+      "id": "rt:symbol:infra/lib/agents-stack.ts#AgentsStack",
+      "kind": "symbol",
+      "label": "AgentsStack",
+      "source": {
+        "file": "infra/lib/agents-stack.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:infra/lib/agents-stack.ts#AgentsStackProps",
+      "kind": "symbol",
+      "label": "AgentsStackProps",
+      "source": {
+        "file": "infra/lib/agents-stack.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:infra/lib/agents-stack.ts#ENV_VALUE_MAX",
+      "kind": "symbol",
+      "label": "ENV_VALUE_MAX",
+      "source": {
+        "file": "infra/lib/agents-stack.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:infra/lib/agents-stack.ts#IDLE_TIMEOUT",
+      "kind": "symbol",
+      "label": "IDLE_TIMEOUT",
+      "source": {
+        "file": "infra/lib/agents-stack.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:infra/lib/agents-stack.ts#MAX_LIFETIME",
+      "kind": "symbol",
+      "label": "MAX_LIFETIME",
+      "source": {
+        "file": "infra/lib/agents-stack.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:infra/lib/agents-stack.ts#RUNTIME_NAME",
+      "kind": "symbol",
+      "label": "RUNTIME_NAME",
+      "source": {
+        "file": "infra/lib/agents-stack.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:infra/lib/agents-stack.ts#WORKER_ROLE_TAG",
+      "kind": "symbol",
+      "label": "WORKER_ROLE_TAG",
+      "source": {
+        "file": "infra/lib/agents-stack.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:infra/lib/agents-stack.ts#runtimeName",
+      "kind": "symbol",
+      "label": "runtimeName",
+      "source": {
+        "file": "infra/lib/agents-stack.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:infra/lib/anchors.ts#ANCHOR_TAG",
+      "kind": "symbol",
+      "label": "ANCHOR_TAG",
+      "source": {
+        "file": "infra/lib/anchors.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:infra/lib/anchors.ts#AnchorAspect",
+      "kind": "symbol",
+      "label": "AnchorAspect",
+      "source": {
+        "file": "infra/lib/anchors.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:infra/lib/anchors.ts#anchor",
+      "kind": "symbol",
+      "label": "anchor",
+      "source": {
+        "file": "infra/lib/anchors.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:infra/lib/anchors.ts#anchorOf",
+      "kind": "symbol",
+      "label": "anchorOf",
+      "source": {
+        "file": "infra/lib/anchors.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:infra/lib/app.ts#BuildOptions",
+      "kind": "symbol",
+      "label": "BuildOptions",
+      "source": {
+        "file": "infra/lib/app.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:infra/lib/app.ts#FEATURE_FLAGS",
+      "kind": "symbol",
+      "label": "FEATURE_FLAGS",
+      "source": {
+        "file": "infra/lib/app.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:infra/lib/app.ts#GlassFactoryStacks",
+      "kind": "symbol",
+      "label": "GlassFactoryStacks",
+      "source": {
+        "file": "infra/lib/app.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:infra/lib/app.ts#buildApp",
+      "kind": "symbol",
+      "label": "buildApp",
+      "source": {
+        "file": "infra/lib/app.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:infra/lib/app.ts#planFromConfig",
+      "kind": "symbol",
+      "label": "planFromConfig",
+      "source": {
+        "file": "infra/lib/app.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:infra/lib/config.ts#DeployConfig",
+      "kind": "symbol",
+      "label": "DeployConfig",
+      "source": {
+        "file": "infra/lib/config.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:infra/lib/config.ts#SCHEMA_FILE",
+      "kind": "symbol",
+      "label": "SCHEMA_FILE",
+      "source": {
+        "file": "infra/lib/config.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:infra/lib/config.ts#loadDeployConfig",
+      "kind": "symbol",
+      "label": "loadDeployConfig",
+      "source": {
+        "file": "infra/lib/config.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:infra/lib/config.ts#parseDeployConfig",
+      "kind": "symbol",
+      "label": "parseDeployConfig",
+      "source": {
+        "file": "infra/lib/config.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:infra/lib/data-stack.ts#DataStack",
+      "kind": "symbol",
+      "label": "DataStack",
+      "source": {
+        "file": "infra/lib/data-stack.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:infra/lib/data-stack.ts#DataStackProps",
+      "kind": "symbol",
+      "label": "DataStackProps",
+      "source": {
+        "file": "infra/lib/data-stack.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:infra/lib/data-stack.ts#LAMBDA_RUNTIME",
+      "kind": "symbol",
+      "label": "LAMBDA_RUNTIME",
+      "source": {
+        "file": "infra/lib/data-stack.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:infra/lib/data-stack.ts#LAMBDA_TARGET",
+      "kind": "symbol",
+      "label": "LAMBDA_TARGET",
+      "source": {
+        "file": "infra/lib/data-stack.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:infra/lib/data-stack.ts#dataBucketName",
+      "kind": "symbol",
+      "label": "dataBucketName",
+      "source": {
+        "file": "infra/lib/data-stack.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:infra/lib/data-stack.ts#repoFunction",
+      "kind": "symbol",
+      "label": "repoFunction",
+      "source": {
+        "file": "infra/lib/data-stack.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:infra/lib/images.ts#BUNDLE_FILES",
+      "kind": "symbol",
+      "label": "BUNDLE_FILES",
+      "source": {
+        "file": "infra/lib/images.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:infra/lib/images.ts#checkBundle",
+      "kind": "symbol",
+      "label": "checkBundle",
+      "source": {
+        "file": "infra/lib/images.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:infra/lib/images.ts#stageDriverContext",
+      "kind": "symbol",
+      "label": "stageDriverContext",
+      "source": {
+        "file": "infra/lib/images.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:infra/lib/images.ts#stageRunnerContext",
+      "kind": "symbol",
+      "label": "stageRunnerContext",
+      "source": {
+        "file": "infra/lib/images.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:infra/lib/models-stack.ts#ModelsStack",
+      "kind": "symbol",
+      "label": "ModelsStack",
+      "source": {
+        "file": "infra/lib/models-stack.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:infra/lib/models-stack.ts#ModelsStackProps",
+      "kind": "symbol",
+      "label": "ModelsStackProps",
+      "source": {
+        "file": "infra/lib/models-stack.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:infra/lib/network.ts#EgressVpc",
+      "kind": "symbol",
+      "label": "EgressVpc",
+      "source": {
+        "file": "infra/lib/network.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:infra/lib/network.ts#EgressVpcProps",
+      "kind": "symbol",
+      "label": "EgressVpcProps",
+      "source": {
+        "file": "infra/lib/network.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:infra/lib/network.ts#FirewallRule",
+      "kind": "symbol",
+      "label": "FirewallRule",
+      "source": {
+        "file": "infra/lib/network.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:infra/lib/network.ts#PLATFORM_DOMAINS",
+      "kind": "symbol",
+      "label": "PLATFORM_DOMAINS",
+      "source": {
+        "file": "infra/lib/network.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:infra/lib/network.ts#dnsDomains",
+      "kind": "symbol",
+      "label": "dnsDomains",
+      "source": {
+        "file": "infra/lib/network.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:infra/lib/network.ts#enforced",
+      "kind": "symbol",
+      "label": "enforced",
+      "source": {
+        "file": "infra/lib/network.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:infra/lib/network.ts#firewallRules",
+      "kind": "symbol",
+      "label": "firewallRules",
+      "source": {
+        "file": "infra/lib/network.ts"
       }
     },
     {
@@ -1705,6 +2121,70 @@
       }
     },
     {
+      "id": "rt:symbol:packages/aws/src/lambdas/events-ingest.ts#EventsIngestDeps",
+      "kind": "symbol",
+      "label": "EventsIngestDeps",
+      "source": {
+        "file": "packages/aws/src/lambdas/events-ingest.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/aws/src/lambdas/events-ingest.ts#SqsBatch",
+      "kind": "symbol",
+      "label": "SqsBatch",
+      "source": {
+        "file": "packages/aws/src/lambdas/events-ingest.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/aws/src/lambdas/events-ingest.ts#SqsBatchResponse",
+      "kind": "symbol",
+      "label": "SqsBatchResponse",
+      "source": {
+        "file": "packages/aws/src/lambdas/events-ingest.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/aws/src/lambdas/events-ingest.ts#SqsRecord",
+      "kind": "symbol",
+      "label": "SqsRecord",
+      "source": {
+        "file": "packages/aws/src/lambdas/events-ingest.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/aws/src/lambdas/events-ingest.ts#eventsIngestDepsFromEnv",
+      "kind": "symbol",
+      "label": "eventsIngestDepsFromEnv",
+      "source": {
+        "file": "packages/aws/src/lambdas/events-ingest.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/aws/src/lambdas/events-ingest.ts#eventsObjectKey",
+      "kind": "symbol",
+      "label": "eventsObjectKey",
+      "source": {
+        "file": "packages/aws/src/lambdas/events-ingest.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/aws/src/lambdas/events-ingest.ts#handler",
+      "kind": "symbol",
+      "label": "handler",
+      "source": {
+        "file": "packages/aws/src/lambdas/events-ingest.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/aws/src/lambdas/events-ingest.ts#makeEventsIngest",
+      "kind": "symbol",
+      "label": "makeEventsIngest",
+      "source": {
+        "file": "packages/aws/src/lambdas/events-ingest.ts"
+      }
+    },
+    {
       "id": "rt:symbol:packages/aws/src/lambdas/gate-tokens.ts#GATE_TOKEN_TTL_SECONDS",
       "kind": "symbol",
       "label": "GATE_TOKEN_TTL_SECONDS",
@@ -2246,6 +2726,86 @@
       "label": "SqsFifoSink",
       "source": {
         "file": "packages/aws/src/sinks.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/aws/src/tables.ts#BY_START_INDEX",
+      "kind": "symbol",
+      "label": "BY_START_INDEX",
+      "source": {
+        "file": "packages/aws/src/tables.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/aws/src/tables.ts#BY_START_SUMMARY_INDEX",
+      "kind": "symbol",
+      "label": "BY_START_SUMMARY_INDEX",
+      "source": {
+        "file": "packages/aws/src/tables.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/aws/src/tables.ts#IndexShape",
+      "kind": "symbol",
+      "label": "IndexShape",
+      "source": {
+        "file": "packages/aws/src/tables.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/aws/src/tables.ts#KeyAttribute",
+      "kind": "symbol",
+      "label": "KeyAttribute",
+      "source": {
+        "file": "packages/aws/src/tables.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/aws/src/tables.ts#RUN_SUMMARY_ATTRIBUTES",
+      "kind": "symbol",
+      "label": "RUN_SUMMARY_ATTRIBUTES",
+      "source": {
+        "file": "packages/aws/src/tables.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/aws/src/tables.ts#SPILL_PREFIX",
+      "kind": "symbol",
+      "label": "SPILL_PREFIX",
+      "source": {
+        "file": "packages/aws/src/tables.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/aws/src/tables.ts#TABLES",
+      "kind": "symbol",
+      "label": "TABLES",
+      "source": {
+        "file": "packages/aws/src/tables.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/aws/src/tables.ts#TRANSCRIPTS_PREFIX",
+      "kind": "symbol",
+      "label": "TRANSCRIPTS_PREFIX",
+      "source": {
+        "file": "packages/aws/src/tables.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/aws/src/tables.ts#TTL_ATTRIBUTE",
+      "kind": "symbol",
+      "label": "TTL_ATTRIBUTE",
+      "source": {
+        "file": "packages/aws/src/tables.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/aws/src/tables.ts#TableShape",
+      "kind": "symbol",
+      "label": "TableShape",
+      "source": {
+        "file": "packages/aws/src/tables.ts"
       }
     },
     {
@@ -5357,6 +5917,341 @@
       "kind": "proves"
     },
     {
+      "from": "rt:module:infra/bin/app.ts",
+      "to": "rt:module:infra/lib/app.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:infra/bin/app.ts",
+      "to": "rt:module:infra/lib/config.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:infra/lib/agents-stack.ts",
+      "to": "rt:symbol:infra/lib/agents-stack.ts#AgentsStack",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:infra/lib/agents-stack.ts",
+      "to": "rt:symbol:infra/lib/agents-stack.ts#AgentsStackProps",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:infra/lib/agents-stack.ts",
+      "to": "rt:symbol:infra/lib/agents-stack.ts#ENV_VALUE_MAX",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:infra/lib/agents-stack.ts",
+      "to": "rt:symbol:infra/lib/agents-stack.ts#IDLE_TIMEOUT",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:infra/lib/agents-stack.ts",
+      "to": "rt:symbol:infra/lib/agents-stack.ts#MAX_LIFETIME",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:infra/lib/agents-stack.ts",
+      "to": "rt:symbol:infra/lib/agents-stack.ts#RUNTIME_NAME",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:infra/lib/agents-stack.ts",
+      "to": "rt:symbol:infra/lib/agents-stack.ts#WORKER_ROLE_TAG",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:infra/lib/agents-stack.ts",
+      "to": "rt:symbol:infra/lib/agents-stack.ts#runtimeName",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:infra/lib/agents-stack.ts",
+      "to": "rt:module:infra/lib/anchors.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:infra/lib/agents-stack.ts",
+      "to": "rt:module:infra/lib/config.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:infra/lib/agents-stack.ts",
+      "to": "rt:module:infra/lib/data-stack.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:infra/lib/agents-stack.ts",
+      "to": "rt:module:infra/lib/images.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:infra/lib/agents-stack.ts",
+      "to": "rt:module:infra/lib/models-stack.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:infra/lib/agents-stack.ts",
+      "to": "rt:module:infra/lib/network.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:infra/lib/agents-stack.ts",
+      "to": "rt:module:tools/infra/plan.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:infra/lib/agents-stack.ts",
+      "to": "rt:package:aws",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:infra/lib/anchors.ts",
+      "to": "rt:symbol:infra/lib/anchors.ts#ANCHOR_TAG",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:infra/lib/anchors.ts",
+      "to": "rt:symbol:infra/lib/anchors.ts#AnchorAspect",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:infra/lib/anchors.ts",
+      "to": "rt:symbol:infra/lib/anchors.ts#anchor",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:infra/lib/anchors.ts",
+      "to": "rt:symbol:infra/lib/anchors.ts#anchorOf",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:infra/lib/app.ts",
+      "to": "rt:symbol:infra/lib/app.ts#BuildOptions",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:infra/lib/app.ts",
+      "to": "rt:symbol:infra/lib/app.ts#FEATURE_FLAGS",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:infra/lib/app.ts",
+      "to": "rt:symbol:infra/lib/app.ts#GlassFactoryStacks",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:infra/lib/app.ts",
+      "to": "rt:symbol:infra/lib/app.ts#buildApp",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:infra/lib/app.ts",
+      "to": "rt:symbol:infra/lib/app.ts#planFromConfig",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:infra/lib/app.ts",
+      "to": "rt:module:infra/lib/agents-stack.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:infra/lib/app.ts",
+      "to": "rt:module:infra/lib/anchors.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:infra/lib/app.ts",
+      "to": "rt:module:infra/lib/config.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:infra/lib/app.ts",
+      "to": "rt:module:infra/lib/data-stack.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:infra/lib/app.ts",
+      "to": "rt:module:infra/lib/models-stack.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:infra/lib/app.ts",
+      "to": "rt:module:tools/infra/plan.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:infra/lib/app.ts",
+      "to": "rt:package:tree",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:infra/lib/config.ts",
+      "to": "rt:symbol:infra/lib/config.ts#DeployConfig",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:infra/lib/config.ts",
+      "to": "rt:symbol:infra/lib/config.ts#SCHEMA_FILE",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:infra/lib/config.ts",
+      "to": "rt:symbol:infra/lib/config.ts#loadDeployConfig",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:infra/lib/config.ts",
+      "to": "rt:symbol:infra/lib/config.ts#parseDeployConfig",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:infra/lib/config.ts",
+      "to": "rt:module:tools/infra/plan.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:infra/lib/config.ts",
+      "to": "rt:package:runtime",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:infra/lib/data-stack.ts",
+      "to": "rt:symbol:infra/lib/data-stack.ts#DataStack",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:infra/lib/data-stack.ts",
+      "to": "rt:symbol:infra/lib/data-stack.ts#DataStackProps",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:infra/lib/data-stack.ts",
+      "to": "rt:symbol:infra/lib/data-stack.ts#LAMBDA_RUNTIME",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:infra/lib/data-stack.ts",
+      "to": "rt:symbol:infra/lib/data-stack.ts#LAMBDA_TARGET",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:infra/lib/data-stack.ts",
+      "to": "rt:symbol:infra/lib/data-stack.ts#dataBucketName",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:infra/lib/data-stack.ts",
+      "to": "rt:symbol:infra/lib/data-stack.ts#repoFunction",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:infra/lib/data-stack.ts",
+      "to": "rt:module:infra/lib/anchors.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:infra/lib/data-stack.ts",
+      "to": "rt:module:infra/lib/config.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:infra/lib/data-stack.ts",
+      "to": "rt:package:aws",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:infra/lib/images.ts",
+      "to": "rt:symbol:infra/lib/images.ts#BUNDLE_FILES",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:infra/lib/images.ts",
+      "to": "rt:symbol:infra/lib/images.ts#checkBundle",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:infra/lib/images.ts",
+      "to": "rt:symbol:infra/lib/images.ts#stageDriverContext",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:infra/lib/images.ts",
+      "to": "rt:symbol:infra/lib/images.ts#stageRunnerContext",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:infra/lib/images.ts",
+      "to": "rt:package:agent-host",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:infra/lib/models-stack.ts",
+      "to": "rt:symbol:infra/lib/models-stack.ts#ModelsStack",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:infra/lib/models-stack.ts",
+      "to": "rt:symbol:infra/lib/models-stack.ts#ModelsStackProps",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:infra/lib/models-stack.ts",
+      "to": "rt:module:infra/lib/anchors.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:infra/lib/models-stack.ts",
+      "to": "rt:module:infra/lib/config.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:infra/lib/network.ts",
+      "to": "rt:symbol:infra/lib/network.ts#EgressVpc",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:infra/lib/network.ts",
+      "to": "rt:symbol:infra/lib/network.ts#EgressVpcProps",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:infra/lib/network.ts",
+      "to": "rt:symbol:infra/lib/network.ts#FirewallRule",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:infra/lib/network.ts",
+      "to": "rt:symbol:infra/lib/network.ts#PLATFORM_DOMAINS",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:infra/lib/network.ts",
+      "to": "rt:symbol:infra/lib/network.ts#dnsDomains",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:infra/lib/network.ts",
+      "to": "rt:symbol:infra/lib/network.ts#enforced",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:infra/lib/network.ts",
+      "to": "rt:symbol:infra/lib/network.ts#firewallRules",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:infra/lib/network.ts",
+      "to": "rt:module:tools/infra/plan.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:infra/lib/network.ts",
+      "to": "rt:package:runtime",
+      "kind": "imports"
+    },
+    {
       "from": "rt:module:packages/agent-host/src/config.ts",
       "to": "rt:symbol:packages/agent-host/src/config.ts#HostConfig",
       "kind": "contains"
@@ -5768,6 +6663,11 @@
     },
     {
       "from": "rt:module:packages/aws/src/index.ts",
+      "to": "rt:module:packages/aws/src/tables.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/aws/src/index.ts",
       "to": "rt:module:packages/aws/src/tasks.ts",
       "kind": "imports"
     },
@@ -6052,6 +6952,56 @@
       "kind": "imports"
     },
     {
+      "from": "rt:module:packages/aws/src/lambdas/events-ingest.ts",
+      "to": "rt:symbol:packages/aws/src/lambdas/events-ingest.ts#EventsIngestDeps",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/aws/src/lambdas/events-ingest.ts",
+      "to": "rt:symbol:packages/aws/src/lambdas/events-ingest.ts#SqsBatch",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/aws/src/lambdas/events-ingest.ts",
+      "to": "rt:symbol:packages/aws/src/lambdas/events-ingest.ts#SqsBatchResponse",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/aws/src/lambdas/events-ingest.ts",
+      "to": "rt:symbol:packages/aws/src/lambdas/events-ingest.ts#SqsRecord",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/aws/src/lambdas/events-ingest.ts",
+      "to": "rt:symbol:packages/aws/src/lambdas/events-ingest.ts#eventsIngestDepsFromEnv",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/aws/src/lambdas/events-ingest.ts",
+      "to": "rt:symbol:packages/aws/src/lambdas/events-ingest.ts#eventsObjectKey",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/aws/src/lambdas/events-ingest.ts",
+      "to": "rt:symbol:packages/aws/src/lambdas/events-ingest.ts#handler",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/aws/src/lambdas/events-ingest.ts",
+      "to": "rt:symbol:packages/aws/src/lambdas/events-ingest.ts#makeEventsIngest",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/aws/src/lambdas/events-ingest.ts",
+      "to": "rt:module:packages/aws/src/lambdas/common.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/aws/src/lambdas/events-ingest.ts",
+      "to": "rt:module:packages/aws/src/lambdas/start-run.ts",
+      "kind": "imports"
+    },
+    {
       "from": "rt:module:packages/aws/src/lambdas/gate-tokens.ts",
       "to": "rt:symbol:packages/aws/src/lambdas/gate-tokens.ts#GATE_TOKEN_TTL_SECONDS",
       "kind": "contains"
@@ -6070,6 +7020,11 @@
       "from": "rt:module:packages/aws/src/lambdas/gate-tokens.ts",
       "to": "rt:symbol:packages/aws/src/lambdas/gate-tokens.ts#gateTokenKey",
       "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/aws/src/lambdas/gate-tokens.ts",
+      "to": "rt:module:packages/aws/src/tables.ts",
+      "kind": "imports"
     },
     {
       "from": "rt:module:packages/aws/src/lambdas/gate-tokens.ts",
@@ -6209,6 +7164,11 @@
     {
       "from": "rt:module:packages/aws/src/lambdas/runs-api.ts",
       "to": "rt:module:packages/aws/src/run-store.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/aws/src/lambdas/runs-api.ts",
+      "to": "rt:module:packages/aws/src/tables.ts",
       "kind": "imports"
     },
     {
@@ -6428,6 +7388,11 @@
     },
     {
       "from": "rt:module:packages/aws/src/lambdas/webhook.ts",
+      "to": "rt:module:packages/aws/src/tables.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/aws/src/lambdas/webhook.ts",
       "to": "rt:package:runtime",
       "kind": "imports"
     },
@@ -6493,6 +7458,11 @@
     },
     {
       "from": "rt:module:packages/aws/src/run-store.ts",
+      "to": "rt:module:packages/aws/src/tables.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/aws/src/run-store.ts",
       "to": "rt:package:runtime",
       "kind": "imports"
     },
@@ -6540,6 +7510,56 @@
       "from": "rt:module:packages/aws/src/sinks.ts",
       "to": "rt:package:runtime",
       "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/aws/src/tables.ts",
+      "to": "rt:symbol:packages/aws/src/tables.ts#BY_START_INDEX",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/aws/src/tables.ts",
+      "to": "rt:symbol:packages/aws/src/tables.ts#BY_START_SUMMARY_INDEX",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/aws/src/tables.ts",
+      "to": "rt:symbol:packages/aws/src/tables.ts#IndexShape",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/aws/src/tables.ts",
+      "to": "rt:symbol:packages/aws/src/tables.ts#KeyAttribute",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/aws/src/tables.ts",
+      "to": "rt:symbol:packages/aws/src/tables.ts#RUN_SUMMARY_ATTRIBUTES",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/aws/src/tables.ts",
+      "to": "rt:symbol:packages/aws/src/tables.ts#SPILL_PREFIX",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/aws/src/tables.ts",
+      "to": "rt:symbol:packages/aws/src/tables.ts#TABLES",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/aws/src/tables.ts",
+      "to": "rt:symbol:packages/aws/src/tables.ts#TRANSCRIPTS_PREFIX",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/aws/src/tables.ts",
+      "to": "rt:symbol:packages/aws/src/tables.ts#TTL_ATTRIBUTE",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/aws/src/tables.ts",
+      "to": "rt:symbol:packages/aws/src/tables.ts#TableShape",
+      "kind": "contains"
     },
     {
       "from": "rt:module:packages/aws/src/tasks.ts",
@@ -9648,6 +10668,11 @@
     },
     {
       "from": "rt:package:aws",
+      "to": "rt:module:packages/aws/src/lambdas/events-ingest.ts",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:aws",
       "to": "rt:module:packages/aws/src/lambdas/gate-tokens.ts",
       "kind": "contains"
     },
@@ -9713,6 +10738,11 @@
     },
     {
       "from": "rt:package:aws",
+      "to": "rt:module:packages/aws/src/tables.ts",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:aws",
       "to": "rt:module:packages/aws/src/tasks.ts",
       "kind": "contains"
     },
@@ -9759,6 +10789,51 @@
     {
       "from": "rt:package:harness-claude",
       "to": "rt:module:packages/harness-claude/src/tools.ts",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:infra",
+      "to": "rt:module:infra/bin/app.ts",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:infra",
+      "to": "rt:module:infra/lib/agents-stack.ts",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:infra",
+      "to": "rt:module:infra/lib/anchors.ts",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:infra",
+      "to": "rt:module:infra/lib/app.ts",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:infra",
+      "to": "rt:module:infra/lib/config.ts",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:infra",
+      "to": "rt:module:infra/lib/data-stack.ts",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:infra",
+      "to": "rt:module:infra/lib/images.ts",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:infra",
+      "to": "rt:module:infra/lib/models-stack.ts",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:infra",
+      "to": "rt:module:infra/lib/network.ts",
       "kind": "contains"
     },
     {

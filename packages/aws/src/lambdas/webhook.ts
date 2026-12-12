@@ -14,6 +14,7 @@ import { unmarshall } from '@aws-sdk/util-dynamodb';
 import { matchEntry } from '@glass-factory/runtime';
 import type { Entry } from '@glass-factory/runtime';
 import { SecretsManagerSecrets } from '../secrets.ts';
+import { TTL_ATTRIBUTE } from '../tables.ts';
 import { bootHttp, consoleLog, guarded, isObj, need, note, pathParam, Refusal, reply, ruleOf } from './common.ts';
 import type { HttpEvent, HttpResult, Log } from './common.ts';
 import { entryDepsFromEnv, EntryRefused, isIdempotencyKey, isTreeName, loadPublishedTree, startRunFromEntry } from './start-run.ts';
@@ -209,7 +210,7 @@ async function recordPending(deps: WebhookDeps, pk: string, tree: string, webhoo
   try {
     await deps.deliveries.send(new PutCommand({
       TableName: deps.deliveriesTable,
-      Item: { pk, tree, webhook, status: 'pending', receivedAt: now.toISOString(), ttl },
+      Item: { pk, tree, webhook, status: 'pending', receivedAt: now.toISOString(), [TTL_ATTRIBUTE]: ttl },
       ConditionExpression: 'attribute_not_exists(pk)',
       ReturnValuesOnConditionCheckFailure: 'ALL_OLD',
     }));
@@ -227,7 +228,7 @@ async function recordStarted(deps: WebhookDeps, pk: string, tree: string, webhoo
   try {
     await deps.deliveries.send(new PutCommand({
       TableName: deps.deliveriesTable,
-      Item: { pk, tree, webhook, status: 'started', runs, startedAt: now.toISOString(), ttl: Math.floor(now.getTime() / 1000) + DELIVERY_TTL_SECONDS },
+      Item: { pk, tree, webhook, status: 'started', runs, startedAt: now.toISOString(), [TTL_ATTRIBUTE]: Math.floor(now.getTime() / 1000) + DELIVERY_TTL_SECONDS },
     }));
   } catch (err) {
     note(deps.log, { lambda: 'webhook', tree, webhook, delivery: 'record-failed', error: ruleOf(err) });

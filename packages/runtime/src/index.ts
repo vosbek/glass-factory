@@ -22,7 +22,7 @@ export { ScriptedHarness, ScriptedSession, loadScript } from './harness/scripted
 export { LocalInvoker, RemoteHarness, STEP_TIMEOUT_MS, StepFailed, WORKER_EVENT_KINDS } from './harness/remote.ts';
 export type { AgentInvoker, HarnessContext, RemoteHarnessOptions, StepErrorBody, StepHandler, StepRequest, StepResponse } from './harness/remote.ts';
 export type { Script, ScriptStep } from './harness/scripted.ts';
-export { wrapHost, ledgerHook, fenceHook, egressHook, leakHook, runHooks, tapHook, verdictsFor } from './hooks.ts';
+export { wrapHost, ledgerHook, fenceHook, egressHook, leakHook, normHost, runHooks, tapHook, verdictsFor } from './hooks.ts';
 export type { Hook, HookBus, HookContext, HookVerdict, RecordedVerdict } from './hooks.ts';
 export type { GateRecord, RunState, ScopeRunState } from './run-state.ts';
 export type { DriverResult, TaskCallback } from './driver-task.ts';

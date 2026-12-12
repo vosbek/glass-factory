@@ -1,7 +1,7 @@
 // The runtime graph: the structure of our own code, built from each module's TypeScript syntax tree (no type
 // checker, one file at a time, so it is fast and deterministic), and linked to the spec graph by statement and
 // deviation ids only.
-//   packages  rt:package:<dir> for each packages/<dir>/src, and rt:package:tools for tools/
+//   packages  rt:package:<dir> for each packages/<dir>/src, rt:package:tools for tools/ and rt:package:infra for the CDK app
 //   modules   every .ts file under the roots, except *.test.ts, *.d.ts and anything under a fixtures/ directory
 //   imports   relative import / export … from specifiers, and @glass-factory/<pkg> imports (to the package)
 //   symbols   exported function, class, interface, type alias and const declarations; an exported interface that
@@ -23,7 +23,7 @@ import { loadStatements } from '../conformance/statements.ts';
 import { sortGraph } from './graph.ts';
 import type { EdgeKind, Graph, GraphEdge, GraphNode, NodeKind } from './graph.ts';
 
-export const DEFAULT_ROOTS = ['packages/*/src', 'tools'];
+export const DEFAULT_ROOTS = ['packages/*/src', 'tools', 'infra/bin', 'infra/lib'];
 /** The npm scope of our workspace packages: `@glass-factory/<dir>` is the package in packages/<dir>. */
 const SCOPE = '@glass-factory/';
 

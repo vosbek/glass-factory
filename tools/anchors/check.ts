@@ -2,7 +2,7 @@
 //   anchors.drift              a regenerated graph differs from the committed file (or the file is missing)
 //   anchors.carrier-missing    a statement's carrier id resolves to no module or package
 //   anchors.carrier-ambiguous  a carrier id matches more than one module
-//   anchors.untagged           a module under packages/*/src or tools/ that carries no statement itself has no tag
+//   anchors.untagged           a module under packages/*/src, tools/ or infra/ that carries no statement itself has no tag
 //   anchors.tag                a malformed `@anchor` line, a tag without a reason, or an unknown deviation id
 //   anchors.source             a statement source points at nothing, or a spec node's source file is missing
 //   anchors.test               a statement's test id names a test file that does not exist, or no file at all
@@ -152,7 +152,7 @@ export function checkAnchors(opts: { repo: string }): Finding[] {
       if (unknown.length) findings.push(finding('anchors.tag', t.module, `@anchor tag names ${unknown.join(', ')}, not an entry of ${DEVIATIONS}`, { path: `line ${t.line}` }));
     }
 
-    // untagged: every module (packages/*/src and tools/, tests and fixtures aside) that carries no statement itself
+    // untagged: every module (packages/*/src, tools/ and infra/, tests and fixtures aside) that carries no statement itself
     // needs a tag that says why it exists; a package named as a carrier does not exempt its modules
     const carriers = new Set(graph.edges.filter((e) => e.kind === 'carries').map((e) => e.from));
     for (const m of modules) {

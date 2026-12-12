@@ -15,7 +15,7 @@ import { SSMClient } from '@aws-sdk/client-ssm';
 import { DynamoDBDocumentClient } from '@aws-sdk/lib-dynamodb';
 import {
   AgentCoreInvoker, DynamoLedgerStore, DynamoRunStore, parseRuntimeMap, runtimeArnFor, S3SessionArchive, S3TreeSource, SecretsManagerSecrets,
-  SfnTaskCallback, SqsFifoSink, SsmModelResolver,
+  SfnTaskCallback, SqsFifoSink, SsmModelResolver, TRANSCRIPTS_PREFIX,
 } from '@glass-factory/aws';
 import { egressHook, fenceHook, Ledger, limitsFor, RemoteHarness } from '@glass-factory/runtime';
 import type { EngineDeps, StepRequest } from '@glass-factory/runtime';
@@ -34,8 +34,6 @@ declare const __GF_RUNTIME_COMMIT__: string;
 declare const __GF_SPEC_COMMIT__: string;
 const RUNTIME_COMMIT = typeof __GF_RUNTIME_COMMIT__ === 'string' ? __GF_RUNTIME_COMMIT__ : 'unbuilt';
 const SPEC_COMMIT = typeof __GF_SPEC_COMMIT__ === 'string' ? __GF_SPEC_COMMIT__ : 'unbuilt';
-/** Where the Claude session driver keeps session transcripts in the sessions bucket. */
-const TRANSCRIPTS = 'transcripts';
 
 /** One JSON line per record on stderr (CloudWatch Logs): ids, statuses and rules only. */
 const log = (record: Record<string, unknown>): void => void process.stderr.write(`${JSON.stringify({ at: new Date().toISOString(), ...record })}\n`);
@@ -121,7 +119,7 @@ async function runner(cfg: HostConfig, aws: Aws): Promise<HostHandlers> {
   const store = runStore(cfg, aws);
   const ledgerStore = new DynamoLedgerStore(cfg.ledgerTable, aws.doc);
   const models = new SsmModelResolver(cfg.prefix, new SSMClient({ region: cfg.region }));
-  const archive = new S3SessionArchive(cfg.sessionsBucket, TRANSCRIPTS, aws.s3);
+  const archive = new S3SessionArchive(cfg.sessionsBucket, TRANSCRIPTS_PREFIX, aws.s3);
   const hosts = new Map<string, Promise<WorkerHost>>();
   /** The tree a run is pinned to never changes: read once per run, not at every step. */
   const pins = new Map<string, { tree: string; treeCommit: string }>();

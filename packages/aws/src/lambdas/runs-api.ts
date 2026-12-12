@@ -6,6 +6,7 @@ import { S3Client } from '@aws-sdk/client-s3';
 import { DynamoDBDocumentClient, GetCommand, QueryCommand } from '@aws-sdk/lib-dynamodb';
 import type { RunStore } from '@glass-factory/runtime';
 import { DynamoRunStore } from '../run-store.ts';
+import { BY_START_SUMMARY_INDEX } from '../tables.ts';
 import { bootHttp, consoleLog, guarded, isObj, isRunId, need, Refusal, reply, runParam } from './common.ts';
 import type { Env, HttpEvent, HttpResult, Log } from './common.ts';
 
@@ -16,7 +17,7 @@ export const PAGE = 100;
  * The runs table's listing index (Task 9): keys `gsi1pk`/`gsi1sk` like `byStart`, projecting only the summary
  * attributes `status`, `tree`, `automation`, `stopReason` and `startedAt` (INCLUDE), so a listing never reads states.
  */
-export const SUMMARY_INDEX = 'byStartSummary';
+export const SUMMARY_INDEX = BY_START_SUMMARY_INDEX;
 
 /** What `GET /conformance` answers. */
 export interface Conformance {

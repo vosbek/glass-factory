@@ -1,0 +1,135 @@
+// The events ingest: reads the events queue (SQS FIFO, one message group per run) in batches, writes each run event
+// to the events table, and archives each batch's events of a run as one JSON Lines object in the events bucket.
+// @anchor support: the events ingest from the SQS FIFO events queue into the events table and the events bucket
+import { ConditionalCheckFailedException, DynamoDBClient } from '@aws-sdk/client-dynamodb';
+import { PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
+import { DynamoDBDocumentClient, PutCommand } from '@aws-sdk/lib-dynamodb';
+import { boot, consoleLog, isObj, isRunId, need, note, ruleOf } from './common.ts';
+import type { Env, Log } from './common.ts';
+import { isTreeName } from './start-run.ts';
+
+/** The part of an SQS event this function reads. */
+export interface SqsRecord {
+  messageId: string;
+  body: string;
+  attributes?: { MessageGroupId?: string };
+}
+export interface SqsBatch {
+  Records: SqsRecord[];
+}
+/** A partial batch response: the messages to deliver again (the event source mapping reports batch item failures). */
+export interface SqsBatchResponse {
+  batchItemFailures: { itemIdentifier: string }[];
+}
+
+export interface EventsIngestDeps {
+  doc: DynamoDBDocumentClient;
+  s3: S3Client;
+  /** The events table: partition `run` (S), sort `seq` (N); the item is the event as written. */
+  eventsTable: string;
+  eventsBucket: string;
+  log?: Log;
+}
+
+/** A seq in an object key, zero-padded so keys sort in seq order. */
+const pad = (n: number): string => String(n).padStart(10, '0');
+
+/**
+ * The key of the object that archives a batch's events of one run: `<date>/<tree>/<run>/<firstSeq>-<lastSeq>.jsonl`,
+ * the date (UTC) of the run's first event in the batch. It depends only on the events, never on the clock, so a batch
+ * delivered again writes over its own object.
+ */
+export function eventsObjectKey(o: { date: string; tree: string; run: string; first: number; last: number }): string {
+  return `${o.date}/${o.tree}/${o.run}/${pad(o.first)}-${pad(o.last)}.jsonl`;
+}
+
+type Event = Record<string, unknown> & { run: string; seq: number; tree: string; time: string };
+
+/** The event a message holds, or why it is not one (the message is then failed, and reaches the DLQ). */
+function parse(body: string): Event | string {
+  let v: unknown;
+  try {
+    v = JSON.parse(body);
+  } catch {
+    return 'the body is not JSON';
+  }
+  if (!isObj(v)) return 'the body is not a JSON object';
+  if (typeof v.run !== 'string' || !isRunId(v.run)) return 'run is not a run id';
+  if (typeof v.seq !== 'number' || !Number.isSafeInteger(v.seq) || v.seq < 0) return 'seq is not a whole number';
+  if (typeof v.tree !== 'string' || !isTreeName(v.tree)) return 'tree is not a tree name';
+  if (typeof v.time !== 'string' || !/^\d{4}-\d{2}-\d{2}T/.test(v.time)) return 'time is not an ISO time';
+  return v as Event;
+}
+
+/**
+ * The function's handler. Messages are grouped by run. Each run's events are written in seq order, each with a
+ * conditional put on its key (`attribute_not_exists(run)`): a repeat of a run#seq (the engine re-flushes its outbox
+ * after a crash, possibly days later) meets `ConditionalCheckFailed` and is skipped, not failed. Then the run's events
+ * of the batch, repeats included, are written to one object (`eventsObjectKey`), so a run's events reach the bucket
+ * even when an earlier delivery reached the table only.
+ *
+ * Any failure in a run (a throttled put, a failed object write) fails every message of that run in the batch, so the
+ * whole part is delivered again and the object written again; other runs are not held back. A message that is not a
+ * run event is failed alone (after the queue's receive count it moves to the DLQ).
+ */
+export function makeEventsIngest(deps: EventsIngestDeps): (batch: SqsBatch) => Promise<SqsBatchResponse> {
+  return async (batch) => {
+    const failures: string[] = [];
+    const runs = new Map<string, { ids: string[]; events: Event[] }>();
+    for (const r of batch.Records ?? []) {
+      const e = parse(r.body);
+      if (typeof e === 'string') {
+        note(deps.log, { lambda: 'events-ingest', message: r.messageId, error: 'events.bad-message', reason: e });
+        failures.push(r.messageId);
+        continue;
+      }
+      const group = runs.get(e.run) ?? { ids: [], events: [] };
+      group.ids.push(r.messageId);
+      group.events.push(e);
+      runs.set(e.run, group);
+    }
+    await Promise.all(
+      [...runs].map(async ([run, g]) => {
+        const events = [...new Map([...g.events].sort((a, b) => a.seq - b.seq).map((e) => [e.seq, e])).values()];
+        let duplicates = 0;
+        try {
+          for (const e of events) {
+            try {
+              await deps.doc.send(new PutCommand({
+                TableName: deps.eventsTable, Item: e, ConditionExpression: 'attribute_not_exists(#r)', ExpressionAttributeNames: { '#r': 'run' },
+              }));
+            } catch (err) {
+              if (!(err instanceof ConditionalCheckFailedException) && (err as { name?: string })?.name !== 'ConditionalCheckFailedException') throw err;
+              duplicates++;
+            }
+          }
+          const first = events[0]!;
+          const key = eventsObjectKey({ date: first.time.slice(0, 10), tree: first.tree, run, first: first.seq, last: events[events.length - 1]!.seq });
+          await deps.s3.send(new PutObjectCommand({
+            Bucket: deps.eventsBucket, Key: key, Body: `${events.map((e) => JSON.stringify(e)).join('\n')}\n`, ContentType: 'application/x-ndjson',
+          }));
+          note(deps.log, { lambda: 'events-ingest', run, events: events.length, duplicates, object: key });
+        } catch (err) {
+          note(deps.log, { lambda: 'events-ingest', run, error: ruleOf(err), failed: g.ids.length });
+          failures.push(...g.ids);
+        }
+      }),
+    );
+    return { batchItemFailures: failures.map((itemIdentifier) => ({ itemIdentifier })) };
+  };
+}
+
+/** The deps from the environment: `AWS_REGION`, `GF_EVENTS_TABLE` and `GF_EVENTS_BUCKET`. */
+export function eventsIngestDepsFromEnv(env: Env): EventsIngestDeps {
+  const region = need(env, 'AWS_REGION');
+  const eventsTable = need(env, 'GF_EVENTS_TABLE');
+  const eventsBucket = need(env, 'GF_EVENTS_BUCKET');
+  return {
+    doc: DynamoDBDocumentClient.from(new DynamoDBClient({ region }), { marshallOptions: { removeUndefinedValues: true } }),
+    s3: new S3Client({ region }),
+    eventsTable, eventsBucket, log: consoleLog,
+  };
+}
+
+const live = boot(() => makeEventsIngest(eventsIngestDepsFromEnv(process.env)));
+export const handler = (batch: SqsBatch): Promise<SqsBatchResponse> => live()(batch);

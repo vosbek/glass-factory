@@ -1,0 +1,16 @@
+{
+  "$schema": "./deploy.config.schema.json",
+  "$comment": "Example values only: copy this file to deploy.config.json and set your own. The copyFrom values are example system-defined inference profile ids; caps may not exceed the D-1 defaults.",
+  "prefix": "gf",
+  "region": "us-east-1",
+  "trees": { "dir": "../tools/infra/fixtures", "names": ["minimal"] },
+  "caps": { "runUsd": 20, "dayUsd": 100, "totalUsd": 500 },
+  "budget": { "monthlyUsd": 200, "email": "owner@example.com" },
+  "models": {
+    "claude-haiku-5-5": { "copyFrom": "global.anthropic.claude-haiku-5-5" },
+    "claude-sonnet-5-5": { "copyFrom": "global.anthropic.claude-sonnet-5-5" },
+    "claude-opus-5-5": { "copyFrom": "global.anthropic.claude-opus-5-5" }
+  },
+  "modelRoute": "direct",
+  "github": { "owner": "example-owner", "runtimeRepo": "glass-factory", "treesRepo": "glass-factory-trees" }
+}

@@ -9,6 +9,10 @@ export { parseRuntimeMap, policyKey, runtimeArnFor, runtimeKey } from './runtime
 export type { RunSpill } from './run-store.ts';
 export { SecretsManagerSecrets } from './secrets.ts';
 export { SqsFifoSink } from './sinks.ts';
+export {
+  BY_START_INDEX, BY_START_SUMMARY_INDEX, RUN_SUMMARY_ATTRIBUTES, SPILL_PREFIX, TABLES, TRANSCRIPTS_PREFIX, TTL_ATTRIBUTE,
+} from './tables.ts';
+export type { IndexShape, KeyAttribute, TableShape } from './tables.ts';
 export { CALLBACK_RETRY_MS, SfnTaskCallback } from './tasks.ts';
 export type { SfnTaskCallbackOptions } from './tasks.ts';
 export { manifestHash, S3TreeSource, snapshotPrefix } from './trees.ts';
