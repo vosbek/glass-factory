@@ -3,7 +3,7 @@ import { GetParameterCommand, ParameterNotFound, SSMClient } from '@aws-sdk/clie
 import { mockClient } from 'aws-sdk-client-mock';
 import { describe, expect, it } from 'vitest';
 import { makeEntry } from '../../src/lambdas/entry.ts';
-import { entryDepsFromEnv, EntryRefused, RUN_ID_NAMESPACE, runtimeMapOf, startRunFromEntry, uuidV5 } from '../../src/lambdas/start-run.ts';
+import { entryDepsFromEnv, EntryRefused, RUN_ID_NAMESPACE, RUNTIME_MAP_TTL_MS, runtimeMapOf, ssmRuntimeMap, startRunFromEntry, uuidV5 } from '../../src/lambdas/start-run.ts';
 import type { EntryDeps } from '../../src/lambdas/start-run.ts';
 import { runtimeKey } from '../../src/index.ts';
 import { OFFLINE } from '../fakes.ts';
@@ -241,7 +241,7 @@ describe('entry', () => {
     expect(() => entryDepsFromEnv(env)).toThrow(/^config\.missing: GF_RUNTIME_MAP_PARAM/);
   });
 
-  it('reads the runtime map from the GF_RUNTIME_MAP_PARAM parameter once per container, from cold start; a failed read is tried again', async () => {
+  it('reads the runtime map from the GF_RUNTIME_MAP_PARAM parameter from cold start and keeps it; a failed read is tried again', async () => {
     const env = { AWS_REGION: 'test-region-1', GF_PREFIX: 'gf', GF_TREES_BUCKET: 'trees', GF_STATE_MACHINE_ARN: 'arn:example:carrier', GF_RUNTIME_MAP_PARAM: '/gf/runtime-map' };
     const ssmMock = mockClient(SSMClient);
     try {
@@ -273,6 +273,38 @@ describe('entry', () => {
     let reads = 0;
     const lazy: EntryDeps = { ...deps, runtimes: async () => (++reads, { [BOSS]: ARN(BOSS) }) };
     await expect(startRunFromEntry(lazy, 'acme-tree', ship)).rejects.toMatchObject({ rule: 'run.infra-stale' });
-    expect(reads).toBe(1);
+    // Read, then read again (fresh) before the refusal (I-6).
+    expect(reads).toBe(2);
+  });
+
+  it('the runtime map is kept for 60 seconds, then read again; a refusal reads it again first, so a redeploy is seen at once (I-6)', async () => {
+    expect(RUNTIME_MAP_TTL_MS).toBe(60_000);
+    const ssm = new SSMClient(OFFLINE);
+    const ssmMock = mockClient(ssm);
+    let map: Record<string, string> = { [BOSS]: ARN(BOSS), [GPU]: ARN(GPU) };
+    ssmMock.on(GetParameterCommand, { Name: '/gf/runtime-map' }).callsFake(async () => ({ Parameter: { Value: JSON.stringify(map) } }));
+    let now = 0;
+    const read = ssmRuntimeMap(ssm, '/gf/runtime-map', { clock: () => now });
+    const reads = () => ssmMock.commandCalls(GetParameterCommand).length;
+    expect(await read()).toEqual(map);
+    now += 59_000;
+    expect(await read()).toEqual(map);
+    expect(reads()).toBe(1);
+    // The operator redeploys to add the big runner: a warm container sees it on its next refusal, not hours later.
+    map = { [BOSS]: ARN(BOSS), [BIG]: ARN(BIG), [GPU]: ARN(GPU) };
+    const { deps, sfnMock } = rig();
+    const warm: EntryDeps = { ...deps, runtimes: read };
+    const out = await startRunFromEntry(warm, 'acme-tree', ship);
+    expect(out.status).toBe('running');
+    expect(reads()).toBe(2);
+    expect(sfnMock.commandCalls(StartExecutionCommand)).toHaveLength(1);
+    // Past the 60 seconds, the next call reads again even without a refusal (a removed runtime is seen too).
+    map = { [BOSS]: ARN(BOSS) };
+    now += 61_000;
+    expect(await read()).toEqual(map);
+    expect(reads()).toBe(3);
+    // A fresh read that fails leaves the refusal to the map it has: the error is passed on.
+    ssmMock.on(GetParameterCommand, { Name: '/gf/runtime-map' }).rejects(new Error('throttled'));
+    await expect(read({ fresh: true })).rejects.toThrow(/throttled/);
   });
 });

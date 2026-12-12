@@ -57,7 +57,8 @@ The main ones:
 1. **Entry.** `POST /runs`, a webhook delivery or a schedule firing reaches its Lambda. It reads the tree at its
    published commit, refuses a tree whose `cloudProviders` this deployment cannot serve (`gcp`:
    `run.cloud-provider-unsupported`, L-3), matches the entry to automations, refuses a run whose runner is not deployed
-   (`run.infra-stale`), and starts one carrier execution per match. A retried request with the same idempotency
+   (`run.infra-stale`; the runtime map is kept 60 seconds and read again before that refusal), and starts one
+   carrier execution per match. A retried request with the same idempotency
    key (for a webhook, its delivery id; for a schedule, the firing time) names the same executions, so a retry
    starts nothing twice.
 2. **Begin → Drive.** The carrier keeps the op to send (`driver.start` first) and invokes the driver with a task

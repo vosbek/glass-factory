@@ -48,24 +48,33 @@ export interface EntryDeps {
    * The deployed runtime map (the driver's `GF_RUNTIME_MAP`): runtime key to runtime ARN; or how to read it (from its
    * SSM parameter, once per container: `ssmRuntimeMap`).
    */
-  runtimes: Record<string, string> | (() => Promise<Record<string, string>>);
+  runtimes: Record<string, string> | RuntimeMapReader;
   trees: TreeLoader;
   /** Default: a random UUID. */
   newId?: () => string;
   log?: Log;
 }
 
-/** The deps' runtime map, read when it is read lazily. */
-export async function runtimeMapOf(deps: Pick<EntryDeps, 'runtimes'>): Promise<Record<string, string>> {
-  return typeof deps.runtimes === 'function' ? deps.runtimes() : deps.runtimes;
+/** A runtime map read lazily; `fresh` skips what is kept (the read before a `run.infra-stale` refusal). */
+export type RuntimeMapReader = (opts?: { fresh?: boolean }) => Promise<Record<string, string>>;
+
+/** How long an entry container keeps the runtime map it read (I-6). */
+export const RUNTIME_MAP_TTL_MS = 60_000;
+
+/** The deps' runtime map, read when it is read lazily (`fresh`: read again, not the one kept). */
+export async function runtimeMapOf(deps: Pick<EntryDeps, 'runtimes'>, opts: { fresh?: boolean } = {}): Promise<Record<string, string>> {
+  return typeof deps.runtimes === 'function' ? deps.runtimes(opts) : deps.runtimes;
 }
 
 /**
  * The runtime map in SSM parameter `name` (the agents stack writes `/<prefix>/runtime-map`): read at once (at cold start,
- * when the deps are built) and kept for the container's life. A read that failed is made again by the next call: a
- * missing parameter is `config.runtime-map`, a malformed map `config.bad-runtime-map`, any other error is passed on.
+ * when the deps are built) and kept for `RUNTIME_MAP_TTL_MS`, then read again; `{ fresh: true }` reads it again at once.
+ * A redeploy recycles no warm entry container, so without this a warm one kept the old map for its life (I-6). A read
+ * that failed is made again by the next call: a missing parameter is `config.runtime-map`, a malformed map
+ * `config.bad-runtime-map`, any other error is passed on.
  */
-export function ssmRuntimeMap(ssm: SSMClient, name: string): () => Promise<Record<string, string>> {
+export function ssmRuntimeMap(ssm: SSMClient, name: string, opts: { clock?: () => number } = {}): RuntimeMapReader {
+  const clock = opts.clock ?? Date.now;
   const read = async (): Promise<Record<string, string>> => {
     let value: string | undefined;
     try {
@@ -76,14 +85,17 @@ export function ssmRuntimeMap(ssm: SSMClient, name: string): () => Promise<Recor
     if (value === undefined || value === '') throw new Error(`config.runtime-map: the runtime map parameter ${name} is missing or empty; deploy the agents stack first`);
     return parseRuntimeMap(value);
   };
+  let at = 0;
   const start = () => {
+    at = clock();
     const p = read();
     // Read now; a failure is met (and the read retried) by the call that awaits it.
     p.catch(() => undefined);
     return p;
   };
   let kept: Promise<Record<string, string>> | null = start();
-  return async () => {
+  return async (o = {}) => {
+    if (o.fresh === true || clock() - at >= RUNTIME_MAP_TTL_MS) kept = null;
     kept ??= start();
     const p = kept;
     try {
@@ -254,8 +266,10 @@ export async function startRunFromEntry(
     const lines = explain.map((x) => `${x.automation}: ${x.reason}`).join('\n');
     throw new EntryRefused(422, 'entry.no-match', `no automation of tree "${tree}" matches ${e.provider}/${e.event}:\n${lines}`, { explain });
   }
-  const runtimes = await runtimeMapOf(deps);
-  const missing = [...new Set(matches.flatMap((m) => missingRuntimes(t, m, runtimes)))];
+  const lacking = (map: Record<string, string>) => [...new Set(matches.flatMap((m) => missingRuntimes(t, m, map)))];
+  let missing = lacking(await runtimeMapOf(deps));
+  // Read the map again before refusing: a redeploy since it was read may have added the runtime (I-6).
+  if (missing.length > 0 && typeof deps.runtimes === 'function') missing = lacking(await runtimeMapOf(deps, { fresh: true }));
   if (missing.length > 0) {
     throw new EntryRefused(
       409, 'run.infra-stale',
@@ -305,8 +319,8 @@ export async function startRunFromEntry(
 
 /**
  * The entry's deps from its environment: `AWS_REGION`, `GF_PREFIX`, `GF_TREES_BUCKET`, `GF_STATE_MACHINE_ARN` and
- * `GF_RUNTIME_MAP_PARAM`, the SSM parameter of the driver's runtime map (R4), read from here, at cold start
- * (`ssmRuntimeMap`). Webhook and schedule Lambdas build theirs with it too.
+ * `GF_RUNTIME_MAP_PARAM`, the SSM parameter of the driver's runtime map (R4), read from here, at cold start, and again
+ * after 60 seconds or before a `run.infra-stale` refusal (`ssmRuntimeMap`). Webhook and schedule Lambdas build theirs with it too.
  */
 export function entryDepsFromEnv(env: Env): EntryDeps {
   const region = { region: need(env, 'AWS_REGION') };
