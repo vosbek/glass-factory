@@ -62,3 +62,7 @@ Not adopted, because:
 - **A smaller, single cost summary.** The brief asks for three figures (this run, today, total) against caps in the header, in Geist Mono. At 390 they take one compact row.
 - **Fewer text tiers.** The general advice was not specific enough to act on; sizes already follow DevPin (14 body, 13 dense rows, 12 metadata, nothing under 12).
 - **A "View draft" artifact on the gate card.** The scripted `gate-demo` produces no draft to show; the card links to the run instead. A real draft link needs a stage output, which `gate-demo` does not have.
+
+## Fonts
+
+The Geist and Geist Mono files are not in the repo: their compressed bytes trip the forbidden-names scan by chance (they are byte-identical to the `geist` 1.10.0 npm package). To see the mock-ups in Geist, copy `Geist-Variable.woff2` and `GeistMono-Variable.woff2` from `node_modules/geist/dist/fonts/` into `devpin/fonts/`; they are git-ignored there. Without them the pages fall back to system fonts.
