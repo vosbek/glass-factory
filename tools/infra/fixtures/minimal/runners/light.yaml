@@ -1,0 +1,5 @@
+description: Small Linux sandbox on a public Node 22 image. No setup commands.
+platform:
+  os: linux
+  linux:
+    dockerImage: node:22-bookworm-slim

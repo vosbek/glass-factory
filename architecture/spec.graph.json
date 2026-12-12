@@ -4832,9 +4832,14 @@
       "kind": "statement",
       "label": "`networkPolicy: {}` denies all non-platform egress.",
       "data": {
-        "status": "planned",
+        "status": "carried",
         "kind": "execution",
-        "milestone": 4
+        "milestone": 4,
+        "carrier": "infra.plan",
+        "tests": [
+          "tools/infra/plan.test.ts::planInfra > minimal plans one deny-all runtime on light/aarch64",
+          "tools/infra/plan.test.ts::planInfra > two workers on one runner with different policies plan two runtimes"
+        ]
       }
     },
     {
@@ -4857,9 +4862,13 @@
       "kind": "statement",
       "label": "`allowedHosts` and `deniedHosts` are literal hostnames or addresses.",
       "data": {
-        "status": "planned",
+        "status": "carried",
         "kind": "execution",
-        "milestone": 4
+        "milestone": 4,
+        "carrier": "infra.plan",
+        "tests": [
+          "tools/infra/plan.test.ts::planInfra > allowedHosts are kept literally, never normalised"
+        ]
       }
     },
     {
@@ -5192,9 +5201,13 @@
       "kind": "statement",
       "label": "Stages given to different workers are separate child runs with their own models and runners.",
       "data": {
-        "status": "planned",
+        "status": "carried",
         "kind": "execution",
-        "milestone": 4
+        "milestone": 4,
+        "carrier": "infra.plan",
+        "tests": [
+          "tools/infra/plan.test.ts::planInfra > a child-run worker with a different runner gets that runner's runtime (S-069)"
+        ]
       }
     },
     {
@@ -5537,9 +5550,15 @@
       "kind": "statement",
       "label": "Runners are the sandboxes for worker and scorer runs.",
       "data": {
-        "status": "planned",
+        "status": "carried",
         "kind": "execution",
-        "milestone": 4
+        "milestone": 4,
+        "carrier": "infra.plan",
+        "tests": [
+          "tools/infra/plan.test.ts::planInfra > every worker's sessions run on its runner's runtime: the driver finds each one by the plan's keys (S-093)",
+          "tools/infra/plan.test.ts::planInfra > x86_64 is kept for platform V2",
+          "tools/infra/plan.test.ts::planInfra > a worker with no runner gets the default runtime, keyed as the driver looks it up"
+        ]
       }
     },
     {

@@ -913,6 +913,30 @@
       }
     },
     {
+      "id": "rt:module:tools/infra/commands.ts",
+      "kind": "module",
+      "label": "tools/infra/commands.ts",
+      "source": {
+        "file": "tools/infra/commands.ts"
+      }
+    },
+    {
+      "id": "rt:module:tools/infra/plan.ts",
+      "kind": "module",
+      "label": "tools/infra/plan.ts",
+      "source": {
+        "file": "tools/infra/plan.ts"
+      }
+    },
+    {
+      "id": "rt:module:tools/infra/publish.ts",
+      "kind": "module",
+      "label": "tools/infra/publish.ts",
+      "source": {
+        "file": "tools/infra/publish.ts"
+      }
+    },
+    {
       "id": "rt:module:tools/names/commands.ts",
       "kind": "module",
       "label": "tools/names/commands.ts",
@@ -942,6 +966,14 @@
       "label": "tools/run/commands.ts",
       "source": {
         "file": "tools/run/commands.ts"
+      }
+    },
+    {
+      "id": "rt:module:tools/run/tree-pin.ts",
+      "kind": "module",
+      "label": "tools/run/tree-pin.ts",
+      "source": {
+        "file": "tools/run/tree-pin.ts"
       }
     },
     {
@@ -4401,6 +4433,78 @@
       }
     },
     {
+      "id": "rt:symbol:tools/infra/commands.ts#formatPlan",
+      "kind": "symbol",
+      "label": "formatPlan",
+      "source": {
+        "file": "tools/infra/commands.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/infra/plan.ts#DEFAULT_RUNNER_IMAGE",
+      "kind": "symbol",
+      "label": "DEFAULT_RUNNER_IMAGE",
+      "source": {
+        "file": "tools/infra/plan.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/infra/plan.ts#InfraPlan",
+      "kind": "symbol",
+      "label": "InfraPlan",
+      "source": {
+        "file": "tools/infra/plan.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/infra/plan.ts#MAX_SHAPE",
+      "kind": "symbol",
+      "label": "MAX_SHAPE",
+      "source": {
+        "file": "tools/infra/plan.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/infra/plan.ts#PlannedRuntime",
+      "kind": "symbol",
+      "label": "PlannedRuntime",
+      "source": {
+        "file": "tools/infra/plan.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/infra/plan.ts#PolicyMode",
+      "kind": "symbol",
+      "label": "PolicyMode",
+      "source": {
+        "file": "tools/infra/plan.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/infra/plan.ts#UNPROVISIONED_MODELS",
+      "kind": "symbol",
+      "label": "UNPROVISIONED_MODELS",
+      "source": {
+        "file": "tools/infra/plan.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/infra/plan.ts#planInfra",
+      "kind": "symbol",
+      "label": "planInfra",
+      "source": {
+        "file": "tools/infra/plan.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/infra/publish.ts#publishTree",
+      "kind": "symbol",
+      "label": "publishTree",
+      "source": {
+        "file": "tools/infra/publish.ts"
+      }
+    },
+    {
       "id": "rt:symbol:tools/names/forbidden.ts#DEFAULT_COMMIT_RANGE",
       "kind": "symbol",
       "label": "DEFAULT_COMMIT_RANGE",
@@ -4513,11 +4617,35 @@
       }
     },
     {
-      "id": "rt:symbol:tools/run/commands.ts#treeCommitOf",
+      "id": "rt:symbol:tools/run/tree-pin.ts#LAYOUT",
+      "kind": "symbol",
+      "label": "LAYOUT",
+      "source": {
+        "file": "tools/run/tree-pin.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/run/tree-pin.ts#git",
+      "kind": "symbol",
+      "label": "git",
+      "source": {
+        "file": "tools/run/tree-pin.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/run/tree-pin.ts#layoutFiles",
+      "kind": "symbol",
+      "label": "layoutFiles",
+      "source": {
+        "file": "tools/run/tree-pin.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/run/tree-pin.ts#treeCommitOf",
       "kind": "symbol",
       "label": "treeCommitOf",
       "source": {
-        "file": "tools/run/commands.ts"
+        "file": "tools/run/tree-pin.ts"
       }
     },
     {
@@ -4902,6 +5030,14 @@
       "label": "tools/conformance/deviations.test.ts",
       "source": {
         "file": "tools/conformance/deviations.test.ts"
+      }
+    },
+    {
+      "id": "rt:test:tools/infra/plan.test.ts",
+      "kind": "test",
+      "label": "tools/infra/plan.test.ts",
+      "source": {
+        "file": "tools/infra/plan.test.ts"
       }
     },
     {
@@ -8616,6 +8752,11 @@
     },
     {
       "from": "rt:module:tools/commands.ts",
+      "to": "rt:module:tools/infra/commands.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:tools/commands.ts",
       "to": "rt:module:tools/names/commands.ts",
       "kind": "imports"
     },
@@ -8885,6 +9026,136 @@
       "kind": "contains"
     },
     {
+      "from": "rt:module:tools/infra/commands.ts",
+      "to": "rt:symbol:tools/infra/commands.ts#formatPlan",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/infra/commands.ts",
+      "to": "rt:module:tools/gf.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:tools/infra/commands.ts",
+      "to": "rt:module:tools/infra/plan.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:tools/infra/commands.ts",
+      "to": "rt:module:tools/infra/publish.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:tools/infra/commands.ts",
+      "to": "rt:package:tree",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:tools/infra/plan.ts",
+      "to": "spec:statement:S-042",
+      "kind": "carries"
+    },
+    {
+      "from": "rt:module:tools/infra/plan.ts",
+      "to": "spec:statement:S-044",
+      "kind": "carries"
+    },
+    {
+      "from": "rt:module:tools/infra/plan.ts",
+      "to": "spec:statement:S-069",
+      "kind": "carries"
+    },
+    {
+      "from": "rt:module:tools/infra/plan.ts",
+      "to": "spec:statement:S-093",
+      "kind": "carries"
+    },
+    {
+      "from": "rt:module:tools/infra/plan.ts",
+      "to": "rt:symbol:tools/infra/plan.ts#DEFAULT_RUNNER_IMAGE",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/infra/plan.ts",
+      "to": "rt:symbol:tools/infra/plan.ts#InfraPlan",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/infra/plan.ts",
+      "to": "rt:symbol:tools/infra/plan.ts#MAX_SHAPE",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/infra/plan.ts",
+      "to": "rt:symbol:tools/infra/plan.ts#PlannedRuntime",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/infra/plan.ts",
+      "to": "rt:symbol:tools/infra/plan.ts#PolicyMode",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/infra/plan.ts",
+      "to": "rt:symbol:tools/infra/plan.ts#UNPROVISIONED_MODELS",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/infra/plan.ts",
+      "to": "rt:symbol:tools/infra/plan.ts#planInfra",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/infra/plan.ts",
+      "to": "rt:package:aws",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:tools/infra/plan.ts",
+      "to": "rt:package:runtime",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:tools/infra/plan.ts",
+      "to": "rt:package:tree",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:tools/infra/plan.ts",
+      "to": "spec:deviation:L-6",
+      "kind": "realizes"
+    },
+    {
+      "from": "rt:module:tools/infra/plan.ts",
+      "to": "spec:deviation:L-7",
+      "kind": "realizes"
+    },
+    {
+      "from": "rt:module:tools/infra/plan.ts",
+      "to": "spec:deviation:L-8",
+      "kind": "realizes"
+    },
+    {
+      "from": "rt:module:tools/infra/publish.ts",
+      "to": "rt:symbol:tools/infra/publish.ts#publishTree",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/infra/publish.ts",
+      "to": "rt:module:tools/run/tree-pin.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:tools/infra/publish.ts",
+      "to": "rt:package:aws",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:tools/infra/publish.ts",
+      "to": "rt:package:tree",
+      "kind": "imports"
+    },
+    {
       "from": "rt:module:tools/names/commands.ts",
       "to": "rt:module:tools/gf.ts",
       "kind": "imports"
@@ -8986,12 +9257,12 @@
     },
     {
       "from": "rt:module:tools/run/commands.ts",
-      "to": "rt:symbol:tools/run/commands.ts#treeCommitOf",
-      "kind": "contains"
+      "to": "rt:module:tools/gf.ts",
+      "kind": "imports"
     },
     {
       "from": "rt:module:tools/run/commands.ts",
-      "to": "rt:module:tools/gf.ts",
+      "to": "rt:module:tools/run/tree-pin.ts",
       "kind": "imports"
     },
     {
@@ -9013,6 +9284,26 @@
       "from": "rt:module:tools/run/commands.ts",
       "to": "spec:deviation:L-9",
       "kind": "realizes"
+    },
+    {
+      "from": "rt:module:tools/run/tree-pin.ts",
+      "to": "rt:symbol:tools/run/tree-pin.ts#LAYOUT",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/run/tree-pin.ts",
+      "to": "rt:symbol:tools/run/tree-pin.ts#git",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/run/tree-pin.ts",
+      "to": "rt:symbol:tools/run/tree-pin.ts#layoutFiles",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/run/tree-pin.ts",
+      "to": "rt:symbol:tools/run/tree-pin.ts#treeCommitOf",
+      "kind": "contains"
     },
     {
       "from": "rt:module:tools/spec/commands.ts",
@@ -9611,6 +9902,21 @@
     },
     {
       "from": "rt:package:tools",
+      "to": "rt:module:tools/infra/commands.ts",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:tools",
+      "to": "rt:module:tools/infra/plan.ts",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:tools",
+      "to": "rt:module:tools/infra/publish.ts",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:tools",
       "to": "rt:module:tools/names/commands.ts",
       "kind": "contains"
     },
@@ -9627,6 +9933,11 @@
     {
       "from": "rt:package:tools",
       "to": "rt:module:tools/run/commands.ts",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:tools",
+      "to": "rt:module:tools/run/tree-pin.ts",
       "kind": "contains"
     },
     {
@@ -10567,6 +10878,26 @@
     {
       "from": "rt:test:tools/conformance/deviations.test.ts",
       "to": "spec:statement:S-088",
+      "kind": "proves"
+    },
+    {
+      "from": "rt:test:tools/infra/plan.test.ts",
+      "to": "spec:statement:S-042",
+      "kind": "proves"
+    },
+    {
+      "from": "rt:test:tools/infra/plan.test.ts",
+      "to": "spec:statement:S-044",
+      "kind": "proves"
+    },
+    {
+      "from": "rt:test:tools/infra/plan.test.ts",
+      "to": "spec:statement:S-069",
+      "kind": "proves"
+    },
+    {
+      "from": "rt:test:tools/infra/plan.test.ts",
+      "to": "spec:statement:S-093",
       "kind": "proves"
     },
     {

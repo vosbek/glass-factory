@@ -1,0 +1,89 @@
+// `gf infra-plan --trees <dirs…> [--json]` prints what a deployment of the trees needs and exits 1 when the
+// deployment cannot provide some of it; `gf publish-tree --tree <dir> --out <dir>` writes a tree snapshot to upload.
+// Neither makes an AWS call.
+// @anchor support: the infra-plan and publish-tree commands over the infra plan and tree snapshots
+import { parseArgs } from 'node:util';
+import { loadTree } from '@glass-factory/tree';
+import type { Tree } from '@glass-factory/tree';
+import { register } from '../gf.ts';
+import { planInfra } from './plan.ts';
+import type { InfraPlan } from './plan.ts';
+import { publishTree } from './publish.ts';
+
+const message = (e: unknown): string => (e instanceof Error ? e.message : String(e));
+
+/** The plan as text: one section per part, one line per item. */
+export function formatPlan(plan: InfraPlan): string {
+  const lines: string[] = [];
+  const section = (title: string, items: string[]) => {
+    lines.push(`${title} (${items.length})`, ...items.map((i) => `  ${i}`));
+  };
+  section('runtimes', plan.runtimes.map((r) => {
+    const shape = r.shape === null ? 'default shape' : `${r.shape.vcpus} vCPU ${r.shape.memoryGb} GB`;
+    const hosts = [r.policy.allowedHosts.length ? `allow ${r.policy.allowedHosts.join(' ')}` : '', r.policy.deniedHosts.length ? `deny ${r.policy.deniedHosts.join(' ')}` : '']
+      .filter((s) => s !== '').join('; ');
+    return `${r.key}  runner ${r.runner}  ${r.dockerImage} ${r.arch}  ${shape}  ${r.setupCommands.length} setup commands  egress ${r.policy.mode}${hosts ? ` (${hosts})` : ''}  workers ${r.workers.join(', ')}`;
+  }));
+  section('schedules', plan.schedules.map((s) => `${s.tree}/${s.automation}${s.schedule === null ? '' : ` schedule ${s.schedule}`}  ${s.cron} (${s.timezone})`));
+  section('webhooks', plan.webhooks.map((w) => `${w.tree}/${w.name}  ${w.authMode}  secret ${w.secretName}${w.enabled ? '' : '  disabled'}`));
+  section('secrets', plan.secrets.map((s) => `${s.tree}/${s.name}`));
+  section('models', plan.models);
+  section('refusals', plan.refusals.map((r) => `${r.rule} ${r.where}: ${r.message}`));
+  return `${lines.join('\n')}\n`;
+}
+
+register('infra-plan', async (args) => {
+  let values: { trees?: string[]; json?: boolean };
+  let positionals: string[];
+  try {
+    ({ values, positionals } = parseArgs({ args, allowPositionals: true, options: { trees: { type: 'string', multiple: true }, json: { type: 'boolean' } } }));
+  } catch (e) {
+    process.stderr.write(`${message(e)}\n`);
+    values = {};
+    positionals = [];
+  }
+  // `--trees a b c`: the first dir is the option's value, the rest arrive as positionals.
+  const dirs = [...(values.trees ?? []), ...(values.trees ? positionals : [])];
+  if (dirs.length === 0 || (!values.trees && positionals.length > 0)) {
+    process.stderr.write('usage: gf infra-plan --trees <dir...> [--json]\n');
+    return 2;
+  }
+  const trees: Tree[] = [];
+  for (const dir of dirs) {
+    try {
+      trees.push(loadTree(dir));
+    } catch (e) {
+      process.stderr.write(`cannot load tree ${dir}: ${message(e)}\n`);
+      return 2;
+    }
+  }
+  const plan = planInfra(trees);
+  process.stdout.write(values.json ? `${JSON.stringify(plan, null, 2)}\n` : formatPlan(plan));
+  return plan.refusals.length > 0 ? 1 : 0;
+});
+
+register('publish-tree', async (args) => {
+  let values: { tree?: string; out?: string } = {};
+  try {
+    ({ values } = parseArgs({ args, options: { tree: { type: 'string' }, out: { type: 'string' } } }));
+  } catch (e) {
+    process.stderr.write(`${message(e)}\n`);
+  }
+  if (values.tree === undefined || values.out === undefined) {
+    process.stderr.write('usage: gf publish-tree --tree <dir> --out <dir>\n');
+    return 2;
+  }
+  let m;
+  try {
+    m = publishTree(values.tree, values.out);
+  } catch (e) {
+    process.stderr.write(`cannot publish ${values.tree}: ${message(e)}\n`);
+    return 2;
+  }
+  process.stdout.write(
+    `${m.tree} ${m.treeCommit} ${m.hash} (${m.files.length} files) written to ${values.out}/${m.tree}/${m.treeCommit}/\n`
+    + (/^[0-9a-f]{40}$/.test(m.treeCommit) ? '' : 'note: the tree is not committed in git as it is, so its commit names its files\' content\n')
+    + 'upload it with: aws s3 sync <out> s3://<trees bucket>/, then set /<prefix>/trees/<tree>/commit to the commit above\n',
+  );
+  return 0;
+});
