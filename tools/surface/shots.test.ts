@@ -1,6 +1,6 @@
 import type { RunSummary } from '@glass-factory/surface';
 import { describe, expect, it } from 'vitest';
-import { redact, screens, SHOT_WIDTHS, shots, shownRun } from './shots.ts';
+import { JOIN_SHOT, joinLeaks, redact, screens, SHOT_WIDTHS, shots, shotsArgs, shownRun } from './shots.ts';
 
 const run = (over: Partial<RunSummary>): RunSummary => ({
   id: 'r-1', tree: 'case', automation: 'review', displayName: 'Review', workflow: null, mode: null, status: 'completed',
@@ -38,6 +38,21 @@ describe('gf surface shots', () => {
   it('never prints a join link or a session cookie', () => {
     expect(redact('page.goto: net::ERR at http://127.0.0.1:5000/join/abcDEF_123-x')).toBe('page.goto: net::ERR at http://127.0.0.1:5000/join/<redacted>');
     expect(redact('cookie: gf_session_5000=abcDEF_123-x; Path=/')).toBe('cookie: gf_session_5000=<redacted>; Path=/');
+  });
+
+  it('shoots the join page too, before it signs in, with nothing on it that holds a join link', () => {
+    expect(JOIN_SHOT).toBe('join');
+    expect(screens('r-1', 'case').map(([n]) => n)).not.toContain(JOIN_SHOT);
+    expect(joinLeaks('Join the shared room. Name shown to teammates', [''])).toBe(false);
+    expect(joinLeaks('Open http://127.0.0.1:5000/join/abc to join', [])).toBe(true);
+    expect(joinLeaks('', ['http://127.0.0.1:5000/join/abc'])).toBe(true);
+  });
+
+  it('takes --demo, the only source it shoots, and --out', () => {
+    expect(shotsArgs(['--demo'])).toEqual({ out: undefined });
+    expect(shotsArgs(['--demo', '--out', 'x'])).toEqual({ out: 'x' });
+    expect(shotsArgs([])).toEqual({ out: undefined });
+    expect(() => shotsArgs(['--nope'])).toThrow();
   });
 
   it('refuses an unknown option before it starts anything', async () => {

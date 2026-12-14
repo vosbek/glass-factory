@@ -48,7 +48,7 @@ const SERVE_USAGE =
   'usage: gf surface serve [--state-dir .glass] [--tree <dir> ...] [--script <tree>/<automation>[@<answer>]=<file> ...] [--port 4317] [--host 127.0.0.1] [--public-url <url>] [--demo]\n';
 const INVITE_USAGE = 'usage: gf surface invite [--role member|owner] [--state-dir .glass] [--public-url <url>]\n';
 const SEED_USAGE = `usage: gf surface seed [--state-dir ${DEMO_STATE}] [--public-url <url>]\n`;
-const SHOTS_USAGE = 'usage: gf surface shots [--out .glass/shots]\n';
+const SHOTS_USAGE = 'usage: gf surface shots [--demo] [--out .glass/shots]\n';
 const SCAN_USAGE = 'usage: gf surface scan-artifacts <dir>\n';
 
 /** Where the commands print: stdout and stderr, or a test's capture. */

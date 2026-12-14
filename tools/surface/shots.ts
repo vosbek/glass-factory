@@ -1,9 +1,11 @@
-// `gf surface shots`: screenshots of every tab and a run's page at 1440, 1024, 720 and 390 px, for a person to look
-// over. It starts the demo surface in this process on a temp state directory and a free loopback port (never 4317,
-// which a person's own copy may hold), signs in through the owner link the demo prints (kept in memory, never
-// printed), and writes `<out>/<width>/<screen>.png`, by default under .glass/shots (git-ignored). Chromium comes from
-// @playwright/test; motion is reduced so no shot catches a transition half-way.
-// @anchor support: the gf surface shots command: screenshots of every tab and a run at the four widths
+// `gf surface shots [--demo]`: screenshots of the join page, every tab and a run's page at 1440, 1024, 720 and 390 px,
+// for a person to look over. It starts the demo surface (the only source it shoots, so `--demo` is optional) in this
+// process on a temp state directory and a free loopback port (never 4317, which a person's own copy may hold), shoots
+// the join page, signs in through the owner link the demo prints (kept in memory, never printed), and writes
+// `<out>/<width>/<screen>.png`, by default under .glass/shots (git-ignored). A join shot holding a join link anywhere
+// on the page masks every field. Chromium comes from @playwright/test; motion is reduced so no shot catches a
+// transition half-way.
+// @anchor support: the gf surface shots command: screenshots of the join page, every tab and a run at the four widths
 import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -17,7 +19,9 @@ import type { ServeIo } from './commands.ts';
 export const SHOT_WIDTHS = [1440, 1024, 720, 390] as const;
 const RESERVED_PORT = 4317;
 const VIEWER = 'Demo viewer';
-const USAGE = 'usage: gf surface shots [--out .glass/shots]\n';
+const USAGE = 'usage: gf surface shots [--demo] [--out .glass/shots]\n';
+/** The join page's shot, taken before signing in. */
+export const JOIN_SHOT = 'join';
 
 /** The screens, by file name, and the path of each for the run and tree shown. */
 export function screens(run: string, tree: string): [string, string][] {
@@ -40,6 +44,15 @@ export function screens(run: string, tree: string): [string, string][] {
 export function shownRun(runs: readonly RunSummary[]): RunSummary | undefined {
   const newest = [...runs].sort((a, b) => b.startedAt.localeCompare(a.startedAt) || b.id.localeCompare(a.id));
   return newest.find((r) => r.status === 'completed' && r.answers.length > 0 && !r.historical) ?? newest[0];
+}
+
+/** Whether a page's text or field values hold a join link, so its shot must mask them. */
+export const joinLeaks = (text: string, values: readonly string[]): boolean => [text, ...values].some((t) => t.includes('/join/'));
+
+/** The options: `--out <dir>`, and `--demo`, which changes nothing (the demo is the only source). Throws on any other. */
+export function shotsArgs(args: string[]): { out: string | undefined } {
+  const { values } = parseArgs({ args, options: { out: { type: 'string' }, demo: { type: 'boolean' } } });
+  return { out: values.out };
 }
 
 /** A message with its join links taken out: what this command may print. */
@@ -83,7 +96,7 @@ async function visit(page: Page, to: string): Promise<void> {
 export async function shots(args: string[], io: ServeIo = { out: (s) => void process.stdout.write(s), err: (s) => void process.stderr.write(s) }): Promise<number> {
   let values;
   try {
-    ({ values } = parseArgs({ args, options: { out: { type: 'string' } } }));
+    values = shotsArgs(args);
   } catch (e) {
     io.err(`${e instanceof Error ? e.message : String(e)}\n${USAGE}`);
     return 2;
@@ -117,6 +130,25 @@ export async function shots(args: string[], io: ServeIo = { out: (s) => void pro
     } catch (e) {
       throw new Error(redact(e instanceof Error ? e.message : String(e)));
     }
+    let count = 0;
+    for (const width of SHOT_WIDTHS) {
+      await page.setViewportSize({ width, height: 900 });
+      mkdirSync(path.join(out, String(width)), { recursive: true });
+      await page.getByLabel('Name shown to teammates').waitFor({ timeout: 30_000 });
+      await page.mouse.move(0, 0);
+      await page.evaluate(async () => {
+        await document.fonts.ready;
+        await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+      });
+      const shown = await page.evaluate(() => ({
+        text: document.body.innerText,
+        values: [...document.querySelectorAll('input, textarea')].map((f) => (f as HTMLInputElement).value),
+      }));
+      const mask = joinLeaks(shown.text, shown.values) ? [page.locator('input, textarea, a, code')] : [];
+      await page.screenshot({ path: path.join(out, String(width), `${JOIN_SHOT}.png`), fullPage: true, mask });
+      count++;
+    }
+    await page.setViewportSize({ width: SHOT_WIDTHS[0], height: 900 });
     await page.getByLabel('Name shown to teammates').fill(VIEWER);
     await page.getByRole('button', { name: 'Join room' }).click();
     await page.getByRole('heading', { name: 'Shared room', exact: true }).waitFor({ timeout: 30_000 });
@@ -126,10 +158,8 @@ export async function shots(args: string[], io: ServeIo = { out: (s) => void pro
       io.err('the demo has no run to show\n');
       return 1;
     }
-    let count = 0;
     for (const width of SHOT_WIDTHS) {
       await page.setViewportSize({ width, height: 900 });
-      mkdirSync(path.join(out, String(width)), { recursive: true });
       for (const [name, to] of screens(run.id, run.tree)) {
         await visit(page, to);
         // No hover state in a shot: the pointer rests off the page's controls.
