@@ -105,7 +105,7 @@ function statusTabs(panel: HTMLElement, choose: (status: Status | undefined) => 
   };
 }
 
-/** One run as a table row: request (with its id, and the newest decision), automation, requester, status, events, cost, start. */
+/** One run as a table row: request (with its id, its observed path and the newest decision), automation, requester, status, events, cost, start. */
 function runRow(ctx: AppContext, s: RunSummary, labelEach: boolean): HTMLTableRowElement {
   const people = ctx.state.people;
   const n = s.openGates;
@@ -123,6 +123,8 @@ function runRow(ctx: AppContext, s: RunSummary, labelEach: boolean): HTMLTableRo
       { class: 'cell-request', role: 'cell' },
       go,
       txt('run-id mono', s.id),
+      // Codex's row: the observed path, step by step.
+      s.path.length > 0 && txt('small run-path', s.path.join(' → ')),
       s.historical && txt('small historical-note', HISTORICAL),
       answer && txt('small muted run-decision', `${who(people, answer.by)} · ${answer.decision} · ${human(people, answer.reason)}`),
     ),

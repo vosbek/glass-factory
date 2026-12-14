@@ -32,6 +32,8 @@ export interface RunSummary {
   /** The spec and runtime commits the run started on: the build its events were recorded by. */
   build: { spec: string; runtime: string };
   answers: { stage: string; gate: string; /** A handle. */ by: string; at: string; decision: string; reason: string }[];
+  /** The observed path's labels in order (request, stages, gates, end), as the run page's strip shows them. */
+  path: string[];
 }
 
 export type RunFilter = Partial<Pick<RunSummary, 'tree' | 'workflow' | 'mode' | 'status' | 'requester'>> & { text?: string };

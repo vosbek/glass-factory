@@ -19,7 +19,7 @@ const NOT_SPEC = 'not spec semantics';
 const summary = (over: Partial<RunSummary> = {}): RunSummary => ({
   id: 'run-1', tree: 'gate-demo', automation: 'review', displayName: 'Change review · Supervised', workflow: 'change', mode: 'supervised', status: 'waiting',
   startedAt: '2026-12-14T09:00:00Z', updatedAt: '2026-12-14T09:05:00Z', costUsd: 0.25, openGates: 1, scripted: true,
-  requester: ana.handle, request: 'Tighten the onboarding copy', events: 6, historical: false, build: { spec: 'spec-0', runtime: 'runtime-0' }, answers: [], ...over,
+  requester: ana.handle, request: 'Tighten the onboarding copy', events: 6, historical: false, build: { spec: 'spec-0', runtime: 'runtime-0' }, answers: [], path: [], ...over,
 });
 
 const item = (seq: number, over: Partial<TimelineItem> = {}): TimelineItem => ({
@@ -297,6 +297,15 @@ describe('runs', () => {
     // The table has its column headers, and no decorative icon square.
     expect(within(screen.getByRole('table', { name: 'Factory runs' })).getAllByRole('columnheader').map((h) => h.textContent)).toEqual(['Request', 'Automation', 'Requester', 'Status', 'Events', 'Cost', 'Started']);
     expect(root.querySelector('.rowicon')).toBeNull();
+  });
+
+  it('each row shows the run\'s observed path under its request, as the reference\'s rows do', async () => {
+    const walked = summary({ id: 'run-3', path: ['Request', 'Draft the change', 'approval', 'Complete'] });
+    const { root } = await openList('/runs', { 'GET /api/runs': { runs: [walked, summary({ id: 'run-4' })], totals: totalsOf([walked]) } });
+    const [first, second] = rows(root);
+    expect(first!.querySelector('.cell-request .run-path')?.textContent).toBe('Request → Draft the change → approval → Complete');
+    // A run with no recorded step yet shows no empty line.
+    expect(second!.querySelector('.run-path')).toBeNull();
   });
 
   it('with scripted and other runs mixed, each scripted row carries the label', async () => {

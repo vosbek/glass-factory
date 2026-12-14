@@ -28,7 +28,7 @@ const EARLIER = { spec: CURRENT.spec, runtime: 'e'.repeat(40) };
 const RUN = (id: string, tree: string, request: string, build = CURRENT): RunSummary => ({
   id, tree, automation: 'review', displayName: 'Change review', workflow: null, mode: 'supervised', status: 'waiting',
   startedAt: '2026-12-14T10:00:00Z', updatedAt: '2026-12-14T10:05:00Z', costUsd: 0, openGates: 1, scripted: true,
-  requester: 'ana', request, events: 20, historical: false, build, answers: [],
+  requester: 'ana', request, events: 20, historical: false, build, answers: [], path: [],
 }) as RunSummary;
 /** /api/guide for a run that recorded the given steps. */
 const guide = (recorded: Record<string, [number, string]> = {}) =>

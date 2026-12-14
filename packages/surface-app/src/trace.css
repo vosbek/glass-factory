@@ -519,10 +519,19 @@
   outline: none;
 }
 .run-id,
+.run-path,
 .historical-note,
 .run-decision {
   display: block;
   margin-top: 2px;
+}
+/* The observed path (Codex's row): one line, the run page's strip has every step. */
+.run-path {
+  max-width: 60ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ink-muted);
 }
 .run-id {
   color: var(--ink-muted);
@@ -667,7 +676,8 @@
   .runs-table .run-id {
     display: none;
   }
-  .runs-table .run-decision {
+  .runs-table .run-decision,
+  .runs-table .run-path {
     max-width: none;
   }
   .runs-table .cell-status {

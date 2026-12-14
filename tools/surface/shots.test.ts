@@ -5,7 +5,7 @@ import { JOIN_SHOT, joinLeaks, redact, screens, SHOT_WIDTHS, shots, shotsArgs, s
 const run = (over: Partial<RunSummary>): RunSummary => ({
   id: 'r-1', tree: 'case', automation: 'review', displayName: 'Review', workflow: null, mode: null, status: 'completed',
   startedAt: '2026-12-14T09:00:00Z', updatedAt: '2026-12-14T09:05:00Z', costUsd: 0, openGates: 0, scripted: true,
-  requester: null, request: '', events: 1, historical: false, build: { spec: 's', runtime: 'r' }, answers: [], ...over,
+  requester: null, request: '', events: 1, historical: false, build: { spec: 's', runtime: 'r' }, answers: [], path: [], ...over,
 });
 const answered = [{ stage: 'draft', gate: 'approval', by: 'member-aaaaaa', at: '2026-12-14T09:04:00Z', decision: 'approve', reason: 'ok' }];
 

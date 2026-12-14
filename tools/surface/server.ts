@@ -230,7 +230,7 @@ export function createSurfaceServer(opts: SurfaceServerOptions): { server: http.
   const loadedBuild = { specCommit: architecture.commits.spec, runtimeCommit: architecture.commits.runtime };
 
   // ---- runs ------------------------------------------------------------------------------------------------------
-  /** What the server knows of a run besides its events: the loaded commit of its tree and its automation's name. */
+  /** What the server knows of a run besides its events: its loaded tree and that tree's commit, and its automation's name. */
   function contextOf(events: RunEvent[], state: RunState | null): RunContext {
     const treeName = state?.tree ?? events[0]?.tree ?? '';
     const started = events.find((e) => e.kind === 'run.started');
@@ -239,7 +239,7 @@ export function createSurfaceServer(opts: SurfaceServerOptions): { server: http.
     const meta = loaded ? own(loaded.tree.automations, automation)?.meta : undefined;
     const name = typeof meta?.displayName === 'string' && meta.displayName.trim() !== '' ? meta.displayName : undefined;
     // A run of a tree not loaded now is historical too: no loaded commit matches it.
-    return { loadedTreeCommit: loaded?.commit ?? '', ...(name !== undefined ? { displayName: name } : {}) };
+    return { loadedTreeCommit: loaded?.commit ?? '', tree: loaded?.tree ?? null, ...(name !== undefined ? { displayName: name } : {}) };
   }
 
   async function knownRun(run: string): Promise<string> {

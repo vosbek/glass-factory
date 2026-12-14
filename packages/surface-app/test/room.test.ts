@@ -21,7 +21,7 @@ const commands: CommandInfo[] = [
 const summary = (over: Partial<RunSummary> = {}): RunSummary => ({
   id: 'run-1', tree: 'gate-demo', automation: 'review', displayName: 'Change review · Supervised', workflow: null, mode: 'supervised', status: 'completed',
   startedAt: '2026-12-14T09:00:00Z', updatedAt: '2026-12-14T09:05:00Z', costUsd: 0.2, openGates: 0, scripted: true,
-  requester: ana.handle, request: 'Tighten the onboarding copy', events: 12, historical: false, build: { spec: 'spec-0', runtime: 'runtime-0' }, answers: [], ...over,
+  requester: ana.handle, request: 'Tighten the onboarding copy', events: 12, historical: false, build: { spec: 'spec-0', runtime: 'runtime-0' }, answers: [], path: [], ...over,
 });
 
 const waitingRun = summary({

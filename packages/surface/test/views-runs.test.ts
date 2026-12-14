@@ -296,6 +296,19 @@ describe('runSummaries', () => {
     expect(bare.answers).toEqual([{ stage: 'draft', gate: 'approval', by: HANDLE, at: events.find((e) => e.kind === 'gate.answered')!.time, decision: 'approve', reason: 'The label matches the export menu.' }]);
   });
 
+  it('a summary carries the observed path, the run page strip\'s labels, for the runs list', () => {
+    const [s] = runSummaries([{ events, state, loadedTreeCommit: state.treeCommit, tree }]);
+    const strip = runDetail(events, state, tree, { loadedTreeCommit: state.treeCommit }).path.map((p) => p.label);
+    expect(s!.path).toEqual(strip);
+    expect(s!.path[0]).toBe('Request');
+    expect(s!.path.at(-1)).toBe('Complete');
+    // The stage's displayName labels it, as on the run page.
+    expect(s!.path).toContain('Draft the change');
+    // Without the tree (or for a run of an earlier tree revision) the stage keys stand in.
+    expect(runSummaries([{ events, state }])[0]!.path).toContain('draft');
+    expect(runSummaries([{ events, state, loadedTreeCommit: 'f'.repeat(40), tree }])[0]!.path).toContain('draft');
+  });
+
   it('a run on another tree commit is historical', () => {
     expect(runSummaries([{ events, state, loadedTreeCommit: 'f'.repeat(40) }])[0]!.historical).toBe(true);
     expect(runSummaries([{ events, state, loadedTreeCommit: state.treeCommit }])[0]!.historical).toBe(false);

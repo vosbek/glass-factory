@@ -82,6 +82,8 @@ export interface RunContext {
   loadedTreeCommit?: string;
   /** The automation's `displayName`, which the run does not record; the automation key stands in without it. */
   displayName?: string;
+  /** The tree now loaded under the run's name: its stages' displayNames label the summary's path when it is current. */
+  tree?: Tree | null;
 }
 
 type Obj = Record<string, unknown>;
@@ -207,13 +209,18 @@ function summaryOf(events: RunEvent[], state: RunState | null, ctx: RunContext, 
     historical: ctx.loadedTreeCommit !== undefined && treeCommit !== ctx.loadedTreeCommit,
     build: { spec: first?.specCommit ?? '', runtime: first?.runtimeCommit ?? '' },
     answers: gates.filter((g) => g.status === 'answered' && g.answer).map((g) => ({ stage: g.stage, gate: g.gate, ...g.answer! })),
+    path: [],
   };
 }
 
 /** One summary per run, newest first, kept when they match `filter`. */
 export function runSummaries(items: ({ events: RunEvent[]; state: RunState | null } & RunContext)[], filter: RunFilter = {}): RunSummary[] {
   return items
-    .map(({ events, state, ...ctx }) => summaryOf(events, state, ctx, gateTracks(events, state)))
+    .map(({ events, state, ...ctx }) => {
+      const s = summaryOf(events, state, ctx, gateTracks(events, state));
+      const meta = stageMetadata(s.historical ? null : (ctx.tree ?? null));
+      return { ...s, path: pathOf(events, (key) => stageLabel(key, meta.get(key) ?? {}).label).map((p) => p.label) };
+    })
     .filter((s) => runMatches(s, filter))
     .sort((a, b) => (a.startedAt === b.startedAt ? (a.id < b.id ? 1 : -1) : a.startedAt < b.startedAt ? 1 : -1));
 }
@@ -292,6 +299,36 @@ const isRefusal = (e: RunEvent): boolean =>
   (e.kind === 'gate.answered' && e.payload.accepted === false);
 
 /**
+ * The observed path of a run: the request, each stage it entered (in the timeline's grouping, so a refusal never adds
+ * one), each gate opening and its end, each with the event that shows it. `label` names a stage by its key.
+ */
+export function pathOf(events: RunEvent[], label: (key: string) => string): RunDetail['path'] {
+  const stageOfCall = new Map<string, string>();
+  for (const e of events) {
+    const c = e.stage !== null && !isRefusal(e) ? callOf(e) : null;
+    if (c !== null && !stageOfCall.has(c)) stageOfCall.set(c, e.stage!);
+  }
+  const path: RunDetail['path'] = [];
+  let group: string | null = null;
+  for (const e of events) {
+    const c = callOf(e);
+    const own = isRefusal(e) ? null : e.stage;
+    const stage: string = own ?? (c !== null ? stageOfCall.get(c) : undefined) ?? group ?? '';
+    if (group === null || group !== stage) {
+      group = stage;
+      if (stage !== '') path.push({ kind: 'stage', key: stage, label: label(stage), seq: e.seq });
+    }
+    if (e.kind === 'entry.received') path.push({ kind: 'request', key: 'request', label: 'Request', seq: e.seq });
+    else if (e.kind === 'gate.opened') {
+      const g = asText(e.payload.gate) ?? '';
+      path.push({ kind: 'gate', key: g, label: g, seq: e.seq });
+    } else if (e.kind === 'run.completed') path.push({ kind: 'end', key: 'end', label: 'Complete', seq: e.seq });
+    else if (e.kind === 'run.stopped') path.push({ kind: 'end', key: 'stopped', label: 'Stopped', seq: e.seq });
+  }
+  return path;
+}
+
+/**
  * One run in full. Events are grouped by stage in order: an event belongs to its own stage (unless it is a refusal), else to the
  * stage another event of the same tool call names (a `dispatch_stage` request belongs to the stage it dispatches), else to the
  * group before it; events before any stage form the `Start` group, key ''. The tree is used only when the run was made
@@ -313,7 +350,7 @@ export function runDetail(events: RunEvent[], state: RunState | null, tree: Tree
   }
 
   const stages: RunDetail['stages'] = [];
-  const path: RunDetail['path'] = [];
+  const path = pathOf(events, (key) => label(key).label);
   const refused: RunDetail['refused'] = [];
   const decisions: DecisionView[] = [];
   const sessions = new Map<string, SessionView>();
@@ -332,7 +369,6 @@ export function runDetail(events: RunEvent[], state: RunState | null, tree: Tree
     if (!group || group.key !== stage) {
       group = { key: stage, label: stage === '' ? 'Start' : label(stage).label, items: [] };
       stages.push(group);
-      if (stage !== '') path.push({ kind: 'stage', key: stage, label: group.label, seq: e.seq });
     }
     group.items.push(item);
 
@@ -347,20 +383,6 @@ export function runDetail(events: RunEvent[], state: RunState | null, tree: Tree
     }
 
     switch (e.kind) {
-      case 'entry.received':
-        path.push({ kind: 'request', key: 'request', label: 'Request', seq: e.seq });
-        break;
-      case 'gate.opened': {
-        const g = asText(p.gate) ?? '';
-        path.push({ kind: 'gate', key: g, label: g, seq: e.seq });
-        break;
-      }
-      case 'run.completed':
-        path.push({ kind: 'end', key: 'end', label: 'Complete', seq: e.seq });
-        break;
-      case 'run.stopped':
-        path.push({ kind: 'end', key: 'stopped', label: 'Stopped', seq: e.seq });
-        break;
       case 'move.rejected':
       case 'spawn.refused':
         refused.push({ seq: e.seq, tool: asText(p.tool) ?? '', rule: asText(p.rule) ?? '', message: asText(p.message) ?? '' });

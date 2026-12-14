@@ -92,7 +92,7 @@ const fileRead = (text = YAML) => ({
 const summary = (over: Partial<RunSummary> = {}): RunSummary => ({
   id: 'run-1', tree: 'gate-demo', automation: 'review', displayName: 'Change review · Supervised', workflow: 'change', mode: 'supervised', status: 'completed',
   startedAt: '2026-12-14T09:00:00Z', updatedAt: '2026-12-14T09:05:00Z', costUsd: 0.25, openGates: 0, scripted: true,
-  requester: 'member-aaaaaa', request: 'Tighten the onboarding copy', events: 9, historical: false, build: { spec: 'spec-0', runtime: 'runtime-0' }, answers: [], ...over,
+  requester: 'member-aaaaaa', request: 'Tighten the onboarding copy', events: 9, historical: false, build: { spec: 'spec-0', runtime: 'runtime-0' }, answers: [], path: [], ...over,
 });
 const item = (seq: number, over: Partial<TimelineItem> = {}): TimelineItem => ({
   seq, time: '2026-12-14T09:01:00Z', kind: 'turn', source: 'scripted', stage: null, title: 'Worker turn', summary: '', explanation: '', scripted: true, call: null, component: 'harness', tool: null, ...over,
