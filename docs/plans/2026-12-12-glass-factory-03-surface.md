@@ -73,7 +73,8 @@ New runtime-graph nodes:
 - **Modes (design §5.4).** A mode is chosen by picking an automation. Its mode is the `displayName` suffix after ` · `, lowercased, if that suffix is `supervised`, `twilight` or `dark`. Otherwise the mode is `null`. Dark runs show `This run is dark: no gate on its route can open.` on every view of the run.
 - **House style.** DevPin only:
   - Vendored `tokens.css`, `components/bundle.css`, and self-hosted Geist and Geist Mono.
-  - Light white ground, one brand blue as the only accent, navy for small callouts, and state pills for state.
+  - Light white ground, the brand blue as the main accent, the reference's green as the second accent for the application side and live state, navy for small callouts, and state pills for state (R-8, owner 2026-12-14).
+  - Title scale is the reference's (page `h1` `clamp(32px, 3vw, 44px)`, panel `h2` 19 to 25 px), defined once as tokens in `packages/surface-app/src/brand.css`, layered over DevPin.
   - Radii and shadows come from tokens. The page is at most five top-level tabs: Room, Runs, Factory and Architecture now; Improvement arrives in plan 7.
   - The look is professional enterprise SaaS:
     - an app shell with a top tab bar;
@@ -134,13 +135,13 @@ Rulings from the review of the reference implementation (2026-12-14). None of R-
 - **R-7.** React with Vite and a WebSocket hold. Live messages are typed changes; the app never refetches everything on a ping.
   - **Why:** the reference sends an empty server-sent event and every browser reloads every run and message, which fails Review Focus 4; plan 5 puts this core behind a WebSocket API; shared types and jsdom tests need components.
   - **Cost if wrong:** one more dependency (`ws`) and a build step the reference did without.
-- **R-8.** Where the reference's screens differ from the Task 1 mock-ups, the reference's layout wins: the context bar, the decision card at the top of the Room, the start-work and run-path panels, the event inspector, the Factory walkthrough, the paired maps. Colour, type, radius and spacing still come only from DevPin tokens: one accent, self-hosted Geist, DevPin heading sizes, no text under 12 px. **This overturns "Tasks 8 to 12 build to the mock-ups" in Task 1.**
-  - **Why:** the owner shaped those screens after the mock-ups; the reference's own palette, 32 to 44 px titles and green second accent are not DevPin.
-  - **Cost if wrong:** the owner prefers the reference's colours or sizes; Task 14 asks.
+- **R-8.** Where the reference's screens differ from the Task 1 mock-ups, the reference's layout and look win: the context bar, the decision card at the top of the Room, the start-work and run-path panels, the event inspector, the Factory walkthrough, the paired maps, **and its title scale and green second accent (owner's choice, 2026-12-14)**. DevPin stays the base: its tokens, components, radii, spacing, self-hosted Geist and the Never list. The reference's additions live in one file, `packages/surface-app/src/brand.css`, as named custom properties (`--gf-accent-2`, `--gf-accent-2-ink`, `--gf-accent-2-pale`, `--gf-title-1`, `--gf-title-2`, `--gf-title-3`), with values taken from `git show a412fe1:docs/design/surface-proposal/{style,compare}.css` (the teal-green family around `#008477` / `#00695e` and the blue/teal pale fills). No text under 12 px; every pair meets WCAG 2.1 AA. **This overturns "Tasks 8 to 12 build to the mock-ups" in Task 1, and the earlier "one accent, DevPin heading sizes" default.**
+  - **Why:** the owner shaped those screens after the mock-ups and chose the reference's look over strict DevPin sizes and a single accent.
+  - **Cost if wrong:** a second accent can blur "selected" vs "application side"; the paired maps keep a ring for selection so colour is never the only cue.
 - **R-9.** Cookie name and Host check as written in Global Constraints.
   - **Why:** both come from the reference and close gaps this plan had.
   - **Cost if wrong:** none known.
-- **R-10.** The Architecture tab is three views: Spec & app (paired maps, full outline, guided review, class detail), Conformance (scorecard and deviation log) and Versions. The Blueprint drawing belongs to the Factory tab. The guided review and the related-rule links are curated data in `packages/surface/src/guide.ts`, labelled as such on screen and checked against the graphs (L-23). **This overturns Task 12's two row-linked columns.**
+- **R-10.** The Architecture tab is three views: Spec & app (paired maps, full outline, guided review, class detail), Conformance (scorecard and deviation log) and Versions. The Blueprint drawing belongs to the Factory tab, because the spec defines the blueprint inside a tree's `factory.yaml` (SPEC.md §5.3); the Architecture tab's §5.3 node and the `blueprint` field nodes link to the open tree's Blueprint view, and the Blueprint view links back to §5.3 (owner 2026-12-14: place it where the spec anchors it and where it teaches best). The guided review and the related-rule links are curated data in `packages/surface/src/guide.ts`, labelled as such on screen and checked against the graphs (L-23). **This overturns Task 12's two row-linked columns.**
   - **Why:** the maps and the five-step walk teach the spec-to-code link far better than two lists; six sub-tabs, as the reference has, is too many, and the Blueprint is a fact about one tree.
   - **Cost if wrong:** a curated step can describe the code wrongly even when every id exists; the label says it is a suggestion.
 - **R-11.** The second example tree is `examples/trees/city-demo`, command `/city`, ungated, with one skill. Its script is a file. A drawing is rendered only from the scripted tool result recorded in the run, and carries the "not spec semantics" label.
@@ -714,7 +715,7 @@ Ported from the reference's `versions.mjs`, `source-index.mjs` and the snapshot 
 ### Task 8: App shell, sign-in and the DevPin base
 
 **Files:**
-- Create: `packages/surface-app/{package.json,tsconfig.json,vite.config.ts,index.html}`, `src/{main.tsx,App.tsx,router.ts,app.css}`, `src/api/{client.ts,live.ts}`, `src/shell/{Header,ContextBar,CostMeter,PersonMenu,Members,StaleNotice,Dialog,Prose,SourceViewer,States}.tsx`, `src/join/JoinPage.tsx`, `src/vendor/devpin/**` (copied unedited from `docs/design/surface/devpin/`; fonts come from the `geist` 1.10.0 package through a Vite alias, ledger ruling T1-6)
+- Create: `packages/surface-app/{package.json,tsconfig.json,vite.config.ts,index.html}`, `src/{main.tsx,App.tsx,router.ts,app.css,brand.css}`, `src/api/{client.ts,live.ts}`, `src/shell/{Header,ContextBar,CostMeter,PersonMenu,Members,StaleNotice,Dialog,Prose,SourceViewer,States}.tsx`, `src/join/JoinPage.tsx`, `src/vendor/devpin/**` (copied unedited from `docs/design/surface/devpin/`; fonts come from the `geist` 1.10.0 package through a Vite alias, ledger ruling T1-6)
 - Modify: root `tsconfig.json` (reference, `jsx: react-jsx`, `lib: dom`), `vitest.config.ts` (include `packages/*/src/**/*.test.tsx`, `esbuild: { jsx: 'automatic' }`), `.github/workflows/ci.yml` (build the app)
 - Test: `src/shell/shell.test.tsx`, `src/shell/prose.test.tsx`, `src/join/join.test.tsx`, `src/router.test.ts`, `src/no-inner-html.test.ts`, `src/tokens.test.ts`
 
@@ -751,7 +752,7 @@ Ported from the reference's `versions.mjs`, `source-index.mjs` and the snapshot 
     - `stale notice appears on a revision message`.
   - `prose.test.tsx`: `markdown links and images render as text` (a tree with a link to `javascript:alert(1)` yields no `a` element and no `img`); `raw html renders as text`.
   - `no-inner-html.test.ts`: no file under `packages/surface-app/src` contains `dangerouslySetInnerHTML`, `innerHTML`, `outerHTML`, `insertAdjacentHTML`, `document.write`, `window.confirm` or `eval(`.
-  - `tokens.test.ts` (R-8): `app.css` has no hex colour, no `rgb(` and no `font-family` outside `var(--…)`; no `font-size` under 12 px; no `text-transform: uppercase`; no `gradient(`.
+  - `tokens.test.ts` (R-8): `app.css` and every component stylesheet have no hex colour, no `rgb(` and no `font-family` outside `var(--…)`; hex values appear only in `brand.css`, which defines exactly the `--gf-*` properties of R-8; no `font-size` under 12 px; no `text-transform: uppercase`; no `gradient(`.
 - [ ] **Step 2: Run, expect FAIL. Implement to the Task 1 mock-ups. Run, expect PASS.**
 - [ ] **Step 3: Build and serve the app.** Run `npm run build -w @glass-factory/surface-app && npm run gf -- surface serve --demo`, open it with the Playwright MCP browser, and check that sign-in works, that Geist loads (no fallback font), and that the top bar and context bar follow the reference's layout in the tokens of `docs/design/surface/room.html`, at 1440 and 390.
 - [ ] **Step 4: Commit** `feat(surface-app): app shell, sign-in and DevPin base`.
@@ -893,8 +894,9 @@ R-10 replaces this task's two row-linked columns with the reference's paired map
   - `scorecard shows counts by status`; choosing a status lists its statements and writes `/architecture/conformance?status=limit`;
   - `deviation log lists id, label, class and status, filterable by class`, each with `Read the full decision` opening `DEVIATIONS.md` at its line;
   - `deep link from factory selects the node`;
+  - `the §5.3 blueprint section links to the tree's blueprint`: selecting `spec:section:SPEC.md#53-blueprint-factoryyaml--blueprint` or a `blueprint` field node offers "Open the blueprint" to `/factory/:tree/blueprint` for the selected tree, and the Blueprint view links back to `/architecture/maps?node=` that section (R-10);
   - `discuss in room attaches the selected node`.
-- [ ] **Step 3: Run, expect FAIL. Implement to the layout reference, in DevPin tokens. Run, expect PASS.** The selected side and its counterpart are told apart by the brand blue and the navy callout colour, with a ring for a preview; there is no second accent.
+- [ ] **Step 3: Run, expect FAIL. Implement to the layout reference, in DevPin tokens. Run, expect PASS.** The spec side uses the brand blue and the application side `--gf-accent-2`; selection is also a ring, so colour is never the only cue (R-8).
 - [ ] **Step 4: Commit** `feat(surface-app): architecture maps and outline drawn from the anchor graphs, lit by live events`.
 
 ---
@@ -988,7 +990,7 @@ The owner said the surface is reviewed before it is finalized. The plan's pull r
 - [ ] **Step 2: Apply the owner's mock-up feedback.** If the owner answered the Task 1 review, apply every change they asked for, each as its own commit, and capture again.
 - [ ] **Step 3: Publish and stop.**
   - Publish one artifact holding every screen at 4 widths, in the order Join, Room, Runs, Run, Factory (Walkthrough, Blueprint, Source) and Architecture (Maps, Outline, Conformance, Versions), each beside the reference's screen and its mock-up, with the list of differences and why.
-  - Put these questions to the owner on that page, each with its default: (1) one accent and DevPin heading sizes, or the reference's larger titles and green application colour (R-8); (2) the Blueprint under Factory, or under Architecture as in the reference (R-10); (3) the `city-demo` exercise kept, renamed or dropped (R-11); (4) the roadmap and handoff view left out, or brought back (R-13).
+  - Put these questions to the owner on that page, each with its default: whether the reference's title scale and green accent, as built, look right at every width (decided 2026-12-14: reference look, R-8; Blueprint under Factory with §5.3 links, R-10; `city-demo` kept, R-11; roadmap and handoff view left out, R-13).
   - Link it from the status page.
   - Open the pull request with every check green, and stop for the owner's approval.
 - [ ] **Step 4: Merge.** After approval, and after any changes the owner asked for, merge with `--merge --delete-branch` once every row of `gh pr checks` passes.
