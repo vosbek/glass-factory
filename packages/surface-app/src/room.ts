@@ -5,7 +5,8 @@
 // message appends one node, a run change redraws the cards and the path, a people change repaints the names in place,
 // and the composer (its text, caret and attached reference) is never rebuilt.
 // @anchor support: the Room tab: decision cards, the conversation and composer, start work, run path and members
-import type { CommandInfo, GateCardView, RoomMessage, RoomReference, RunDetail, RunSummary, walkthrough } from '@glass-factory/surface';
+import type { AnswerResult, CommandInfo, GateCardView, RoomMessage, RoomReference, RunDetail, RunSummary, walkthrough } from '@glass-factory/surface';
+import { RULE_TITLES } from '@glass-factory/surface/browser';
 import type { AppContext } from './app.ts';
 import { filePath, nodePath, runPath } from './router.ts';
 import {
@@ -15,7 +16,6 @@ import {
 import type { IconName } from './ui.ts';
 
 type Walk = ReturnType<typeof walkthrough>;
-type AnswerReply = { ok: true } | { ok: false; reason: 'already-answered'; by: string; at: string } | { ok: false; reason: 'not-open' | 'refused'; message: string };
 
 export const ROOM_EMPTY = 'No messages yet. Type / to start an automation.';
 /** The core's ROOM_REFUSALS.reason: the app checks it first, so a blank reason is never sent. */
@@ -24,6 +24,11 @@ export const ANSWER_CHOICE = 'Choose an answer.';
 export const ANSWER_PUBLIC = 'Everyone in this room can read your answer and reason.';
 /** F6: every scripted run, row and message says this. */
 export const NOT_SPEC = 'not spec semantics';
+/** Role labels for the authors that are not people (the core stores no name for them). */
+export const FOREMAN = 'Foreman';
+export const FACTORY = 'Factory';
+/** The rule the tour's last step opens: the curated title table (checked against the graphs, R-10) must hold it. */
+const PAUSE_RULE = 'S-079';
 const DRAFT_BUSY = 'Finish or clear your room draft before starting another request.';
 const REFERENCE_ON_COMMAND = 'Remove the attached reference to start a factory command.';
 const CONTEXT_NOTE = 'The request and recent room messages go with the run as context. Member names become private handles.';
@@ -128,11 +133,10 @@ function gateForm(ctx: AppContext, r: RunSummary, d: RunDetail, g: GateCardView,
   );
   const choices = g.alternatives.map((v) => el('input', { type: 'radio', name: 'answer', value: v }));
   const reason = el('textarea', { rows: 3, maxlength: 2000, id: 'gate-reason', name: 'reason', placeholder: 'What led you to this decision?' });
-  const error = el('p', { id: 'gate-error', class: 'form-error' });
+  const error = el('p', { id: 'gate-error', class: 'form-error', role: 'alert' });
   const submit = el('button', { type: 'submit', class: 'button primary' }, 'Record answer', icon('arrow', 16));
   const fail = (text: string, field?: HTMLElement) => {
     error.textContent = text;
-    error.setAttribute('role', 'alert');
     if (field) {
       field.setAttribute('aria-invalid', 'true');
       field.setAttribute('aria-describedby', error.id);
@@ -155,18 +159,21 @@ function gateForm(ctx: AppContext, r: RunSummary, d: RunDetail, g: GateCardView,
         submit.disabled = true;
         const path = `/api/runs/${encodeURIComponent(r.id)}/gates/${encodeURIComponent(g.stage)}/${encodeURIComponent(g.gate)}`;
         try {
-          const result = await ctx.api.post<AnswerReply>(path, { answer, reason: reason.value, openedAt: g.openedAt ?? '' });
+          const result = await ctx.api.post<AnswerResult>(path, { answer, reason: reason.value, openedAt: g.openedAt ?? '' });
+          // The dialog closes before the card changes: the button that opened it goes away with the card's actions,
+          // and onAnswered then puts focus somewhere that stays (the open decisions).
           if (result.ok) {
-            onAnswered('Your answer is recorded and shared with the room.');
             dialog().close();
+            onAnswered('Your answer is recorded and shared with the room.');
             ctx.announce('Answer recorded and shared with the room.');
           } else if (result.reason === 'already-answered') {
             // F21: someone else answered first. That is news, not an error.
             const note = `Already answered by ${who(ctx.state.people, result.by)} at ${time(result.at)}.`;
-            onAnswered(note);
             dialog().close();
+            onAnswered(note);
             ctx.announce(note);
           } else {
+            // The server sends refused and not-open with 409, so api.ts throws them; a 200 refusal would land here.
             fail(result.message);
           }
         } catch (err) {
@@ -194,7 +201,7 @@ function gateForm(ctx: AppContext, r: RunSummary, d: RunDetail, g: GateCardView,
 }
 
 /** One open gate as Codex's decision card: the request, who asked, `stage / gate`, the prompt with its line, and actions. */
-function decision(ctx: AppContext, r: RunSummary, d: RunDetail, g: GateCardView, reads: Readers): HTMLElement {
+function decision(ctx: AppContext, r: RunSummary, d: RunDetail, g: GateCardView, reads: Readers, settle: () => void): { card: HTMLElement; paint: () => void } {
   const headingId = `decision-${r.id}-${g.stage}-${g.gate}`.replace(/[^\w-]/g, '-');
   const line = txt('gate-line');
   void reads.walk(r.tree).then((walk) => {
@@ -207,33 +214,40 @@ function decision(ctx: AppContext, r: RunSummary, d: RunDetail, g: GateCardView,
     btn('Review decision', () => gateForm(ctx, r, d, g, reads, answered), 'button primary', 'gate'),
     link('Inspect run', runPath(r.id, seq), 'button', 'runs'),
   );
+  const heading = el('h2', {});
+  const asked = txt('');
+  const paint = () => {
+    heading.textContent = human(ctx.state.people, r.request) || r.id;
+    asked.textContent = `Requested by ${r.requester ? who(ctx.state.people, r.requester) : 'an unknown member'}`;
+  };
+  paint();
   const card = el(
     'article',
     { class: 'decision', 'aria-labelledby': headingId },
     it('decision-label', txt('icon-tile', icon('gate', 21)), el('span', { id: headingId }, 'Needs a decision'), txt('small muted', 'Human gate')),
-    el('h2', {}, human(ctx.state.people, r.request) || r.id),
-    it(
-      'request-meta',
-      txt('', `Requested by ${r.requester ? who(ctx.state.people, r.requester) : 'an unknown member'}`),
-      txt('dot-sep', '·'),
-      txt('mono', `${g.stage} / ${g.gate}`),
-      r.scripted && [txt('dot-sep', '·'), scriptLabel()],
-    ),
+    heading,
+    it('request-meta', asked, txt('dot-sep', '·'), txt('mono', `${g.stage} / ${g.gate}`), r.scripted && [txt('dot-sep', '·'), scriptLabel()]),
     factoryQuote(g.prompt, line),
     actions,
   );
   function answered(note: string): void {
     card.classList.add('answered');
     actions.replaceChildren(el('p', { class: 'answered-note' }, txt('inline-icon', icon('check', 15)), note), link('Inspect run', runPath(r.id, seq), 'button', 'runs'));
+    settle();
   }
-  return card;
+  return { card, paint };
 }
 
-/** The open gates, newest run first: the first card in full, the others under "N more waiting for review". */
-function openGates(ctx: AppContext, scope: Scope, reads: Readers, focusComposer: (text: string) => void): HTMLElement {
-  const box = it('room-gates', loading('Loading decisions…'));
+/**
+ * The open gates, newest run first: the first card in full, the others under "N more waiting for review". The section
+ * itself stays when its cards are redrawn, so it takes focus after an answer. `fail` shows the runs read's refusal.
+ */
+function openGates(ctx: AppContext, scope: Scope, reads: Readers, focusComposer: (text: string) => void): { node: HTMLElement; fail(message: string, retry: () => void): void; wait(): void } {
+  const box = el('section', { class: 'room-gates', 'aria-label': 'Open decisions', tabindex: -1 }, loading('Loading decisions…'));
   let shown: string | null = null;
   let generation = 0;
+  let painters: (() => void)[] = [];
+  const settle = () => box.focus();
   const clear = (runs: readonly RunSummary[]) =>
     it(
       'clear-state',
@@ -245,6 +259,10 @@ function openGates(ctx: AppContext, scope: Scope, reads: Readers, focusComposer:
         btn('Start work', () => focusComposer('/'), 'button primary', 'terminal'),
       ),
     );
+  const again = () => {
+    shown = null;
+    show();
+  };
   const show = () => {
     const runs = ctx.state.runs?.runs;
     if (!runs) return;
@@ -254,15 +272,24 @@ function openGates(ctx: AppContext, scope: Scope, reads: Readers, focusComposer:
     shown = key;
     const mine = ++generation;
     if (!waiting.length) {
+      painters = [];
       box.replaceChildren(clear(runs));
       return;
     }
     void Promise.all(waiting.map((r) => reads.detail(r).then((d) => ({ r, d }), (e: unknown) => ({ r, error: messageOf(e) })))).then((read) => {
       if (mine !== generation || !scope.alive()) return;
       const cards: HTMLElement[] = [];
+      painters = [];
       for (const x of read) {
-        if ('error' in x) cards.push(it('decision', el('p', { class: 'form-error' }, `Run ${x.r.id} could not be read: ${x.error}`)));
-        else for (const g of x.d.gates.filter((g) => g.status === 'open')) cards.push(decision(ctx, x.r, x.d, g, reads));
+        if ('error' in x) {
+          cards.push(it('decision', el('p', { class: 'form-error' }, `Run ${x.r.id} could not be read: ${x.error}`), btn('Try again', again)));
+          continue;
+        }
+        for (const g of x.d.gates.filter((g) => g.status === 'open')) {
+          const made = decision(ctx, x.r, x.d, g, reads, settle);
+          cards.push(made.card);
+          painters.push(made.paint);
+        }
       }
       if (!cards.length) return void box.replaceChildren(clear(runs));
       const [first, ...more] = cards;
@@ -271,22 +298,24 @@ function openGates(ctx: AppContext, scope: Scope, reads: Readers, focusComposer:
   };
   show();
   scope.hold(ctx.state.on('runs', () => scope.alive() && show()));
-  // Names on the cards follow the people the server sends.
-  scope.hold(
-    ctx.state.on('people', () => {
-      if (!scope.alive()) return;
-      shown = null;
-      show();
-    }),
-  );
-  return box;
+  // Names on the cards follow the people the server sends, painted in place: a card someone just answered keeps its state.
+  scope.hold(ctx.state.on('people', () => scope.alive() && painters.forEach((paint) => paint())));
+  return {
+    node: box,
+    fail(message, retry) {
+      if (!ctx.state.runs) box.replaceChildren(errorState(message, retry));
+    },
+    wait() {
+      if (!ctx.state.runs) box.replaceChildren(loading('Loading decisions…'));
+    },
+  };
 }
 
 // ---------------------------------------------------------------------------------------------------------------
 // The conversation
 
 const authorName = (ctx: AppContext, m: RoomMessage): string =>
-  m.author.kind === 'person' ? who(ctx.state.people, m.author.personId) : m.author.kind === 'foreman' ? 'Foreman' : 'Factory';
+  m.author.kind === 'person' ? who(ctx.state.people, m.author.personId) : m.author.kind === 'foreman' ? FOREMAN : FACTORY;
 
 interface Composer {
   node: HTMLFormElement;
@@ -406,6 +435,7 @@ function composer(ctx: AppContext, scope: Scope, commands: () => readonly Comman
       options = [];
       list.replaceChildren();
       list.hidden = true;
+      hint.hidden = !note.textContent;
       mark();
     }
   });
@@ -476,8 +506,9 @@ function conversation(ctx: AppContext, scope: Scope, write: Composer): HTMLEleme
     const commits = (ctx.state.architecture as { commits?: { runtime?: string; spec?: string } } | null)?.commits;
     if (!commits) return;
     for (const { ref, slot } of builds) {
-      const earlier = ref.build.runtimeCommit !== commits.runtime || ref.build.specCommit !== commits.spec;
-      slot.textContent = earlier ? `earlier build ${ref.build.runtimeCommit.slice(0, 7)}` : '';
+      // The commit that differs: the runtime's, else the spec pin's.
+      const differs = ref.build.runtimeCommit !== commits.runtime ? ref.build.runtimeCommit : ref.build.specCommit !== commits.spec ? ref.build.specCommit : null;
+      slot.textContent = differs ? `earlier build ${differs.slice(0, 7)}` : '';
     }
   };
   let buildRead = false;
@@ -663,7 +694,7 @@ function startWork(ctx: AppContext, scope: Scope, write: Composer): HTMLElement 
 const STEP_ICONS: Record<RunDetail['path'][number]['kind'], IconName> = { request: 'terminal', stage: 'stack', gate: 'gate', end: 'check' };
 
 /** Codex's routeCard: the newest run's recorded path, each step a link to its event, and its refused moves. */
-function routeCard(ctx: AppContext, scope: Scope, reads: Readers): HTMLElement {
+function routeCard(ctx: AppContext, scope: Scope, reads: Readers): { node: HTMLElement; fail(message: string, retry: () => void): void; wait(): void } {
   const head = it('panelhead', el('h2', { id: 'run-path-title' }, 'Run path'));
   const body = it('routebody', loading('Loading the newest run…'));
   const foot = it('route-foot');
@@ -701,14 +732,32 @@ function routeCard(ctx: AppContext, scope: Scope, reads: Readers): HTMLElement {
           ),
         );
         const refusals = n > 0 && link(`Inspect ${n} refused ${n === 1 ? 'move' : 'moves'}`, runPath(r.id, d.refused[0]!.seq), 'text-link warn-link', 'runs');
-        body.replaceChildren(...present(route, r.scripted && el('p', { class: 'route-note' }, scriptLabel()), refusals));
+        // The plan's dark notice, on every view of a dark run.
+        const dark = d.darkNotice && el('p', { class: 'dark-notice' }, d.darkNotice);
+        body.replaceChildren(...present(dark, route, r.scripted && el('p', { class: 'route-note' }, scriptLabel()), refusals));
       },
-      (e: unknown) => scope.alive() && shown === key && body.replaceChildren(el('p', { class: 'form-error' }, messageOf(e))),
+      (e: unknown) =>
+        scope.alive() &&
+        shown === key &&
+        body.replaceChildren(
+          errorState(messageOf(e), () => {
+            shown = null;
+            show();
+          }),
+        ),
     );
   };
   show();
   scope.hold(ctx.state.on('runs', () => scope.alive() && show()));
-  return el('section', { class: 'panel routecard', 'aria-labelledby': 'run-path-title' }, head, body, foot);
+  return {
+    node: el('section', { class: 'panel routecard', 'aria-labelledby': 'run-path-title' }, head, body, foot),
+    fail(message, retry) {
+      if (!ctx.state.runs) body.replaceChildren(errorState(message, retry));
+    },
+    wait() {
+      if (!ctx.state.runs) body.replaceChildren(loading('Loading the newest run…'));
+    },
+  };
 }
 
 function roomMembers(ctx: AppContext, scope: Scope): HTMLElement {
@@ -724,7 +773,11 @@ function roomMembers(ctx: AppContext, scope: Scope): HTMLElement {
     );
   };
   show();
-  if (!ctx.state.people.length) void ctx.state.load('people').catch((e: unknown) => ctx.announce(messageOf(e)));
+  const read = (): void =>
+    void ctx.state.load('people').catch((e: unknown) => {
+      if (scope.alive() && !ctx.state.people.length) list.replaceChildren(errorState(messageOf(e), read));
+    });
+  if (!ctx.state.people.length) read();
   scope.hold(ctx.state.on('people', () => scope.alive() && show()));
   return el('section', { class: 'panel', 'aria-labelledby': 'members-title' }, it('panelhead', el('h2', { id: 'members-title' }, 'Room members'), count), list);
 }
@@ -756,14 +809,18 @@ async function tour(ctx: AppContext, reads: Readers): Promise<void> {
   }
   const gate = d.path.find((p) => p.kind === 'gate');
   const refused = d.refused[0];
+  // The automation file as the walkthrough declares it, else the tree's Factory tab.
+  const walk = await reads.walk(r.tree);
+  const trigger = walk?.find((w) => w.trigger.automation === r.automation)?.trigger.file;
   const step = (label: string, href: string, text: string) => el('li', {}, link(label, href), el('p', {}, text));
   list.replaceChildren(
     ...present(
-      step('What starts the run?', filePath(r.tree, `automations/${r.automation}/automation.md`), `Match the room command to the trigger of the ${r.automation} automation.`),
+      step('What starts the run?', trigger ? filePath(r.tree, trigger) : `/factory/${encodeURIComponent(r.tree)}`, `Match the room command to the trigger of the ${r.automation} automation.`),
       step('Where does the worker pause?', blueprintPath(r), 'Compare the declared routes in the blueprint with the recorded path.'),
       gate && step('What did the reviewer see?', runPath(r.id, gate.seq), 'Read the gate prompt, then open its line in factory.yaml and the rule behind it, S-081.'),
       refused && step(`Why was ${refused.tool || 'a move'} refused?`, runPath(r.id, refused.seq), 'Follow the request through the runtime check to its result.'),
-      step('Which behaviour does the spec require?', nodePath('spec:statement:S-079'), 'Read the rule that pauses a run at a gate, then its implementation and tests.'),
+      Object.hasOwn(RULE_TITLES, PAUSE_RULE) &&
+        step('Which behaviour does the spec require?', nodePath(`spec:statement:${PAUSE_RULE}`), `Read ${PAUSE_RULE}, ${RULE_TITLES[PAUSE_RULE]}, then its implementation and tests.`),
     ),
   );
   body.append(el('p', { class: 'small muted' }, 'Start the same automation twice and answer each gate differently, then compare their paths on the blueprint.'));
@@ -779,6 +836,8 @@ export function room(ctx: AppContext): HTMLElement {
   const reads = readers(ctx);
   const write = composer(ctx, scope, () => ctx.state.commands);
   const owner = ctx.state.me?.role === 'owner';
+  const gates = openGates(ctx, scope, reads, (text) => write.start(text));
+  const path = routeCard(ctx, scope, reads);
   root.append(
     title(
       'Shared room',
@@ -787,13 +846,24 @@ export function room(ctx: AppContext): HTMLElement {
     ),
     it(
       'room-grid',
-      it('room-primary', openGates(ctx, scope, reads, (text) => write.start(text)), conversation(ctx, scope, write)),
-      it('room-rail', startWork(ctx, scope, write), routeCard(ctx, scope, reads), roomMembers(ctx, scope)),
+      it('room-primary', gates.node, conversation(ctx, scope, write)),
+      it('room-rail', startWork(ctx, scope, write), path.node, roomMembers(ctx, scope)),
     ),
   );
-  // The room reads every run: a filter the Runs tab set is not the room's.
-  const filtered = Object.keys(ctx.state.runFilter).length > 0;
-  if (!ctx.state.runs || filtered) void ctx.state.load('runs', {}).catch((e: unknown) => ctx.announce(messageOf(e)));
+  // The room reads every run: a filter the Runs tab set is not the room's. Whether the read ended is learned from its
+  // promise, never from a state notification; a refusal puts the error state, with a retry, in both panels that wait.
+  const readRuns = (): void => {
+    gates.wait();
+    path.wait();
+    ctx.state.load('runs', {}).catch((e: unknown) => {
+      if (!scope.alive()) return;
+      const message = messageOf(e);
+      gates.fail(message, readRuns);
+      path.fail(message, readRuns);
+      if (ctx.state.runs) ctx.announce(message);
+    });
+  };
+  if (!ctx.state.runs || Object.keys(ctx.state.runFilter).length > 0) readRuns();
   if (discussion.focus) {
     discussion.focus = false;
     // After the shell has moved focus to the main region for the new route.

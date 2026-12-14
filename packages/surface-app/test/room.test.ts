@@ -4,9 +4,10 @@ import { screen, waitFor, within } from '@testing-library/dom';
 import { userEvent } from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { api, ApiError } from '../src/api.ts';
+import { boot, screens } from '../src/app.ts';
 import { room } from '../src/room.ts';
 import { announce, discuss, discussion, referenceUrl } from '../src/ui.ts';
-import { ana, fakeApi, FakeLive, mount, sam } from './harness.ts';
+import { ana, fakeApi, FakeLive, makeCtx, mount, sam } from './harness.ts';
 
 const BUILD = { runtimeCommit: 'a'.repeat(40), specCommit: 'b'.repeat(40) };
 const OLD_BUILD = { runtimeCommit: `1234567${'c'.repeat(33)}`, specCommit: 'b'.repeat(40) };
@@ -83,7 +84,8 @@ function routes(over: Record<string, unknown> = {}) {
 
 async function open(over: Record<string, unknown> = {}) {
   history.replaceState(null, '', '/room');
-  const api = fakeApi(routes(over));
+  const table = routes(over);
+  const api = fakeApi(table);
   const live = new FakeLive();
   const { root, ctx } = mount((c) => room(c), { api, live, announce });
   await ctx.state.load('me');
@@ -92,7 +94,7 @@ async function open(over: Record<string, unknown> = {}) {
   const user = userEvent.setup();
   // Settled: the feed, the commands and the decision card have read what they need.
   await waitFor(() => expect(root.querySelector('.feed .loading, .room-gates .loading, .work-menu .loading')).toBeNull());
-  return { root, ctx, api, live, user };
+  return { root, ctx, api, live, user, table };
 }
 
 const composer = () => screen.getByRole('textbox', { name: 'Message to the shared room' }) as HTMLTextAreaElement;
@@ -167,7 +169,7 @@ describe('room', () => {
   });
 
   it('already-answered shows who and when', async () => {
-    const { user } = await open({
+    const { user, live, api } = await open({
       'POST /api/runs/run-2/gates/review/approval': { ok: false, reason: 'already-answered', by: ana.handle, at: '2026-12-14T10:42:00Z' },
     });
     const card = screen.getByRole('article', { name: 'Needs a decision' });
@@ -181,6 +183,52 @@ describe('room', () => {
     expect(card.classList.contains('answered')).toBe(true);
     expect(within(card).queryByRole('button', { name: 'Review decision' })).toBeNull();
     expect(screen.queryByRole('alert')).toBeNull();
+    // Focus does not fall to the body when the button that opened the dialog goes: the open decisions take it.
+    expect(document.activeElement).toBe(screen.getByRole('region', { name: 'Open decisions' }));
+    // A people change repaints names in place, so the answered card keeps its state.
+    live.emit({ type: 'people' });
+    await waitFor(() => expect(api.calls.filter((c) => c.path === '/api/people').length).toBeGreaterThan(1));
+    expect(card.isConnected).toBe(true);
+    expect(card.classList.contains('answered')).toBe(true);
+  });
+
+  it('focus moves to the open decisions after a recorded answer', async () => {
+    const { user } = await open({ 'POST /api/runs/run-2/gates/review/approval': { ok: true } });
+    const card = screen.getByRole('article', { name: 'Needs a decision' });
+    await user.click(within(card).getByRole('button', { name: 'Review decision' }));
+    const dialog = screen.getByRole('dialog');
+    await user.click(within(dialog).getByRole('radio', { name: 'approve' }));
+    await user.type(within(dialog).getByLabelText('Reason'), 'Looks right.');
+    await user.click(within(dialog).getByRole('button', { name: 'Record answer' }));
+    await within(card).findByText('Your answer is recorded and shared with the room.');
+    expect(dialog.hasAttribute('open')).toBe(false);
+    expect(document.activeElement).toBe(screen.getByRole('region', { name: 'Open decisions' }));
+    expect(document.activeElement).not.toBe(document.body);
+  });
+
+  it('a failed runs read shows the error state with a retry in the decisions and run path panels', async () => {
+    const { table } = await open({ 'GET /api/runs': new ApiError(503, 'Runs are unavailable.') });
+    const decisions = screen.getByRole('region', { name: 'Open decisions' });
+    const path = screen.getByRole('region', { name: 'Run path' });
+    for (const panel of [decisions, path]) {
+      expect(within(panel).getByRole('alert').textContent).toBe('Runs are unavailable.');
+      expect(panel.textContent).not.toContain('Loading');
+    }
+    (table as Record<string, unknown>)['GET /api/runs'] = { runs: [waitingRun, answeredRun], totals: { runs: 2, costUsd: 0, openGates: 1, byStatus: {}, byTree: [] } };
+    await userEvent.setup().click(within(decisions).getByRole('button', { name: 'Try again' }));
+    expect(await within(decisions).findByRole('article', { name: 'Needs a decision' })).toBeTruthy();
+    await waitFor(() => expect(within(path).getAllByRole('listitem')).toHaveLength(3));
+  });
+
+  it('the run path of a dark run shows the dark notice', async () => {
+    const dark = summary({ id: 'run-5', mode: 'dark', displayName: 'Change review · Dark', startedAt: '2026-12-14T12:00:00Z', updatedAt: '2026-12-14T12:01:00Z' });
+    await open({
+      'GET /api/runs': { runs: [dark, waitingRun], totals: { runs: 2, costUsd: 0, openGates: 1, byStatus: {}, byTree: [] } },
+      'GET /api/runs/run-5': detail(dark, { darkNotice: 'This run is dark: no gate on its route can open.', gates: [], refused: [] }),
+    });
+    const path = screen.getByRole('region', { name: 'Run path' });
+    expect(await within(path).findByText('This run is dark: no gate on its route can open.')).toBeTruthy();
+    expect(within(path).getByRole('link', { name: 'run-5' })).toBeTruthy();
   });
 
   it('a refused answer shows the server copy in the form', async () => {
@@ -192,7 +240,7 @@ describe('room', () => {
     await user.click(within(dialog).getByRole('radio', { name: 'approve' }));
     await user.type(within(dialog).getByLabelText('Reason'), 'Fine.');
     await user.click(within(dialog).getByRole('button', { name: 'Record answer' }));
-    expect((await within(dialog).findByRole('alert')).textContent).toBe('The tree changed since this gate opened.');
+    await waitFor(() => expect(within(dialog).getByRole('alert').textContent).toBe('The tree changed since this gate opened.'));
     expect((within(dialog).getByRole('button', { name: 'Record answer' }) as HTMLButtonElement).disabled).toBe(false);
   });
 
@@ -378,7 +426,7 @@ describe('room', () => {
     const { user } = await open({
       'GET /api/runs': { runs, totals: { runs: 3, costUsd: 0, openGates: 2, byStatus: {}, byTree: [] } },
       'GET /api/runs/run-3': detail(cityWaiting, { gates: [{ ...detail(cityWaiting).gates[0]!, stage: 'sketch', gate: 'look' }] }),
-      'GET /api/factory/city-demo/walkthrough': [],
+      'GET /api/factory/city-demo/walkthrough': [{ trigger: { automation: 'city', command: 'city', file: 'automations/city/automation.md' }, start: 'sketch', stages: [] }],
     });
     await user.click(screen.getByRole('button', { name: 'Trace a review' }));
     const dialog = await screen.findByRole('dialog');
@@ -396,5 +444,28 @@ describe('api', () => {
     expect(err).toBeInstanceOf(ApiError);
     expect((err as ApiError).status).toBe(409);
     expect((err as ApiError).message).toBe('The tree changed since this gate opened.');
+  });
+});
+
+describe('room in the shell', () => {
+  afterEach(() => {
+    delete screens.room;
+    discussion.reference = null;
+    discussion.text = '';
+    discussion.focus = false;
+    history.replaceState(null, '', '/');
+  });
+
+  it('discuss routes to the room through the shell and focuses the composer with the reference attached', async () => {
+    screens.room = room;
+    history.replaceState(null, '', '/runs');
+    const api = fakeApi({ ...routes(), 'GET /api/cost': { run: null, day: { spent: 0, cap: 20 }, total: { spent: 0, cap: 100 } }, 'GET /api/revision': { signature: 's', stale: false } });
+    document.body.replaceChildren();
+    await boot(document.body, makeCtx({ api, live: new FakeLive(), announce }));
+    discuss({ kind: 'rule', key: 'S-081', label: 'S-081 A gate prompt says what to show' });
+    expect(location.pathname).toBe('/room');
+    await waitFor(() => expect(document.activeElement).toBe(composer()));
+    expect(within(document.querySelector('.attached') as HTMLElement).getByRole('link', { name: 'S-081 A gate prompt says what to show' })).toBeTruthy();
+    expect(document.activeElement).not.toBe(document.getElementById('main'));
   });
 });

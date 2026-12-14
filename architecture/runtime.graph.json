@@ -7269,6 +7269,22 @@
       }
     },
     {
+      "id": "rt:symbol:packages/surface-app/src/room.ts#FACTORY",
+      "kind": "symbol",
+      "label": "FACTORY",
+      "source": {
+        "file": "packages/surface-app/src/room.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/room.ts#FOREMAN",
+      "kind": "symbol",
+      "label": "FOREMAN",
+      "source": {
+        "file": "packages/surface-app/src/room.ts"
+      }
+    },
+    {
       "id": "rt:symbol:packages/surface-app/src/room.ts#NOT_SPEC",
       "kind": "symbol",
       "label": "NOT_SPEC",
@@ -16143,6 +16159,16 @@
     {
       "from": "rt:module:packages/surface-app/src/room.ts",
       "to": "rt:symbol:packages/surface-app/src/room.ts#ANSWER_PUBLIC",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/room.ts",
+      "to": "rt:symbol:packages/surface-app/src/room.ts#FACTORY",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/room.ts",
+      "to": "rt:symbol:packages/surface-app/src/room.ts#FOREMAN",
       "kind": "contains"
     },
     {
