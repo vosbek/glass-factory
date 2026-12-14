@@ -102,6 +102,24 @@ const withQuery = (path: string, query: Record<string, string | number | undefin
 export const runPath = (id: string, seq?: number): string => `/runs/${enc(id)}${seq ? `/${seq}` : ''}`;
 /** A node of the spec or runtime graph on the paired maps, with a definition and member of its class. Replaces `compareUrl`. */
 export const nodePath = (id: string, definition?: string, member?: string): string => withQuery('/architecture/maps', { node: id, definition, member });
+/** What the Spec & app view shows: a selection, a member of its class, a preferred rule, a guided step, a run and a tree. */
+export interface MapsQuery {
+  node?: string;
+  definition?: string;
+  member?: string;
+  /** The linked rule to show the selection's evidence by, when it has several. */
+  via?: string;
+  step?: string;
+  run?: string;
+  tree?: string;
+}
+const MAPS_KEYS = ['node', 'definition', 'member', 'via', 'step', 'run', 'tree'] as const;
+/** The paired maps (or, with `outline`, the full outline) with a selection. Replaces Codex's `#compare/…` hashes. */
+export const mapsPath = (q: MapsQuery = {}, outline = false): string =>
+  withQuery(outline ? '/architecture/outline' : '/architecture/maps', Object.fromEntries(MAPS_KEYS.map((k) => [k, q[k]])));
+/** The query of the Spec & app view, as a MapsQuery. */
+export const mapsQuery = (search: URLSearchParams): MapsQuery =>
+  Object.fromEntries(MAPS_KEYS.flatMap((k) => (search.get(k) ? [[k, search.get(k)!]] : []))) as MapsQuery;
 /** A file of a loaded tree in the Source view, at a line. Replaces Codex's `fileUrl`. */
 export const filePath = (tree: string, file: string, line?: number): string => withQuery(`/factory/${enc(tree)}/source`, { file, line });
 /** The Architecture tab with an example run selected. Replaces `atlasUrl`. */

@@ -11,7 +11,7 @@
 import type { RunDetail, RunSummary, RunTotals, walkthrough } from '@glass-factory/surface';
 import { RULE_TITLES } from '@glass-factory/surface/browser';
 import type { AppContext } from './app.ts';
-import { filePath, nodePath, runPath } from './router.ts';
+import { filePath, mapsPath, nodePath, runPath } from './router.ts';
 import { runsQuery } from './state.ts';
 import { el, errorState, factoryQuote, human, icon, it, link, loading, scopeOf, scriptLabel, txt, vec } from './ui.ts';
 import type { Child } from './ui.ts';
@@ -620,7 +620,7 @@ export function blueprintView(ctx: AppContext, tree: string, run?: string): HTML
         ...flat([
           entry.stages.some((x) => x.gates.length > 0) && txt('', icon('gate', 14), 'Human gate inside its stage'),
           txt('', 'Blue · declared route'),
-          current && txt('observed-key', 'Pale teal · recorded path'),
+          current && txt('observed-key', 'Teal · recorded path'),
         ]),
       );
       lists.replaceChildren(
@@ -716,7 +716,7 @@ export function blueprintView(ctx: AppContext, tree: string, run?: string): HTML
           heading(
             'Blueprint',
             ['The route declared in ', el('code', {}, `${tree} / factory.yaml`), '. Select a point to read its definition.'],
-            link('5.3 Blueprint in the spec', nodePath(BLUEPRINT_SECTION), 'text-link', 'book'),
+            link('5.3 Blueprint in the spec', mapsPath({ node: BLUEPRINT_SECTION, tree }), 'text-link', 'book'),
           ),
           el('label', { class: 'blueprint-run' }, 'Trace run', select),
           it('navy-plate', strip, svgSlot, legend),

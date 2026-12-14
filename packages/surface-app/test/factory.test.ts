@@ -246,7 +246,7 @@ describe('factory tab', () => {
     expect(within(inspector).getByText('Show the draft.')).toBeTruthy();
     expect(within(inspector).getByRole('link', { name: /factory\.yaml · line 18/ }).getAttribute('href')).toBe(filePath('gate-demo', 'factory.yaml', 18));
     // The blueprint links back to the spec section that defines it (R-10).
-    expect(screen.getByRole('link', { name: /5\.3 Blueprint/ }).getAttribute('href')).toBe(`/architecture/maps?node=${enc(BLUEPRINT_SECTION)}`);
+    expect(screen.getByRole('link', { name: /5\.3 Blueprint/ }).getAttribute('href')).toBe(`/architecture/maps?node=${enc(BLUEPRINT_SECTION)}&tree=gate-demo`);
   });
 
   it('a route back to an earlier stage is drawn under the line and listed in order', async () => {

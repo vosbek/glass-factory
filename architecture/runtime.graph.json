@@ -2597,11 +2597,27 @@
       }
     },
     {
+      "id": "rt:module:packages/surface-app/src/architecture.ts",
+      "kind": "module",
+      "label": "packages/surface-app/src/architecture.ts",
+      "source": {
+        "file": "packages/surface-app/src/architecture.ts"
+      }
+    },
+    {
       "id": "rt:module:packages/surface-app/src/blueprint.ts",
       "kind": "module",
       "label": "packages/surface-app/src/blueprint.ts",
       "source": {
         "file": "packages/surface-app/src/blueprint.ts"
+      }
+    },
+    {
+      "id": "rt:module:packages/surface-app/src/compare.ts",
+      "kind": "module",
+      "label": "packages/surface-app/src/compare.ts",
+      "source": {
+        "file": "packages/surface-app/src/compare.ts"
       }
     },
     {
@@ -2666,6 +2682,14 @@
       "label": "packages/surface-app/src/state.ts",
       "source": {
         "file": "packages/surface-app/src/state.ts"
+      }
+    },
+    {
+      "id": "rt:module:packages/surface-app/src/topology.ts",
+      "kind": "module",
+      "label": "packages/surface-app/src/topology.ts",
+      "source": {
+        "file": "packages/surface-app/src/topology.ts"
       }
     },
     {
@@ -7221,6 +7245,94 @@
       }
     },
     {
+      "id": "rt:symbol:packages/surface-app/src/architecture.ts#ArchitectureView",
+      "kind": "symbol",
+      "label": "ArchitectureView",
+      "source": {
+        "file": "packages/surface-app/src/architecture.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/architecture.ts#LIT_MS",
+      "kind": "symbol",
+      "label": "LIT_MS",
+      "source": {
+        "file": "packages/surface-app/src/architecture.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/architecture.ts#STATUSES",
+      "kind": "symbol",
+      "label": "STATUSES",
+      "source": {
+        "file": "packages/surface-app/src/architecture.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/architecture.ts#architecture",
+      "kind": "symbol",
+      "label": "architecture",
+      "source": {
+        "file": "packages/surface-app/src/architecture.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/architecture.ts#architectureTab",
+      "kind": "symbol",
+      "label": "architectureTab",
+      "source": {
+        "file": "packages/surface-app/src/architecture.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/architecture.ts#conformance",
+      "kind": "symbol",
+      "label": "conformance",
+      "source": {
+        "file": "packages/surface-app/src/architecture.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/architecture.ts#evidence",
+      "kind": "symbol",
+      "label": "evidence",
+      "source": {
+        "file": "packages/surface-app/src/architecture.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/architecture.ts#graphSource",
+      "kind": "symbol",
+      "label": "graphSource",
+      "source": {
+        "file": "packages/surface-app/src/architecture.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/architecture.ts#meaning",
+      "kind": "symbol",
+      "label": "meaning",
+      "source": {
+        "file": "packages/surface-app/src/architecture.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/architecture.ts#pretty",
+      "kind": "symbol",
+      "label": "pretty",
+      "source": {
+        "file": "packages/surface-app/src/architecture.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/architecture.ts#subViews",
+      "kind": "symbol",
+      "label": "subViews",
+      "source": {
+        "file": "packages/surface-app/src/architecture.ts"
+      }
+    },
+    {
       "id": "rt:symbol:packages/surface-app/src/blueprint.ts#BLUEPRINT_SECTION",
       "kind": "symbol",
       "label": "BLUEPRINT_SECTION",
@@ -7306,6 +7418,182 @@
       "label": "stageOf",
       "source": {
         "file": "packages/surface-app/src/blueprint.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/compare.ts#BLUEPRINT_SECTION",
+      "kind": "symbol",
+      "label": "BLUEPRINT_SECTION",
+      "source": {
+        "file": "packages/surface-app/src/compare.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/compare.ts#Extras",
+      "kind": "symbol",
+      "label": "Extras",
+      "source": {
+        "file": "packages/surface-app/src/compare.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/compare.ts#View",
+      "kind": "symbol",
+      "label": "View",
+      "source": {
+        "file": "packages/surface-app/src/compare.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/compare.ts#activeTree",
+      "kind": "symbol",
+      "label": "activeTree",
+      "source": {
+        "file": "packages/surface-app/src/compare.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/compare.ts#branch",
+      "kind": "symbol",
+      "label": "branch",
+      "source": {
+        "file": "packages/surface-app/src/compare.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/compare.ts#clean",
+      "kind": "symbol",
+      "label": "clean",
+      "source": {
+        "file": "packages/surface-app/src/compare.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/compare.ts#comparison",
+      "kind": "symbol",
+      "label": "comparison",
+      "source": {
+        "file": "packages/surface-app/src/compare.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/compare.ts#evidence",
+      "kind": "symbol",
+      "label": "evidence",
+      "source": {
+        "file": "packages/surface-app/src/compare.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/compare.ts#exampleFor",
+      "kind": "symbol",
+      "label": "exampleFor",
+      "source": {
+        "file": "packages/surface-app/src/compare.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/compare.ts#extras",
+      "kind": "symbol",
+      "label": "extras",
+      "source": {
+        "file": "packages/surface-app/src/compare.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/compare.ts#fullOutline",
+      "kind": "symbol",
+      "label": "fullOutline",
+      "source": {
+        "file": "packages/surface-app/src/compare.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/compare.ts#glyph",
+      "kind": "symbol",
+      "label": "glyph",
+      "source": {
+        "file": "packages/surface-app/src/compare.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/compare.ts#indexOf",
+      "kind": "symbol",
+      "label": "indexOf",
+      "source": {
+        "file": "packages/surface-app/src/compare.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/compare.ts#isBlueprint",
+      "kind": "symbol",
+      "label": "isBlueprint",
+      "source": {
+        "file": "packages/surface-app/src/compare.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/compare.ts#kindTitles",
+      "kind": "symbol",
+      "label": "kindTitles",
+      "source": {
+        "file": "packages/surface-app/src/compare.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/compare.ts#matchesTree",
+      "kind": "symbol",
+      "label": "matchesTree",
+      "source": {
+        "file": "packages/surface-app/src/compare.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/compare.ts#nameOf",
+      "kind": "symbol",
+      "label": "nameOf",
+      "source": {
+        "file": "packages/surface-app/src/compare.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/compare.ts#nodeLink",
+      "kind": "symbol",
+      "label": "nodeLink",
+      "source": {
+        "file": "packages/surface-app/src/compare.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/compare.ts#picker",
+      "kind": "symbol",
+      "label": "picker",
+      "source": {
+        "file": "packages/surface-app/src/compare.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/compare.ts#relations",
+      "kind": "symbol",
+      "label": "relations",
+      "source": {
+        "file": "packages/surface-app/src/compare.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/compare.ts#selectionText",
+      "kind": "symbol",
+      "label": "selectionText",
+      "source": {
+        "file": "packages/surface-app/src/compare.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/compare.ts#specificLabel",
+      "kind": "symbol",
+      "label": "specificLabel",
+      "source": {
+        "file": "packages/surface-app/src/compare.ts"
       }
     },
     {
@@ -7501,6 +7789,14 @@
       }
     },
     {
+      "id": "rt:symbol:packages/surface-app/src/router.ts#MapsQuery",
+      "kind": "symbol",
+      "label": "MapsQuery",
+      "source": {
+        "file": "packages/surface-app/src/router.ts"
+      }
+    },
+    {
       "id": "rt:symbol:packages/surface-app/src/router.ts#Route",
       "kind": "symbol",
       "label": "Route",
@@ -7528,6 +7824,22 @@
       "id": "rt:symbol:packages/surface-app/src/router.ts#go",
       "kind": "symbol",
       "label": "go",
+      "source": {
+        "file": "packages/surface-app/src/router.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/router.ts#mapsPath",
+      "kind": "symbol",
+      "label": "mapsPath",
+      "source": {
+        "file": "packages/surface-app/src/router.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/router.ts#mapsQuery",
+      "kind": "symbol",
+      "label": "mapsQuery",
       "source": {
         "file": "packages/surface-app/src/router.ts"
       }
@@ -7677,6 +7989,14 @@
       }
     },
     {
+      "id": "rt:symbol:packages/surface-app/src/state.ts#ArchitectureData",
+      "kind": "symbol",
+      "label": "ArchitectureData",
+      "source": {
+        "file": "packages/surface-app/src/state.ts"
+      }
+    },
+    {
       "id": "rt:symbol:packages/surface-app/src/state.ts#FactoryTree",
       "kind": "symbol",
       "label": "FactoryTree",
@@ -7701,6 +8021,14 @@
       }
     },
     {
+      "id": "rt:symbol:packages/surface-app/src/state.ts#Status",
+      "kind": "symbol",
+      "label": "Status",
+      "source": {
+        "file": "packages/surface-app/src/state.ts"
+      }
+    },
+    {
       "id": "rt:symbol:packages/surface-app/src/state.ts#SurfaceState",
       "kind": "symbol",
       "label": "SurfaceState",
@@ -7714,6 +8042,142 @@
       "label": "runsQuery",
       "source": {
         "file": "packages/surface-app/src/state.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/topology.ts#Box",
+      "kind": "symbol",
+      "label": "Box",
+      "source": {
+        "file": "packages/surface-app/src/topology.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/topology.ts#Example",
+      "kind": "symbol",
+      "label": "Example",
+      "source": {
+        "file": "packages/surface-app/src/topology.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/topology.ts#Index",
+      "kind": "symbol",
+      "label": "Index",
+      "source": {
+        "file": "packages/surface-app/src/topology.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/topology.ts#MapEdge",
+      "kind": "symbol",
+      "label": "MapEdge",
+      "source": {
+        "file": "packages/surface-app/src/topology.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/topology.ts#MapLayout",
+      "kind": "symbol",
+      "label": "MapLayout",
+      "source": {
+        "file": "packages/surface-app/src/topology.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/topology.ts#MapNode",
+      "kind": "symbol",
+      "label": "MapNode",
+      "source": {
+        "file": "packages/surface-app/src/topology.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/topology.ts#Side",
+      "kind": "symbol",
+      "label": "Side",
+      "source": {
+        "file": "packages/surface-app/src/topology.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/topology.ts#ancestors",
+      "kind": "symbol",
+      "label": "ancestors",
+      "source": {
+        "file": "packages/surface-app/src/topology.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/topology.ts#columnsFor",
+      "kind": "symbol",
+      "label": "columnsFor",
+      "source": {
+        "file": "packages/surface-app/src/topology.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/topology.ts#drawMap",
+      "kind": "symbol",
+      "label": "drawMap",
+      "source": {
+        "file": "packages/surface-app/src/topology.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/topology.ts#mapLayout",
+      "kind": "symbol",
+      "label": "mapLayout",
+      "source": {
+        "file": "packages/surface-app/src/topology.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/topology.ts#packageImports",
+      "kind": "symbol",
+      "label": "packageImports",
+      "source": {
+        "file": "packages/surface-app/src/topology.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/topology.ts#packageOf",
+      "kind": "symbol",
+      "label": "packageOf",
+      "source": {
+        "file": "packages/surface-app/src/topology.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/topology.ts#paintTopology",
+      "kind": "symbol",
+      "label": "paintTopology",
+      "source": {
+        "file": "packages/surface-app/src/topology.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/topology.ts#previewTopology",
+      "kind": "symbol",
+      "label": "previewTopology",
+      "source": {
+        "file": "packages/surface-app/src/topology.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/topology.ts#specConcepts",
+      "kind": "symbol",
+      "label": "specConcepts",
+      "source": {
+        "file": "packages/surface-app/src/topology.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/topology.ts#wrap",
+      "kind": "symbol",
+      "label": "wrap",
+      "source": {
+        "file": "packages/surface-app/src/topology.ts"
       }
     },
     {
@@ -7781,6 +8245,22 @@
       }
     },
     {
+      "id": "rt:symbol:packages/surface-app/src/ui.ts#Picker",
+      "kind": "symbol",
+      "label": "Picker",
+      "source": {
+        "file": "packages/surface-app/src/ui.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/ui.ts#PickerChoice",
+      "kind": "symbol",
+      "label": "PickerChoice",
+      "source": {
+        "file": "packages/surface-app/src/ui.ts"
+      }
+    },
+    {
       "id": "rt:symbol:packages/surface-app/src/ui.ts#ReferenceDraft",
       "kind": "symbol",
       "label": "ReferenceDraft",
@@ -7824,6 +8304,14 @@
       "id": "rt:symbol:packages/surface-app/src/ui.ts#announce",
       "kind": "symbol",
       "label": "announce",
+      "source": {
+        "file": "packages/surface-app/src/ui.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/ui.ts#architecturePicker",
+      "kind": "symbol",
+      "label": "architecturePicker",
       "source": {
         "file": "packages/surface-app/src/ui.ts"
       }
@@ -16412,6 +16900,96 @@
       "kind": "imports"
     },
     {
+      "from": "rt:module:packages/surface-app/src/architecture.ts",
+      "to": "rt:symbol:packages/surface-app/src/architecture.ts#ArchitectureView",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/architecture.ts",
+      "to": "rt:symbol:packages/surface-app/src/architecture.ts#LIT_MS",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/architecture.ts",
+      "to": "rt:symbol:packages/surface-app/src/architecture.ts#STATUSES",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/architecture.ts",
+      "to": "rt:symbol:packages/surface-app/src/architecture.ts#architecture",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/architecture.ts",
+      "to": "rt:symbol:packages/surface-app/src/architecture.ts#architectureTab",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/architecture.ts",
+      "to": "rt:symbol:packages/surface-app/src/architecture.ts#conformance",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/architecture.ts",
+      "to": "rt:symbol:packages/surface-app/src/architecture.ts#evidence",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/architecture.ts",
+      "to": "rt:symbol:packages/surface-app/src/architecture.ts#graphSource",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/architecture.ts",
+      "to": "rt:symbol:packages/surface-app/src/architecture.ts#meaning",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/architecture.ts",
+      "to": "rt:symbol:packages/surface-app/src/architecture.ts#pretty",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/architecture.ts",
+      "to": "rt:symbol:packages/surface-app/src/architecture.ts#subViews",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/architecture.ts",
+      "to": "rt:module:packages/surface-app/src/app.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/architecture.ts",
+      "to": "rt:module:packages/surface-app/src/compare.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/architecture.ts",
+      "to": "rt:module:packages/surface-app/src/router.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/architecture.ts",
+      "to": "rt:module:packages/surface-app/src/state.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/architecture.ts",
+      "to": "rt:module:packages/surface-app/src/topology.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/architecture.ts",
+      "to": "rt:module:packages/surface-app/src/ui.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/architecture.ts",
+      "to": "rt:package:surface",
+      "kind": "imports"
+    },
+    {
       "from": "rt:module:packages/surface-app/src/blueprint.ts",
       "to": "rt:symbol:packages/surface-app/src/blueprint.ts#BLUEPRINT_SECTION",
       "kind": "contains"
@@ -16488,6 +17066,151 @@
     },
     {
       "from": "rt:module:packages/surface-app/src/blueprint.ts",
+      "to": "rt:package:surface",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/compare.ts",
+      "to": "rt:symbol:packages/surface-app/src/compare.ts#BLUEPRINT_SECTION",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/compare.ts",
+      "to": "rt:symbol:packages/surface-app/src/compare.ts#Extras",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/compare.ts",
+      "to": "rt:symbol:packages/surface-app/src/compare.ts#View",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/compare.ts",
+      "to": "rt:symbol:packages/surface-app/src/compare.ts#activeTree",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/compare.ts",
+      "to": "rt:symbol:packages/surface-app/src/compare.ts#branch",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/compare.ts",
+      "to": "rt:symbol:packages/surface-app/src/compare.ts#clean",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/compare.ts",
+      "to": "rt:symbol:packages/surface-app/src/compare.ts#comparison",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/compare.ts",
+      "to": "rt:symbol:packages/surface-app/src/compare.ts#evidence",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/compare.ts",
+      "to": "rt:symbol:packages/surface-app/src/compare.ts#exampleFor",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/compare.ts",
+      "to": "rt:symbol:packages/surface-app/src/compare.ts#extras",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/compare.ts",
+      "to": "rt:symbol:packages/surface-app/src/compare.ts#fullOutline",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/compare.ts",
+      "to": "rt:symbol:packages/surface-app/src/compare.ts#glyph",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/compare.ts",
+      "to": "rt:symbol:packages/surface-app/src/compare.ts#indexOf",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/compare.ts",
+      "to": "rt:symbol:packages/surface-app/src/compare.ts#isBlueprint",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/compare.ts",
+      "to": "rt:symbol:packages/surface-app/src/compare.ts#kindTitles",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/compare.ts",
+      "to": "rt:symbol:packages/surface-app/src/compare.ts#matchesTree",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/compare.ts",
+      "to": "rt:symbol:packages/surface-app/src/compare.ts#nameOf",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/compare.ts",
+      "to": "rt:symbol:packages/surface-app/src/compare.ts#nodeLink",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/compare.ts",
+      "to": "rt:symbol:packages/surface-app/src/compare.ts#picker",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/compare.ts",
+      "to": "rt:symbol:packages/surface-app/src/compare.ts#relations",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/compare.ts",
+      "to": "rt:symbol:packages/surface-app/src/compare.ts#selectionText",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/compare.ts",
+      "to": "rt:symbol:packages/surface-app/src/compare.ts#specificLabel",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/compare.ts",
+      "to": "rt:module:packages/surface-app/src/app.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/compare.ts",
+      "to": "rt:module:packages/surface-app/src/architecture.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/compare.ts",
+      "to": "rt:module:packages/surface-app/src/router.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/compare.ts",
+      "to": "rt:module:packages/surface-app/src/state.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/compare.ts",
+      "to": "rt:module:packages/surface-app/src/topology.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/compare.ts",
+      "to": "rt:module:packages/surface-app/src/ui.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/compare.ts",
       "to": "rt:package:surface",
       "kind": "imports"
     },
@@ -16608,6 +17331,11 @@
     },
     {
       "from": "rt:module:packages/surface-app/src/main.ts",
+      "to": "rt:module:packages/surface-app/src/architecture.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/main.ts",
       "to": "rt:module:packages/surface-app/src/factory.ts",
       "kind": "imports"
     },
@@ -16693,6 +17421,11 @@
     },
     {
       "from": "rt:module:packages/surface-app/src/router.ts",
+      "to": "rt:symbol:packages/surface-app/src/router.ts#MapsQuery",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/router.ts",
       "to": "rt:symbol:packages/surface-app/src/router.ts#Route",
       "kind": "contains"
     },
@@ -16709,6 +17442,16 @@
     {
       "from": "rt:module:packages/surface-app/src/router.ts",
       "to": "rt:symbol:packages/surface-app/src/router.ts#go",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/router.ts",
+      "to": "rt:symbol:packages/surface-app/src/router.ts#mapsPath",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/router.ts",
+      "to": "rt:symbol:packages/surface-app/src/router.ts#mapsQuery",
       "kind": "contains"
     },
     {
@@ -16863,6 +17606,11 @@
     },
     {
       "from": "rt:module:packages/surface-app/src/state.ts",
+      "to": "rt:symbol:packages/surface-app/src/state.ts#ArchitectureData",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/state.ts",
       "to": "rt:symbol:packages/surface-app/src/state.ts#FactoryTree",
       "kind": "contains"
     },
@@ -16874,6 +17622,11 @@
     {
       "from": "rt:module:packages/surface-app/src/state.ts",
       "to": "rt:symbol:packages/surface-app/src/state.ts#StateData",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/state.ts",
+      "to": "rt:symbol:packages/surface-app/src/state.ts#Status",
       "kind": "contains"
     },
     {
@@ -16898,6 +17651,101 @@
     },
     {
       "from": "rt:module:packages/surface-app/src/state.ts",
+      "to": "rt:package:surface",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/topology.ts",
+      "to": "rt:symbol:packages/surface-app/src/topology.ts#Box",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/topology.ts",
+      "to": "rt:symbol:packages/surface-app/src/topology.ts#Example",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/topology.ts",
+      "to": "rt:symbol:packages/surface-app/src/topology.ts#Index",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/topology.ts",
+      "to": "rt:symbol:packages/surface-app/src/topology.ts#MapEdge",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/topology.ts",
+      "to": "rt:symbol:packages/surface-app/src/topology.ts#MapLayout",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/topology.ts",
+      "to": "rt:symbol:packages/surface-app/src/topology.ts#MapNode",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/topology.ts",
+      "to": "rt:symbol:packages/surface-app/src/topology.ts#Side",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/topology.ts",
+      "to": "rt:symbol:packages/surface-app/src/topology.ts#ancestors",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/topology.ts",
+      "to": "rt:symbol:packages/surface-app/src/topology.ts#columnsFor",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/topology.ts",
+      "to": "rt:symbol:packages/surface-app/src/topology.ts#drawMap",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/topology.ts",
+      "to": "rt:symbol:packages/surface-app/src/topology.ts#mapLayout",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/topology.ts",
+      "to": "rt:symbol:packages/surface-app/src/topology.ts#packageImports",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/topology.ts",
+      "to": "rt:symbol:packages/surface-app/src/topology.ts#packageOf",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/topology.ts",
+      "to": "rt:symbol:packages/surface-app/src/topology.ts#paintTopology",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/topology.ts",
+      "to": "rt:symbol:packages/surface-app/src/topology.ts#previewTopology",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/topology.ts",
+      "to": "rt:symbol:packages/surface-app/src/topology.ts#specConcepts",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/topology.ts",
+      "to": "rt:symbol:packages/surface-app/src/topology.ts#wrap",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/topology.ts",
+      "to": "rt:module:packages/surface-app/src/ui.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/topology.ts",
       "to": "rt:package:surface",
       "kind": "imports"
     },
@@ -16943,6 +17791,16 @@
     },
     {
       "from": "rt:module:packages/surface-app/src/ui.ts",
+      "to": "rt:symbol:packages/surface-app/src/ui.ts#Picker",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/ui.ts",
+      "to": "rt:symbol:packages/surface-app/src/ui.ts#PickerChoice",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/ui.ts",
       "to": "rt:symbol:packages/surface-app/src/ui.ts#ReferenceDraft",
       "kind": "contains"
     },
@@ -16969,6 +17827,11 @@
     {
       "from": "rt:module:packages/surface-app/src/ui.ts",
       "to": "rt:symbol:packages/surface-app/src/ui.ts#announce",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/ui.ts",
+      "to": "rt:symbol:packages/surface-app/src/ui.ts#architecturePicker",
       "kind": "contains"
     },
     {
@@ -21518,7 +22381,17 @@
     },
     {
       "from": "rt:package:surface-app",
+      "to": "rt:module:packages/surface-app/src/architecture.ts",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:surface-app",
       "to": "rt:module:packages/surface-app/src/blueprint.ts",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:surface-app",
+      "to": "rt:module:packages/surface-app/src/compare.ts",
       "kind": "contains"
     },
     {
@@ -21559,6 +22432,11 @@
     {
       "from": "rt:package:surface-app",
       "to": "rt:module:packages/surface-app/src/state.ts",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:surface-app",
+      "to": "rt:module:packages/surface-app/src/topology.ts",
       "kind": "contains"
     },
     {

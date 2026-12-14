@@ -576,11 +576,11 @@
   stroke-dasharray: 4 3;
 }
 .drawing .diagram-node.visited .node-halo {
-  stroke: var(--gf-accent-2-pale);
+  stroke: var(--gf-accent-2-bright);
   stroke-dasharray: none;
 }
 .drawing .diagram-node.visited .node-kind {
-  fill: var(--gf-accent-2-pale);
+  fill: var(--gf-accent-2-bright);
 }
 .blueprint-text {
   padding: 16px 20px;

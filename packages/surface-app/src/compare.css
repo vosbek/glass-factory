@@ -2,11 +2,13 @@
 .topology {
   color: var(--ink);
 }
+/* Drawn at full size (its width and height are its viewBox), so map text is never scaled below the size it is set at. */
 .system-map {
   display: block;
-  width: 100%;
+  width: auto;
   height: auto;
-  max-height: clamp(340px, 42vh, 414px);
+  max-width: none;
+  margin-inline: auto;
 }
 .system-wire {
   stroke: var(--border-strong);
@@ -171,10 +173,16 @@
   isolation: isolate;
 }
 /* The reference's 22 px drafting grid: the shape is a mask, the colour a token. */
-.map-paper::before {
+.map-sheet {
+  position: relative;
+  isolation: isolate;
+  min-height: 100%;
+}
+/* On the sheet, not the scrolling paper, so the grid runs under the whole map however far it scrolls. */
+.map-sheet::before {
   content: '';
   position: absolute;
-  inset: 0;
+  inset: -13px;
   z-index: -1;
   pointer-events: none;
   background-color: var(--on-deep-muted);
@@ -848,9 +856,6 @@
   .paired-pane {
     grid-template-rows: auto;
   }
-  .paired-pane .system-map {
-    max-height: 380px;
-  }
   .paired-pane .map-paper {
     max-height: 260px;
   }
@@ -1028,13 +1033,13 @@
     min-height: 160px;
   }
   .example-panel,
-  .reading {
+  .reading:not(:empty) {
     min-height: 226px;
   }
 }
 @media (min-width: 881px) {
   .example-panel,
-  .reading {
+  .reading:not(:empty) {
     min-height: 160px;
   }
   .example-spec,
@@ -1064,8 +1069,8 @@
 }
 
 .map-point.matched.example-point {
-  border-color: var(--gf-accent-2-pale);
-  box-shadow: inset 3px 0 var(--gf-accent-2-pale);
+  border-color: var(--gf-accent-2-bright);
+  box-shadow: inset 3px 0 var(--gf-accent-2-bright);
 }
 
 @media (max-width: 880px) {
@@ -1230,7 +1235,7 @@
   scrollbar-width: thin;
   scrollbar-gutter: stable;
 }
-.outline-list summary,
+.outline-row,
 .outline-item,
 .outline-leaf {
   display: flex;
@@ -1238,31 +1243,42 @@
   min-width: 0;
   gap: 3px;
 }
-.outline-list summary {
-  cursor: pointer;
-  list-style: none;
+/* A branch is a row with a disclosure toggle (aria-expanded) and the name that selects it. */
+.outline-toggle {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  min-height: 31px;
   padding: 0 0 0 5px;
   font-size: 13px;
   color: var(--ink-muted);
+  background: transparent;
+  border: 0;
+  cursor: pointer;
 }
-.outline-list summary::-webkit-details-marker {
-  display: none;
+.outline-toggle.outline-group {
+  flex: 1;
+  color: var(--deep);
+  font-weight: 650;
+  text-align: left;
 }
-.outline-list summary > svg,
-.outline-item > svg {
+.outline-toggle > svg {
   flex: none;
-}
-.outline-list summary > svg {
   width: 20px;
   height: 24px;
 }
-.outline-list summary:hover {
+.outline-toggle:hover {
   background: var(--surface-200);
 }
-.outline-list details[open] > summary > svg {
+.outline-toggle:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+.outline-toggle[aria-expanded='true'] > svg {
   transform: rotate(90deg);
 }
-.outline-list > details > summary {
+.outline-list > .outline-branch > .outline-row {
   background: var(--surface-200);
   min-height: 34px;
   font-weight: 650;
@@ -1321,18 +1337,11 @@
   border-left-color: var(--brand);
   color: var(--brand-hover);
   font-weight: 650;
+  /* A ring as well as the colour, so the selection never rests on colour alone (R-8). */
+  box-shadow: inset 0 0 0 2px var(--brand);
 }
 .outline-list .outline-preview {
   box-shadow: inset 0 0 0 2px var(--gf-accent-2);
-}
-.outline-list .has-match:not([open]) > summary > .outline-count {
-  background: var(--gf-accent-2-pale);
-  color: var(--gf-accent-2-ink);
-  border-radius: 4px;
-}
-.outline-list .has-match:not([open]) > summary > .outline-count::before {
-  content: '• ';
-  font-weight: 700;
 }
 [data-side='app'] .pair-end:not([href])::before {
   display: none;
@@ -1388,7 +1397,7 @@
   font-size: 14px;
 }
 
-.outline-list > details > summary .outline-item {
+.outline-list > .outline-branch > .outline-row .outline-item {
   font-weight: 650;
 }
 
@@ -1409,4 +1418,162 @@
   .outline-links {
     grid-template-columns: minmax(0, 1fr);
   }
+}
+
+/* The wire's arrowhead and the relation on it: the label sits on its own ground so a wire never runs through it. */
+.wire-head {
+  fill: none;
+  stroke: var(--border-strong);
+  stroke-linejoin: round;
+}
+.wire-verb text {
+  fill: var(--ink-muted);
+  font: 12px var(--font-ui);
+}
+.wire-verb .verb-ground {
+  fill: var(--surface-0);
+  stroke: var(--border);
+  stroke-width: 0.75;
+}
+.wire-verb.adjacent text {
+  fill: var(--deep);
+}
+.pane-picker {
+  margin-bottom: 4px;
+}
+
+/* Selection is a ring as well as a fill: brand on the selected side, a dashed accent ring on linked areas (R-8). */
+.select-ring,
+.live-ring {
+  fill: none;
+  stroke: transparent;
+}
+.system-node.selected .select-ring {
+  stroke: var(--brand);
+  stroke-width: 2.5;
+}
+.system-node.matched .select-ring {
+  stroke: var(--gf-accent-2);
+  stroke-width: 2;
+  stroke-dasharray: 4 3;
+}
+.map-point.selected {
+  box-shadow: inset 0 0 0 2px var(--brand);
+}
+
+/* Live: the component behind the newest event (is-live), or the same mark without motion (is-live-static). */
+.system-node:is(.is-live, .is-live-static) .live-ring {
+  stroke: var(--gf-accent-2);
+  stroke-width: 3;
+}
+.outline-item:is(.is-live, .is-live-static) {
+  box-shadow: inset 0 0 0 2px var(--gf-accent-2);
+}
+/* On the navy map paper the live ring is the bright teal. */
+.map-point:is(.is-live, .is-live-static),
+.pair-end:is(.is-live, .is-live-static) {
+  box-shadow: inset 0 0 0 2px var(--gf-accent-2-bright);
+}
+.outline-item:is(.is-live, .is-live-static) {
+  background: var(--gf-accent-2-pale);
+  color: var(--gf-accent-2-ink);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .system-node.is-live .live-ring {
+    animation: live-ring 1.5s ease-out both;
+  }
+  .outline-item.is-live {
+    animation: live-row 1.5s ease-out both;
+  }
+}
+@keyframes live-ring {
+  0% {
+    stroke-width: 1;
+    opacity: 0.2;
+  }
+  25% {
+    stroke-width: 7;
+    opacity: 1;
+  }
+  100% {
+    stroke-width: 3;
+    opacity: 0.85;
+  }
+}
+@keyframes live-row {
+  from {
+    box-shadow: inset 0 0 0 4px var(--gf-accent-2);
+  }
+  to {
+    box-shadow: inset 0 0 0 2px var(--gf-accent-2);
+  }
+}
+
+/* The conformance tables: dense, aligned columns (R-15). */
+.statement-table,
+.log-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+.statement-table :is(th, td),
+.log-table :is(th, td) {
+  padding: 7px 10px;
+  text-align: left;
+  vertical-align: top;
+  border-bottom: 1px solid var(--border);
+}
+.statement-table th,
+.log-table th {
+  color: var(--ink-muted);
+  font-weight: 600;
+  font-size: 12px;
+  background: var(--surface-100);
+}
+.statement-table td.mono,
+.log-table td.mono {
+  white-space: nowrap;
+}
+.log-table .row-action {
+  text-align: right;
+  white-space: nowrap;
+}
+.decision-log .panelhead {
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.class-filter .segment[aria-pressed='true'] {
+  background: var(--surface-0);
+  border-color: var(--viz-1);
+  color: var(--brand-hover);
+  font-weight: 620;
+}
+.class-filter .segment .mono {
+  color: var(--ink-muted);
+  margin-left: 4px;
+}
+@media (max-width: 720px) {
+  .statement-table :is(th, td),
+  .log-table :is(th, td) {
+    padding: 6px;
+  }
+  .log-table th:nth-child(3),
+  .log-table td:nth-child(3),
+  .log-table th:nth-child(4),
+  .log-table td:nth-child(4),
+  .statement-table th:last-child,
+  .statement-table td:last-child {
+    display: none;
+  }
+}
+
+/* On a phone the panes give their padding to the map, so two columns fit at full size. */
+@media (max-width: 480px) {
+  .paired-pane {
+    padding-inline: 10px;
+  }
+}
+.statement-table td:last-child,
+.statement-table .statement-status {
+  white-space: nowrap;
 }

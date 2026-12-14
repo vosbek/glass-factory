@@ -523,3 +523,136 @@ export function referenceUrl(ref: ReferenceInput): string {
       return nodePath(ref.key, ref.definition, ref.member);
   }
 }
+
+// ---------------------------------------------------------------------------------------------------------------
+// The architecture picker (Codex's architecturePicker)
+
+export interface PickerChoice {
+  /** What choosing it selects: a graph node id, or '' for none. */
+  value: string;
+  label: string;
+  /** What kind of item it is (`Rule`, `Module`); matched too. */
+  kind?: string;
+}
+
+/**
+ * An ARIA combobox over a listbox: typing filters the choices by name, kind and value (a node id holds the rule id
+ * and the source path), Up and Down move through them, Enter chooses, and Escape closes the list and keeps the choice
+ * made before. Choosing calls `onSelect` with the choice's value.
+ */
+export type Picker = HTMLDivElement & {
+  /** Shows `value` as the choice made, as when the selection changes elsewhere; the list closes unless it has focus. */
+  choose(value: string | undefined): void;
+};
+export function architecturePicker(opts: { id: string; label: string; placeholder: string; choices: readonly PickerChoice[]; value?: string; onSelect: (value: string) => void }): Picker {
+  const { id, label, placeholder, choices, onSelect } = opts;
+  let selected = choices.find((c) => c.value === (opts.value ?? '') && c.value !== '') ?? null;
+  const list = el('div', { id: `${id}-list`, class: 'architecture-options', role: 'listbox', tabindex: -1, 'aria-label': label, hidden: true });
+  const none = el('p', { class: 'architecture-empty', hidden: true }, 'No matching items');
+  const input = el('input', {
+    id,
+    type: 'text',
+    role: 'combobox',
+    'aria-label': label,
+    'aria-controls': list.id,
+    'aria-expanded': 'false',
+    'aria-autocomplete': 'list',
+    autocomplete: 'off',
+    spellcheck: 'false',
+    placeholder,
+  });
+  const toggle = el('button', { type: 'button', tabindex: -1, 'aria-label': `Toggle ${label.toLowerCase()}`, 'aria-controls': list.id }, icon('down', 16));
+  const widget = it('architecture-picker', it('architecture-field', input, toggle), list, none) as Picker;
+  /** At most this many options are drawn at once; typing narrows the rest. */
+  const SHOWN = 200;
+  let matches: PickerChoice[] = [];
+  let active = -1;
+
+  const highlight = (index: number): void => {
+    list.children[active]?.classList.remove('active');
+    active = index;
+    const row = list.children[active] as HTMLElement | undefined;
+    if (!row) {
+      input.removeAttribute('aria-activedescendant');
+      return;
+    }
+    row.classList.add('active');
+    input.setAttribute('aria-activedescendant', row.id);
+    row.scrollIntoView?.({ block: 'nearest' });
+  };
+  const show = (query = ''): void => {
+    const terms = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
+    matches = choices.filter((c) => {
+      const text = `${c.label} ${c.kind ?? ''} ${c.value}`.toLowerCase();
+      return terms.every((t) => text.includes(t));
+    });
+    list.replaceChildren(
+      ...matches.slice(0, SHOWN).map((c, i) =>
+        el('div', { id: `${id}-option-${i}`, role: 'option', 'aria-selected': String(c === selected), 'data-index': i }, txt('option-label', c.label), c.kind ? txt('option-kind', c.kind) : null),
+      ),
+    );
+    list.hidden = false;
+    none.hidden = matches.length !== 0;
+    input.setAttribute('aria-expanded', 'true');
+    active = -1;
+    const at = selected ? matches.indexOf(selected) : -1;
+    highlight(matches.length ? (at >= 0 && at < SHOWN ? at : 0) : -1);
+  };
+  const close = (): void => {
+    list.hidden = true;
+    none.hidden = true;
+    input.value = selected?.label ?? '';
+    input.setAttribute('aria-expanded', 'false');
+    input.removeAttribute('aria-activedescendant');
+  };
+  const commit = (index: number): void => {
+    const choice = matches[index];
+    if (!choice) return;
+    selected = choice.value ? choice : null;
+    close();
+    onSelect(choice.value);
+  };
+  close();
+  input.addEventListener('focus', () => input.select());
+  input.addEventListener('click', () => {
+    if (list.hidden) show();
+  });
+  input.addEventListener('input', () => show(input.value));
+  input.addEventListener('keydown', (e: KeyboardEvent) => {
+    if (e.isComposing) return;
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      if (list.hidden) show();
+      else if (matches.length) highlight(Math.max(0, Math.min(Math.min(matches.length, SHOWN) - 1, active + (e.key === 'ArrowDown' ? 1 : -1))));
+    } else if (e.key === 'Enter') {
+      e.preventDefault();
+      if (list.hidden) show(input.value === (selected?.label ?? '') ? '' : input.value);
+      else commit(active);
+    } else if (e.key === 'Escape' && !list.hidden) {
+      e.preventDefault();
+      e.stopPropagation();
+      close();
+      input.select();
+    }
+  });
+  const keep = (e: MouseEvent) => e.preventDefault();
+  list.addEventListener('mousedown', keep);
+  toggle.addEventListener('mousedown', keep);
+  list.addEventListener('click', (e: MouseEvent) => {
+    const row = (e.target as Element | null)?.closest?.('[role="option"]');
+    if (row instanceof HTMLElement) commit(Number(row.dataset.index));
+  });
+  toggle.addEventListener('click', () => {
+    input.focus();
+    if (list.hidden) show();
+    else close();
+  });
+  widget.addEventListener('focusout', (e: FocusEvent) => {
+    if (!widget.contains(e.relatedTarget as Node | null)) close();
+  });
+  widget.choose = (value) => {
+    selected = choices.find((c) => c.value === (value ?? '') && c.value !== '') ?? null;
+    if (list.hidden) close();
+  };
+  return widget;
+}

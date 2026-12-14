@@ -4,6 +4,7 @@
  *
  * The second accent marks the application side and live state. Text in the accent on white, and the accent ink on its
  * pale fill, clear WCAG 2.1 AA (test/tokens.test.ts); on the pale fill the accent itself is kept for rings and marks.
+ * On the navy plates the accent is the reference's bright teal (its trace.css), which clears AA on navy in both themes.
  *
  * Titles keep the reference's scale: the page h1, the large panel titles (inspector, join guide, run plate) and the
  * panel h2. Nothing is set under 12 px.
@@ -12,6 +13,7 @@
   --gf-accent-2: #008477;
   --gf-accent-2-ink: #00695e;
   --gf-accent-2-pale: #e9f8f5;
+  --gf-accent-2-bright: #62e0c5;
   --gf-title-1: clamp(32px, 3vw, 44px);
   --gf-title-2: 25px;
   --gf-title-3: 19px;

@@ -58,6 +58,7 @@ export const PACKAGE_TITLES: Record<string, string> = {
   runtime: 'Run engine',
   tree: 'Factory definitions',
   surface: 'Shared surface',
+  'surface-app': 'Surface app',
   aws: 'AWS services',
   infra: 'Deployment stacks',
   'agent-host': 'Agent host',

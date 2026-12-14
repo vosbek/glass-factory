@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 
 const SRC = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../src');
 const SHEETS = ['style.css', 'trace.css', 'compare.css', 'guide.css'];
-const GF = ['--gf-accent-2', '--gf-accent-2-ink', '--gf-accent-2-pale', '--gf-title-1', '--gf-title-2', '--gf-title-3'];
+const GF = ['--gf-accent-2', '--gf-accent-2-ink', '--gf-accent-2-pale', '--gf-accent-2-bright', '--gf-title-1', '--gf-title-2', '--gf-title-3'];
 
 const read = (file: string) => readFileSync(path.join(SRC, file), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
 /** Every `property: value` declaration, from rule bodies (a selector such as `#main` is never a value). */
@@ -98,13 +98,16 @@ describe('tokens', () => {
     }
   });
 
-  it('on the navy ground the second accent is drawn in its pale tint, which clears 4.5:1 there in both themes', () => {
+  it('on the navy ground the second accent is drawn in its bright teal, which clears 4.5:1 there in both themes', () => {
     const v = Object.fromEntries(declarations(read('brand.css')).map((d) => [d.prop, d.value]));
     const deeps = [...read('vendor/devpin/tokens.css').matchAll(/--deep:\s*(#[0-9a-f]{6})/gi)].map((m) => m[1]!);
     expect(deeps.length).toBeGreaterThanOrEqual(2);
-    for (const deep of deeps) expect(contrast(v['--gf-accent-2-pale']!, deep), deep).toBeGreaterThanOrEqual(4.5);
+    for (const deep of deeps) expect(contrast(v['--gf-accent-2-bright']!, deep), deep).toBeGreaterThanOrEqual(4.5);
+    // It is still teal, not a near-white tint: its green channel leads its red by a wide margin.
+    const [r, g] = [1, 3].map((i) => parseInt(v['--gf-accent-2-bright']!.slice(i, i + 2), 16));
+    expect(g! - r!).toBeGreaterThanOrEqual(80);
     // Every container the sheets paint with var(--deep), and what sits inside it.
-    const NAVY = /\.navy-plate|\.plate-legend|\.drawing\b|\.trace-path|\.call-chain|\.routecard \.panelhead|\.pair-end|\.pair-role/;
+    const NAVY = /\.map-paper|\.map-point|\.navy-plate|\.plate-legend|\.drawing\b|\.trace-path|\.call-chain|\.routecard \.panelhead|\.pair-end|\.pair-role/;
     let seen = 0;
     for (const sheet of SHEETS) {
       for (const [, selector, body] of read(sheet).matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
@@ -113,7 +116,8 @@ describe('tokens', () => {
           if (!/var\(--gf-accent-2(-ink)?\)/.test(value) || prop.startsWith('background')) continue;
           expect.fail(`${sheet} ${selector!.trim()} { ${prop}: ${value} } puts the dark accent on navy`);
         }
-        if (/var\(--gf-accent-2-pale\)/.test(body!)) seen++;
+        if (/var\(--gf-accent-2-pale\)/.test(body!)) expect.fail(`${sheet} ${selector!.trim()} puts the near-white tint on navy where the teal belongs`);
+        if (/var\(--gf-accent-2-bright\)/.test(body!)) seen++;
       }
     }
     expect(seen, 'the recorded path and its legend key').toBeGreaterThanOrEqual(2);

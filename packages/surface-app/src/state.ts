@@ -4,6 +4,7 @@
 // @anchor support: the surface app's cache of server reads and live changes, with per-key change listeners
 import type { CommandInfo, CostMeter, Person, RoomMessage, RunDetail, RunFilter, RunSummary, RunTotals } from '@glass-factory/surface';
 import { runMatches, runTotals } from '@glass-factory/surface/browser';
+import type { GraphLike } from '@glass-factory/surface/browser';
 import type { Api } from './api.ts';
 import type { Live, LiveMessage } from './live.ts';
 
@@ -21,6 +22,26 @@ export interface FactoryTree {
   scripts: { key: string; file: string }[];
 }
 
+/** A statement's status in the register, as the conformance scorecard counts it. */
+export type Status = 'carried' | 'planned' | 'limit' | 'gap-fill' | 'extension' | 'deviation';
+
+/** GET /api/architecture: both committed graphs and what the server computed from them once, at start (Task 6). */
+export interface ArchitectureData {
+  view: { keys: Record<string, string> };
+  spec: GraphLike & { pin?: string };
+  runtime: GraphLike;
+  /** Statement id (`S-079`) to its section in the register (`5.3`). */
+  sections: Record<string, string>;
+  scorecard: Record<Status, number>;
+  deviations: { id: string; label: string; class: string[]; status: string }[];
+  /** The runtime modules behind each event `component`. */
+  componentNodes: Record<string, string[]>;
+  /** The build the server runs on: HEAD of this repository and the pinned spec commit. */
+  commits: { runtime: string; spec: string };
+  /** Statement id to the line of each test file that names it. */
+  testLines: Record<string, Record<string, number>>;
+}
+
 export interface StateData {
   me: PublicPerson | null;
   people: PublicPerson[];
@@ -33,8 +54,8 @@ export interface StateData {
   runs: { runs: RunSummary[]; totals: RunTotals } | null;
   runFilter: RunFilter;
   run: RunDetail | null;
-  /** GET /api/architecture, typed where Task 12 reads it. */
-  architecture: Record<string, unknown> | null;
+  /** GET /api/architecture: about 900 KB, read once per session. */
+  architecture: ArchitectureData | null;
   factory: FactoryTree[] | null;
 }
 
@@ -63,6 +84,8 @@ export class SurfaceState {
   private askedFilter: RunFilter = {};
   /** The newest runs read: an older one that it replaced settles as this one does. */
   private runsLatest: Promise<void> = Promise.resolve();
+  /** The architecture read in flight: every screen that asks while it runs waits on the same one. */
+  private architectureRead: Promise<void> | null = null;
 
   constructor(private readonly api: Api) {}
 
@@ -156,8 +179,22 @@ export class SurfaceState {
         this.data.costRun = run;
         return this.put('cost', meter);
       }
-      case 'architecture':
-        return this.put('architecture', await api.get<Record<string, unknown>>('/api/architecture'));
+      case 'architecture': {
+        // Read once per session: a held copy is kept, and a read in flight is shared. A failed read is dropped, so
+        // Try again reads again.
+        if (this.data.architecture) return;
+        this.architectureRead ??= api.get<ArchitectureData>('/api/architecture').then(
+          (data) => {
+            this.architectureRead = null;
+            this.put('architecture', data);
+          },
+          (e: unknown) => {
+            this.architectureRead = null;
+            throw e;
+          },
+        );
+        return this.architectureRead;
+      }
       case 'factory':
         return this.put('factory', await api.get<FactoryTree[]>('/api/factory'));
       default:
