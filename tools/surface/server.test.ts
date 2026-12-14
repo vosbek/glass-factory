@@ -489,6 +489,23 @@ describe('createSurfaceServer', () => {
     expect((await s.request('POST', '/api/runs/r-20261212140000-ffff/gates/review/approval', { cookie: s.member.cookie, body: { answer: 'approve', reason: 'x', openedAt: 'x' } })).status).toBe(404);
   });
 
+  it('a free-text gate answer reaches the launcher with handles for names, and a blank one is refused', async () => {
+    const s = await start();
+    const RUN = 'r-20261212100000-aaaa';
+    s.writeRun(RUN, [event(RUN, 1, 'run.started', { automation: 'review' })], stateOf(RUN, 'waiting'));
+    const ana = (await s.request('GET', '/api/me', { cookie: s.owner.cookie })).json().person;
+    const url = `/api/runs/${RUN}/gates/review/note`;
+    const blank = await s.request('POST', url, { cookie: s.member.cookie, body: { answer: ' ', reason: 'fine', openedAt: 'x' } });
+    expect(blank.status).toBe(409);
+    expect(blank.json()).toEqual({ ok: false, reason: 'refused', message: ROOM_REFUSALS.answer });
+    expect(s.launcher.answers).toEqual([]);
+    const r = await s.request('POST', url, { cookie: s.member.cookie, body: { answer: 'Ship it once Ana Lima signs the copy', reason: 'Agreed.', openedAt: 'x' } });
+    expect(r.status).toBe(200);
+    expect(s.launcher.answers.map((a) => a.answer)).toEqual([`Ship it once ${ana.handle} signs the copy`]);
+    const said = (await s.request('GET', '/api/room', { cookie: s.member.cookie })).json() as RoomMessage[];
+    expect(JSON.stringify(said)).not.toContain('Ana Lima');
+  });
+
   it('a refused or closed gate answer is 409, an answer already given is not an error', async () => {
     const s = await start();
     const RUN = 'r-20261212100000-aaaa';

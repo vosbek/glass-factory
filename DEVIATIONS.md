@@ -398,7 +398,7 @@ An entry is approved by a commit, not a review: a commit by a code owner (`CODEO
 
 ## L-22 · A first name alone is not replaced by a handle
 - **Class:** limit
-- **What differs:** Before room text reaches a run (the text after a command, and the excerpt of recent messages), each member's full display name is replaced by their handle, matched as a whole word, ignoring case and accents. A first name typed alone ("ask Ana") is not replaced, so it reaches the run as typed.
+- **What differs:** Before room text reaches a run (the text after a command, the excerpt of recent messages, and a gate's answer and reason), each member's full display name is replaced by their handle, matched as a whole word, ignoring case and accents. A first name typed alone ("ask Ana") is not replaced, so it reaches the run as typed.
 - **Why:** The privacy rule (design §7.1) is that a display name never reaches a run, and the full name is what the surface can match without guessing. A first name alone is often an ordinary word or another person's name, and replacing it would change text that names nobody in the room.
 - **Statements:** none
 - **Status:** approved

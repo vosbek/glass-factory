@@ -65,7 +65,9 @@ The Room is where work starts and where gates are answered.
 
 - **Open decisions.** Each open gate is a card: the request, who asked, `stage / gate`, the gate's prompt as the tree
   writes it, and a link to the prompt's line in `factory.yaml`. Review decision opens the form: the alternatives the
-  gate's `outputs` list, a required reason, and the declared routes in order. Everyone in the room can read the
+  gate's `outputs` list, a required reason, and the declared routes in order. A gate whose `outputs` lists fewer than
+  two alternatives asks for a written answer instead, of at most 500 characters, as the engine then takes any
+  non-empty answer. Everyone in the room can read the
   answer and the reason. When two people answer the same gate at once, one answer is recorded and the other person
   sees who answered first, and when.
 - **Team conversation.** Messages, and the system messages a run posts: started, answered, completed, stopped. Type
@@ -179,9 +181,9 @@ Both trees are in `examples/trees`, and their scripts are in `examples/scripts`.
 
 A member's display name never reaches a run. Runs see a handle: `member-` and six lowercase letters or digits. The
 text after a command and the excerpt of recent room messages (at most the 20 newest and 4,000 characters) have every
-member's full name replaced by their handle before the run receives them. The surface turns handles back into names
-when it shows them. Gate answers record the handle as the approver. The full event envelope in the inspector shows
-the handles as recorded.
+member's full name replaced by their handle before the run receives them, and so do a gate's answer and its reason.
+The surface turns handles back into names when it shows them. Gate answers record the handle as the approver. The
+full event envelope in the inspector shows the handles as recorded.
 
 A first name typed alone is not replaced (L-22).
 

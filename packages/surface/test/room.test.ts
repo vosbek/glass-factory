@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { MemoryCollection, Mutex, parseCommand, Room } from '../src/index.ts';
+import { ANSWER_MAX, MemoryCollection, Mutex, parseCommand, Room, ROOM_REFUSALS } from '../src/index.ts';
 import type { AnswerRequest, AnswerResult, CommandInfo, Person, ReferenceResolver, RoomMessage, RoomReference, RunLauncher, StartRequest } from '../src/index.ts';
 
 const person = (id: string, handle: string, name: string): Person => ({
@@ -211,11 +211,24 @@ describe('Room', () => {
 
   it('a gate answer carries handles, never names', async () => {
     const { room, launcher } = await seeded();
-    const r = await room.answer(sam, { run: 'run-1', stage: 'review', gate: 'approve', answer: 'approve', reason: '  Ana Lima checked it. ', openedAt: 'x' });
+    const r = await room.answer(sam, { run: 'run-1', stage: 'review', gate: 'approve', answer: 'approve, as ana lima asked', reason: '  Ana Lima checked it. ', openedAt: 'x' });
     expect(r).toEqual({ ok: true });
-    expect(launcher.answers[0]).toMatchObject({ by: sam.handle, reason: `${ana.handle} checked it.` });
-    expect(JSON.stringify(launcher.answers)).not.toMatch(/Ana Lima|Sam Ortiz/);
-    expect((await room.list())[0]!.text).toBe(`${sam.handle} answered "approve" at gate approve of stage review. Reason: ${ana.handle} checked it.`);
+    expect(launcher.answers[0]).toMatchObject({ by: sam.handle, answer: `approve, as ${ana.handle} asked`, reason: `${ana.handle} checked it.` });
+    expect(JSON.stringify(launcher.answers)).not.toMatch(/Ana Lima|Sam Ortiz/i);
+    expect((await room.list())[0]!.text).toBe(`${sam.handle} answered "approve, as ${ana.handle} asked" at gate approve of stage review. Reason: ${ana.handle} checked it.`);
+  });
+
+  it('a gate answer must be written, and short', async () => {
+    const { room, launcher } = await seeded();
+    const req = { run: 'run-1', stage: 'review', gate: 'note', reason: 'Because.', openedAt: 'x' };
+    for (const answer of ['', '  \n ', 7 as unknown as string]) {
+      expect(await room.answer(ana, { ...req, answer })).toEqual({ ok: false, reason: 'refused', message: ROOM_REFUSALS.answer });
+    }
+    expect(await room.answer(ana, { ...req, answer: 'x'.repeat(ANSWER_MAX + 1) })).toEqual({ ok: false, reason: 'refused', message: ROOM_REFUSALS.answerLong });
+    expect(launcher.answers).toHaveLength(0);
+    expect(await room.answer(ana, { ...req, answer: `  ${'x'.repeat(ANSWER_MAX)}  ` })).toEqual({ ok: true });
+    expect(launcher.answers[0]!.answer).toBe('x'.repeat(ANSWER_MAX));
+    expect(await room.list()).toHaveLength(1);
   });
 
   it('a revoked or unknown person can neither post nor answer', async () => {

@@ -21,6 +21,9 @@ export const ROOM_EMPTY = 'No messages yet. Type / to start an automation.';
 /** The core's ROOM_REFUSALS.reason: the app checks it first, so a blank reason is never sent. */
 export const REASON_REQUIRED = 'Give a reason for your answer.';
 export const ANSWER_CHOICE = 'Choose an answer.';
+/** The core's ROOM_REFUSALS.answer and ANSWER_MAX, for a gate that asks for a written answer. */
+export const ANSWER_WRITE = 'Write an answer.';
+export const ANSWER_MAX = 500;
 export const ANSWER_PUBLIC = 'Everyone in this room can read your answer and reason.';
 export { NOT_SPEC } from './ui.ts';
 /** Role labels for the authors that are not people (the core stores no name for them). */
@@ -106,7 +109,13 @@ function gateForm(ctx: AppContext, r: RunSummary, d: RunDetail, g: GateCardView,
         link(`Open event ${seq}`, runPath(r.id, seq), 'text-link', 'runs'),
       ),
   );
-  const choices = g.alternatives.map((v) => el('input', { type: 'radio', name: 'answer', value: v }));
+  // Fewer than two alternatives: the carrier takes any non-empty answer, so the form asks for one in words.
+  const written = g.alternatives.length < 2;
+  const choices = written ? [] : g.alternatives.map((v) => el('input', { type: 'radio', name: 'answer', value: v }));
+  const asked = written && g.outputs ? el('p', { id: 'gate-answer-asked', class: 'muted small' }, `Asked for: ${g.outputs}`) : null;
+  const typed = written
+    ? el('input', { type: 'text', id: 'gate-answer', name: 'answer', required: true, maxlength: ANSWER_MAX, autocomplete: 'off', 'aria-describedby': asked ? asked.id : null })
+    : null;
   const reason = el('textarea', { rows: 3, maxlength: 2000, id: 'gate-reason', name: 'reason', placeholder: 'What led you to this decision?' });
   const error = el('p', { id: 'gate-error', class: 'form-error', role: 'alert' });
   const submit = el('button', { type: 'submit', class: 'button primary' }, 'Record answer', icon('arrow', 16));
@@ -127,8 +136,8 @@ function gateForm(ctx: AppContext, r: RunSummary, d: RunDetail, g: GateCardView,
       onsubmit: async (e: SubmitEvent) => {
         e.preventDefault();
         if (busy) return;
-        const answer = choices.find((c) => c.checked)?.value;
-        if (!answer) return fail(ANSWER_CHOICE, choices[0]);
+        const answer = typed ? typed.value.trim() : choices.find((c) => c.checked)?.value;
+        if (!answer) return typed ? fail(ANSWER_WRITE, typed) : fail(ANSWER_CHOICE, choices[0]);
         if (!reason.value.trim()) return fail(REASON_REQUIRED, reason);
         busy = true;
         submit.disabled = true;
@@ -159,14 +168,16 @@ function gateForm(ctx: AppContext, r: RunSummary, d: RunDetail, g: GateCardView,
         }
       },
     },
-    el('fieldset', {}, el('legend', {}, 'Your answer'), it('choices', choices.map((c) => el('label', { class: 'choice' }, c, c.value)))),
+    typed
+      ? [el('label', { for: 'gate-answer' }, 'Your answer'), typed, asked]
+      : el('fieldset', {}, el('legend', {}, 'Your answer'), it('choices', choices.map((c) => el('label', { class: 'choice' }, c, c.value)))),
     el('label', { for: 'gate-reason' }, 'Reason'),
     reason,
     txt('muted small', ANSWER_PUBLIC),
     error,
     submit,
   );
-  for (const field of [reason, ...choices])
+  for (const field of [reason, ...choices, ...(typed ? [typed] : [])])
     field.addEventListener('input', () => {
       field.removeAttribute('aria-invalid');
       if (error.textContent) error.textContent = '';

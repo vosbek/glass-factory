@@ -55,6 +55,8 @@ export interface GateCardView {
   gate: string;
   prompt: string;
   alternatives: string[];
+  /** The gate's `outputs` as the tree words it: what a written answer is asked for when fewer than two alternatives are listed. */
+  outputs?: string;
   status: GateRecord['status'];
   openedAt?: string;
   /** `by` is a handle. */
@@ -393,6 +395,7 @@ export function runDetail(events: RunEvent[], state: RunState | null, tree: Tree
       stageLabel: label(g.stage).label,
       gate: g.gate,
       ...card,
+      outputs: declared?.outputs ?? g.outputs ?? '',
       status: g.status,
       ...(g.openedAt !== undefined ? { openedAt: g.openedAt } : {}),
       ...(g.answer ? { answer: g.answer } : {}),

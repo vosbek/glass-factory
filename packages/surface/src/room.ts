@@ -26,10 +26,15 @@ export interface RoomMessage {
   reference?: RoomReference;
 }
 
+/** The longest gate answer the room takes, in characters (after trimming). */
+export const ANSWER_MAX = 500;
+
 /** The plain copy of the room's own refusals. */
 export const ROOM_REFUSALS = {
   reference: 'This reference is unavailable in the current room.',
   reason: 'Give a reason for your answer.',
+  answer: 'Write an answer.',
+  answerLong: `Keep the answer to ${ANSWER_MAX} characters or fewer.`,
   blank: 'Write a message first.',
 } as const;
 
@@ -97,15 +102,22 @@ export class Room {
 
   /**
    * Answers a gate as `person`, whose handle (looked up again, never taken from the caller) is the answerer, with the
-   * reason's names swapped for handles. A blank reason is refused before the launcher is asked. When the answer
-   * wins, one system message records it; any other result is returned as the launcher gave it.
+   * names in the answer and the reason swapped for handles: the answer is free text after its alternative (or all
+   * free text, for a gate whose `outputs` list none), and the run records it as given. A blank or over-long answer and
+   * a blank reason are refused before the launcher is asked; the launcher then checks the answer as the carrier does.
+   * When the answer wins, one system message records it; any other result is returned as the launcher gave it.
    */
   async answer(person: Person, req: Omit<AnswerRequest, 'by'>): Promise<AnswerResult> {
     const who = await this.active(person);
     if (!who) return { ok: false, reason: 'refused', message: REFUSALS.signIn };
+    const said = typeof req.answer === 'string' ? req.answer.trim() : '';
+    if (said === '') return { ok: false, reason: 'refused', message: ROOM_REFUSALS.answer };
+    if (said.length > ANSWER_MAX) return { ok: false, reason: 'refused', message: ROOM_REFUSALS.answerLong };
     if (typeof req.reason !== 'string' || req.reason.trim() === '') return { ok: false, reason: 'refused', message: ROOM_REFUSALS.reason };
-    const reason = toHandles(req.reason.trim(), await this.people.list());
-    const { run, stage, gate, answer, openedAt } = req;
+    const everyone = await this.people.list();
+    const answer = toHandles(said, everyone);
+    const reason = toHandles(req.reason.trim(), everyone);
+    const { run, stage, gate, openedAt } = req;
     const result = await this.launcher.answer({ run, stage, gate, answer, reason, by: who.handle, openedAt });
     if (result.ok) {
       await this.append({ author: { kind: 'system' }, text: `${who.handle} answered "${answer}" at gate ${gate} of stage ${stage}. Reason: ${reason}`, run });

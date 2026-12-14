@@ -1,11 +1,12 @@
 // @vitest-environment jsdom
+import { ANSWER_MAX as CORE_ANSWER_MAX, ROOM_REFUSALS } from '@glass-factory/surface';
 import type { CommandInfo, RoomMessage, RoomReference, RunDetail, RunSummary } from '@glass-factory/surface';
 import { screen, waitFor, within } from '@testing-library/dom';
 import { userEvent } from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { api, ApiError } from '../src/api.ts';
 import { boot, screens } from '../src/app.ts';
-import { room } from '../src/room.ts';
+import { ANSWER_MAX, ANSWER_WRITE, room } from '../src/room.ts';
 import { announce, discuss, discussion, referenceUrl } from '../src/ui.ts';
 import { ana, fakeApi, FakeLive, makeCtx, mount, sam } from './harness.ts';
 
@@ -191,6 +192,35 @@ describe('room', () => {
     await user.type(within(dialog).getByLabelText('Reason'), 'Out of scope this week.');
     await user.click(within(dialog).getByRole('button', { name: 'Record answer' }));
     await waitFor(() => expect(posted).toEqual([{ answer: 'reject', reason: 'Out of scope this week.', openedAt: '2026-12-14T10:05:00Z' }]));
+  });
+
+  it('a gate whose outputs list no alternatives takes a written answer, and requires it', async () => {
+    const posted: unknown[] = [];
+    const prose = { stage: 'review', stageLabel: 'Review', gate: 'approval', prompt: 'Approve this change to the export page?', alternatives: [], outputs: 'A short note on what you decided', status: 'open' as const, openedAt: '2026-12-14T10:05:00Z' };
+    const { user } = await open({
+      'GET /api/runs/run-2': detail(waitingRun, { gates: [prose] }),
+      'POST /api/runs/run-2/gates/review/approval': (b: unknown) => (posted.push(b), { ok: true }),
+    });
+    const card = screen.getByRole('article', { name: 'Needs a decision' });
+    await user.click(within(card).getByRole('button', { name: 'Review decision' }));
+    const dialog = screen.getByRole('dialog');
+    expect(within(dialog).queryAllByRole('radio')).toEqual([]);
+    expect(within(dialog).queryByRole('group', { name: 'Your answer' })).toBeNull();
+    const field = within(dialog).getByRole('textbox', { name: 'Your answer' }) as HTMLInputElement;
+    expect(field.required).toBe(true);
+    expect(field.maxLength).toBe(ANSWER_MAX);
+    expect(field.getAttribute('aria-describedby')).toBeTruthy();
+    expect(document.getElementById(field.getAttribute('aria-describedby')!)?.textContent).toContain('A short note on what you decided');
+    await user.type(within(dialog).getByLabelText('Reason'), 'Checked with the team.');
+    await user.click(within(dialog).getByRole('button', { name: 'Record answer' }));
+    expect(within(dialog).getByRole('alert').textContent).toBe(ANSWER_WRITE);
+    expect(field.getAttribute('aria-invalid')).toBe('true');
+    expect(posted).toEqual([]);
+    await user.type(field, 'Ship it after the copy pass');
+    await user.click(within(dialog).getByRole('button', { name: 'Record answer' }));
+    await waitFor(() => expect(posted).toEqual([{ answer: 'Ship it after the copy pass', reason: 'Checked with the team.', openedAt: '2026-12-14T10:05:00Z' }]));
+    // The app's copy and bound are the core's.
+    expect([ANSWER_WRITE, ANSWER_MAX]).toEqual([ROOM_REFUSALS.answer, CORE_ANSWER_MAX]);
   });
 
   it('already-answered shows who and when', async () => {

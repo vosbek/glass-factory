@@ -3,8 +3,8 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { RunEvent, RunState } from '@glass-factory/runtime';
-import { HANDLE } from '@glass-factory/surface';
-import type { AnswerRequest, StartRequest } from '@glass-factory/surface';
+import { HANDLE, MemoryCollection, Room, ROOM_REFUSALS } from '@glass-factory/surface';
+import type { AnswerRequest, Person, RoomMessage, StartRequest } from '@glass-factory/surface';
 import { loadTree } from '@glass-factory/tree';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { RUN_ID } from '../run/local.ts';
@@ -306,5 +306,61 @@ describe('LocalLauncher', () => {
   it('a tree must be keyed by its own name', () => {
     const stateDir = temp('gf-launch-state-');
     expect(() => new LocalLauncher({ stateDir, trees: { 'not-its-name': GATE }, scripts: {} })).toThrow(/named/);
+  });
+});
+
+/** Every file under `dir`, read as text. */
+const filesUnder = (dir: string): { file: string; text: string }[] =>
+  readdirSync(dir, { recursive: true, withFileTypes: true })
+    .filter((d) => d.isFile())
+    .map((d) => {
+      const file = path.join(d.parentPath, d.name);
+      return { file, text: readFileSync(file, 'utf8') };
+    });
+
+describe('a gate answer through the room, on the real engine', () => {
+  const ana: Person = { id: 'p-ana', handle: ANA, name: 'Ana Lima', role: 'owner', joinedAt: '2026-12-12T10:00:00.000Z', lastSeenAt: '2026-12-12T10:00:00.000Z' };
+  const sam: Person = { id: 'p-sam', handle: SAM, name: 'Sam Ortiz', role: 'member', joinedAt: '2026-12-12T10:00:00.000Z', lastSeenAt: '2026-12-12T10:00:00.000Z' };
+  async function roomOver(launcher: LocalLauncher) {
+    const people = new MemoryCollection<Person>();
+    await people.put(ana);
+    await people.put(sam);
+    return new Room({ messages: new MemoryCollection<RoomMessage>(), people, launcher });
+  }
+  const open = (stateDir: string, run: string) => {
+    const g = stateOf(stateDir, run).gates.find((x) => x.status === 'open')!;
+    return { run, stage: g.stage, gate: g.gate, openedAt: g.openedAt! };
+  };
+
+  it('a display name in the answer or the reason never reaches a run file', async () => {
+    const { stateDir, launcher } = setup();
+    const room = await roomOver(launcher);
+    const run = await startReview(launcher);
+    expect(await room.answer(sam, { ...open(stateDir, run), answer: 'approve, as Ana Lima asked', reason: 'ana lima checked it' })).toEqual({ ok: true });
+    expect(stateOf(stateDir, run).status).toBe('completed');
+    const answered = eventsOf(stateDir, run).find((e) => e.kind === 'gate.answered')!;
+    expect(answered.payload).toMatchObject({ accepted: true, approver: { id: SAM, name: SAM } });
+    expect(JSON.stringify(answered.payload)).toContain(`approve, as ${ANA} asked`);
+    const files = filesUnder(path.join(stateDir, 'runs'));
+    expect(files.length).toBeGreaterThanOrEqual(3);
+    for (const { file, text } of files) expect(text, file).not.toMatch(/Ana Lima|Sam Ortiz/i);
+  });
+
+  it('a gate whose outputs list no alternatives takes free text, scrubbed, and refuses a blank one', async () => {
+    const { stateDir, launcher } = setup({
+      edit: (dir) => {
+        const file = path.join(dir, 'factory.yaml');
+        writeFileSync(file, readFileSync(file, 'utf8').replace('outputs: approve or reject', 'outputs: A short note on what you decided'));
+      },
+    });
+    const room = await roomOver(launcher);
+    const run = await startReview(launcher);
+    const before = readFileSync(path.join(runDir(stateDir, run), 'events.jsonl'), 'utf8');
+    expect(await room.answer(sam, { ...open(stateDir, run), answer: '   ', reason: 'r' })).toEqual({ ok: false, reason: 'refused', message: ROOM_REFUSALS.answer });
+    expect(readFileSync(path.join(runDir(stateDir, run), 'events.jsonl'), 'utf8')).toBe(before);
+    expect(await room.answer(sam, { ...open(stateDir, run), answer: 'Ship it once Ana Lima signs the copy', reason: 'Agreed in the room.' })).toEqual({ ok: true });
+    const answered = eventsOf(stateDir, run).find((e) => e.kind === 'gate.answered')!;
+    expect(JSON.stringify(answered.payload)).toContain(`Ship it once ${ANA} signs the copy`);
+    for (const { file, text } of filesUnder(path.join(stateDir, 'runs'))) expect(text, file).not.toMatch(/Ana Lima|Sam Ortiz/i);
   });
 });
