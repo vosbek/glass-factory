@@ -300,22 +300,34 @@ const isRefusal = (e: RunEvent): boolean =>
   (e.kind === 'gate.answered' && e.payload.accepted === false);
 
 /**
- * The observed path of a run: the request, each stage it entered (in the timeline's grouping, so a refusal never adds
- * one), each gate opening, each accepted answer (Codex's "approve #25") and its end, each with the event that shows it.
- * `label` names a stage by its key.
+ * The timeline's grouping, shared by the path and the run's groups so the two cannot drift: an event belongs to its
+ * own stage (unless it is a refusal), else to the stage another event of the same tool call names, else to the group
+ * before it (`previous`), else to '' (before any stage).
  */
-export function pathOf(events: RunEvent[], label: (key: string) => string): RunDetail['path'] {
+function stageResolver(events: RunEvent[]): (e: RunEvent, previous: string | null) => string {
   const stageOfCall = new Map<string, string>();
   for (const e of events) {
     const c = e.stage !== null && !isRefusal(e) ? callOf(e) : null;
     if (c !== null && !stageOfCall.has(c)) stageOfCall.set(c, e.stage!);
   }
+  return (e, previous) => {
+    const c = callOf(e);
+    const own = isRefusal(e) ? null : e.stage;
+    return own ?? (c !== null ? stageOfCall.get(c) : undefined) ?? previous ?? '';
+  };
+}
+
+/**
+ * The observed path of a run: the request, each stage it entered (in the timeline's grouping, so a refusal never adds
+ * one), each gate opening, each accepted answer (Codex's "approve #25") and its end, each with the event that shows it.
+ * `label` names a stage by its key.
+ */
+export function pathOf(events: RunEvent[], label: (key: string) => string): RunDetail['path'] {
+  const stageAt = stageResolver(events);
   const path: RunDetail['path'] = [];
   let group: string | null = null;
   for (const e of events) {
-    const c = callOf(e);
-    const own = isRefusal(e) ? null : e.stage;
-    const stage: string = own ?? (c !== null ? stageOfCall.get(c) : undefined) ?? group ?? '';
+    const stage = stageAt(e, group);
     if (group === null || group !== stage) {
       group = stage;
       if (stage !== '') path.push({ kind: 'stage', key: stage, label: label(stage), seq: e.seq });
@@ -348,11 +360,7 @@ export function runDetail(events: RunEvent[], state: RunState | null, tree: Tree
   const label = (key: string) => stageLabel(key, meta.get(key) ?? {});
   const first = events[0];
 
-  const stageOfCall = new Map<string, string>();
-  for (const e of events) {
-    const c = e.stage !== null && !isRefusal(e) ? callOf(e) : null;
-    if (c !== null && !stageOfCall.has(c)) stageOfCall.set(c, e.stage!);
-  }
+  const stageAt = stageResolver(events);
 
   const stages: RunDetail['stages'] = [];
   const path = pathOf(events, (key) => label(key).label);
@@ -369,8 +377,7 @@ export function runDetail(events: RunEvent[], state: RunState | null, tree: Tree
     const p = e.payload;
     const c = item.call;
     // A refusal names the stage the worker asked for, which the run may never have entered: it stays where the run is.
-    const own = isRefusal(e) ? null : e.stage;
-    const stage: string = own ?? (c !== null ? stageOfCall.get(c) : undefined) ?? group?.key ?? '';
+    const stage = stageAt(e, group?.key ?? null);
     if (!group || group.key !== stage) {
       group = { key: stage, label: stage === '' ? 'Start' : label(stage).label, items: [] };
       stages.push(group);
