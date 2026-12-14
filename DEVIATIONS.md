@@ -387,3 +387,27 @@ An entry is approved by a commit, not a review: a commit by a code owner (`CODEO
 - **Statements:** none
 - **Status:** approved
 - **Approved by:** owner, 2026-12-11, owner instruction: solo training tool, agents may approve and merge
+
+## L-21 · The surface is served locally until plan 5 puts it on AWS
+- **Class:** limit
+- **What differs:** The shared surface (Room, Runs, Factory and Architecture) runs only as `gf surface serve` on the machine that holds the trees, bound to `127.0.0.1:4317` unless `--host` widens it. Its runs are local runs of the scripted harness (L-9): no model is called and every scripted event says "not spec semantics". People join with one-use invite links the server prints or an owner makes, and their sessions, the room and the runs live in the state directory (`.glass` by default). Nothing of the surface is deployed, and a deployment's runs and gates are not shown in it.
+- **Why:** Plan 3 builds the surface and keeps it testable with no AWS credentials. Plan 5 needs the surface for supervised gates in a deployment and puts it on AWS there, behind the same core and WebSocket API.
+- **Statements:** none
+- **Status:** approved
+- **Approved by:** owner, 2026-12-14, owner instruction: solo training tool, agents may approve and merge
+
+## L-22 · A first name alone is not replaced by a handle
+- **Class:** limit
+- **What differs:** Before room text reaches a run (the text after a command, and the excerpt of recent messages), each member's full display name is replaced by their handle, matched as a whole word, ignoring case and accents. A first name typed alone ("ask Ana") is not replaced, so it reaches the run as typed.
+- **Why:** The privacy rule (design §7.1) is that a display name never reaches a run, and the full name is what the surface can match without guessing. A first name alone is often an ordinary word or another person's name, and replacing it would change text that names nobody in the room.
+- **Statements:** none
+- **Status:** approved
+- **Approved by:** owner, 2026-12-14, owner instruction: solo training tool, agents may approve and merge
+
+## L-23 · The guided review and the related-rule links are curated by hand and checked against the graphs, not derived from them
+- **Class:** limit
+- **What differs:** The five steps of the guided review, the rule and method the event inspector suggests beside what an event cites, and the rule and package titles the Architecture tab uses are kept by hand in `packages/surface/src/guide.ts`. A test checks that every statement, deviation, package and symbol they name exists in the committed spec and runtime graphs, but nothing checks that a step describes the code correctly. On screen they are labelled as suggestions ("Related rule and code · Suggested reading, not part of the event", "Curated walk-through"), apart from what an event cites ("Cited by the event").
+- **Why:** The graphs record which module carries a statement, not which method a reader should open first or what order teaches a gate best. A wrong curated step is still possible, so it is labelled and never shown as something the event cites.
+- **Statements:** none
+- **Status:** approved
+- **Approved by:** owner, 2026-12-14, owner instruction: solo training tool, agents may approve and merge

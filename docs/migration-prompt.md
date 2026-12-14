@@ -461,12 +461,25 @@ resume 0
 npm run gf -- runs
 ```
 
+The shared surface, the same scripted runs in a browser ([docs/surface.md](surface.md)). `--demo` seeds a room in
+`.glass/demo` and prints a one-use link that signs in as its owner. It is a credential: do not paste it into the chat
+or a log. Open it in a browser on this machine, join with any name, and check that the Room shows one open decision
+and that the run it names opens on the Runs tab. Stop the server with Ctrl-C:
+
+```
+set -euo pipefail
+: "${WORK:?WORK is not set; see step 3}"
+cd "$WORK/glass-factory"
+npm run build -w @glass-factory/surface-app
+npm run gf -- surface serve --demo
+```
+
 ### 12. Report
 
 Tell the owner: the repos created and their URLs; the secrets set (names only); branch protection and the Actions
 setting; the CI status on `main` of each repo, and the `deviations-approvals` result; the results of steps 10 and 11
-with their exit codes; and anything you skipped or could not do, with the reason. The `$WORK/source/` clones and the
-`$WORK/protection-*.json` files can be deleted once the owner is satisfied.
+with their exit codes, and whether the surface opened; and anything you skipped or could not do, with the reason. The
+`$WORK/source/` clones and the `$WORK/protection-*.json` files can be deleted once the owner is satisfied.
 
 ---
 

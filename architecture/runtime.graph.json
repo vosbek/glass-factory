@@ -3253,6 +3253,14 @@
       }
     },
     {
+      "id": "rt:module:tools/surface/shots.ts",
+      "kind": "module",
+      "label": "tools/surface/shots.ts",
+      "source": {
+        "file": "tools/surface/shots.ts"
+      }
+    },
+    {
       "id": "rt:module:tools/surface/sources.ts",
       "kind": "module",
       "label": "tools/surface/sources.ts",
@@ -7120,6 +7128,22 @@
       "id": "rt:symbol:packages/runtime/src/store.ts#RunStore",
       "kind": "port",
       "label": "RunStore",
+      "source": {
+        "file": "packages/runtime/src/store.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/runtime/src/store.ts#replaceFile",
+      "kind": "symbol",
+      "label": "replaceFile",
+      "source": {
+        "file": "packages/runtime/src/store.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/runtime/src/store.ts#writeReplacing",
+      "kind": "symbol",
+      "label": "writeReplacing",
       "source": {
         "file": "packages/runtime/src/store.ts"
       }
@@ -11642,6 +11666,46 @@
       "label": "createSurfaceServer",
       "source": {
         "file": "tools/surface/server.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/surface/shots.ts#SHOT_WIDTHS",
+      "kind": "symbol",
+      "label": "SHOT_WIDTHS",
+      "source": {
+        "file": "tools/surface/shots.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/surface/shots.ts#redact",
+      "kind": "symbol",
+      "label": "redact",
+      "source": {
+        "file": "tools/surface/shots.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/surface/shots.ts#screens",
+      "kind": "symbol",
+      "label": "screens",
+      "source": {
+        "file": "tools/surface/shots.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/surface/shots.ts#shots",
+      "kind": "symbol",
+      "label": "shots",
+      "source": {
+        "file": "tools/surface/shots.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/surface/shots.ts#shownRun",
+      "kind": "symbol",
+      "label": "shownRun",
+      "source": {
+        "file": "tools/surface/shots.ts"
       }
     },
     {
@@ -16904,6 +16968,11 @@
     },
     {
       "from": "rt:module:packages/runtime/src/ledger.ts",
+      "to": "rt:module:packages/runtime/src/store.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/ledger.ts",
       "to": "rt:package:tree",
       "kind": "imports"
     },
@@ -17030,6 +17099,16 @@
     {
       "from": "rt:module:packages/runtime/src/store.ts",
       "to": "rt:symbol:packages/runtime/src/store.ts#RunStore",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/store.ts",
+      "to": "rt:symbol:packages/runtime/src/store.ts#replaceFile",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/store.ts",
+      "to": "rt:symbol:packages/runtime/src/store.ts#writeReplacing",
       "kind": "contains"
     },
     {
@@ -18733,6 +18812,11 @@
       "kind": "imports"
     },
     {
+      "from": "rt:module:packages/surface/src/guide.ts",
+      "to": "spec:deviation:L-23",
+      "kind": "realizes"
+    },
+    {
       "from": "rt:module:packages/surface/src/index.ts",
       "to": "rt:module:packages/surface/src/auth.ts",
       "kind": "imports"
@@ -18896,6 +18980,11 @@
       "from": "rt:module:packages/surface/src/privacy.ts",
       "to": "rt:module:packages/surface/src/auth.ts",
       "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/surface/src/privacy.ts",
+      "to": "spec:deviation:L-22",
+      "kind": "realizes"
     },
     {
       "from": "rt:module:packages/surface/src/room.ts",
@@ -21173,6 +21262,11 @@
       "kind": "imports"
     },
     {
+      "from": "rt:module:tools/surface/commands.ts",
+      "to": "spec:deviation:L-21",
+      "kind": "realizes"
+    },
+    {
       "from": "rt:module:tools/surface/file-reader.ts",
       "to": "rt:symbol:tools/surface/file-reader.ts#FileRunReader",
       "kind": "contains"
@@ -21450,6 +21544,41 @@
     {
       "from": "rt:module:tools/surface/server.ts",
       "to": "rt:package:tree",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:tools/surface/shots.ts",
+      "to": "rt:symbol:tools/surface/shots.ts#SHOT_WIDTHS",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/surface/shots.ts",
+      "to": "rt:symbol:tools/surface/shots.ts#redact",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/surface/shots.ts",
+      "to": "rt:symbol:tools/surface/shots.ts#screens",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/surface/shots.ts",
+      "to": "rt:symbol:tools/surface/shots.ts#shots",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/surface/shots.ts",
+      "to": "rt:symbol:tools/surface/shots.ts#shownRun",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/surface/shots.ts",
+      "to": "rt:module:tools/surface/commands.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:tools/surface/shots.ts",
+      "to": "rt:package:surface",
       "kind": "imports"
     },
     {
@@ -23075,6 +23204,11 @@
     {
       "from": "rt:package:tools",
       "to": "rt:module:tools/surface/server.ts",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:tools",
+      "to": "rt:module:tools/surface/shots.ts",
       "kind": "contains"
     },
     {

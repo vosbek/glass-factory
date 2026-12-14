@@ -3,7 +3,7 @@
 // tables of the reference client (R-14, F14). Every id here is checked against the committed graphs by
 // test/guide.test.ts, so a renumbered statement or a renamed method fails the build. Only types are imported, so the
 // browser imports this too.
-// @anchor support: curated related rules, guided-review steps and title tables, checked against the committed graphs
+// @anchor deviation L-23: curated related rules, guided-review steps and title tables, checked against the committed graphs
 import type { RunEvent } from '@glass-factory/runtime';
 
 /**

@@ -50,7 +50,7 @@ export interface MapEdge {
 }
 export interface MapLayout {
   /** A drawing, or (where even two columns are wider than the pane) the same nodes and relations as a list. */
-  mode: 'map' | 'list';
+  mode: 'drawing' | 'list';
   side: Side;
   columns: number;
   width: number;
@@ -535,7 +535,7 @@ function draw(side: Side, concepts: Concept[], relations: Relation[], columns: n
       box: { x: at.x - w.w / 2, y: at.y - w.h / 2, w: w.w, h: w.h },
     };
   });
-  return { mode: 'map', side, columns, width, height, nodes, edges };
+  return { mode: 'drawing', side, columns, width, height, nodes, edges };
 }
 
 type Point = { x: number; y: number };

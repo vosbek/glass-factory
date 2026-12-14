@@ -132,3 +132,46 @@ jobs:
         run: |
           # shellcheck disable=SC2086 # ROOTS (and STRICT) are split into words on purpose
           npm run gf -- tree-names --trees $ROOTS
+
+  # The surface end to end (plan 3, Task 13): Chromium against gf surface serve --demo, which the suite starts itself
+  # on a temp state directory and a free loopback port. Scripted runs only: no secret, no model call, no AWS.
+  surface-e2e:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      # Chromium is cached per @playwright/test version (package-lock.json pins it); its system libraries are installed
+      # on every run.
+      - name: Playwright version
+        id: playwright
+        run: echo "version=$(node -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/cache@v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}
+
+      - run: npx playwright install --with-deps chromium
+
+      - run: npm run build -w @glass-factory/surface-app
+
+      - run: npx playwright test -c packages/surface-app
+
+      # The HTML report and the traces of failed tests (under .glass/e2e). A trace holds the requests of a throwaway
+      # local room, whose state directory is deleted when the suite ends.
+      - name: Upload the end-to-end report
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: surface-e2e-report
+          path: .glass/e2e/
+          # .glass is a dot directory, which the action leaves out unless told.
+          include-hidden-files: true
+          retention-days: 7

@@ -278,6 +278,15 @@ describe('findTreeNames', () => {
     expect(findTreeNames([path.join(tmp, 'code')], [tree])).toEqual([]);
   });
 
+  it('skips end-to-end tests: e2e directories and *.spec.ts files', () => {
+    const tree = makeTree();
+    write('code/e2e/helper.ts', "export const stage = 'polish';\n");
+    write('code/flow.spec.ts', "export const stage = 'polish';\n");
+    expect(findTreeNames([path.join(tmp, 'code')], [tree])).toEqual([]);
+    write('code/flow.ts', "export const stage = 'polish';\n");
+    expect(findTreeNames([path.join(tmp, 'code')], [tree]).map((f) => f.file.replace(/^.*\//, ''))).toEqual(['flow.ts:1']);
+  });
+
   it('gf tree-names exits 1 on a finding and 0 when clean', async () => {
     makeTree();
     write('code/a.ts', "const s = 'polish';\n");

@@ -1,6 +1,6 @@
 // Privacy (design §7.1): runs and agents see a member's handle, never their name. Handles are made here, names in
 // text are swapped for handles here, and the bounded room excerpt that travels with a command is built here.
-// @anchor support: member handles, names swapped for handles, and the bounded room excerpt a run receives
+// @anchor deviation L-22: member handles, full names swapped for handles, and the bounded room excerpt a run receives
 import { randomBytes } from 'node:crypto';
 import type { Person } from './auth.ts';
 

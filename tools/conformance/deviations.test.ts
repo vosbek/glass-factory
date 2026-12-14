@@ -348,7 +348,7 @@ describe('the repository', () => {
     expect(lintDeviations(devs, statements, [], loadVocabulary(), { strict: true })).toEqual([]);
   });
 
-  it('logs D-1 to D-22, D-24 to D-30, L-1 to L-17, L-19, L-20, one L- entry per limit statement, every entry approved under the owner\'s delegation', () => {
+  it('logs D-1 to D-22, D-24 to D-30, L-1 to L-17, L-19 to L-23, one L- entry per limit statement, every entry approved under the owner\'s delegation', () => {
     const byId = new Map(devs.map((d) => [d.id, d]));
     for (let n = 1; n <= 22; n++) expect(byId.get(`D-${n}`)?.status, `D-${n}`).toBe('approved');
     for (const n of [24, 25, 26, 27, 28, 29, 30]) expect(byId.get(`D-${n}`)?.status, `D-${n}`).toBe('approved');
@@ -356,14 +356,17 @@ describe('the repository', () => {
     // L-19: AgentCore's 8-hour session lifetime (final review I-1); L-20: a session's tools hold the runner role (I-2).
     expect(byId.get('L-19')?.status).toBe('approved');
     expect(byId.get('L-20')?.status).toBe('approved');
+    // L-21 to L-23: the surface (plan 3), logged and approved on 2026-12-14.
+    const surface = ['L-21', 'L-22', 'L-23'];
+    for (const id of surface) expect(byId.get(id)?.status, id).toBe('approved');
     // L-18 (AWS role federation not offered) was removed when S-046 was wired: its id is not reused.
     expect(byId.has('L-18')).toBe(false);
     // D-23 (reservations sized by model) is part of D-1: its id is not reused.
     expect(byId.has('D-23')).toBe(false);
-    expect(devs).toHaveLength(48);
+    expect(devs).toHaveLength(51);
     for (const d of devs) {
       expect(d.status, d.id).toBe('approved');
-      expect(d.approvedBy, d.id).toBe('owner, 2026-12-11, owner instruction: solo training tool, agents may approve and merge');
+      expect(d.approvedBy, d.id).toBe(`owner, ${surface.includes(d.id) ? '2026-12-14' : '2026-12-11'}, owner instruction: solo training tool, agents may approve and merge`);
     }
     const limits = statements.filter((s) => s.status === 'limit');
     const isLimit = (id: string) => limits.some((s) => s.id === id);
@@ -371,7 +374,7 @@ describe('the repository', () => {
     const ids = (xs: string[][]) => xs.map((x) => x.join(',')).sort();
     expect(ids(devs.filter((d) => d.id.startsWith('L-') && d.statements.some(isLimit)).map((d) => d.statements))).toEqual(ids(limits.map((s) => [s.id])));
     // The runtime's own limits (plans 2 and 4) are logged without marking any statement as a limit.
-    expect(['L-9', 'L-10', 'L-11', 'L-12', 'L-15', 'L-16', 'L-17', 'L-19', 'L-20'].flatMap((id) => byId.get(id)!.statements).filter(isLimit)).toEqual([]);
+    expect(['L-9', 'L-10', 'L-11', 'L-12', 'L-15', 'L-16', 'L-17', 'L-19', 'L-20', ...surface].flatMap((id) => byId.get(id)!.statements).filter(isLimit)).toEqual([]);
   });
 
   it('no tracked file outside vendor/ holds a literal U+FEFF (write \\uFEFF instead; an editor can strip the literal)', () => {

@@ -1062,6 +1062,51 @@
       }
     },
     {
+      "id": "spec:deviation:L-21",
+      "kind": "deviation",
+      "label": "The surface is served locally until plan 5 puts it on AWS",
+      "source": {
+        "file": "DEVIATIONS.md",
+        "line": 391
+      },
+      "data": {
+        "class": [
+          "limit"
+        ],
+        "status": "approved"
+      }
+    },
+    {
+      "id": "spec:deviation:L-22",
+      "kind": "deviation",
+      "label": "A first name alone is not replaced by a handle",
+      "source": {
+        "file": "DEVIATIONS.md",
+        "line": 399
+      },
+      "data": {
+        "class": [
+          "limit"
+        ],
+        "status": "approved"
+      }
+    },
+    {
+      "id": "spec:deviation:L-23",
+      "kind": "deviation",
+      "label": "The guided review and the related-rule links are curated by hand and checked against the graphs, not derived from them",
+      "source": {
+        "file": "DEVIATIONS.md",
+        "line": 407
+      },
+      "data": {
+        "class": [
+          "limit"
+        ],
+        "status": "approved"
+      }
+    },
+    {
       "id": "spec:deviation:L-3",
       "kind": "deviation",
       "label": "GCP workload identity federation",

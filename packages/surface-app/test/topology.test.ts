@@ -172,7 +172,7 @@ describe('mapLayout', () => {
     for (const pane of [452, 595, 650]) {
       for (const side of SIDES) {
         const layout = mapLayout(GRAPHS, side, columnsFor(pane), pane);
-        expect(layout.mode, `${side} at ${pane}`).toBe('map');
+        expect(layout.mode, `${side} at ${pane}`).toBe('drawing');
         if (pane >= 595) expect(layout.columns, `${side} at ${pane}`).toBe(3);
       }
     }

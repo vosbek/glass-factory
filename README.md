@@ -13,6 +13,7 @@ npm install
 npm test            # vitest, all packages and tools
 npm run typecheck   # tsc -b
 npm run gf -- help  # the gf CLI
+npm run build -w @glass-factory/surface-app && npm run surface:demo  # the shared surface, on this machine: docs/surface.md
 ```
 
 Before your first push, install the pre-push hook. It stops a push that would publish a forbidden name (see [docs/conformance.md](docs/conformance.md)):
