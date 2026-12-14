@@ -125,7 +125,8 @@ describe('tokens', () => {
     expect(contrast(v['--gf-accent-2-ink']!, white)).toBeGreaterThanOrEqual(4.5);
     const trace = read('trace.css');
     expect(trace).toMatch(/\.trace-path a\[aria-current\] \{[^}]*background: var\(--gf-accent-2-ink\)/);
-    expect(trace).toMatch(/\.trace-path a\[aria-current\] \.mono \{[^}]*color: var\(--on-deep\)/);
+    // The label and the arrow glyph before it are both white on the plate.
+    expect(trace).toMatch(/\.trace-path a\[aria-current\] \.mono,\s*\.trace-path a\[aria-current\]::before \{[^}]*color: var\(--on-deep\)/);
   });
 });
 

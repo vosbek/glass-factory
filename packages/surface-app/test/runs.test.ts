@@ -5,6 +5,7 @@ import { DARK_NOTICE, runTotals } from '@glass-factory/surface/browser';
 import { screen, waitFor, within } from '@testing-library/dom';
 import { userEvent } from '@testing-library/user-event';
 import { afterEach, describe, expect, it } from 'vitest';
+import { ApiError } from '../src/api.ts';
 import { boot, screens } from '../src/app.ts';
 import { room } from '../src/room.ts';
 import { parse } from '../src/router.ts';
@@ -135,11 +136,9 @@ async function openRun(seq?: number, over: Record<string, unknown> = {}, id = 'r
   return { root, ctx, api, live, user: userEvent.setup() };
 }
 
-/** A figure of the totals, by its term. */
-const figure = (term: string) => {
-  const figures = screen.getByRole('region', { name: 'Room totals' }).querySelector('.run-figures') as HTMLElement;
-  return within(figures).getByText(term).nextSibling?.textContent;
-};
+const summaryLine = () => document.querySelector('.runs-summary')?.textContent;
+const statusTab = (name: string) => within(screen.getByRole('tablist', { name: 'Run status' })).getByRole('tab', { name: new RegExp(`^${name}`) });
+const tabTexts = () => screen.getAllByRole('tab').map((t) => t.textContent);
 const rows = (root: HTMLElement) => [...root.querySelectorAll<HTMLAnchorElement>('.run-row')];
 const timelineEl = () => screen.getByRole('region', { name: 'Event timeline' });
 const inspectorEl = () => screen.getByRole('region', { name: /^Inside event/ });
@@ -167,7 +166,7 @@ describe('runs', () => {
       'GET /api/runs?tree=gate-demo&workflow=change&status=waiting&mode=supervised': { runs: [summary()], totals: totalsOf([summary()]) },
     });
     expect(rows(root)).toHaveLength(2);
-    await user.selectOptions(screen.getByRole('combobox', { name: 'Run status' }), 'waiting');
+    await user.click(statusTab('Waiting'));
     await waitFor(() => expect(rows(root)).toHaveLength(1));
     expect(location.search).toBe('?status=waiting');
     expect(api.calls.at(-1)!.path).toBe('/api/runs?status=waiting');
@@ -196,7 +195,7 @@ describe('runs', () => {
     document.body.replaceChildren(runsTab(ctx, parse('/runs', '?status=waiting')));
     await waitFor(() => expect(api.calls.at(-1)!.path).toBe('/api/runs?status=waiting'));
     await waitFor(() => expect(document.querySelectorAll('.run-row')).toHaveLength(1));
-    expect((screen.getByRole('combobox', { name: 'Run status' }) as HTMLSelectElement).value).toBe('waiting');
+    expect(statusTab('Waiting').getAttribute('aria-selected')).toBe('true');
   });
 
   it('an older runs answer never lands over a newer one', async () => {
@@ -211,6 +210,43 @@ describe('runs', () => {
     await first;
     expect(ctx.state.runs?.runs.map((r) => r.id)).toEqual(['run-1']);
     expect(ctx.state.runFilter).toEqual({ status: 'waiting' });
+  });
+
+  it('a read that a newer one replaced settles with the newer read\'s error: the Runs page and the Room show it', async () => {
+    screens.runs = runsTab;
+    try {
+      // Every other runs read fails: the first of each pair answers late, after the read that replaced it has failed.
+      let n = 0;
+      const answer = { runs: [summary()], totals: totalsOf([summary()]) };
+      const api = fakeApi({
+        ...routes(),
+        'GET /api/runs': () => (++n % 2 === 1 ? new Promise((resolve) => setTimeout(() => resolve(answer), 30)) : new ApiError(503, 'Runs are unavailable.')),
+        'GET /api/room?after=0': [], 'GET /api/commands': [], 'GET /api/revision': { stale: false },
+        'GET /api/cost': { run: null, day: { spent: 0, cap: 1 }, total: { spent: 0, cap: 1 } },
+      });
+      const ctx = makeCtx({ api, live: new FakeLive() });
+      // Boot at /runs: the page reads, then the shell's read replaces it and fails.
+      history.replaceState(null, '', '/runs');
+      document.body.replaceChildren();
+      await boot(document.body, ctx);
+      const list = await waitFor(() => document.querySelector('.run-list') as HTMLElement);
+      await waitFor(() => expect(within(list).getByRole('alert').textContent).toBe('Runs are unavailable.'));
+      expect(within(list).getByRole('button', { name: 'Try again' })).toBeTruthy();
+      expect(list.textContent).not.toContain('Loading');
+      expect(n).toBe(2);
+      // The Room's read of every run is replaced by another that fails.
+      document.body.replaceChildren(room(ctx));
+      void ctx.state.load('runs').catch(() => undefined);
+      const decisions = screen.getByRole('region', { name: 'Open decisions' });
+      const path = screen.getByRole('region', { name: 'Run path' });
+      for (const panel of [decisions, path]) {
+        await waitFor(() => expect(within(panel).getByRole('alert').textContent).toBe('Runs are unavailable.'));
+        expect(within(panel).getByRole('button', { name: 'Try again' })).toBeTruthy();
+      }
+      expect(n).toBe(4);
+    } finally {
+      delete screens.runs;
+    }
   });
 
   it('a filter survives a visit to the room and back', async () => {
@@ -234,7 +270,7 @@ describe('runs', () => {
       history.back();
       await waitFor(() => expect(location.search).toBe('?status=waiting'));
       await waitFor(() => expect(document.querySelectorAll('.run-row')).toHaveLength(1));
-      expect((screen.getByRole('combobox', { name: 'Run status' }) as HTMLSelectElement).value).toBe('waiting');
+      expect(statusTab('Waiting').getAttribute('aria-selected')).toBe('true');
       expect(api.calls.filter((c) => c.path === '/api/runs?status=waiting').length).toBeGreaterThanOrEqual(2);
     } finally {
       delete screens.room;
@@ -245,31 +281,71 @@ describe('runs', () => {
   it('status pills and mode badge', async () => {
     const { root } = await openList();
     const [first, second] = rows(root);
-    expect(first!.querySelector('.pill.waiting')?.textContent).toBe('Waiting for review');
+    expect(first!.querySelector('.pill.waiting')?.textContent).toBe('Waiting');
+    expect(first!.querySelector('.cell-status')?.textContent).toBe('Waiting · 1 gate');
     expect(first!.querySelector('.pill.mode')?.textContent).toBe('supervised');
     expect(second!.querySelector('.pill.completed')?.textContent).toBe('Completed');
-    expect(second!.querySelector('.pill.mode')?.textContent).toBe('no mode');
-    expect(first!.getAttribute('href')).toBe('/runs/run-1');
+    // A run without a mode carries no badge (R-15: no caption repeated on every row).
+    expect(second!.querySelector('.pill.mode')).toBeNull();
+    expect(first!.querySelector('a.run-link')?.getAttribute('href')).toBe('/runs/run-1');
+    expect(first!.querySelector('.run-id')?.textContent).toBe('run-1');
     expect(first!.textContent).toContain('Ana Lima');
     expect(first!.textContent).not.toContain(ana.handle);
-    expect(first!.textContent).toContain(NOT_SPEC);
+    // Every run here is scripted: the label is said once, above the table, and on no row.
+    expect(root.querySelector('.table-note')?.textContent).toBe(`Scripted runs · ${NOT_SPEC}`);
+    for (const row of rows(root)) expect(row.textContent).not.toContain(NOT_SPEC);
+    // The table has its column headers, and no decorative icon square.
+    expect(within(screen.getByRole('table', { name: 'Factory runs' })).getAllByRole('columnheader').map((h) => h.textContent)).toEqual(['Request', 'Automation', 'Requester', 'Status', 'Events', 'Cost', 'Started']);
+    expect(root.querySelector('.rowicon')).toBeNull();
+  });
+
+  it('with scripted and other runs mixed, each scripted row carries the label', async () => {
+    const plain = summary({ id: 'run-3', scripted: false, request: 'A real run' });
+    const { root } = await openList('/runs', { 'GET /api/runs': { runs: [summary(), plain], totals: totalsOf([summary(), plain]) } });
+    expect(root.querySelector('.table-note')?.textContent).toBe(`Scripted runs are marked · ${NOT_SPEC}`);
+    expect(rows(root).map((row) => row.textContent!.includes(NOT_SPEC))).toEqual([true, false]);
+  });
+
+  it('a click anywhere on a row opens its run', async () => {
+    const { root, user } = await openList();
+    let opened = '';
+    root.addEventListener('click', (e) => {
+      const a = (e.target as Element).closest('a');
+      if (a) {
+        e.preventDefault();
+        opened = a.getAttribute('href')!;
+      }
+    });
+    await user.click(rows(root)[1]!.querySelector('.cell-cost')!);
+    expect(opened).toBe('/runs/run-2');
+  });
+
+  it('status tabs work from the keyboard', async () => {
+    const { root, user } = await openList('/runs', { 'GET /api/runs?status=waiting': { runs: [summary()], totals: totalsOf([summary()]) } });
+    expect(screen.getAllByRole('tab').map((t) => t.tabIndex)).toEqual([0, -1, -1, -1, -1]);
+    statusTab('All').focus();
+    await user.keyboard('{ArrowRight}');
+    await waitFor(() => expect(rows(root)).toHaveLength(1));
+    expect(location.search).toBe('?status=waiting');
+    expect(document.activeElement).toBe(statusTab('Waiting'));
+    expect(statusTab('Waiting').getAttribute('aria-selected')).toBe('true');
+    await user.keyboard('{Home}');
+    await waitFor(() => expect(rows(root)).toHaveLength(2));
+    expect(location.search).toBe('');
   });
 
   it('totals show runs, cost and open gates for the filtered list', async () => {
     const { root, user } = await openList('/runs', { 'GET /api/runs?status=waiting': { runs: [summary()], totals: totalsOf([summary()]) } });
-    const bar = screen.getByRole('region', { name: 'Room totals' });
-    expect(figure('Runs')).toBe('2');
-    expect(figure('Cost')).toBe('$0.35');
-    expect(figure('Open gates')).toBe('1');
-    // One row per tree when more than one tree has runs.
-    const trees = within(bar).getByRole('table', { name: 'Runs by tree' });
-    expect([...trees.querySelectorAll('tbody tr')].map((r) => r.textContent)).toEqual(['city-demo1$0.10', 'gate-demo1$0.25']);
-    await user.click(within(bar).getByRole('button', { name: /Waiting/ }));
+    // One quiet line, with each tree's share when more than one tree has runs; no tiles (R-15).
+    expect(summaryLine()).toBe('2 runs · $0.35 · 1 open gate · city-demo 1 ($0.10) · gate-demo 1 ($0.25)');
+    expect(root.querySelector('.status-filter, .run-figures, .tree-totals')).toBeNull();
+    expect(tabTexts()).toEqual(['All2', 'Waiting1', 'Running0', 'Completed1', 'Stopped0']);
+    await user.click(statusTab('Waiting'));
     await waitFor(() => expect(rows(root)).toHaveLength(1));
-    expect(figure('Runs')).toBe('1');
-    expect(figure('Cost')).toBe('$0.25');
-    expect(within(bar).queryByRole('table', { name: 'Runs by tree' })).toBeNull();
-    expect(within(bar).getByRole('button', { name: /Waiting/ }).getAttribute('aria-pressed')).toBe('true');
+    expect(summaryLine()).toBe('1 run · $0.25 · 1 open gate');
+    // The tabs keep counting every status of the list without its status filter.
+    expect(tabTexts()).toEqual(['All2', 'Waiting1', 'Running0', 'Completed1', 'Stopped0']);
+    expect(statusTab('Waiting').getAttribute('aria-selected')).toBe('true');
   });
 
   it('a live run replaces one row and recomputes the totals with no request', async () => {
@@ -279,8 +355,8 @@ describe('runs', () => {
     live.emit({ type: 'run', summary: summary({ status: 'completed', openGates: 0, costUsd: 0.5 }) });
     await waitFor(() => expect(rows(root)[0]!.querySelector('.pill.completed')).not.toBeNull());
     expect(rows(root)[1]).toBe(untouched);
-    expect(figure('Cost')).toBe('$0.60');
-    expect(figure('Open gates')).toBe('0');
+    expect(summaryLine()).toBe('2 runs · $0.60 · 0 open gates · city-demo 1 ($0.10) · gate-demo 1 ($0.50)');
+    expect(tabTexts()).toEqual(['All2', 'Waiting0', 'Running0', 'Completed2', 'Stopped0']);
     expect(api.calls.length).toBe(before);
   });
 
@@ -308,8 +384,12 @@ describe('runs', () => {
   it('dark notice shows on a dark run', async () => {
     const dark = summary({ id: 'run-9', mode: 'dark', displayName: 'Change review · Dark', status: 'completed', openGates: 0 });
     const { root } = await openList('/runs', { 'GET /api/runs': { runs: [dark], totals: totalsOf([dark]) } });
-    const notice = rows(root)[0]!.querySelector('.dark-notice');
+    const row = rows(root)[0]!;
+    const notice = row.querySelector('.dark-notice');
     expect(notice?.textContent).toBe(DARK_NOTICE);
+    expect(row.querySelector('.dark-flag')?.textContent).toBe('Dark');
+    // The whole sentence is the row link's accessible description.
+    expect(row.querySelector('a.run-link')?.getAttribute('aria-describedby')).toBe(notice?.id);
   });
 
   // -------------------------------------------------------------------------------------------------------------
@@ -347,20 +427,21 @@ describe('runs', () => {
     expect(within(timelineEl()).queryByRole('button', { name: /more/ })).toBeNull();
   });
 
-  it('scripted rows say not spec semantics', async () => {
+  it('scripted rows are marked, and not spec semantics is said once above the timeline', async () => {
     await openRun(2);
     for (const a of eventLinks()) {
       const scripted = ['/runs/run-1/2', '/runs/run-1/4', '/runs/run-1/6'].includes(a.getAttribute('href')!);
-      expect(a.textContent!.includes(NOT_SPEC), a.getAttribute('href')!).toBe(scripted);
-      if (scripted) expect(a.querySelector('.script-label')?.textContent).toBe(NOT_SPEC);
+      expect(a.textContent!.includes(' · scripted'), a.getAttribute('href')!).toBe(scripted);
+      expect(a.textContent).not.toContain(NOT_SPEC);
     }
+    expect(timelineEl().querySelector('.table-note')?.textContent).toBe(`Rows marked scripted come from scripted workers · ${NOT_SPEC}`);
     // The scripted label is never Codex's "Scripted".
     expect(timelineEl().textContent).not.toMatch(/\bScripted\b/);
   });
 
-  it('every scripted row says not spec semantics, in the timeline and in the inspector', async () => {
+  it('every scripted row is marked in the timeline, and the inspector says not spec semantics', async () => {
     const { user } = await openRun(6);
-    const scripted = eventLinks().filter((a) => a.textContent!.includes(NOT_SPEC)).map((a) => a.getAttribute('href'));
+    const scripted = eventLinks().filter((a) => a.textContent!.includes(' · scripted')).map((a) => a.getAttribute('href'));
     expect(scripted).toEqual(['/runs/run-1/2', '/runs/run-1/4', '/runs/run-1/6']);
     expect(inspectorEl().textContent).toContain(NOT_SPEC);
     await user.click(eventLinks()[0]!);
@@ -476,6 +557,25 @@ describe('runs', () => {
     expect(screen.getByRole('region', { name: 'Observed run path' }).textContent).toContain('Complete');
   });
 
+  it('live events that arrive before the run is read are kept, and the held detail is never changed', async () => {
+    let release: () => void = () => undefined;
+    const late = new Promise<void>((resolve) => (release = resolve));
+    history.replaceState(null, '', '/runs/run-1');
+    const api = fakeApi(routes({ 'GET /api/runs/run-1': () => late.then(() => detail(summary())) }));
+    const live = new FakeLive();
+    const { root, ctx } = mount((c) => runPage(c, 'run-1'), { api, live, announce });
+    ctx.state.connect(live);
+    live.open();
+    // Event 6 is also in the read; event 7 is not.
+    live.emit({ type: 'event', event: event(6), item: ITEMS.turn });
+    live.emit({ type: 'event', event: event(7, { kind: 'run.completed', source: 'runtime' }), item: item(7, { stage: 'review', title: 'Run completed', kind: 'run.completed', source: 'runtime', scripted: false }) });
+    release();
+    await waitFor(() => expect(root.querySelector('.timeline')).not.toBeNull());
+    expect(eventLinks().map((a) => a.getAttribute('href'))).toEqual([1, 2, 3, 4, 5, 6, 7].map((n) => `/runs/run-1/${n}`));
+    const held = ctx.state.run as RunDetail;
+    expect(held.stages.flatMap((g) => g.items).map((i) => i.seq)).toEqual([1, 2, 3, 4, 5, 6]);
+  });
+
   it('the path strip links each step to its event', async () => {
     const { user } = await openRun(1);
     const strip = screen.getByRole('region', { name: 'Observed run path' });
@@ -527,7 +627,9 @@ describe('runs', () => {
     await waitFor(() => expect(within(dialog).getByRole('button', { name: 'gate-demo/review' })).toBeTruthy());
     expect(within(dialog).getByRole('button', { name: 'gate-demo/review@reject' })).toBeTruthy();
     expect(within(dialog).queryByRole('button', { name: 'city-demo/city' })).toBeNull();
-    expect(dialog.textContent).toContain(NOT_SPEC);
+    // Said once for the turns, not on each.
+    expect(dialog.textContent!.split(NOT_SPEC).length - 1).toBe(2);
+    expect(dialog.querySelector('.worker-turn')!.textContent).not.toContain(NOT_SPEC);
     await user.click(within(dialog).getByRole('button', { name: 'gate-demo/review' }));
     await waitFor(() => expect(api.calls.some((c) => c.path === '/api/source?file=examples%2Fscripts%2Fgate-approve.yaml')).toBe(true));
   });

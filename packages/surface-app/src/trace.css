@@ -31,14 +31,15 @@
   color: var(--on-deep-muted);
 }
 .trace-path a:hover {
-  background: var(--deep);
+  box-shadow: inset 0 -2px var(--on-deep-muted);
 }
 /* The current step keeps the reference's lighter plate, in the second accent's ink: white text clears AA on it. */
 .trace-path a[aria-current] {
   background: var(--gf-accent-2-ink);
   box-shadow: inset 0 -2px var(--viz-1);
 }
-.trace-path a[aria-current] .mono {
+.trace-path a[aria-current] .mono,
+.trace-path a[aria-current]::before {
   color: var(--on-deep);
 }
 .trace-path .mono {
@@ -301,7 +302,7 @@
   border-top: 1px solid var(--border);
 }
 .pagehead > *,
-.run-row > *,
+.cell-request,
 .feed-copy,
 .decision,
 .trace-actions {
@@ -383,68 +384,183 @@
   }
 }
 
-/* The Runs tab: totals, the list's notices, the timeline's pages and the inspector's tool card. */
-.run-totals {
-  margin-bottom: 18px;
-}
-.run-totals .run-counts {
-  margin-bottom: 12px;
-}
-.run-figures-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  gap: 12px 32px;
-}
-.run-figures {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 28px;
-  margin: 0;
-}
-.run-figures dt {
+/* The Runs tab (R-15): a quiet summary line, status tabs with counts, one note above the list, and a dense table. */
+.runs-summary {
   color: var(--ink-muted);
-  font-size: 13px;
+  font-variant-numeric: tabular-nums;
 }
-.run-figures dd {
-  margin: 0;
-  color: var(--ink);
-  font-size: 20px;
-  font-weight: 600;
-}
-.tree-totals {
-  border-collapse: collapse;
-  font-size: 13px;
-}
-.tree-totals th,
-.tree-totals td {
-  padding: 4px 16px 4px 0;
-  text-align: left;
+.runs-head {
   border-bottom: 1px solid var(--border);
+  padding: 0 20px;
 }
-.tree-totals th {
+.status-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 4px;
+}
+.status-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 12px 10px 10px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: none;
   color: var(--ink-muted);
-  font-weight: 600;
+  font-size: 14px;
+  font-weight: 550;
+  cursor: pointer;
+}
+.status-tab:hover {
+  color: var(--ink);
+}
+.status-tab[aria-selected='true'] {
+  color: var(--brand);
+  border-bottom-color: var(--brand);
+}
+.tab-count {
+  min-width: 20px;
+  padding: 0 6px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-200);
+  color: var(--ink-muted);
+  font: 12px/20px var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+.status-tab[aria-selected='true'] .tab-count {
+  background: var(--brand-tint);
+  color: var(--brand-hover);
 }
 .filterbar select {
   min-width: 0;
   font-size: 14px;
 }
-.run-row .dark-notice {
-  margin: 8px 0 0;
-  width: fit-content;
+.table-note {
+  margin: 0;
+  padding: 8px 20px;
+  border-bottom: 1px solid var(--border);
+  color: var(--ink-muted);
+  font-size: 13px;
 }
+.runs-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+.runs-table th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--surface-100);
+  color: var(--ink-muted);
+  font-size: 12px;
+  font-weight: 600;
+  text-align: left;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--border);
+  white-space: nowrap;
+}
+.runs-table td {
+  padding: 7px 12px;
+  border-bottom: 1px solid var(--border);
+  vertical-align: top;
+}
+.runs-table th:first-child,
+.runs-table td:first-child {
+  padding-left: 20px;
+}
+.runs-table th:last-child,
+.runs-table td:last-child {
+  padding-right: 20px;
+}
+.runs-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+.runs-table .num {
+  text-align: right;
+  font-family: var(--font-mono);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.runs-table th.num {
+  font-family: var(--font-ui);
+  font-size: 12px;
+}
+.run-row {
+  cursor: pointer;
+}
+.run-row:hover {
+  background: var(--surface-100);
+}
+.run-row:has(.run-link:focus-visible) {
+  outline: 2px solid var(--brand);
+  outline-offset: -2px;
+}
+.run-link {
+  color: var(--ink);
+  font-weight: 600;
+}
+.run-link:focus-visible {
+  outline: none;
+}
+.run-id,
 .historical-note,
-.historical-notice {
+.run-decision {
+  display: block;
+  margin-top: 2px;
+}
+.run-id {
+  color: var(--ink-muted);
+  font-size: 12px;
+}
+/* The newest decision stays one line; the run page has the whole of it. */
+.run-decision {
+  max-width: 60ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.historical-note {
   color: var(--warning);
+}
+.cell-automation .pill {
+  margin-left: 6px;
+}
+.cell-status {
+  white-space: nowrap;
+}
+.dark-flag {
+  margin-left: 6px;
+  padding: 1px 6px;
+  border-radius: var(--radius-sm);
+  background: var(--deep);
+  color: var(--on-deep);
+  font-size: 12px;
+  font-weight: 600;
+}
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 .historical-notice {
   margin: 0 0 14px;
+  color: var(--warning);
   font-size: 14px;
   font-weight: 550;
 }
 .run-notices:empty {
   display: none;
+}
+.conversation-note {
+  margin: 0;
+  padding: 8px 20px;
+  border-bottom: 1px solid var(--border);
 }
 .timeline-foot {
   padding: 10px 15px;
@@ -492,14 +608,95 @@
 .script-steps {
   padding-inline: 0;
 }
-@media (max-width: 560px) {
-  .run-figures dd {
-    font-size: 17px;
+@media (max-width: 1023px) {
+  .runs-table .col-events,
+  .runs-table .run-row .cell-events {
+    display: none;
   }
+}
+/* At 720 and under, each run is two lines: request with status and cost; then automation, requester and time. */
+@media (max-width: 740px) {
+  .runs-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .runs-table,
+  .runs-table tbody {
+    display: block;
+  }
+  .runs-table .run-row {
+    display: grid;
+    grid-template-columns: auto auto minmax(0, 1fr) auto auto;
+    grid-template-areas:
+      'req req req status cost'
+      'auto who time time time';
+    gap: 2px 6px;
+    padding: 10px 14px;
+    border-bottom: 1px solid var(--border);
+  }
+  .runs-table .run-row td {
+    display: block;
+    padding: 0;
+    border: 0;
+  }
+  .runs-table .cell-request {
+    grid-area: req;
+    min-width: 0;
+  }
+  /* Two lines a run: the id is found by the find box and shown on the run's page. */
+  .runs-table .run-id {
+    display: none;
+  }
+  .runs-table .run-decision {
+    max-width: none;
+  }
+  .runs-table .cell-status {
+    grid-area: status;
+    text-align: right;
+    white-space: normal;
+  }
+  .runs-table .cell-cost {
+    grid-area: cost;
+  }
+  .runs-table .cell-automation {
+    grid-area: auto;
+  }
+  .runs-table .cell-requester {
+    grid-area: who;
+  }
+  .runs-table .cell-started {
+    grid-area: time;
+    text-align: left;
+  }
+  .runs-table .cell-automation,
+  .runs-table .cell-requester,
+  .runs-table .cell-started {
+    color: var(--ink-muted);
+    font-size: 12px;
+    white-space: nowrap;
+  }
+  .runs-table .cell-requester::before,
+  .runs-table .cell-started::before {
+    content: '· ';
+  }
+  .runs-table .cell-automation .pill {
+    display: none;
+  }
+}
+@media (max-width: 560px) {
   .filterbar input[type='search'] {
     flex: 1 1 100%;
   }
   .filterbar select {
     flex: 1 1 140px;
+  }
+  .runs-head {
+    padding: 0 8px;
+  }
+  .status-tab {
+    padding-inline: 7px;
   }
 }

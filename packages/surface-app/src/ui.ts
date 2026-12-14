@@ -166,6 +166,9 @@ export function link(label: Child, href: string, cls = 'text-link', glyph?: Icon
 }
 
 export const pill = (text: string, cls = ''): HTMLSpanElement => txt(`pill ${cls}`.trim(), text);
+/** F6: what a scripted run, event or message is labelled with, said once where it covers a whole list (R-15). */
+export const NOT_SPEC = 'not spec semantics';
+export const scriptLabel = (): HTMLSpanElement => txt('script-label', NOT_SPEC);
 /** An automation's mode (R-5) as a badge: its name, or "no mode" when the displayName names none. A run records it as a string. */
 export const modeBadge = (mode: string | null): HTMLSpanElement => pill(mode ?? 'no mode', `mode mode-${mode ?? 'none'}`);
 export const title = (name: string, subtitle: Child, action?: Child): HTMLDivElement =>

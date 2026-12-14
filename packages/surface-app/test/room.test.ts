@@ -402,10 +402,26 @@ describe('room', () => {
         msg(2, { text: 'A plain message' }),
       ],
     });
-    const entries = [...feed().querySelectorAll('.feed-entry')];
-    await waitFor(() => expect(entries[0]!.textContent).toContain('not spec semantics'));
-    expect(entries[1]!.textContent).not.toContain('not spec semantics');
+    // Every run the messages name is scripted: said once, under the heading, and on no message (R-15).
+    const note = () => screen.getByRole('region', { name: 'Team conversation' }).querySelector('.conversation-note') as HTMLElement;
+    await waitFor(() => expect(note().hidden).toBe(false));
+    expect(note().textContent).toBe('Runs started here use scripted workers · not spec semantics');
+    for (const entry of feed().querySelectorAll('.feed-entry')) expect(entry.textContent).not.toContain('not spec semantics');
     expect(screen.getByRole('article', { name: 'Needs a decision' }).textContent).toContain('not spec semantics');
+  });
+
+  it('with scripted and other runs in the messages, each scripted message carries the label', async () => {
+    await open({
+      'GET /api/room?after=0': [
+        msg(1, { author: { kind: 'system' }, text: 'Started run run-2: Change review · Supervised', run: 'run-2' }),
+        msg(2, { author: { kind: 'system' }, text: 'Started run run-7', run: 'run-7' }),
+      ],
+      'GET /api/runs': { runs: [waitingRun, answeredRun, { ...waitingRun, id: 'run-7', scripted: false }], totals: { runs: 3, costUsd: 0, openGates: 1, byStatus: {}, byTree: [] } },
+    });
+    const entries = () => [...feed().querySelectorAll('.feed-entry')];
+    await waitFor(() => expect(entries()[0]!.textContent).toContain('not spec semantics'));
+    expect(entries()[1]!.textContent).not.toContain('not spec semantics');
+    expect((screen.getByRole('region', { name: 'Team conversation' }).querySelector('.conversation-note') as HTMLElement).hidden).toBe(true);
   });
 
   it('a command reply is announced, and the composer clears after sending', async () => {

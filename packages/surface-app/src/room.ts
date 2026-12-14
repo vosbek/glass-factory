@@ -11,7 +11,7 @@ import type { AppContext } from './app.ts';
 import { filePath, nodePath, runPath } from './router.ts';
 import {
   avatar, btn, code, dialog, discussion, el, errorState, factoryQuote, human, icon, invite, it, link, loading, modal, modeBadge, referenceInput,
-  referenceUrl, scopeOf, time, title, txt, who,
+  NOT_SPEC, referenceUrl, scopeOf, scriptLabel, time, title, txt, who,
 } from './ui.ts';
 import type { IconName, Scope } from './ui.ts';
 
@@ -22,8 +22,7 @@ export const ROOM_EMPTY = 'No messages yet. Type / to start an automation.';
 export const REASON_REQUIRED = 'Give a reason for your answer.';
 export const ANSWER_CHOICE = 'Choose an answer.';
 export const ANSWER_PUBLIC = 'Everyone in this room can read your answer and reason.';
-/** F6: every scripted run, row and message says this. */
-export const NOT_SPEC = 'not spec semantics';
+export { NOT_SPEC } from './ui.ts';
 /** Role labels for the authors that are not people (the core stores no name for them). */
 export const FOREMAN = 'Foreman';
 export const FACTORY = 'Factory';
@@ -34,7 +33,6 @@ const REFERENCE_ON_COMMAND = 'Remove the attached reference to start a factory c
 const CONTEXT_NOTE = 'The request and recent room messages go with the run as context. Member names become private handles.';
 
 const messageOf = (e: unknown): string => (e instanceof Error ? e.message : String(e));
-const scriptLabel = (): HTMLSpanElement => txt('script-label', NOT_SPEC);
 /** The nodes given, without the ones a condition left out (replaceChildren takes no `false`). */
 const present = (...xs: (Node | string | false | null | undefined)[]): (Node | string)[] => xs.filter((x): x is Node | string => x !== false && x !== null && x !== undefined);
 const newest = (runs: readonly RunSummary[]): RunSummary | undefined =>
@@ -481,8 +479,17 @@ function conversation(ctx: AppContext, scope: Scope, write: Composer): HTMLEleme
   const builds: { ref: RoomReference; slot: HTMLElement }[] = [];
   let ready = false;
 
+  /** Said once, under the heading, when every run the messages name is scripted (R-15). */
+  const scriptNote = el('p', { class: 'small muted conversation-note', hidden: true });
+  /** True when the messages name both scripted and other runs: then each scripted one carries the label itself. */
+  let mixed = false;
   const fillScripted = () => {
-    for (const r of ctx.state.runs?.runs ?? []) for (const slot of scripted.get(r.id) ?? []) slot.replaceChildren(r.scripted ? scriptLabel() : '');
+    const named = (ctx.state.runs?.runs ?? []).filter((r) => scripted.has(r.id) || r.answers.length > 0);
+    const count = named.filter((r) => r.scripted).length;
+    mixed = count > 0 && count < named.length;
+    scriptNote.hidden = count === 0 || mixed;
+    scriptNote.replaceChildren(...(scriptNote.hidden ? [] : ['Runs started here use scripted workers · ', NOT_SPEC]));
+    for (const r of ctx.state.runs?.runs ?? []) for (const slot of scripted.get(r.id) ?? []) slot.replaceChildren(mixed && r.scripted ? scriptLabel() : '');
   };
   const fillBuilds = () => {
     const commits = (ctx.state.architecture as { commits?: { runtime?: string; spec?: string } } | null)?.commits;
@@ -582,7 +589,7 @@ function conversation(ctx: AppContext, scope: Scope, write: Composer): HTMLEleme
               avatar(name),
               it(
                 'feed-copy',
-                it('byline', el('strong', {}, name), txt('micro', `${time(a.at)} UTC`), r.scripted && scriptLabel()),
+                it('byline', el('strong', {}, name), txt('micro', `${time(a.at)} UTC`), mixed && r.scripted && scriptLabel()),
                 // The decision exactly as it was recorded: the alternative's own word, not a guess at its meaning.
                 it('decision-record', txt('inline-icon', icon('check', 14), a.decision), link(human(ctx.state.people, r.request) || r.id, runPath(r.id), 'quiet-link')),
                 el('p', {}, human(ctx.state.people, a.reason)),
@@ -637,6 +644,7 @@ function conversation(ctx: AppContext, scope: Scope, write: Composer): HTMLEleme
     'section',
     { class: 'panel discussion', 'aria-labelledby': headingId },
     it('panelhead', el('h2', { id: headingId }, 'Team conversation'), tabs),
+    scriptNote,
     write.node,
     all,
     decisions,

@@ -1,19 +1,19 @@
 // The Runs tab's list, ported from Codex's workspace.js (`runsPage`, `runStatus`) and guide.js (`statusBar`, as
-// `totals`). The filters are tree, workflow, mode, status, person and text: they are read from the URL on every render
-// (the Room's read clears the held filter), written back to it, and sent as the /api/runs query; Codex filtered the
-// whole list in the browser by command. A live run message replaces one row and the totals follow it (the state's
-// runMatches and runTotals); nothing is read again for it.
-// @anchor support: the Runs tab's run list: URL filters, totals by status and tree, and rows that follow live run changes
+// `totals`), reshaped by R-15: one quiet summary line under the title, status tabs with counts in the table's header,
+// and the runs as a dense table, with "not spec semantics" said once above it. The filters are tree, workflow, mode,
+// status, person and text: they are read from the URL on every render (the Room's read clears the held filter),
+// written back to it, and sent as the /api/runs query; Codex filtered the whole list in the browser by command. A live
+// run message replaces one row and the totals follow it (the state's runMatches and runTotals); nothing is read again.
+// @anchor support: the Runs tab's run list: URL filters, status tabs with counts, a summary line and a dense runs table
 import type { RunFilter, RunSummary, RunTotals } from '@glass-factory/surface';
-import { DARK_NOTICE } from '@glass-factory/surface/browser';
+import { DARK_NOTICE, runMatches } from '@glass-factory/surface/browser';
 import type { AppContext } from './app.ts';
 import { route, runPath } from './router.ts';
 import type { Route } from './router.ts';
 import { runsQuery } from './state.ts';
-import { btn, code, el, errorState, human, icon, it, link, loading, modeBadge, money, pill, scopeOf, time, title, txt, who } from './ui.ts';
+import { btn, code, el, errorState, human, it, link, loading, modeBadge, money, NOT_SPEC, pill, scopeOf, scriptLabel, time, title, txt, who } from './ui.ts';
 
-/** F6: every scripted run, row and event says this, where Codex said "Scripted". */
-export const NOT_SPEC = 'not spec semantics';
+export { NOT_SPEC, scriptLabel };
 /** A run made on a tree commit other than the loaded one. */
 export const HISTORICAL = 'Started on an earlier factory revision.';
 export const NO_MATCH = 'No runs match these filters.';
@@ -28,13 +28,18 @@ const TYPING_MS = 250;
 
 const messageOf = (e: unknown): string => (e instanceof Error ? e.message : String(e));
 const isStatus = (v: string | null): v is Status => (STATUSES as readonly (string | null)[]).includes(v);
+const plural = (n: number, one: string, many = `${one}s`): string => `${n} ${n === 1 ? one : many}`;
 
-/** A run's status as Codex's state pill. */
-export const runStatus = (status: RunSummary['status']): HTMLSpanElement => pill(isStatus(status) ? STATUS_LABELS[status] : status, status);
-/** The label beside every scripted run and event. */
-export const scriptLabel = (): HTMLSpanElement => txt('script-label', NOT_SPEC);
+/** A run's status as Codex's state pill; `short` is the table's word. */
+export const runStatus = (status: RunSummary['status'], short = false): HTMLSpanElement =>
+  pill(isStatus(status) ? (short ? STATUS_SHORT : STATUS_LABELS)[status] : status, status);
 /** `2026-12-14 · 09:00 UTC` */
 export const when = (iso: string): string => `${iso.slice(0, 10)} · ${time(iso)} UTC`;
+/** `14 Dec 09:00`, in UTC: the table's start column. */
+const started = (iso: string): string => {
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? iso : `${d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' })} ${time(iso)}`;
+};
 
 /** The filter a /runs URL names: the API's own keys (`q` for the text, `mode=none` for no mode). Unknown values are dropped. */
 export function filterOf(query: URLSearchParams): RunFilter {
@@ -56,55 +61,82 @@ export function filterOf(query: URLSearchParams): RunFilter {
 /** The /runs URL of a filter: the /api/runs query on the tab's own path, so a filtered list can be copied as a link. */
 export const runsUrl = (filter: RunFilter): string => runsQuery(filter).replace(/^\/api\/runs/, '/runs');
 
-/**
- * Codex's statusBar: a button per status that filters the list, then the runs, cost and open gates of the list as
- * filtered, and one row per tree when more than one tree has runs in it.
- */
-export function totals(t: RunTotals, status: Status | undefined, choose: (status: Status | undefined) => void): HTMLElement {
-  const choices: [string, Status | undefined, number][] = [['All runs', undefined, t.runs], ...STATUSES.map((s): [string, Status, number] => [STATUS_SHORT[s], s, t.byStatus?.[s] ?? 0])];
-  const counts = el(
-    'nav',
-    { class: 'run-counts', 'aria-label': 'Filter by status' },
-    choices.map(([label, value, n]) => {
-      const b = btn([txt('', label), el('strong', { class: 'mono' }, String(n))], () => choose(value), 'status-filter');
-      b.setAttribute('aria-pressed', String(value === status));
-      return b;
-    }),
-  );
-  const figure = (label: string, value: string) => it('', el('dt', {}, label), el('dd', { class: 'mono' }, value));
-  const figures = el('dl', { class: 'run-figures' }, figure('Runs', String(t.runs)), figure('Cost', money(t.costUsd)), figure('Open gates', String(t.openGates)));
-  const trees =
-    t.byTree.length > 1 &&
-    el(
-      'table',
-      { class: 'tree-totals', 'aria-label': 'Runs by tree' },
-      el('thead', {}, el('tr', {}, el('th', { scope: 'col' }, 'Tree'), el('th', { scope: 'col' }, 'Runs'), el('th', { scope: 'col' }, 'Cost'))),
-      el('tbody', {}, t.byTree.map((x) => el('tr', {}, el('td', {}, x.tree), el('td', { class: 'mono' }, String(x.runs)), el('td', { class: 'mono' }, money(x.costUsd))))),
-    );
-  return it('run-totals-body', counts, it('run-figures-row', figures, trees));
+/** Codex's statusBar, as one quiet line (R-15): runs, cost and open gates of the list as filtered, then each tree's share. */
+export function totals(t: RunTotals): string {
+  const parts = [plural(t.runs, 'run'), money(t.costUsd), plural(t.openGates, 'open gate')];
+  if (t.byTree.length > 1) for (const x of t.byTree) parts.push(`${x.tree} ${x.runs} (${money(x.costUsd)})`);
+  return parts.join(' · ');
 }
 
-/** One run as Codex's row: request, automation and mode, requester, its notices, id and time; status, cost. */
-function runRow(ctx: AppContext, s: RunSummary): HTMLAnchorElement {
+/**
+ * The status tabs: All and each status, with its count where it is known. Arrow keys, Home and End move between them
+ * and choose (a tablist with automatic activation); the chosen one is the only tab stop.
+ */
+function statusTabs(controls: string, choose: (status: Status | undefined) => void) {
+  const values: (Status | undefined)[] = [undefined, ...STATUSES];
+  const tabs = values.map((value) => {
+    const tab = el('button', { type: 'button', role: 'tab', class: 'status-tab', 'aria-controls': controls, 'data-status': value ?? '' });
+    tab.addEventListener('click', () => choose(value));
+    return tab;
+  });
+  const list = el('div', { role: 'tablist', 'aria-label': 'Run status', class: 'status-tabs' }, tabs);
+  list.addEventListener('keydown', (e: KeyboardEvent) => {
+    const at = tabs.indexOf(document.activeElement as HTMLButtonElement);
+    if (at < 0) return;
+    const to = e.key === 'ArrowRight' ? (at + 1) % tabs.length : e.key === 'ArrowLeft' ? (at - 1 + tabs.length) % tabs.length : e.key === 'Home' ? 0 : e.key === 'End' ? tabs.length - 1 : -1;
+    if (to < 0) return;
+    e.preventDefault();
+    tabs[to]!.focus();
+    choose(values[to]);
+  });
+  return {
+    node: list,
+    paint(current: Status | undefined, counts: Partial<Record<Status | 'all', number>>) {
+      tabs.forEach((tab, i) => {
+        const value = values[i];
+        const n = counts[value ?? 'all'];
+        tab.replaceChildren(txt('', value ? STATUS_SHORT[value] : 'All'), n === undefined ? '' : el('span', { class: 'tab-count' }, String(n)));
+        tab.setAttribute('aria-selected', String(value === current));
+        tab.tabIndex = value === current ? 0 : -1;
+      });
+    },
+  };
+}
+
+/** One run as a table row: request (with its id, and the newest decision), automation, requester, status, events, cost, start. */
+function runRow(ctx: AppContext, s: RunSummary, labelEach: boolean): HTMLTableRowElement {
   const people = ctx.state.people;
   const n = s.openGates;
+  const answer = s.answers.at(-1);
+  const darkId = `dark-${s.id}`.replace(/[^\w-]/g, '-');
+  const dark = s.mode === 'dark';
+  const go = link(human(people, s.request) || s.id, runPath(s.id), 'run-link');
+  if (dark) go.setAttribute('aria-describedby', darkId);
   return el(
-    'a',
-    { class: 'run-row', href: runPath(s.id), 'data-run': s.id },
-    txt('rowicon', icon('runs')),
-    it(
-      '',
-      el('strong', {}, human(people, s.request) || s.id),
-      it('run-sub', txt('small', s.displayName), modeBadge(s.mode), txt('small', s.requester ? who(people, s.requester) : 'An unknown member'), s.workflow && code(s.workflow)),
-      s.historical && txt('micro historical-note', HISTORICAL),
-      s.mode === 'dark' && el('p', { class: 'dark-notice' }, DARK_NOTICE),
-      n > 0 && txt('small muted', `${n} open ${n === 1 ? 'gate' : 'gates'}`),
-      s.answers.map((a) => txt('small muted', `${who(people, a.by)} · ${a.decision} · ${human(people, a.reason)}`)),
-      it('run-sub', code(s.id), txt('micro', `${when(s.startedAt)} · ${s.events} events`), s.scripted && scriptLabel()),
+    'tr',
+    { class: 'run-row', 'data-run': s.id },
+    el(
+      'td',
+      { class: 'cell-request' },
+      go,
+      txt('run-id mono', s.id),
+      s.historical && txt('small historical-note', HISTORICAL),
+      answer && txt('small muted run-decision', `${who(people, answer.by)} · ${answer.decision} · ${human(people, answer.reason)}`),
     ),
-    runStatus(s.status),
-    txt('mono', money(s.costUsd)),
-    icon('chevron', 16),
+    el('td', { class: 'cell-automation' }, txt('', s.displayName), s.mode && modeBadge(s.mode)),
+    el('td', { class: 'cell-requester' }, s.requester ? who(people, s.requester) : 'An unknown member'),
+    el(
+      'td',
+      { class: 'cell-status' },
+      runStatus(s.status, true),
+      n > 0 && txt('small', ` · ${plural(n, 'gate')}`),
+      // The dark notice stays with a dark run's row: a short flag, with the whole sentence as the link's description.
+      dark && [txt('dark-flag', 'Dark'), el('span', { id: darkId, class: 'visually-hidden dark-notice' }, DARK_NOTICE)],
+      labelEach && s.scripted && [' ', scriptLabel()],
+    ),
+    el('td', { class: 'cell-events num' }, String(s.events)),
+    el('td', { class: 'cell-cost num' }, money(s.costUsd)),
+    el('td', { class: 'cell-started num' }, started(s.startedAt)),
   );
 }
 
@@ -131,15 +163,15 @@ export function runsPage(ctx: AppContext, r: Route = route()): HTMLElement {
   const root = it('runs-page');
   const scope = scopeOf(root);
   const want = () => runsQuery(filter);
+  /** The query of the filter without its status: the list the status tabs count. */
+  const base = () => runsQuery({ ...filter, status: undefined });
 
   const find = el('input', { type: 'search', placeholder: 'Find a request or run ID', 'aria-label': 'Find a run', value: filter.text ?? '' });
   const tree = select('Factory tree', 'All trees', filter.tree);
   const workflow = select('Workflow', 'All workflows', filter.workflow);
   const mode = select('Mode', 'All modes', filter.mode === null ? 'none' : filter.mode);
-  const status = select('Run status', 'All statuses', filter.status);
   const person = select('Person', 'Anyone', filter.requester);
   options(mode, [...MODES.map((m): [string, string] => [m, m[0]!.toUpperCase() + m.slice(1)]), ['none', 'No mode']]);
-  options(status, STATUSES.map((s): [string, string] => [s, STATUS_LABELS[s]]));
 
   // The trees and workflows offered are every one seen: the loaded trees, and those of any list read here.
   const trees = new Set<string>();
@@ -163,11 +195,58 @@ export function runsPage(ctx: AppContext, r: Route = route()): HTMLElement {
   offer();
   offerPeople();
 
-  const count = txt('count', '');
-  const bar = el('section', { class: 'run-totals', 'aria-label': 'Room totals' });
-  const list = it('run-list', loading('Loading runs…'));
+  /**
+   * Each run's status, per list without a status filter: what the tabs count. It is filled by any read of that list and
+   * kept by live run messages, so a tab shows every status's count while one status is chosen.
+   */
+  const known = new Map<string, Map<string, Status>>();
+  const counts = (): Partial<Record<Status | 'all', number>> => {
+    const m = known.get(base());
+    if (!m) {
+      const held = ctx.state.runs;
+      return filter.status && held ? { [filter.status]: held.runs.length } : {};
+    }
+    const out: Partial<Record<Status | 'all', number>> = { all: m.size };
+    for (const s of STATUSES) out[s] = 0;
+    for (const s of m.values()) out[s] = (out[s] ?? 0) + 1;
+    return out;
+  };
+
+  const tableId = 'runs-table';
+  const tabs = statusTabs(tableId, (s) => {
+    filter = { ...read(), ...(s ? { status: s } : {}) };
+    if (!s) delete filter.status;
+    commit();
+  });
+  const summaryLine = txt('runs-summary', '');
+  const note = el('p', { class: 'table-note' });
+  const body = el('tbody', {});
+  const table = el(
+    'table',
+    { id: tableId, class: 'runs-table', 'aria-label': 'Factory runs' },
+    el(
+      'thead',
+      {},
+      el(
+        'tr',
+        {},
+        ['Request', 'Automation', 'Requester', 'Status', 'Events', 'Cost', 'Started'].map((h, i) =>
+          el('th', { scope: 'col', class: i >= 4 ? `num col-${h.toLowerCase()}` : `col-${h.toLowerCase()}` }, h),
+        ),
+      ),
+    ),
+    body,
+  );
+  const state = it('run-list', loading('Loading runs…'));
+  // A click anywhere on a row opens its run, as its link does; the link is the row's keyboard stop.
+  body.addEventListener('click', (e: MouseEvent) => {
+    if (e.defaultPrevented || e.button !== 0) return;
+    const target = e.target as Element | null;
+    if (target?.closest('a, button, input, select')) return;
+    target?.closest('tr')?.querySelector<HTMLAnchorElement>('a.run-link')?.click();
+  });
   /** Shown rows by run id, each with the summary and names it was drawn from: an unchanged run keeps its node. */
-  const drawn = new Map<string, { stamp: string; node: HTMLAnchorElement }>();
+  const drawn = new Map<string, { stamp: string; node: HTMLTableRowElement }>();
   let ready = false;
 
   const show = () => {
@@ -175,27 +254,33 @@ export function runsPage(ctx: AppContext, r: Route = route()): HTMLElement {
     // Another screen's list (the room reads every run) is not this filter's.
     if (!ready || !held || runsQuery(ctx.state.runFilter) !== want()) return;
     offer();
-    bar.replaceChildren(totals(held.totals, filter.status as Status | undefined, (s) => {
-      status.value = s ?? '';
-      apply();
-    }));
-    count.textContent = String(held.runs.length);
+    if (!filter.status) known.set(base(), new Map(held.runs.filter((s) => isStatus(s.status)).map((s) => [s.id, s.status as Status])));
+    else for (const s of held.runs) if (isStatus(s.status)) known.get(base())?.set(s.id, s.status);
+    tabs.paint(filter.status as Status | undefined, counts());
+    summaryLine.textContent = totals(held.totals);
+    const scripted = held.runs.filter((s) => s.scripted).length;
+    // Said once above the table when it covers every run; with a mix, each scripted row carries it.
+    const labelEach = scripted > 0 && scripted < held.runs.length;
+    note.replaceChildren(...(scripted === 0 ? [] : labelEach ? ['Scripted runs are marked · ', NOT_SPEC] : ['Scripted runs · ', NOT_SPEC]));
+    note.hidden = scripted === 0;
     const names = ctx.state.people.map((p) => `${p.handle}=${p.name}`).join(',');
     const seen = new Set<string>();
     const nodes = held.runs.map((s) => {
       seen.add(s.id);
-      const stamp = `${JSON.stringify(s)}|${names}`;
+      const stamp = `${JSON.stringify(s)}|${names}|${labelEach}`;
       const had = drawn.get(s.id);
       if (had && had.stamp === stamp) return had.node;
-      const node = runRow(ctx, s);
+      const node = runRow(ctx, s, labelEach);
       drawn.set(s.id, { stamp, node });
       return node;
     });
     for (const id of [...drawn.keys()]) if (!seen.has(id)) drawn.delete(id);
-    if (nodes.length) list.replaceChildren(...nodes);
+    body.replaceChildren(...nodes);
+    table.hidden = nodes.length === 0;
+    if (nodes.length) state.replaceChildren();
     else {
       const filtered = Object.keys(filter).length > 0;
-      list.replaceChildren(
+      state.replaceChildren(
         it(
           'empty',
           el('p', {}, filtered ? NO_MATCH : 'No runs yet. Start one from the room.'),
@@ -208,66 +293,86 @@ export function runsPage(ctx: AppContext, r: Route = route()): HTMLElement {
   let reads = 0;
   const load = (): void => {
     const mine = ++reads;
-    list.setAttribute('aria-busy', 'true');
+    state.setAttribute('aria-busy', 'true');
     // Whether the read ended is learned from its promise, never from a state notification.
     ctx.state.load('runs', filter).then(
       () => {
         if (mine !== reads || !scope.alive()) return;
-        list.removeAttribute('aria-busy');
+        state.removeAttribute('aria-busy');
         ready = true;
         show();
       },
       (e: unknown) => {
         if (mine !== reads || !scope.alive()) return;
-        list.removeAttribute('aria-busy');
-        list.replaceChildren(errorState(messageOf(e), load));
+        state.removeAttribute('aria-busy');
+        table.hidden = true;
+        state.replaceChildren(errorState(messageOf(e), load));
       },
     );
   };
 
+  /** The filter the controls show, with the status the tabs hold. */
   const read = (): RunFilter => {
     const f: RunFilter = {};
     if (tree.value) f.tree = tree.value;
     if (workflow.value) f.workflow = workflow.value;
-    if (status.value && isStatus(status.value)) f.status = status.value;
+    if (filter.status) f.status = filter.status;
     if (person.value) f.requester = person.value;
     if (mode.value) f.mode = mode.value === 'none' ? null : (mode.value as (typeof MODES)[number]);
     if (find.value.trim()) f.text = find.value.trim();
     return f;
   };
-  function apply(): void {
-    filter = read();
+  function commit(): void {
     // Codex replaced the entry too: the filter is part of this view, and Back leaves the tab.
     history.replaceState(history.state, '', runsUrl(filter));
+    tabs.paint(filter.status as Status | undefined, counts());
     load();
   }
-  function clear(): void {
-    for (const s of [tree, workflow, mode, status, person]) s.value = '';
-    find.value = '';
-    apply();
+  function apply(): void {
+    filter = read();
+    commit();
   }
-  for (const s of [tree, workflow, mode, status, person]) s.addEventListener('change', apply);
+  function clear(): void {
+    for (const s of [tree, workflow, mode, person]) s.value = '';
+    find.value = '';
+    filter = {};
+    commit();
+  }
+  for (const s of [tree, workflow, mode, person]) s.addEventListener('change', apply);
   let typing: ReturnType<typeof setTimeout> | undefined;
   find.addEventListener('input', () => {
     clearTimeout(typing);
     typing = setTimeout(() => scope.alive() && apply(), TYPING_MS);
   });
+  tabs.paint(filter.status as Status | undefined, {});
 
   root.append(
-    title('Runs', 'Room totals, observed paths and outstanding decisions across all factories.', link('Open room', '/room', 'button', 'room')),
-    bar,
+    title('Runs', summaryLine, link('Open room', '/room', 'button', 'room')),
     el(
       'section',
-      { class: 'panel', 'aria-labelledby': 'run-list-title' },
-      it('panelhead', el('h2', { id: 'run-list-title' }, 'Factory runs'), count),
-      it('filterbar', find, tree, workflow, mode, status, person),
-      list,
+      { class: 'panel runs-panel', 'aria-label': 'Factory runs' },
+      it('runs-head', tabs.node),
+      it('filterbar', find, tree, workflow, mode, person),
+      note,
+      table,
+      state,
     ),
   );
 
   load();
   if (!ctx.state.factory) void ctx.state.load('factory').then(() => scope.alive() && offer(), () => undefined);
   scope.hold(ctx.state.on('runs', () => scope.alive() && show()));
+  // A live run keeps the tab counts of the list without its status, which the held (status-filtered) list cannot.
+  scope.hold(
+    ctx.live.subscribe('run', (m) => {
+      if (!scope.alive() || !filter.status) return;
+      const held = known.get(base());
+      if (!held) return;
+      if (runMatches(m.summary, { ...filter, status: undefined }) && isStatus(m.summary.status)) held.set(m.summary.id, m.summary.status);
+      else held.delete(m.summary.id);
+      tabs.paint(filter.status as Status | undefined, counts());
+    }),
+  );
   scope.hold(
     ctx.state.on('people', () => {
       if (!scope.alive()) return;

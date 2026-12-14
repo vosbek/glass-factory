@@ -60,6 +60,8 @@ export class SurfaceState {
   /** The number of the newest runs read, and the filter it asked for. */
   private runsRead = 0;
   private askedFilter: RunFilter = {};
+  /** The newest runs read: an older one that it replaced settles as this one does. */
+  private runsLatest: Promise<void> = Promise.resolve();
 
   constructor(private readonly api: Api) {}
 
@@ -122,13 +124,25 @@ export class SurfaceState {
         // A read without a filter (the shell's, a reconnect's) asks for the filter last asked for, even one still in
         // flight; only the newest read is kept, so an older answer never lands over a newer one. `runFilter` is always
         // the filter of the list held.
+        // A read that a newer one replaced settles as the newest settles: with its data, or with its error, so a screen
+        // waiting on the older promise always learns the real outcome.
         const filter = (arg as RunFilter | undefined) ?? this.askedFilter;
         this.askedFilter = filter;
         const mine = ++this.runsRead;
-        const runs = await api.get<{ runs: RunSummary[]; totals: RunTotals }>(runsQuery(filter));
-        if (mine !== this.runsRead) return;
-        this.data.runFilter = filter;
-        return this.put('runs', runs);
+        const read = (async (): Promise<void> => {
+          let runs: { runs: RunSummary[]; totals: RunTotals };
+          try {
+            runs = await api.get<{ runs: RunSummary[]; totals: RunTotals }>(runsQuery(filter));
+          } catch (e) {
+            if (mine === this.runsRead) throw e;
+            return this.runsLatest;
+          }
+          if (mine !== this.runsRead) return this.runsLatest;
+          this.data.runFilter = filter;
+          this.put('runs', runs);
+        })();
+        this.runsLatest = read;
+        return read;
       }
       case 'run': {
         const id = arg as string | null | undefined;

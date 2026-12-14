@@ -635,8 +635,7 @@ small {
   padding: 1px 4px;
 }
 .byline,
-.decision-record,
-.run-sub {
+.decision-record {
   display: flex;
   align-items: center;
   gap: 9px;
@@ -1321,41 +1320,12 @@ summary {
 .filterbar input {
   flex: 1;
 }
-.run-row {
-  display: grid;
-  grid-template-columns: 32px minmax(0, 1fr) auto 65px 16px;
-  gap: 14px;
-  align-items: center;
-  padding: 17px 20px;
-  color: var(--ink);
-  border-bottom: 1px solid var(--border);
-}
-.run-row:hover,
 .file:hover,
 .event:hover,
 .coverage-row:hover,
 .log-row:hover {
   background: var(--surface-100);
   text-decoration: none;
-}
-.run-row:last-child {
-  border: 0;
-}
-.run-row strong {
-  font-weight: 600;
-}
-.run-sub {
-  gap: 6px 12px;
-  margin-top: 4px;
-}
-.rowicon {
-  display: grid;
-  place-items: center;
-  width: 32px;
-  height: 32px;
-  border-radius: 6px;
-  background: var(--brand-tint);
-  color: var(--brand);
 }
 .back-link {
   margin-top: 19px;
@@ -1734,16 +1704,6 @@ legend,
     padding: 10px 9px;
     font-size: 13px;
   }
-  .run-row {
-    grid-template-columns: minmax(0, 1fr) auto;
-  }
-  .run-row > .rowicon,
-  .run-row > svg {
-    display: none;
-  }
-  .run-row > .mono {
-    font-size: 12px;
-  }
   .file-grid .files {
     display: flex;
     flex-wrap: wrap;
@@ -1845,9 +1805,6 @@ legend,
   }
   .feed-entry {
     gap: 9px;
-  }
-  .run-row {
-    padding: 12px;
   }
   .filterbar {
     padding: 12px;

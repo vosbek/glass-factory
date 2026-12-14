@@ -80,7 +80,6 @@ export function transcript(ctx: AppContext, d: RunDetail): void {
           'worker-turn',
           link(`Turn ${i + 1} · ${sess.worker} · #${t.seq}`, runPath(s.id, t.seq), 'text-link', 'runs'),
           txt('micro mono', `${time(t.time)} UTC · ${human(people, t.summary)}`),
-          t.scripted && scriptLabel(),
         ),
       ),
     ),
@@ -90,6 +89,8 @@ export function transcript(ctx: AppContext, d: RunDetail): void {
     it(
       'dialogbody',
       txt('small muted', 'Turns are recorded with member handles; names are shown here. Token counts and costs come from the harness.'),
+      // Said once for every turn (R-15), not on each.
+      d.sessions.some((x) => x.turns.some((t) => t.scripted)) && el('p', { class: 'small muted' }, 'These turns were played by scripted workers: ', scriptLabel(), '.'),
       sessions.length ? sessions : el('p', {}, 'This run recorded no worker session.'),
       scripts,
     ),
@@ -229,7 +230,8 @@ interface RunView {
 }
 
 function runView(ctx: AppContext, scope: Scope, first: RunDetail, initial: number | undefined): RunView {
-  let d = first;
+  // The page's own copy: live events are appended to it, never to the detail the state holds.
+  let d = structuredClone(first);
   const id = d.summary.id;
   let rows: Row[] = [];
   const index = () => {
@@ -337,7 +339,8 @@ function runView(ctx: AppContext, scope: Scope, first: RunDetail, initial: numbe
       'a',
       { href: runPath(id, item.seq), class: item.seq === selected ? 'event selected' : 'event', 'aria-current': item.seq === selected ? 'step' : null },
       txt('mono micro', String(item.seq).padStart(2, '0')),
-      it('', el('strong', { class: REFUSALS.has(item.kind) ? 'warning' : null }, item.title), txt('micro', item.kind), item.scripted && scriptLabel()),
+      // A scripted row names its source as data; what that means is said once, above the list (R-15).
+      it('', el('strong', { class: REFUSALS.has(item.kind) ? 'warning' : null }, item.title), txt('micro', item.scripted ? `${item.kind} · scripted` : item.kind)),
       txt('mono micro', time(item.time)),
     );
     anchors.set(item.seq, a);
@@ -376,6 +379,7 @@ function runView(ctx: AppContext, scope: Scope, first: RunDetail, initial: numbe
     { class: 'panel timeline', 'aria-label': 'Event timeline' },
     it('panelhead', el('h2', {}, 'Event timeline'), tally),
     it('trace-filter', search),
+    d.stages.some((g) => g.items.some((i) => i.scripted)) && el('p', { class: 'table-note' }, 'Rows marked scripted come from scripted workers · ', scriptLabel()),
     list,
     it('timeline-foot', more),
   );
@@ -496,13 +500,14 @@ function runView(ctx: AppContext, scope: Scope, first: RunDetail, initial: numbe
   return {
     node,
     update(next: RunDetail) {
-      d = next;
+      d = structuredClone(next);
       index();
       paintHead();
       paintPath();
       fill();
       if (!rows.some((r) => r.item.seq === selected)) selected = initial ?? defaultSeq();
-      paintPager();
+      // The inspector is drawn again from the new detail (a gate answered, a card re-read); its event read is cached.
+      inspect();
     },
     append(e: RunEvent, item: TimelineItem) {
       if (rows.some((r) => r.item.seq === item.seq)) return;
@@ -561,6 +566,8 @@ export function runPage(ctx: AppContext, id: string, seq?: number): HTMLElement 
   const root = it('run-page', link('All runs', '/runs', 'back-link'), body);
   const scope = scopeOf(root);
   let view: RunView | null = null;
+  /** Live events that arrive before the first read is drawn; those the read did not hold are appended after it. */
+  let early: { event: RunEvent; item: TimelineItem }[] = [];
   const read = (): void => {
     ctx.state.load('run', id).then(
       () => {
@@ -571,6 +578,8 @@ export function runPage(ctx: AppContext, id: string, seq?: number): HTMLElement 
         if (view) return;
         view = runView(ctx, scope, d, seq);
         body.replaceChildren(view.node);
+        for (const x of early) view.append(x.event, x.item);
+        early = [];
       },
       (e: unknown) => {
         if (!scope.alive()) return;
@@ -592,7 +601,13 @@ export function runPage(ctx: AppContext, id: string, seq?: number): HTMLElement 
       if (scope.alive() && view && d?.summary.id === id) view.update(d);
     }),
   );
-  scope.hold(ctx.live.subscribe('event', (m) => scope.alive() && view !== null && m.event.run === id && view.append(m.event, m.item)));
+  scope.hold(
+    ctx.live.subscribe('event', (m) => {
+      if (!scope.alive() || m.event.run !== id) return;
+      if (view) view.append(m.event, m.item);
+      else early.push({ event: m.event, item: m.item });
+    }),
+  );
   scope.hold(ctx.live.subscribe('run', (m) => scope.alive() && view !== null && m.summary.id === id && view.summary(m.summary)));
   return root;
 }
