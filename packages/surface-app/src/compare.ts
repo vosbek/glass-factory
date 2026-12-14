@@ -22,7 +22,7 @@ import type { MapsQuery } from './router.ts';
 import type { ArchitectureData, FactoryTree, Status } from './state.ts';
 import { columnsFor, drawMap, mapLayout, paintTopology, previewTopology } from './topology.ts';
 import type { Example, Index, Side } from './topology.ts';
-import { announce, architecturePicker, btn, code, discuss, el, errorState, icon, it, link, modal, pill, scopeOf, showSource, txt } from './ui.ts';
+import { announce, architecturePicker, btn, code, discuss, el, errorNote, icon, it, link, modal, pill, scopeOf, showSource, txt } from './ui.ts';
 import { short as shortCommit } from './versions.ts';
 import type { Child, IconName, Picker, PickerChoice, Scope } from './ui.ts';
 
@@ -743,7 +743,7 @@ function runExample(v: View, step: GuideStep): HTMLElement {
     v.guide.retry(run);
     v.navigate(v.q);
   };
-  if (v.guide.runsFailed) return it('example-run', head, errorState('The runs could not be read.', again('')));
+  if (v.guide.runsFailed) return it('example-run', head, errorNote('The runs could not be read.', again('')));
   if (runs === null) return it('example-run', head, txt('muted', 'Reading the runs…'));
   const run = v.guide.runOf(v.q);
   const entries = v.guide.entries.get(run?.id ?? '');
@@ -762,7 +762,7 @@ function runExample(v: View, step: GuideStep): HTMLElement {
     : !run
       ? txt('muted', 'Choose a run to see its recorded events.')
       : v.guide.failed.has(run.id)
-        ? errorState('The run’s events could not be read.', again(run.id))
+        ? errorNote('The run’s events could not be read.', again(run.id))
         : !entries
           ? txt('muted', 'Reading the run…')
           : entry?.event

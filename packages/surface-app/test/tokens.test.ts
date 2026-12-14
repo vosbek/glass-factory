@@ -123,6 +123,17 @@ describe('tokens', () => {
     expect(seen, 'the recorded path and its legend key').toBeGreaterThanOrEqual(2);
   });
 
+  it('every map wire, dimmed or not, clears 3:1 against the pane in both themes (WCAG 1.4.11)', () => {
+    // Each theme block of the vendored tokens: the light :root and the dark overrides.
+    const themes = [...read('vendor/devpin/tokens.css').matchAll(/\{([^{}]*--canvas:[^{}]*)\}/g)].map((m) => Object.fromEntries([...m[1]!.matchAll(/(--[\w-]+):\s*(#[0-9a-f]{6})\b/gi)].map((d) => [d[1]!, d[2]!])));
+    expect(themes.length).toBeGreaterThanOrEqual(2);
+    const strokes = [...read('compare.css').matchAll(/([^{}]+)\{([^{}]*)\}/g)]
+      .filter((m) => /\.system-wire/.test(m[1]!))
+      .flatMap((m) => [...m[2]!.matchAll(/(?:^|;)\s*stroke:\s*var\((--[\w-]+)\)/g)].map((s) => ({ selector: m[1]!.trim(), token: s[1]! })));
+    expect(strokes.some((s) => /:not\(\.adjacent\)/.test(s.selector))).toBe(true);
+    for (const t of themes) for (const s of strokes) expect(contrast(t[s.token]!, t['--canvas']!), `${s.selector} ${s.token}`).toBeGreaterThanOrEqual(3);
+  });
+
   it('the current step of the run path is the accent ink plate, and white text clears AA on it', () => {
     const v = Object.fromEntries(declarations(read('brand.css')).map((d) => [d.prop, d.value]));
     const white = /--on-deep:\s*(#[0-9a-f]{6})/i.exec(read('vendor/devpin/tokens.css'))![1]!;

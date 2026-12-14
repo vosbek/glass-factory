@@ -186,6 +186,9 @@ describe('guided review', () => {
     await open(`/architecture/maps?${new URLSearchParams({ node: 'spec:statement:S-079', step: 'pause-for-review', run: 'r-1' })}`, routes({ '/api/guide?run=r-1': answer }));
     await waitFor(() => expect(within(example()).getByRole('alert').textContent).toBe('The run’s events could not be read.'));
     expect(example().textContent).not.toContain('Reading the run…');
+    // Only the example failed, not the view: a compact note in its slot, with no heading of its own.
+    expect(within(example()).queryByRole('heading', { name: 'This view is unavailable' })).toBeNull();
+    expect(example().querySelector('.example-run [role="alert"]')).not.toBeNull();
     fail = false;
     await user.click(within(example()).getByRole('button', { name: 'Try again' }));
     expect(await inExample('link', '#14 move.rejected')).toBeTruthy();
@@ -198,6 +201,7 @@ describe('guided review', () => {
     await open(`/architecture/maps?${new URLSearchParams({ node: 'spec:statement:S-079', step: 'pause-for-review' })}`, routes({ '/api/runs': runs }));
     await waitFor(() => expect(within(example()).getByRole('alert').textContent).toBe('The runs could not be read.'));
     expect(example().textContent).not.toContain('No example run yet');
+    expect(within(example()).queryByRole('heading', { name: 'This view is unavailable' })).toBeNull();
     // The steps still came from the guide.
     expect(within(strip()).getAllByRole('link')).toHaveLength(5);
     fail = false;

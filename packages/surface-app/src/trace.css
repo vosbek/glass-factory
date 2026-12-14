@@ -386,8 +386,17 @@
 
 /* The Runs tab (R-15): a quiet summary line, status tabs with counts, one note above the list, and a dense table. */
 .runs-summary {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
   color: var(--ink-muted);
   font-variant-numeric: tabular-nums;
+}
+/* The summary is one line however long the filter's totals are, so the status tabs keep their place. */
+.pagehead > div:has(.runs-summary) {
+  flex: 1 1 0;
+  min-width: 0;
 }
 .runs-head {
   border-bottom: 1px solid var(--border);

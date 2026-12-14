@@ -87,7 +87,7 @@ describe('shell', () => {
   });
 
   it('the context bar says not spec semantics while any run is scripted, and Connecting until live opens', async () => {
-    const { live } = await start();
+    const { live, ctx } = await start();
     const bar = screen.getByRole('region', { name: 'Workspace status' });
     expect(within(bar).getByText('Local factory')).toBeTruthy();
     expect(bar.textContent).not.toContain('not spec semantics');
@@ -95,6 +95,9 @@ describe('shell', () => {
     live.open();
     expect(within(bar).getByText('Live')).toBeTruthy();
     live.emit({ type: 'run', summary: summary({ id: 'run-2', scripted: true }) });
+    expect(within(bar).getByText('Scripted workers · simulated costs · not spec semantics')).toBeTruthy();
+    // A filter that lists no run (Runs › Running with none running) keeps the label, so the bar does not jump.
+    (ctx.state as unknown as { put(k: string, v: unknown): void }).put('runs', { runs: [], totals: { runs: 0, costUsd: 0, openGates: 0, byStatus: { running: 0, waiting: 0, completed: 0, stopped: 0 }, byTree: [] } });
     expect(within(bar).getByText('Scripted workers · simulated costs · not spec semantics')).toBeTruthy();
     live.drop(1006);
     expect(within(bar).getByText('Connecting')).toBeTruthy();

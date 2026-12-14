@@ -4,6 +4,9 @@ import { correspondence } from '@glass-factory/surface/browser';
 import type { TimelineItem } from '@glass-factory/surface';
 import { screen, waitFor, within } from '@testing-library/dom';
 import { userEvent } from '@testing-library/user-event';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { architectureTab } from '../src/architecture.ts';
 import { route } from '../src/router.ts';
@@ -255,6 +258,93 @@ describe('architecture: maps', () => {
   });
 });
 
+describe('architecture: the list a narrow pane shows instead of a map', () => {
+  it('selects, previews and lights like the map', async () => {
+    const user = userEvent.setup();
+    // A phone: the pane is too narrow for two columns, so both maps are lists.
+    vi.stubGlobal('innerWidth', 390);
+    const live = new FakeLive();
+    await open('/architecture/maps', { live });
+    expect(document.querySelectorAll('.system-map')).toHaveLength(0);
+    const runtime = () => pane('app').querySelector<HTMLElement>('.system-list [data-node="rt:package:runtime"]')!;
+    expect(runtime().tagName).toBe('A');
+    // Hover and focus preview without changing the evidence or the URL.
+    const before = location.href;
+    const evidence = document.querySelector('.map-evidence')?.textContent ?? '';
+    await user.hover(runtime());
+    expect(runtime().classList.contains('is-preview')).toBe(true);
+    expect(location.href).toBe(before);
+    expect(document.querySelector('.map-evidence')?.textContent ?? '').toBe(evidence);
+    await user.unhover(runtime());
+    await user.keyboard('{Escape}');
+    expect(runtime().classList.contains('is-preview')).toBe(false);
+    await tabTo(user, runtime());
+    expect(runtime().classList.contains('is-preview')).toBe(true);
+    expect(location.href).toBe(before);
+    // Selecting paints it, and the other nodes step back.
+    await user.keyboard('{Enter}');
+    expect(query().get('node')).toBe('rt:package:runtime');
+    expect(runtime().classList.contains('selected')).toBe(true);
+    expect(pane('app').querySelector('.system-list [data-node="rt:package:tree"]')!.classList.contains('context')).toBe(true);
+    // A live event lights the list node.
+    vi.useFakeTimers();
+    live.emit({ type: 'event' as const, event: { component: 'carrier', kind: 'dispatch.validated', seq: 4 } as unknown as RunEvent, item: {} as TimelineItem });
+    expect(runtime().classList.contains('is-live')).toBe(true);
+    vi.advanceTimersByTime(1500);
+    expect(runtime().classList.contains('is-live')).toBe(false);
+  });
+
+  it('the list styles every state a map node shows, with a rule as well as colour, and motion only when allowed', () => {
+    const css = readFileSync(path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../src/compare.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+    const rule = (state: RegExp) => [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter((m) => /\.list-node/.test(m[1]!) && state.test(m[1]!)).map((m) => m[2]!).join(' ');
+    for (const state of [/is-live/, /is-live-static/, /is-preview/, /\.context/, /\.selected/, /\.matched/]) {
+      expect(rule(state), String(state)).toMatch(/border-left-color|box-shadow/);
+    }
+    // The live motion sits under prefers-reduced-motion: no-preference.
+    const motion = /@media \(prefers-reduced-motion: no-preference\) \{([\s\S]*?)\n\}/g;
+    expect([...css.matchAll(motion)].some((m) => /\.list-node\.is-live[^{]*\{[^}]*animation/.test(m[1]!))).toBe(true);
+    expect(css).not.toMatch(/^\.system-list[^{@]*\{[^}]*animation/m);
+  });
+});
+
+describe('architecture: the page header', () => {
+  it('is built once and stays the same node, with the same structure, across every sub-view', async () => {
+    const user = userEvent.setup();
+    await open('/architecture/maps');
+    const header = document.querySelector('.architecture-page > .pagehead')!;
+    const nav = screen.getByRole('navigation', { name: 'Architecture views' });
+    const shape = () => ({
+      title: header.querySelector('h1')!.textContent,
+      subtitle: header.querySelector('p')!.textContent,
+      chip: header.querySelector('.pin-label')!.textContent,
+      tabs: [...nav.querySelectorAll('a')].map((a) => a.textContent),
+      html: header.outerHTML.replace(/ aria-current="page"/g, ''),
+    });
+    await waitFor(() => expect(header.querySelector('.pin-label')!.textContent).not.toContain('…'));
+    const first = shape();
+    expect(first.subtitle).toBe('Trace how the factory is defined, how it runs, and where the evidence lives.');
+    for (const name of ['Conformance', 'Versions', 'Spec & app', 'Conformance', 'Spec & app']) {
+      await user.click(within(nav).getByRole('link', { name }));
+      expect(document.querySelector('.architecture-page > .pagehead')).toBe(header);
+      expect(screen.getByRole('navigation', { name: 'Architecture views' })).toBe(nav);
+      expect(shape()).toEqual(first);
+      expect(within(nav).getByRole('link', { name }).getAttribute('aria-current')).toBe('page');
+    }
+  });
+
+  it('no style sheet changes the header or the tabs by what the view below them holds', () => {
+    // A `:has()` rule that resized the title on Spec & app only is how the tabs came to move between views.
+    for (const sheet of ['style.css', 'compare.css', 'trace.css', 'guide.css']) {
+      const css = readFileSync(path.resolve(path.dirname(fileURLToPath(import.meta.url)), `../src/${sheet}`), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+      for (const m of css.matchAll(/([^{}]+)\{/g)) {
+        const selector = m[1]!.trim();
+        // `:has()` on an ancestor of the header or tabs (`#main:has(.comparison) .pagehead`) reads the view below them.
+        for (const part of selector.split(',')) expect(part.trim(), sheet).not.toMatch(/:has\([^)]*\)[^,]*\s[^,]*(\.pagehead|\.atlas-nav|\.view-tabs|\.status-tabs)/);
+      }
+    }
+  });
+});
+
 describe('architecture: full outline', () => {
   it('full outline lists every graph node exactly once, as two trees with aria-expanded', async () => {
     const user = userEvent.setup();
@@ -355,8 +445,12 @@ describe('architecture: conformance', () => {
     expect(statements.length).toBeGreaterThan(SHOWN);
     const table = screen.getByRole('table', { name: 'All statements' });
     expect(within(table).getAllByRole('row').slice(1)).toHaveLength(SHOWN);
+    // The header says how many of them show.
+    const total = () => document.querySelector('.evidence-register .register-total')!.textContent;
+    expect(total()).toBe(`${SHOWN} of ${statements.length} statements`);
     await user.click(screen.getByRole('button', { name: `Show all ${statements.length}` }));
     expect(within(table).getAllByRole('row').slice(1)).toHaveLength(statements.length);
+    expect(total()).toBe(`${statements.length} statements`);
     expect(screen.queryByRole('button', { name: /^Show all/ })).toBeNull();
     // Focus goes to the first statement the button revealed.
     expect(document.activeElement).toBe(within(within(table).getAllByRole('row')[SHOWN + 1]!).getByRole('link'));

@@ -227,6 +227,9 @@ export const loading = (text = 'Loading…'): HTMLParagraphElement => el('p', { 
 export const empty = (heading: string, action?: Child): HTMLDivElement => it('empty', el('h2', {}, heading), action);
 export const errorState = (message: string, retry: () => void): HTMLDivElement =>
   it('empty error-state', el('h2', {}, 'This view is unavailable'), el('p', { role: 'alert' }, message), btn('Try again', () => retry()));
+/** A part of a view that failed while the view stands: the message and Try again, inline, with no heading of its own. */
+export const errorNote = (message: string, retry: () => void): HTMLSpanElement =>
+  el('span', { class: 'error-note' }, el('span', { role: 'alert' }, message), btn('Try again', () => retry(), 'text-link'));
 
 // ---------------------------------------------------------------------------------------------------------------
 // The live region and the dialog

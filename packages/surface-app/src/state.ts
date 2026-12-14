@@ -51,7 +51,8 @@ export interface StateData {
   costRun: string | null;
   stale: boolean;
   room: RoomMessage[] | null;
-  runs: { runs: RunSummary[]; totals: RunTotals } | null;
+  /** The filtered list and its totals; `anyScripted` is over every run, whatever the filter. */
+  runs: { runs: RunSummary[]; totals: RunTotals; anyScripted?: boolean } | null;
   runFilter: RunFilter;
   run: RunDetail | null;
   /** GET /api/architecture: about 900 KB, read once per session. */
@@ -102,10 +103,16 @@ export class SurfaceState {
   get architecture() { return this.data.architecture; }
   get factory() { return this.data.factory; }
 
-  /** True when any run the server listed is scripted (the "not spec semantics" label). */
+  /**
+   * True once any run the server listed was scripted (the "not spec semantics" label). It stays true when a filter
+   * later lists none: the label is about this room's workers, not the filtered list, and the bar must not change
+   * height under the tabs when the filter does.
+   */
   get anyScripted(): boolean {
-    return this.data.runs?.runs.some((r) => r.scripted) ?? false;
+    if (this.data.runs?.anyScripted || this.data.runs?.runs.some((r) => r.scripted)) this.sawScripted = true;
+    return this.sawScripted;
   }
+  private sawScripted = false;
 
   /** Calls `fn` after each change of `key`. */
   on(key: Key, fn: () => void): () => void {
@@ -154,9 +161,9 @@ export class SurfaceState {
         this.askedFilter = filter;
         const mine = ++this.runsRead;
         const read = (async (): Promise<void> => {
-          let runs: { runs: RunSummary[]; totals: RunTotals };
+          let runs: { runs: RunSummary[]; totals: RunTotals; anyScripted?: boolean };
           try {
-            runs = await api.get<{ runs: RunSummary[]; totals: RunTotals }>(runsQuery(filter));
+            runs = await api.get<{ runs: RunSummary[]; totals: RunTotals; anyScripted?: boolean }>(runsQuery(filter));
           } catch (e) {
             if (mine === this.runsRead) throw e;
             return this.runsLatest;

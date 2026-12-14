@@ -14,7 +14,7 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import type { LedgerStore, Limits, RunEvent, RunState } from '@glass-factory/runtime';
 import {
-  activePeople, annotate, automationsByMode, costMeter, guideFor, REFUSALS, runDetail, runSummaries, runTotals, SESSION_DAYS,
+  activePeople, annotate, automationsByMode, costMeter, guideFor, REFUSALS, runDetail, runMatches, runSummaries, runTotals, SESSION_DAYS,
   teachingFor, timelineItem, treeFiles, treeHistory, walkthrough,
 } from '@glass-factory/surface';
 import type { Auth, Collection, Person, Role, Room, RoomMessage, RunContext, RunFilter, RunLauncher, RunReader, RunSummary, TreeFile } from '@glass-factory/surface';
@@ -526,8 +526,10 @@ export function createSurfaceServer(opts: SurfaceServerOptions): { server: http.
           if (mode) filter.mode = mode === 'none' ? null : mode;
           const text = q('q');
           if (text) filter.text = text;
-          const runs = await summaries(filter);
-          return json(res, 200, { runs, totals: runTotals(runs) });
+          // Every run is summarised once: the filter picks the list; whether any is scripted is about the room.
+          const all = await summaries();
+          const runs = all.filter((s) => runMatches(s, filter));
+          return json(res, 200, { runs, totals: runTotals(runs), anyScripted: all.some((s) => s.scripted) });
         }
         const run = await knownRun(seg[1]!);
         if (seg.length === 2) {

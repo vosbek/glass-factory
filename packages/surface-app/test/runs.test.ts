@@ -658,3 +658,16 @@ describe('runs', () => {
     delete screens.runs;
   });
 });
+
+describe('runs header', () => {
+  it('the summary under the title is one line, so the status tabs never move when the totals change', async () => {
+    const { readFileSync } = await import('node:fs');
+    const path = await import('node:path');
+    const { fileURLToPath } = await import('node:url');
+    const css = readFileSync(path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../src/trace.css'), 'utf8');
+    const body = /\.runs-summary \{([^}]*)\}/.exec(css)![1]!;
+    expect(body).toMatch(/white-space: nowrap/);
+    expect(body).toMatch(/text-overflow: ellipsis/);
+    expect(body).toMatch(/overflow: hidden/);
+  });
+});

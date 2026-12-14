@@ -8549,6 +8549,14 @@
       }
     },
     {
+      "id": "rt:symbol:packages/surface-app/src/ui.ts#errorNote",
+      "kind": "symbol",
+      "label": "errorNote",
+      "source": {
+        "file": "packages/surface-app/src/ui.ts"
+      }
+    },
+    {
       "id": "rt:symbol:packages/surface-app/src/ui.ts#errorState",
       "kind": "symbol",
       "label": "errorState",
@@ -18222,6 +18230,11 @@
     {
       "from": "rt:module:packages/surface-app/src/ui.ts",
       "to": "rt:symbol:packages/surface-app/src/ui.ts#empty",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/ui.ts",
+      "to": "rt:symbol:packages/surface-app/src/ui.ts#errorNote",
       "kind": "contains"
     },
     {

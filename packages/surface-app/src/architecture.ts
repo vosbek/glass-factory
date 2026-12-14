@@ -112,16 +112,19 @@ export function conformance(ctx: AppContext, data: ArchitectureData, status?: st
             const added = included.slice(STATEMENTS_SHOWN).map(statementRow);
             rows.append(...added);
             more?.remove();
+            total.textContent = `${included.length} ${included.length === 1 ? 'statement' : 'statements'}`;
             added[0]?.querySelector('a')?.focus();
           },
           'button show-all',
         )
       : null;
   const logHeading = el('h2', { id: 'decision-log', tabindex: -1 }, 'Decision and limit log');
+  // Says how many of them show until Show all is pressed.
+  const total = txt('register-total', more ? `${STATEMENTS_SHOWN} of ${included.length} statements` : `${included.length} ${included.length === 1 ? 'statement' : 'statements'}`);
   const register = el(
     'section',
     { id: 'statement-evidence', 'aria-label': 'Statement evidence', class: 'evidence-register' },
-    it('register-header', el('h3', {}, selected ? pretty[selected] : 'Statement evidence'), txt('register-total', `${included.length} ${included.length === 1 ? 'statement' : 'statements'}`)),
+    it('register-header', el('h3', {}, selected ? pretty[selected] : 'Statement evidence'), total),
     el('p', { class: 'register-caption' }, selected ? meaning[selected] : 'Open a statement to trace it on the maps.'),
     included.length
       ? el(

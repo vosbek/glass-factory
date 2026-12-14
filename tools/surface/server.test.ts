@@ -563,6 +563,12 @@ describe('createSurfaceServer', () => {
     const waiting = (await s.request('GET', '/api/runs?status=waiting', { cookie: s.owner.cookie })).json();
     expect(waiting.runs.map((r: { id: string }) => r.id)).toEqual(['r-20261212110000-bbbb']);
     expect(waiting.totals).toMatchObject({ runs: 1, costUsd: 0.25, byStatus: { waiting: 1, completed: 0 } });
+    // Whether any run is scripted is about the room, not the filter: a filter that lists none still says so.
+    expect(all.anyScripted).toBe(false);
+    s.writeRun('r-20261212120000-cccc', [event('r-20261212120000-cccc', 1, 'run.started', { automation: 'review' }, { source: 'scripted' })], stateOf('r-20261212120000-cccc', 'completed', { startedAt: '2026-12-12T12:00:00.000Z' }));
+    const none = (await s.request('GET', '/api/runs?status=running', { cookie: s.owner.cookie })).json();
+    expect(none.runs).toEqual([]);
+    expect(none.anyScripted).toBe(true);
     const q = (await s.request('GET', '/api/runs?q=AAAA', { cookie: s.owner.cookie })).json();
     expect(q.runs.map((r: { id: string }) => r.id)).toEqual(['r-20261212100000-aaaa']);
     const detail = await s.request('GET', '/api/runs/r-20261212100000-aaaa', { cookie: s.owner.cookie });

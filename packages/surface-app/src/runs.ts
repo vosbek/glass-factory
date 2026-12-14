@@ -258,6 +258,8 @@ export function runsPage(ctx: AppContext, r: Route = route()): HTMLElement {
     else for (const s of held.runs) if (isStatus(s.status)) known.get(base())?.set(s.id, s.status);
     tabs.paint(filter.status as Status | undefined, counts());
     summaryLine.textContent = totals(held.totals);
+    // One line, cut with an ellipsis where it does not fit, so the tabs below never move; the whole line on hover.
+    summaryLine.title = summaryLine.textContent;
     const scripted = held.runs.filter((s) => s.scripted).length;
     // Said once above the table when it covers every run; with a mix, each scripted row carries it.
     const labelEach = scripted > 0 && scripted < held.runs.length;
