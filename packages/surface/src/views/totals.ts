@@ -3,6 +3,11 @@
 // @anchor support: run summary type, the runs filter and the totals that follow it, shared by server and browser
 import type { RunState } from '@glass-factory/runtime';
 
+/** Every view of a dark run says this (design §5.4). Defined here, beside the types, so the browser can import it. */
+export const DARK_NOTICE = 'This run is dark: no gate on its route can open.';
+/** The run timeline renders this many events at a time (Review Focus 4). */
+export const TIMELINE_PAGE = 200;
+
 /** One run as the runs list shows it. Every person is a handle; the surface turns handles into names when it renders. */
 export interface RunSummary {
   id: string;

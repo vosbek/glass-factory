@@ -9,6 +9,8 @@ import './compare.css';
 import './guide.css';
 import { boot, screens } from './app.ts';
 import { room } from './room.ts';
+import { runsTab } from './run.ts';
 
 screens.room = room;
+screens.runs = runsTab;
 void boot(document.body);

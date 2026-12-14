@@ -2051,13 +2051,14 @@ legend,
 .route-note {
   margin: 10px 0 0;
 }
+/* The dark notice is a small navy callout, on every view of a dark run. */
 .dark-notice {
   margin: 0 0 14px;
   padding: 8px 10px;
-  border: 1px solid var(--border-strong);
+  border: 1px solid var(--deep);
   border-radius: var(--radius-sm);
-  background: var(--surface-200);
-  color: var(--ink);
+  background: var(--deep);
+  color: var(--on-deep);
   font-size: 13px;
   font-weight: 550;
 }

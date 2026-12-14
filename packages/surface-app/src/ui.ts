@@ -166,8 +166,8 @@ export function link(label: Child, href: string, cls = 'text-link', glyph?: Icon
 }
 
 export const pill = (text: string, cls = ''): HTMLSpanElement => txt(`pill ${cls}`.trim(), text);
-/** An automation's mode (R-5) as a badge: its name, or "no mode" when the displayName names none. */
-export const modeBadge = (mode: 'supervised' | 'twilight' | 'dark' | null): HTMLSpanElement => pill(mode ?? 'no mode', `mode mode-${mode ?? 'none'}`);
+/** An automation's mode (R-5) as a badge: its name, or "no mode" when the displayName names none. A run records it as a string. */
+export const modeBadge = (mode: string | null): HTMLSpanElement => pill(mode ?? 'no mode', `mode mode-${mode ?? 'none'}`);
 export const title = (name: string, subtitle: Child, action?: Child): HTMLDivElement =>
   it('pagehead', it('', el('h1', {}, name), el('p', {}, subtitle)), action);
 export const initials = (name: string): string =>
@@ -190,6 +190,29 @@ export const human = (people: readonly PublicPerson[], text: unknown): string =>
 
 // ---------------------------------------------------------------------------------------------------------------
 // States every screen uses
+
+/**
+ * The listeners of one screen: each runs only while the screen is in the page. The first one to find it gone drops
+ * them all, so moving to another tab never leaves a screen listening.
+ */
+export function scopeOf(root: HTMLElement) {
+  const offs: (() => void)[] = [];
+  let gone = false;
+  const alive = (): boolean => {
+    if (gone) return false;
+    if (root.isConnected) return true;
+    gone = true;
+    for (const off of offs.splice(0)) off();
+    return false;
+  };
+  return {
+    alive,
+    hold(off: () => void): void {
+      offs.push(off);
+    },
+  };
+}
+export type Scope = ReturnType<typeof scopeOf>;
 
 /** Placeholder text while a read is in flight. Not a live region: the one polite region is #toast. */
 export const loading = (text = 'Loading…'): HTMLParagraphElement => el('p', { class: 'loading' }, text);

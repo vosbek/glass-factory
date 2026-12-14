@@ -118,6 +118,15 @@ describe('tokens', () => {
     }
     expect(seen, 'the recorded path and its legend key').toBeGreaterThanOrEqual(2);
   });
+
+  it('the current step of the run path is the accent ink plate, and white text clears AA on it', () => {
+    const v = Object.fromEntries(declarations(read('brand.css')).map((d) => [d.prop, d.value]));
+    const white = /--on-deep:\s*(#[0-9a-f]{6})/i.exec(read('vendor/devpin/tokens.css'))![1]!;
+    expect(contrast(v['--gf-accent-2-ink']!, white)).toBeGreaterThanOrEqual(4.5);
+    const trace = read('trace.css');
+    expect(trace).toMatch(/\.trace-path a\[aria-current\] \{[^}]*background: var\(--gf-accent-2-ink\)/);
+    expect(trace).toMatch(/\.trace-path a\[aria-current\] \.mono \{[^}]*color: var\(--on-deep\)/);
+  });
 });
 
 describe('vendored DevPin', () => {

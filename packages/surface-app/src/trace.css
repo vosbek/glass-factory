@@ -30,12 +30,16 @@
   content: '→';
   color: var(--on-deep-muted);
 }
-.trace-path a:hover,
-.trace-path a[aria-current] {
+.trace-path a:hover {
   background: var(--deep);
 }
+/* The current step keeps the reference's lighter plate, in the second accent's ink: white text clears AA on it. */
 .trace-path a[aria-current] {
+  background: var(--gf-accent-2-ink);
   box-shadow: inset 0 -2px var(--viz-1);
+}
+.trace-path a[aria-current] .mono {
+  color: var(--on-deep);
 }
 .trace-path .mono {
   color: var(--on-deep-muted);
@@ -376,5 +380,126 @@
 @media (max-width: 560px) {
   .environment .env-symbol {
     display: none;
+  }
+}
+
+/* The Runs tab: totals, the list's notices, the timeline's pages and the inspector's tool card. */
+.run-totals {
+  margin-bottom: 18px;
+}
+.run-totals .run-counts {
+  margin-bottom: 12px;
+}
+.run-figures-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 12px 32px;
+}
+.run-figures {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 28px;
+  margin: 0;
+}
+.run-figures dt {
+  color: var(--ink-muted);
+  font-size: 13px;
+}
+.run-figures dd {
+  margin: 0;
+  color: var(--ink);
+  font-size: 20px;
+  font-weight: 600;
+}
+.tree-totals {
+  border-collapse: collapse;
+  font-size: 13px;
+}
+.tree-totals th,
+.tree-totals td {
+  padding: 4px 16px 4px 0;
+  text-align: left;
+  border-bottom: 1px solid var(--border);
+}
+.tree-totals th {
+  color: var(--ink-muted);
+  font-weight: 600;
+}
+.filterbar select {
+  min-width: 0;
+  font-size: 14px;
+}
+.run-row .dark-notice {
+  margin: 8px 0 0;
+  width: fit-content;
+}
+.historical-note,
+.historical-notice {
+  color: var(--warning);
+}
+.historical-notice {
+  margin: 0 0 14px;
+  font-size: 14px;
+  font-weight: 550;
+}
+.run-notices:empty {
+  display: none;
+}
+.timeline-foot {
+  padding: 10px 15px;
+  border-top: 1px solid var(--border);
+}
+.timeline-foot .button[hidden] {
+  display: none;
+}
+.event .script-label {
+  margin-left: 8px;
+}
+.tool-card {
+  display: grid;
+  gap: 6px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+.tool-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+}
+.tool-card pre {
+  max-height: 260px;
+  overflow: auto;
+  margin: 0;
+}
+.verdicts {
+  margin: 0;
+  padding-left: 18px;
+  font-size: 13px;
+}
+.related-block {
+  border-left: 3px solid var(--border-strong);
+  padding-left: 10px;
+}
+.worker-session + .worker-session,
+.script-steps {
+  border-top: 1px solid var(--border);
+  margin-top: 12px;
+  padding-top: 12px;
+}
+.script-steps {
+  padding-inline: 0;
+}
+@media (max-width: 560px) {
+  .run-figures dd {
+    font-size: 17px;
+  }
+  .filterbar input[type='search'] {
+    flex: 1 1 100%;
+  }
+  .filterbar select {
+    flex: 1 1 140px;
   }
 }

@@ -11,9 +11,9 @@ import type { AppContext } from './app.ts';
 import { filePath, nodePath, runPath } from './router.ts';
 import {
   avatar, btn, code, dialog, discussion, el, errorState, factoryQuote, human, icon, invite, it, link, loading, modal, modeBadge, referenceInput,
-  referenceUrl, time, title, txt, who,
+  referenceUrl, scopeOf, time, title, txt, who,
 } from './ui.ts';
-import type { IconName } from './ui.ts';
+import type { IconName, Scope } from './ui.ts';
 
 type Walk = ReturnType<typeof walkthrough>;
 
@@ -45,29 +45,6 @@ const waitingRuns = (runs: readonly RunSummary[]): RunSummary[] =>
 const blueprintPath = (r: RunSummary): string => `/factory/${encodeURIComponent(r.tree)}/blueprint?run=${encodeURIComponent(r.id)}`;
 /** What a run's detail depends on: when this changes, the detail is read again. */
 const stampOf = (r: RunSummary): string => `${r.id}|${r.status}|${r.openGates}|${r.updatedAt}|${r.events}`;
-
-/**
- * The listeners of one Room: each runs only while the room is in the page. The first one to find it gone drops
- * them all, so moving to another tab never leaves a Room listening.
- */
-function scopeOf(root: HTMLElement) {
-  const offs: (() => void)[] = [];
-  let gone = false;
-  const alive = (): boolean => {
-    if (gone) return false;
-    if (root.isConnected) return true;
-    gone = true;
-    for (const off of offs.splice(0)) off();
-    return false;
-  };
-  return {
-    alive,
-    hold(off: () => void): void {
-      offs.push(off);
-    },
-  };
-}
-type Scope = ReturnType<typeof scopeOf>;
 
 /** Run details and tree walkthroughs, each read once per room (a detail again when its run changes). */
 function readers(ctx: AppContext) {
@@ -198,6 +175,11 @@ function gateForm(ctx: AppContext, r: RunSummary, d: RunDetail, g: GateCardView,
     });
   body.append(form);
   modal('Review decision', body);
+}
+
+/** The decision form for an open gate, opened from another tab (the run page): the same form the decision card opens. */
+export function reviewDecision(ctx: AppContext, r: RunSummary, d: RunDetail, g: GateCardView, onAnswered: (note: string) => void): void {
+  gateForm(ctx, r, d, g, readers(ctx), onAnswered);
 }
 
 /** One open gate as Codex's decision card: the request, who asked, `stage / gate`, the prompt with its line, and actions. */

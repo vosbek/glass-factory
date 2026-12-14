@@ -1,0 +1,558 @@
+// @vitest-environment jsdom
+import type { RunEvent } from '@glass-factory/runtime';
+import type { RunDetail, RunSummary, Teaching, TimelineItem } from '@glass-factory/surface';
+import { DARK_NOTICE, runTotals } from '@glass-factory/surface/browser';
+import { screen, waitFor, within } from '@testing-library/dom';
+import { userEvent } from '@testing-library/user-event';
+import { afterEach, describe, expect, it } from 'vitest';
+import { boot, screens } from '../src/app.ts';
+import { room } from '../src/room.ts';
+import { parse } from '../src/router.ts';
+import { runPage, runsTab } from '../src/run.ts';
+import { runsPage } from '../src/runs.ts';
+import { announce, discussion } from '../src/ui.ts';
+import { ana, fakeApi, FakeLive, makeCtx, mount, sam } from './harness.ts';
+
+const NOT_SPEC = 'not spec semantics';
+
+const summary = (over: Partial<RunSummary> = {}): RunSummary => ({
+  id: 'run-1', tree: 'gate-demo', automation: 'review', displayName: 'Change review · Supervised', workflow: 'change', mode: 'supervised', status: 'waiting',
+  startedAt: '2026-12-14T09:00:00Z', updatedAt: '2026-12-14T09:05:00Z', costUsd: 0.25, openGates: 1, scripted: true,
+  requester: ana.handle, request: 'Tighten the onboarding copy', events: 6, historical: false, answers: [], ...over,
+});
+
+const item = (seq: number, over: Partial<TimelineItem> = {}): TimelineItem => ({
+  seq, time: `2026-12-14T09:0${Math.min(seq, 9)}:00Z`, kind: 'turn', source: 'scripted', stage: 'draft', title: 'Worker turn',
+  summary: 'worker writer, 0 tool calls', explanation: 'The scripted harness recorded a worker turn.', scripted: true, call: null, ...over,
+});
+
+const ITEMS = {
+  start: item(1, { kind: 'entry.received', source: 'runtime', stage: null, title: 'Command received', summary: 'chat/command', scripted: false }),
+  call: item(2, { kind: 'tool.call', title: 'Tool requested', summary: 'write_file by writer', call: 'c1' }),
+  refused: item(3, { kind: 'move.rejected', source: 'runtime', title: 'Move refused', summary: 'tool move, rule run.not-running', scripted: false, call: 'c1' }),
+  result: item(4, { kind: 'tool.result', title: 'Tool result returned', summary: 'write_file ok', call: 'c1' }),
+  gate: item(5, { kind: 'gate.opened', source: 'runtime', stage: 'review', title: 'Human decision requested', summary: 'stage review, gate approval', scripted: false }),
+  turn: item(6, { stage: 'review' }),
+};
+
+const detail = (s: RunSummary, over: Partial<RunDetail> = {}): RunDetail => ({
+  summary: s,
+  darkNotice: s.mode === 'dark' ? DARK_NOTICE : null,
+  revisions: { spec: 'b'.repeat(40), tree: 't'.repeat(40), runtime: 'a'.repeat(40) },
+  path: [
+    { kind: 'request', key: 'request', label: 'Request', seq: 1 },
+    { kind: 'stage', key: 'draft', label: 'Draft the change', seq: 2 },
+    { kind: 'stage', key: 'review', label: 'Review', seq: 5 },
+    { kind: 'gate', key: 'approval', label: 'approval', seq: 5 },
+  ],
+  refused: [{ seq: 3, tool: 'move', rule: 'run.not-running', message: 'Not now' }],
+  stages: [
+    { key: '', label: 'Start', items: [ITEMS.start] },
+    { key: 'draft', label: 'Draft the change', items: [ITEMS.call, ITEMS.refused, ITEMS.result] },
+    { key: 'review', label: 'Review', items: [ITEMS.gate, ITEMS.turn] },
+  ],
+  decisions: [],
+  sessions: [{ worker: 'writer', session: 'sess-1', systemPrompt: 'You write.', turns: [ITEMS.turn], skills: ['copy'] }],
+  tools: [{ seq: 2, tool: 'write_file', args: '{"path":"a.md"}', result: 'x'.repeat(2000), truncated: true, fullChars: 500000, ms: 12, costUsd: null, verdicts: [] }],
+  gates: [{ stage: 'review', stageLabel: 'Review', gate: 'approval', prompt: 'Approve this change to the onboarding copy?', alternatives: ['approve', 'reject'], status: 'open', openedAt: '2026-12-14T09:05:00Z' }],
+  ...over,
+});
+
+const event = (seq: number, over: Partial<RunEvent> = {}): RunEvent => {
+  const it = Object.values(ITEMS).find((i) => i.seq === seq) ?? item(seq);
+  return {
+    schemaVersion: 1, run: 'run-1', seq, time: it.time, tree: 'gate-demo', treeCommit: 't'.repeat(40), runtimeCommit: 'a'.repeat(40), specCommit: 'b'.repeat(40),
+    mode: 'supervised', workflow: 'change', scope: null, stage: it.stage, worker: 'writer', session: 'sess-1', harness: 'scripted', model: null, kind: it.kind,
+    source: it.source, spec: [], treeRef: null, component: 'engine', payload: {}, cost: null, durationMs: null, outcome: null, redactions: 0, ...over,
+  };
+};
+
+const teaching = (over: Partial<Teaching> = {}): Teaching => ({
+  cited: [], related: null, tree: null, component: { name: 'engine', nodes: [{ id: 'rt:module:packages/runtime/src/engine.ts', label: 'engine.ts' }] }, ...over,
+});
+
+const GATE_TEACHING = teaching({
+  cited: [{ ref: 'SPEC.md §5.3', node: 'spec:section:SPEC.md#5.3', label: '5.3 Blueprint' }],
+  related: { statement: { id: 'S-079', label: 'A gate pauses the run' }, symbol: { node: 'rt:symbol:packages/runtime/src/engine.ts#Run', label: 'Run.call in engine.ts' } },
+  tree: { file: 'factory.yaml', lines: [14, 14], located: 'derived', from: 'gate key' },
+});
+
+const teachingRoutes = (id = 'run-1', over: Record<number, unknown> = {}) =>
+  Object.fromEntries(
+    [1, 2, 3, 4, 5, 6].map((seq) => [
+      `GET /api/runs/${id}/events/${seq}/teaching`,
+      over[seq] ?? {
+        event: event(seq, {
+          run: id,
+          ...(seq === 5 ? { payload: { gate: 'approval', prompt: 'Approve this change to the onboarding copy?' } } : {}),
+          ...(seq === 6 ? { payload: { message: `Request from ${ana.handle}`, text: 'Draft ready.' } } : {}),
+        }),
+        teaching: seq === 5 ? GATE_TEACHING : teaching(),
+      },
+    ]),
+  );
+
+const totalsOf = (runs: RunSummary[]) => runTotals(runs);
+
+function routes(over: Record<string, unknown> = {}) {
+  const runs = [summary(), summary({ id: 'run-2', tree: 'city-demo', automation: 'city', displayName: 'City sketch', workflow: null, mode: null, status: 'completed', openGates: 0, costUsd: 0.1, requester: sam.handle, request: 'Draw the river city', startedAt: '2026-12-14T08:00:00Z' })];
+  return {
+    'GET /api/me': { person: ana },
+    'GET /api/people': [ana, sam],
+    'GET /api/runs': { runs, totals: totalsOf(runs) },
+    'GET /api/runs/run-1': detail(summary()),
+    'GET /api/factory': [
+      { name: 'city-demo', commit: 'c'.repeat(40), check: { ok: true, findings: [] }, files: [], automations: {}, scripts: [{ key: 'city-demo/city', file: 'examples/scripts/city.yaml' }] },
+      { name: 'gate-demo', commit: 't'.repeat(40), check: { ok: true, findings: [] }, files: [], automations: {}, scripts: [{ key: 'gate-demo/review', file: 'examples/scripts/gate-approve.yaml' }, { key: 'gate-demo/review@reject', file: 'examples/scripts/gate-reject.yaml' }] },
+    ],
+    ...teachingRoutes(),
+    ...over,
+  };
+}
+
+async function openList(path = '/runs', over: Record<string, unknown> = {}) {
+  history.replaceState(null, '', path);
+  const api = fakeApi(routes(over));
+  const live = new FakeLive();
+  const { root, ctx } = mount((c) => runsPage(c, parse(location.pathname, location.search)), { api, live, announce });
+  ctx.state.connect(live);
+  live.open();
+  await ctx.state.load('people');
+  await waitFor(() => expect(root.querySelector('.run-list .loading')).toBeNull());
+  return { root, ctx, api, live, user: userEvent.setup() };
+}
+
+async function openRun(seq?: number, over: Record<string, unknown> = {}, id = 'run-1') {
+  history.replaceState(null, '', seq ? `/runs/${id}/${seq}` : `/runs/${id}`);
+  const api = fakeApi(routes(over));
+  const live = new FakeLive();
+  const { root, ctx } = mount((c) => runPage(c, id, seq), { api, live, announce });
+  ctx.state.connect(live);
+  live.open();
+  await ctx.state.load('people');
+  await waitFor(() => expect(root.querySelector('.timeline')).not.toBeNull());
+  await waitFor(() => expect(root.querySelector('.teaching .loading')).toBeNull());
+  return { root, ctx, api, live, user: userEvent.setup() };
+}
+
+/** A figure of the totals, by its term. */
+const figure = (term: string) => {
+  const figures = screen.getByRole('region', { name: 'Room totals' }).querySelector('.run-figures') as HTMLElement;
+  return within(figures).getByText(term).nextSibling?.textContent;
+};
+const rows = (root: HTMLElement) => [...root.querySelectorAll<HTMLAnchorElement>('.run-row')];
+const timelineEl = () => screen.getByRole('region', { name: 'Event timeline' });
+const inspectorEl = () => screen.getByRole('region', { name: /^Inside event/ });
+const eventLinks = () => [...timelineEl().querySelectorAll<HTMLAnchorElement>('a.event')];
+const runsCalls = (api: { calls: { path: string }[] }) => api.calls.filter((c) => c.path.startsWith('/api/runs') && !c.path.startsWith('/api/runs/'));
+
+describe('runs', () => {
+  afterEach(() => {
+    discussion.reference = null;
+    discussion.text = '';
+    discussion.focus = false;
+    document.getElementById('dialog')?.remove();
+    document.getElementById('toast')?.remove();
+    history.replaceState(null, '', '/');
+  });
+
+  // -------------------------------------------------------------------------------------------------------------
+  // The run list
+
+  it('filters write to the URL and the request', async () => {
+    const { root, api, user } = await openList('/runs', {
+      'GET /api/runs?status=waiting': { runs: [summary()], totals: totalsOf([summary()]) },
+      'GET /api/runs?tree=gate-demo&status=waiting': { runs: [summary()], totals: totalsOf([summary()]) },
+      'GET /api/runs?tree=gate-demo&status=waiting&mode=supervised': { runs: [summary()], totals: totalsOf([summary()]) },
+      'GET /api/runs?tree=gate-demo&workflow=change&status=waiting&mode=supervised': { runs: [summary()], totals: totalsOf([summary()]) },
+    });
+    expect(rows(root)).toHaveLength(2);
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Run status' }), 'waiting');
+    await waitFor(() => expect(rows(root)).toHaveLength(1));
+    expect(location.search).toBe('?status=waiting');
+    expect(api.calls.at(-1)!.path).toBe('/api/runs?status=waiting');
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Factory tree' }), 'gate-demo');
+    await waitFor(() => expect(location.search).toBe('?tree=gate-demo&status=waiting'));
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Mode' }), 'supervised');
+    await waitFor(() => expect(api.calls.at(-1)!.path).toBe('/api/runs?tree=gate-demo&status=waiting&mode=supervised'));
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Workflow' }), 'change');
+    await waitFor(() => expect(api.calls.at(-1)!.path).toBe('/api/runs?tree=gate-demo&workflow=change&status=waiting&mode=supervised'));
+    expect(location.pathname).toBe('/runs');
+    expect(new URLSearchParams(location.search).get('workflow')).toBe('change');
+  });
+
+  it('a filter in the URL is read on every render, after the room cleared it', async () => {
+    const waiting = { runs: [summary()], totals: totalsOf([summary()]) };
+    const api = fakeApi({ ...routes({ 'GET /api/runs?status=waiting': waiting }), 'GET /api/room?after=0': [], 'GET /api/commands': [] });
+    const live = new FakeLive();
+    const ctx = makeCtx({ api, live, announce });
+    history.replaceState(null, '', '/runs?status=waiting');
+    document.body.replaceChildren();
+    document.body.append(runsTab(ctx, parse(location.pathname, location.search)));
+    await waitFor(() => expect(document.querySelectorAll('.run-row')).toHaveLength(1));
+    // The room reads every run, which clears the held filter.
+    document.body.replaceChildren(room(ctx));
+    await waitFor(() => expect(ctx.state.runFilter).toEqual({}));
+    document.body.replaceChildren(runsTab(ctx, parse('/runs', '?status=waiting')));
+    await waitFor(() => expect(api.calls.at(-1)!.path).toBe('/api/runs?status=waiting'));
+    await waitFor(() => expect(document.querySelectorAll('.run-row')).toHaveLength(1));
+    expect((screen.getByRole('combobox', { name: 'Run status' }) as HTMLSelectElement).value).toBe('waiting');
+  });
+
+  it('an older runs answer never lands over a newer one', async () => {
+    let release: (v: unknown) => void = () => undefined;
+    const slow = new Promise((resolve) => (release = resolve));
+    const waiting = { runs: [summary()], totals: totalsOf([summary()]) };
+    const api = fakeApi({ ...routes(), 'GET /api/runs': () => slow, 'GET /api/runs?status=waiting': waiting });
+    const ctx = makeCtx({ api });
+    const first = ctx.state.load('runs', {});
+    await ctx.state.load('runs', { status: 'waiting' });
+    release(routes()['GET /api/runs']);
+    await first;
+    expect(ctx.state.runs?.runs.map((r) => r.id)).toEqual(['run-1']);
+    expect(ctx.state.runFilter).toEqual({ status: 'waiting' });
+  });
+
+  it('a filter survives a visit to the room and back', async () => {
+    screens.room = room;
+    screens.runs = runsTab;
+    try {
+      const waiting = { runs: [summary()], totals: totalsOf([summary()]) };
+      const api = fakeApi({
+        ...routes({ 'GET /api/runs?status=waiting': waiting }),
+        'GET /api/room?after=0': [], 'GET /api/commands': [], 'GET /api/revision': { stale: false },
+        'GET /api/cost': { run: null, day: { spent: 0, cap: 1 }, total: { spent: 0, cap: 1 } },
+      });
+      history.replaceState(null, '', '/runs?status=waiting');
+      document.body.replaceChildren();
+      const user = userEvent.setup();
+      await boot(document.body, makeCtx({ api, live: new FakeLive() }));
+      await waitFor(() => expect(document.querySelectorAll('.run-row')).toHaveLength(1));
+      await user.click(within(screen.getByRole('navigation', { name: 'Workspace' })).getByRole('link', { name: 'Room' }));
+      await waitFor(() => expect(api.calls.at(-1)?.path).not.toBe('/api/runs?status=waiting'));
+      await waitFor(() => expect(document.querySelector('.room')).not.toBeNull());
+      history.back();
+      await waitFor(() => expect(location.search).toBe('?status=waiting'));
+      await waitFor(() => expect(document.querySelectorAll('.run-row')).toHaveLength(1));
+      expect((screen.getByRole('combobox', { name: 'Run status' }) as HTMLSelectElement).value).toBe('waiting');
+      expect(api.calls.filter((c) => c.path === '/api/runs?status=waiting').length).toBeGreaterThanOrEqual(2);
+    } finally {
+      delete screens.room;
+      delete screens.runs;
+    }
+  });
+
+  it('status pills and mode badge', async () => {
+    const { root } = await openList();
+    const [first, second] = rows(root);
+    expect(first!.querySelector('.pill.waiting')?.textContent).toBe('Waiting for review');
+    expect(first!.querySelector('.pill.mode')?.textContent).toBe('supervised');
+    expect(second!.querySelector('.pill.completed')?.textContent).toBe('Completed');
+    expect(second!.querySelector('.pill.mode')?.textContent).toBe('no mode');
+    expect(first!.getAttribute('href')).toBe('/runs/run-1');
+    expect(first!.textContent).toContain('Ana Lima');
+    expect(first!.textContent).not.toContain(ana.handle);
+    expect(first!.textContent).toContain(NOT_SPEC);
+  });
+
+  it('totals show runs, cost and open gates for the filtered list', async () => {
+    const { root, user } = await openList('/runs', { 'GET /api/runs?status=waiting': { runs: [summary()], totals: totalsOf([summary()]) } });
+    const bar = screen.getByRole('region', { name: 'Room totals' });
+    expect(figure('Runs')).toBe('2');
+    expect(figure('Cost')).toBe('$0.35');
+    expect(figure('Open gates')).toBe('1');
+    // One row per tree when more than one tree has runs.
+    const trees = within(bar).getByRole('table', { name: 'Runs by tree' });
+    expect([...trees.querySelectorAll('tbody tr')].map((r) => r.textContent)).toEqual(['city-demo1$0.10', 'gate-demo1$0.25']);
+    await user.click(within(bar).getByRole('button', { name: /Waiting/ }));
+    await waitFor(() => expect(rows(root)).toHaveLength(1));
+    expect(figure('Runs')).toBe('1');
+    expect(figure('Cost')).toBe('$0.25');
+    expect(within(bar).queryByRole('table', { name: 'Runs by tree' })).toBeNull();
+    expect(within(bar).getByRole('button', { name: /Waiting/ }).getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('a live run replaces one row and recomputes the totals with no request', async () => {
+    const { root, api, live } = await openList();
+    const before = api.calls.length;
+    const untouched = rows(root)[1];
+    live.emit({ type: 'run', summary: summary({ status: 'completed', openGates: 0, costUsd: 0.5 }) });
+    await waitFor(() => expect(rows(root)[0]!.querySelector('.pill.completed')).not.toBeNull());
+    expect(rows(root)[1]).toBe(untouched);
+    expect(figure('Cost')).toBe('$0.60');
+    expect(figure('Open gates')).toBe('0');
+    expect(api.calls.length).toBe(before);
+  });
+
+  it('after a reconnect the runs list is read again with its filter', async () => {
+    const { api, live } = await openList('/runs?status=waiting', { 'GET /api/runs?status=waiting': { runs: [summary()], totals: totalsOf([summary()]) } });
+    const before = runsCalls(api).length;
+    live.open();
+    await waitFor(() => expect(runsCalls(api).length).toBe(before + 1));
+    expect(runsCalls(api).at(-1)!.path).toBe('/api/runs?status=waiting');
+  });
+
+  it('filters by person and by request text', async () => {
+    const { root, api, user } = await openList('/runs', {
+      'GET /api/runs?requester=member-bbbbbb': { runs: [], totals: totalsOf([]) },
+      'GET /api/runs?requester=member-bbbbbb&q=river': { runs: [], totals: totalsOf([]) },
+    });
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Person' }), 'Sam Ortiz');
+    await waitFor(() => expect(location.search).toBe('?requester=member-bbbbbb'));
+    await user.type(screen.getByRole('searchbox', { name: 'Find a run' }), 'river');
+    await waitFor(() => expect(api.calls.at(-1)!.path).toBe('/api/runs?requester=member-bbbbbb&q=river'));
+    expect(location.search).toBe('?requester=member-bbbbbb&q=river');
+    await waitFor(() => expect(root.querySelector('.run-list')?.textContent).toContain('No runs match these filters.'));
+  });
+
+  it('dark notice shows on a dark run', async () => {
+    const dark = summary({ id: 'run-9', mode: 'dark', displayName: 'Change review · Dark', status: 'completed', openGates: 0 });
+    const { root } = await openList('/runs', { 'GET /api/runs': { runs: [dark], totals: totalsOf([dark]) } });
+    const notice = rows(root)[0]!.querySelector('.dark-notice');
+    expect(notice?.textContent).toBe(DARK_NOTICE);
+  });
+
+  // -------------------------------------------------------------------------------------------------------------
+  // The run page
+
+  it('dark notice shows on the run page and in the inspector', async () => {
+    const dark = summary({ mode: 'dark', displayName: 'Change review · Dark', status: 'completed', openGates: 0 });
+    const { root } = await openRun(2, { 'GET /api/runs/run-1': detail(dark, { gates: [] }) });
+    const notices = [...root.querySelectorAll('.dark-notice')];
+    expect(notices.map((n) => n.textContent)).toEqual([DARK_NOTICE, DARK_NOTICE]);
+    expect(notices[1]!.closest('.teaching')).not.toBeNull();
+  });
+
+  it('timeline groups by stage with displayName labels', async () => {
+    await openRun();
+    const heads = [...timelineEl().querySelectorAll('.stagehead')];
+    expect(heads.map((h) => h.textContent)).toEqual(['Start', 'Stage · Draft the changedraft', 'Stage · Reviewreview']);
+    // The key, the stage's identity, stays beside its label.
+    expect(heads[1]!.querySelector('code')?.textContent).toBe('draft');
+    expect(eventLinks().map((a) => a.getAttribute('href'))).toEqual(['/runs/run-1/1', '/runs/run-1/2', '/runs/run-1/3', '/runs/run-1/4', '/runs/run-1/5', '/runs/run-1/6']);
+  });
+
+  it('timeline pages long runs', async () => {
+    const many = Array.from({ length: 1000 }, (_, i) => item(i + 1, { stage: i < 600 ? 'draft' : 'review', time: '2026-12-14T09:00:00Z' }));
+    const big = detail(summary({ events: 1000 }), {
+      stages: [{ key: 'draft', label: 'Draft the change', items: many.slice(0, 600) }, { key: 'review', label: 'Review', items: many.slice(600) }],
+      path: [], refused: [], gates: [], tools: [],
+    });
+    const { user } = await openRun(1, { 'GET /api/runs/run-1': big });
+    expect(eventLinks()).toHaveLength(200);
+    for (const shown of [400, 600, 800, 1000]) {
+      await user.click(within(timelineEl()).getByRole('button', { name: 'Show 200 more' }));
+      expect(eventLinks()).toHaveLength(shown);
+    }
+    expect(within(timelineEl()).queryByRole('button', { name: /more/ })).toBeNull();
+  });
+
+  it('scripted rows say not spec semantics', async () => {
+    await openRun(2);
+    for (const a of eventLinks()) {
+      const scripted = ['/runs/run-1/2', '/runs/run-1/4', '/runs/run-1/6'].includes(a.getAttribute('href')!);
+      expect(a.textContent!.includes(NOT_SPEC), a.getAttribute('href')!).toBe(scripted);
+      if (scripted) expect(a.querySelector('.script-label')?.textContent).toBe(NOT_SPEC);
+    }
+    // The scripted label is never Codex's "Scripted".
+    expect(timelineEl().textContent).not.toMatch(/\bScripted\b/);
+  });
+
+  it('every scripted row says not spec semantics, in the timeline and in the inspector', async () => {
+    const { user } = await openRun(6);
+    const scripted = eventLinks().filter((a) => a.textContent!.includes(NOT_SPEC)).map((a) => a.getAttribute('href'));
+    expect(scripted).toEqual(['/runs/run-1/2', '/runs/run-1/4', '/runs/run-1/6']);
+    expect(inspectorEl().textContent).toContain(NOT_SPEC);
+    await user.click(eventLinks()[0]!);
+    await waitFor(() => expect(inspectorEl().getAttribute('aria-label')).toBe('Inside event 1'));
+    expect(inspectorEl().querySelector('.event-summary')!.textContent).not.toContain(NOT_SPEC);
+  });
+
+  it('tool card shows truncation', async () => {
+    await openRun(4);
+    const card = inspectorEl().querySelector('.tool-card') as HTMLElement;
+    expect(within(card).getByText('write_file')).toBeTruthy();
+    expect(card.textContent).toContain('Showing 2,000 of 500,000 characters.');
+    expect(card.querySelector('pre.tool-result')!.textContent).toHaveLength(2000);
+  });
+
+  it('selecting an event opens the inspector', async () => {
+    const { user } = await openRun();
+    await user.click(eventLinks()[4]!);
+    await waitFor(() => expect(inspectorEl().getAttribute('aria-label')).toBe('Inside event 5'));
+    expect(location.pathname).toBe('/runs/run-1/5');
+    const inspector = inspectorEl();
+    const cited = within(inspector).getByRole('link', { name: '5.3 Blueprint' });
+    expect(cited.getAttribute('href')).toBe('/architecture/maps?node=spec%3Asection%3ASPEC.md%235.3');
+    const line = within(inspector).getByRole('link', { name: 'factory.yaml · line 14' });
+    expect(line.getAttribute('href')).toBe('/factory/gate-demo/source?file=factory.yaml&line=14');
+    expect(within(inspector).getByRole('link', { name: 'engine.ts' }).getAttribute('href')).toBe('/architecture/maps?node=rt%3Amodule%3Apackages%2Fruntime%2Fsrc%2Fengine.ts');
+    expect(inspector.textContent).toContain('Component · engine');
+    // The gate's prompt as the run recorded it.
+    expect(inspector.querySelector('.factory-quote q')?.textContent).toBe('Approve this change to the onboarding copy?');
+    expect(eventLinks()[4]!.getAttribute('aria-current')).toBe('step');
+  });
+
+  it('a located tree line says how it was found', async () => {
+    await openRun(5);
+    expect(within(inspectorEl()).getByText('Located by gate key.')).toBeTruthy();
+  });
+
+  it('the inspector keeps cited and related apart', async () => {
+    const { user } = await openRun(5);
+    const block = (heading: string) => within(inspectorEl()).getByText(heading).closest('.teach-block') as HTMLElement;
+    const cited = block('Cited by the event');
+    expect(within(cited).getAllByRole('link').map((a) => a.textContent)).toEqual(['5.3 Blueprint']);
+    expect(cited.textContent).not.toContain('S-079');
+    const related = block('Related rule and code');
+    expect(related.textContent).toContain('Suggested reading, not part of the event.');
+    expect(within(related).getAllByRole('link').map((a) => a.textContent)).toEqual(['S-079 · A gate pauses the run', 'Run.call in engine.ts']);
+    expect(within(related).getByRole('link', { name: 'S-079 · A gate pauses the run' }).getAttribute('href')).toBe('/architecture/maps?node=spec%3Astatement%3AS-079');
+    expect(related.textContent).not.toContain('5.3 Blueprint');
+    await user.click(eventLinks()[0]!);
+    await waitFor(() => expect(inspectorEl().getAttribute('aria-label')).toBe('Inside event 1'));
+    expect(block('Cited by the event').textContent).toContain('This event cites no spec section.');
+  });
+
+  it('the inspector shows the events of the same tool call', async () => {
+    await openRun(3);
+    const chain = inspectorEl().querySelector('.call-chain') as HTMLElement;
+    const links = within(chain).getAllByRole('link');
+    expect(links.map((a) => a.getAttribute('href'))).toEqual(['/runs/run-1/2', '/runs/run-1/3', '/runs/run-1/4']);
+    expect(links.map((a) => a.getAttribute('aria-current'))).toEqual([null, 'step', null]);
+  });
+
+  it('previous and next move one event', async () => {
+    const { user } = await openRun(3);
+    await user.click(within(inspectorEl()).getByRole('button', { name: 'Next' }));
+    await waitFor(() => expect(inspectorEl().getAttribute('aria-label')).toBe('Inside event 4'));
+    expect(location.pathname).toBe('/runs/run-1/4');
+    await user.click(within(inspectorEl()).getByRole('button', { name: 'Previous' }));
+    await waitFor(() => expect(inspectorEl().getAttribute('aria-label')).toBe('Inside event 3'));
+    const list = timelineEl().querySelector('ol.events') as HTMLElement;
+    list.focus();
+    await user.keyboard('{ArrowRight}');
+    await waitFor(() => expect(inspectorEl().getAttribute('aria-label')).toBe('Inside event 4'));
+    await user.keyboard('{ArrowRight}{ArrowRight}');
+    await waitFor(() => expect(inspectorEl().getAttribute('aria-label')).toBe('Inside event 6'));
+    expect(within(inspectorEl()).getByRole('button', { name: 'Next' })).toHaveProperty('disabled', true);
+    await user.keyboard('{ArrowLeft}');
+    await waitFor(() => expect(location.pathname).toBe('/runs/run-1/5'));
+    // Arrow keys in the filter box move its caret, not the selection.
+    await user.type(within(timelineEl()).getByRole('searchbox', { name: 'Filter events' }), 'a{ArrowLeft}');
+    expect(location.pathname).toBe('/runs/run-1/5');
+  });
+
+  it('the full envelope opens on request and shows handles, never names', async () => {
+    const { user } = await openRun(6);
+    const envelope = inspectorEl().querySelector('details.raw-event') as HTMLDetailsElement;
+    expect(envelope.querySelector('pre')?.textContent ?? '').toBe('');
+    await user.click(within(envelope).getByText('Full event envelope'));
+    await waitFor(() => expect(envelope.querySelector('pre')?.textContent).toContain(ana.handle));
+    expect(envelope.querySelector('pre')!.textContent).not.toContain('Ana Lima');
+    // The readable turn uses the name.
+    expect(inspectorEl().querySelector('.event-summary')!.textContent).toContain('Request from Ana Lima');
+  });
+
+  it('discuss event attaches the event to the room composer', async () => {
+    const { user } = await openRun(5);
+    await user.click(within(inspectorEl()).getByRole('button', { name: 'Discuss event' }));
+    expect(location.pathname).toBe('/room');
+    expect(discussion.reference).toEqual({ kind: 'event', run: 'run-1', seq: 5, label: 'run-1 · event 5' });
+    expect(discussion.focus).toBe(true);
+  });
+
+  it('a live event appends to an open run', async () => {
+    const { api, live } = await openRun(6);
+    const before = api.calls.length;
+    const next = item(7, { stage: 'review', title: 'Run completed', kind: 'run.completed', source: 'runtime', scripted: false });
+    live.emit({ type: 'event', event: event(7, { kind: 'run.completed', source: 'runtime' }), item: next });
+    await waitFor(() => expect(eventLinks().map((a) => a.getAttribute('href')).at(-1)).toBe('/runs/run-1/7'));
+    expect(eventLinks().at(-1)!.textContent).toContain('Run completed');
+    // An event of another run is not this page's.
+    live.emit({ type: 'event', event: event(8, { run: 'run-2' }), item: item(8) });
+    expect(eventLinks()).toHaveLength(7);
+    expect(api.calls.length).toBe(before);
+    expect(screen.getByRole('region', { name: 'Observed run path' }).textContent).toContain('Complete');
+  });
+
+  it('the path strip links each step to its event', async () => {
+    const { user } = await openRun(1);
+    const strip = screen.getByRole('region', { name: 'Observed run path' });
+    const steps = [...strip.querySelectorAll<HTMLAnchorElement>('.trace-path a')];
+    expect(steps.map((a) => a.getAttribute('href'))).toEqual(['/runs/run-1/1', '/runs/run-1/2', '/runs/run-1/5', '/runs/run-1/5']);
+    expect(steps[0]!.getAttribute('aria-current')).toBe('step');
+    // Refused moves are listed under it.
+    const refused = within(strip).getByRole('link', { name: 'move #3' });
+    expect(refused.getAttribute('href')).toBe('/runs/run-1/3');
+    expect(strip.textContent).toContain('Refused moves');
+    await user.click(refused);
+    await waitFor(() => expect(inspectorEl().getAttribute('aria-label')).toBe('Inside event 3'));
+    expect(steps[1]!.getAttribute('aria-current')).toBe('step');
+  });
+
+  it('a historical run says so', async () => {
+    const old = summary({ historical: true });
+    const { root } = await openRun(undefined, { 'GET /api/runs/run-1': detail(old, { gates: [{ ...detail(old).gates[0]!, prompt: 'The prompt as the earlier tree said it.' }] }) });
+    expect(root.textContent).toContain('Started on an earlier factory revision.');
+    // Its gate cannot be answered from here.
+    expect(screen.queryByRole('button', { name: 'Review decision' })).toBeNull();
+    const { user } = { user: userEvent.setup() };
+    await user.click(eventLinks()[4]!);
+    await waitFor(() => expect(inspectorEl().getAttribute('aria-label')).toBe('Inside event 5'));
+    expect(inspectorEl().querySelector('.factory-quote q')?.textContent).toBe('The prompt as the earlier tree said it.');
+    // The tree line is the earlier tree's: shown, not linked into the loaded tree.
+    expect(within(inspectorEl()).queryByRole('link', { name: /factory\.yaml/ })).toBeNull();
+    expect(inspectorEl().textContent).toContain('factory.yaml · line 14');
+  });
+
+  it('a waiting run on the loaded tree offers its decision', async () => {
+    await openRun();
+    expect(screen.getByRole('button', { name: 'Review decision' })).toBeTruthy();
+  });
+
+  it('mode badge and status on the run page', async () => {
+    const { root } = await openRun();
+    const head = root.querySelector('.pagehead') as HTMLElement;
+    expect(head.querySelector('h1')?.textContent).toBe('Tighten the onboarding copy');
+    expect(head.querySelector('.pill.waiting')?.textContent).toBe('Waiting for review');
+    expect(head.querySelector('.pill.mode')?.textContent).toBe('supervised');
+  });
+
+  it('the transcript shows the session turns and opens the tree scripts', async () => {
+    const { user, api } = await openRun(1, { 'GET /api/source?file=examples%2Fscripts%2Fgate-approve.yaml': 'turns:\n  - say: hello\n' });
+    await user.click(screen.getByRole('button', { name: 'Transcript' }));
+    const dialog = screen.getByRole('dialog');
+    expect(within(dialog).getByRole('link', { name: /Turn 1 · writer · #6/ }).getAttribute('href')).toBe('/runs/run-1/6');
+    await waitFor(() => expect(within(dialog).getByRole('button', { name: 'gate-demo/review' })).toBeTruthy());
+    expect(within(dialog).getByRole('button', { name: 'gate-demo/review@reject' })).toBeTruthy();
+    expect(within(dialog).queryByRole('button', { name: 'city-demo/city' })).toBeNull();
+    expect(dialog.textContent).toContain(NOT_SPEC);
+    await user.click(within(dialog).getByRole('button', { name: 'gate-demo/review' }));
+    await waitFor(() => expect(api.calls.some((c) => c.path === '/api/source?file=examples%2Fscripts%2Fgate-approve.yaml')).toBe(true));
+  });
+
+  it('event payloads render as text', async () => {
+    const evil = '<img src=x onerror=alert(1)>';
+    const { root } = await openRun(6, { ...teachingRoutes('run-1', { 6: { event: event(6, { payload: { message: evil, text: evil } }), teaching: teaching() } }) });
+    expect(inspectorEl().textContent).toContain(evil);
+    expect(root.querySelector('img')).toBeNull();
+  });
+
+  it('an unknown run shows the server copy with a way back', async () => {
+    history.replaceState(null, '', '/runs/nope');
+    const { root } = mount((c) => runPage(c, 'nope'), { api: fakeApi(routes()) });
+    await waitFor(() => expect(root.querySelector('[role="alert"]')?.textContent).toBe('No fake route for GET /api/runs/nope'));
+    expect(within(root).getByRole('link', { name: 'All runs' }).getAttribute('href')).toBe('/runs');
+  });
+
+  it('the shell routes /runs and /runs/:id/:seq to the runs tab', async () => {
+    screens.runs = runsTab;
+    history.replaceState(null, '', '/runs/run-1/5');
+    const api = fakeApi({ ...routes(), 'GET /api/cost': { run: null, day: { spent: 0, cap: 1 }, total: { spent: 0, cap: 1 } }, 'GET /api/cost?run=run-1': { run: { spent: 0, cap: 1 }, day: { spent: 0, cap: 1 }, total: { spent: 0, cap: 1 } }, 'GET /api/revision': { stale: false } });
+    document.body.replaceChildren();
+    await boot(document.body, makeCtx({ api, live: new FakeLive() }));
+    await waitFor(() => expect(screen.getByRole('region', { name: 'Inside event 5' })).toBeTruthy());
+    delete screens.runs;
+  });
+});

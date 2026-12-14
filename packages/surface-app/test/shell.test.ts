@@ -252,7 +252,8 @@ describe('shell', () => {
     api.calls.length = 0;
     live.open();
     await waitFor(() => expect(api.calls.some((c) => c.path === '/api/room?after=2')).toBe(true));
-    expect(api.calls.map((c) => c.path)).not.toContain('/api/runs');
+    // The runs list is read again once, with its filter (run messages may have been missed); the room only after its last seq.
+    await waitFor(() => expect(api.calls.filter((c) => c.path === '/api/runs')).toHaveLength(1));
     expect(api.calls.map((c) => c.path)).not.toContain('/api/room?after=0');
     await waitFor(() => expect(ctx.state.room?.map((m) => m.seq)).toEqual([2, 3]));
   });

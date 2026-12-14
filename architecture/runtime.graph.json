@@ -2629,6 +2629,22 @@
       }
     },
     {
+      "id": "rt:module:packages/surface-app/src/run.ts",
+      "kind": "module",
+      "label": "packages/surface-app/src/run.ts",
+      "source": {
+        "file": "packages/surface-app/src/run.ts"
+      }
+    },
+    {
+      "id": "rt:module:packages/surface-app/src/runs.ts",
+      "kind": "module",
+      "label": "packages/surface-app/src/runs.ts",
+      "source": {
+        "file": "packages/surface-app/src/runs.ts"
+      }
+    },
+    {
       "id": "rt:module:packages/surface-app/src/state.ts",
       "kind": "module",
       "label": "packages/surface-app/src/state.ts",
@@ -7309,6 +7325,14 @@
       }
     },
     {
+      "id": "rt:symbol:packages/surface-app/src/room.ts#reviewDecision",
+      "kind": "symbol",
+      "label": "reviewDecision",
+      "source": {
+        "file": "packages/surface-app/src/room.ts"
+      }
+    },
+    {
       "id": "rt:symbol:packages/surface-app/src/room.ts#room",
       "kind": "symbol",
       "label": "room",
@@ -7410,6 +7434,118 @@
       "label": "sourcePath",
       "source": {
         "file": "packages/surface-app/src/router.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/run.ts#runPage",
+      "kind": "symbol",
+      "label": "runPage",
+      "source": {
+        "file": "packages/surface-app/src/run.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/run.ts#runsTab",
+      "kind": "symbol",
+      "label": "runsTab",
+      "source": {
+        "file": "packages/surface-app/src/run.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/run.ts#scriptSteps",
+      "kind": "symbol",
+      "label": "scriptSteps",
+      "source": {
+        "file": "packages/surface-app/src/run.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/run.ts#transcript",
+      "kind": "symbol",
+      "label": "transcript",
+      "source": {
+        "file": "packages/surface-app/src/run.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/runs.ts#HISTORICAL",
+      "kind": "symbol",
+      "label": "HISTORICAL",
+      "source": {
+        "file": "packages/surface-app/src/runs.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/runs.ts#NOT_SPEC",
+      "kind": "symbol",
+      "label": "NOT_SPEC",
+      "source": {
+        "file": "packages/surface-app/src/runs.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/runs.ts#NO_MATCH",
+      "kind": "symbol",
+      "label": "NO_MATCH",
+      "source": {
+        "file": "packages/surface-app/src/runs.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/runs.ts#filterOf",
+      "kind": "symbol",
+      "label": "filterOf",
+      "source": {
+        "file": "packages/surface-app/src/runs.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/runs.ts#runStatus",
+      "kind": "symbol",
+      "label": "runStatus",
+      "source": {
+        "file": "packages/surface-app/src/runs.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/runs.ts#runsPage",
+      "kind": "symbol",
+      "label": "runsPage",
+      "source": {
+        "file": "packages/surface-app/src/runs.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/runs.ts#runsUrl",
+      "kind": "symbol",
+      "label": "runsUrl",
+      "source": {
+        "file": "packages/surface-app/src/runs.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/runs.ts#scriptLabel",
+      "kind": "symbol",
+      "label": "scriptLabel",
+      "source": {
+        "file": "packages/surface-app/src/runs.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/runs.ts#totals",
+      "kind": "symbol",
+      "label": "totals",
+      "source": {
+        "file": "packages/surface-app/src/runs.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/runs.ts#when",
+      "kind": "symbol",
+      "label": "when",
+      "source": {
+        "file": "packages/surface-app/src/runs.ts"
       }
     },
     {
@@ -7528,6 +7664,14 @@
       "id": "rt:symbol:packages/surface-app/src/ui.ts#SPEC_URL",
       "kind": "symbol",
       "label": "SPEC_URL",
+      "source": {
+        "file": "packages/surface-app/src/ui.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/ui.ts#Scope",
+      "kind": "symbol",
+      "label": "Scope",
       "source": {
         "file": "packages/surface-app/src/ui.ts"
       }
@@ -7784,6 +7928,14 @@
       "id": "rt:symbol:packages/surface-app/src/ui.ts#safeHref",
       "kind": "symbol",
       "label": "safeHref",
+      "source": {
+        "file": "packages/surface-app/src/ui.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/ui.ts#scopeOf",
+      "kind": "symbol",
+      "label": "scopeOf",
       "source": {
         "file": "packages/surface-app/src/ui.ts"
       }
@@ -8429,14 +8581,6 @@
       }
     },
     {
-      "id": "rt:symbol:packages/surface/src/views/runs.ts#DARK_NOTICE",
-      "kind": "symbol",
-      "label": "DARK_NOTICE",
-      "source": {
-        "file": "packages/surface/src/views/runs.ts"
-      }
-    },
-    {
       "id": "rt:symbol:packages/surface/src/views/runs.ts#DecisionView",
       "kind": "symbol",
       "label": "DecisionView",
@@ -8472,14 +8616,6 @@
       "id": "rt:symbol:packages/surface/src/views/runs.ts#SessionView",
       "kind": "symbol",
       "label": "SessionView",
-      "source": {
-        "file": "packages/surface/src/views/runs.ts"
-      }
-    },
-    {
-      "id": "rt:symbol:packages/surface/src/views/runs.ts#TIMELINE_PAGE",
-      "kind": "symbol",
-      "label": "TIMELINE_PAGE",
       "source": {
         "file": "packages/surface/src/views/runs.ts"
       }
@@ -8565,6 +8701,14 @@
       }
     },
     {
+      "id": "rt:symbol:packages/surface/src/views/totals.ts#DARK_NOTICE",
+      "kind": "symbol",
+      "label": "DARK_NOTICE",
+      "source": {
+        "file": "packages/surface/src/views/totals.ts"
+      }
+    },
+    {
       "id": "rt:symbol:packages/surface/src/views/totals.ts#RunFilter",
       "kind": "symbol",
       "label": "RunFilter",
@@ -8584,6 +8728,14 @@
       "id": "rt:symbol:packages/surface/src/views/totals.ts#RunTotals",
       "kind": "symbol",
       "label": "RunTotals",
+      "source": {
+        "file": "packages/surface/src/views/totals.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface/src/views/totals.ts#TIMELINE_PAGE",
+      "kind": "symbol",
+      "label": "TIMELINE_PAGE",
       "source": {
         "file": "packages/surface/src/views/totals.ts"
       }
@@ -10882,6 +11034,14 @@
       "label": "packages/surface-app/test/room.test.ts",
       "source": {
         "file": "packages/surface-app/test/room.test.ts"
+      }
+    },
+    {
+      "id": "rt:test:packages/surface-app/test/runs.test.ts",
+      "kind": "test",
+      "label": "packages/surface-app/test/runs.test.ts",
+      "source": {
+        "file": "packages/surface-app/test/runs.test.ts"
       }
     },
     {
@@ -16152,6 +16312,11 @@
       "kind": "imports"
     },
     {
+      "from": "rt:module:packages/surface-app/src/main.ts",
+      "to": "rt:module:packages/surface-app/src/run.ts",
+      "kind": "imports"
+    },
+    {
       "from": "rt:module:packages/surface-app/src/room.ts",
       "to": "rt:symbol:packages/surface-app/src/room.ts#ANSWER_CHOICE",
       "kind": "contains"
@@ -16184,6 +16349,11 @@
     {
       "from": "rt:module:packages/surface-app/src/room.ts",
       "to": "rt:symbol:packages/surface-app/src/room.ts#ROOM_EMPTY",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/room.ts",
+      "to": "rt:symbol:packages/surface-app/src/room.ts#reviewDecision",
       "kind": "contains"
     },
     {
@@ -16270,6 +16440,136 @@
       "from": "rt:module:packages/surface-app/src/router.ts",
       "to": "rt:symbol:packages/surface-app/src/router.ts#sourcePath",
       "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/run.ts",
+      "to": "rt:symbol:packages/surface-app/src/run.ts#runPage",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/run.ts",
+      "to": "rt:symbol:packages/surface-app/src/run.ts#runsTab",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/run.ts",
+      "to": "rt:symbol:packages/surface-app/src/run.ts#scriptSteps",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/run.ts",
+      "to": "rt:symbol:packages/surface-app/src/run.ts#transcript",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/run.ts",
+      "to": "rt:module:packages/surface-app/src/app.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/run.ts",
+      "to": "rt:module:packages/surface-app/src/room.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/run.ts",
+      "to": "rt:module:packages/surface-app/src/router.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/run.ts",
+      "to": "rt:module:packages/surface-app/src/runs.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/run.ts",
+      "to": "rt:module:packages/surface-app/src/ui.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/run.ts",
+      "to": "rt:package:runtime",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/run.ts",
+      "to": "rt:package:surface",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/runs.ts",
+      "to": "rt:symbol:packages/surface-app/src/runs.ts#HISTORICAL",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/runs.ts",
+      "to": "rt:symbol:packages/surface-app/src/runs.ts#NOT_SPEC",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/runs.ts",
+      "to": "rt:symbol:packages/surface-app/src/runs.ts#NO_MATCH",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/runs.ts",
+      "to": "rt:symbol:packages/surface-app/src/runs.ts#filterOf",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/runs.ts",
+      "to": "rt:symbol:packages/surface-app/src/runs.ts#runStatus",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/runs.ts",
+      "to": "rt:symbol:packages/surface-app/src/runs.ts#runsPage",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/runs.ts",
+      "to": "rt:symbol:packages/surface-app/src/runs.ts#runsUrl",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/runs.ts",
+      "to": "rt:symbol:packages/surface-app/src/runs.ts#scriptLabel",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/runs.ts",
+      "to": "rt:symbol:packages/surface-app/src/runs.ts#totals",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/runs.ts",
+      "to": "rt:symbol:packages/surface-app/src/runs.ts#when",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/runs.ts",
+      "to": "rt:module:packages/surface-app/src/app.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/runs.ts",
+      "to": "rt:module:packages/surface-app/src/router.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/runs.ts",
+      "to": "rt:module:packages/surface-app/src/state.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/runs.ts",
+      "to": "rt:module:packages/surface-app/src/ui.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/runs.ts",
+      "to": "rt:package:surface",
+      "kind": "imports"
     },
     {
       "from": "rt:module:packages/surface-app/src/state.ts",
@@ -16359,6 +16659,11 @@
     {
       "from": "rt:module:packages/surface-app/src/ui.ts",
       "to": "rt:symbol:packages/surface-app/src/ui.ts#SPEC_URL",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/ui.ts",
+      "to": "rt:symbol:packages/surface-app/src/ui.ts#Scope",
       "kind": "contains"
     },
     {
@@ -16519,6 +16824,11 @@
     {
       "from": "rt:module:packages/surface-app/src/ui.ts",
       "to": "rt:symbol:packages/surface-app/src/ui.ts#safeHref",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/ui.ts",
+      "to": "rt:symbol:packages/surface-app/src/ui.ts#scopeOf",
       "kind": "contains"
     },
     {
@@ -17138,11 +17448,6 @@
     },
     {
       "from": "rt:module:packages/surface/src/views/runs.ts",
-      "to": "rt:symbol:packages/surface/src/views/runs.ts#DARK_NOTICE",
-      "kind": "contains"
-    },
-    {
-      "from": "rt:module:packages/surface/src/views/runs.ts",
       "to": "rt:symbol:packages/surface/src/views/runs.ts#DecisionView",
       "kind": "contains"
     },
@@ -17164,11 +17469,6 @@
     {
       "from": "rt:module:packages/surface/src/views/runs.ts",
       "to": "rt:symbol:packages/surface/src/views/runs.ts#SessionView",
-      "kind": "contains"
-    },
-    {
-      "from": "rt:module:packages/surface/src/views/runs.ts",
-      "to": "rt:symbol:packages/surface/src/views/runs.ts#TIMELINE_PAGE",
       "kind": "contains"
     },
     {
@@ -17253,6 +17553,11 @@
     },
     {
       "from": "rt:module:packages/surface/src/views/totals.ts",
+      "to": "rt:symbol:packages/surface/src/views/totals.ts#DARK_NOTICE",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface/src/views/totals.ts",
       "to": "rt:symbol:packages/surface/src/views/totals.ts#RunFilter",
       "kind": "contains"
     },
@@ -17264,6 +17569,11 @@
     {
       "from": "rt:module:packages/surface/src/views/totals.ts",
       "to": "rt:symbol:packages/surface/src/views/totals.ts#RunTotals",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface/src/views/totals.ts",
+      "to": "rt:symbol:packages/surface/src/views/totals.ts#TIMELINE_PAGE",
       "kind": "contains"
     },
     {
@@ -20918,6 +21228,16 @@
     },
     {
       "from": "rt:package:surface-app",
+      "to": "rt:module:packages/surface-app/src/run.ts",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:surface-app",
+      "to": "rt:module:packages/surface-app/src/runs.ts",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:surface-app",
       "to": "rt:module:packages/surface-app/src/state.ts",
       "kind": "contains"
     },
@@ -21884,6 +22204,11 @@
     {
       "from": "rt:test:packages/surface-app/test/room.test.ts",
       "to": "spec:statement:S-081",
+      "kind": "proves"
+    },
+    {
+      "from": "rt:test:packages/surface-app/test/runs.test.ts",
+      "to": "spec:statement:S-082",
       "kind": "proves"
     },
     {

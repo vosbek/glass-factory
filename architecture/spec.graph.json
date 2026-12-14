@@ -5637,7 +5637,8 @@
         "carrier": "surface",
         "tests": [
           "packages/surface/test/presentation.test.ts::keeps the stage key independent of the display label and description",
-          "packages/surface/test/views-runs.test.ts::runDetail > stages group events in order and use displayName labels"
+          "packages/surface/test/views-runs.test.ts::runDetail > stages group events in order and use displayName labels",
+          "packages/surface-app/test/runs.test.ts::runs > timeline groups by stage with displayName labels"
         ]
       }
     },

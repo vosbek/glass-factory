@@ -57,6 +57,9 @@ export class SurfaceState {
   private data: StateData = initial();
   private readonly listeners = new Map<Key, Set<() => void>>();
   private offLive: (() => void)[] = [];
+  /** The number of the newest runs read, and the filter it asked for. */
+  private runsRead = 0;
+  private askedFilter: RunFilter = {};
 
   constructor(private readonly api: Api) {}
 
@@ -116,8 +119,14 @@ export class SurfaceState {
         return this.put('room', this.mergeRoom(this.data.room ?? [], more));
       }
       case 'runs': {
-        const filter = (arg as RunFilter | undefined) ?? this.data.runFilter;
+        // A read without a filter (the shell's, a reconnect's) asks for the filter last asked for, even one still in
+        // flight; only the newest read is kept, so an older answer never lands over a newer one. `runFilter` is always
+        // the filter of the list held.
+        const filter = (arg as RunFilter | undefined) ?? this.askedFilter;
+        this.askedFilter = filter;
+        const mine = ++this.runsRead;
         const runs = await api.get<{ runs: RunSummary[]; totals: RunTotals }>(runsQuery(filter));
+        if (mine !== this.runsRead) return;
         this.data.runFilter = filter;
         return this.put('runs', runs);
       }
@@ -199,12 +208,13 @@ export class SurfaceState {
   }
 
   /**
-   * After a reconnect, what may have been missed is read again by typed reads: the room after its last seq, the open
-   * run, the cost meter, the people and the stale flag. It never reads everything again.
+   * After a reconnect, what may have been missed is read again by typed reads: the room after its last seq, the runs
+   * list with its filter, the open run, the cost meter, the people and the stale flag. It never reads everything again.
    */
   async catchUp(): Promise<void> {
     const reads: Promise<void>[] = [this.load('cost', this.data.costRun), this.load('people'), this.load('stale')];
     if (this.data.room) reads.push(this.load('room'));
+    if (this.data.runs) reads.push(this.load('runs'));
     if (this.data.run) reads.push(this.load('run', this.data.run.summary.id));
     await Promise.all(reads);
   }

@@ -10,12 +10,10 @@ import type { Tree } from '@glass-factory/tree';
 import { gateCard, stageLabel } from '../presentation.ts';
 import { callOf, CARD_MAX, timelineItem } from './summary.ts';
 import type { TimelineItem } from './summary.ts';
-import { runMatches } from './totals.ts';
+import { DARK_NOTICE, runMatches } from './totals.ts';
 import type { RunFilter, RunSummary } from './totals.ts';
 
-export const DARK_NOTICE = 'This run is dark: no gate on its route can open.';
-/** The run timeline renders this many events at a time (Review Focus 4). */
-export const TIMELINE_PAGE = 200;
+export { DARK_NOTICE, TIMELINE_PAGE } from './totals.ts';
 
 export interface DecisionView {
   from: string;
