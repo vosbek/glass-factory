@@ -150,6 +150,31 @@ describe('room', () => {
     expect(within(screen.getByRole('listbox', { name: 'Commands' })).getAllByRole('option')).toHaveLength(1);
   });
 
+  it('the composer is a textbox that drives the command listbox: aria-controls, and aria-activedescendant only while it is open', async () => {
+    const { user } = await open();
+    // Not a combobox: a multi-line textbox whose picker is announced as a listbox.
+    expect(screen.queryByRole('combobox', { name: 'Message to the shared room' })).toBeNull();
+    expect(composer().getAttribute('role')).toBeNull();
+    expect(composer().getAttribute('aria-controls')).toBe('command-options');
+    expect(composer().hasAttribute('aria-activedescendant')).toBe(false);
+    await user.type(composer(), '/');
+    const list = screen.getByRole('listbox', { name: 'Commands' });
+    expect(list.id).toBe('command-options');
+    await user.keyboard('{ArrowDown}');
+    expect(composer().getAttribute('aria-activedescendant')).toBe(within(list).getAllByRole('option')[0]!.id);
+    // Escape closes the picker: no active descendant points into a closed list.
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('listbox', { name: 'Commands' })).toBeNull();
+    expect(composer().hasAttribute('aria-activedescendant')).toBe(false);
+    // Typing past the command closes it too.
+    await user.type(composer(), 'r');
+    await user.keyboard('{ArrowDown}');
+    expect(composer().getAttribute('aria-activedescendant')).toBe('command-option-0');
+    await user.type(composer(), 'eview now');
+    expect(screen.queryByRole('listbox', { name: 'Commands' })).toBeNull();
+    expect(composer().hasAttribute('aria-activedescendant')).toBe(false);
+  });
+
   it('gate card shows the prompt (S-081), alternatives and a required reason', async () => {
     const posted: unknown[] = [];
     const { user } = await open({ 'POST /api/runs/run-2/gates/review/approval': (b: unknown) => (posted.push(b), { ok: true }) });
@@ -407,7 +432,36 @@ describe('room', () => {
     await waitFor(() => expect(note().hidden).toBe(false));
     expect(note().textContent).toBe('Runs started here use scripted workers · not spec semantics');
     for (const entry of feed().querySelectorAll('.feed-entry')) expect(entry.textContent).not.toContain('not spec semantics');
-    expect(screen.getByRole('article', { name: 'Needs a decision' }).textContent).toContain('not spec semantics');
+    // The open decisions say it once for the region, never on the card (R-15).
+    const decisions = screen.getByRole('region', { name: 'Open decisions' });
+    expect(decisions.querySelector('.decisions-note')?.textContent).toBe('Scripted runs · not spec semantics');
+    expect(screen.getByRole('article', { name: 'Needs a decision' }).textContent).not.toContain('not spec semantics');
+  });
+
+  it('open decisions say not spec semantics once for every scripted card', async () => {
+    const other = { ...waitingRun, id: 'run-5', request: 'Update the pricing note', startedAt: '2026-12-14T09:30:00Z' };
+    await open({
+      'GET /api/runs': { runs: [waitingRun, other], totals: { runs: 2, costUsd: 0, openGates: 2, byStatus: {}, byTree: [] } },
+      'GET /api/runs/run-5': detail(other),
+    });
+    const decisions = screen.getByRole('region', { name: 'Open decisions' });
+    await waitFor(() => expect(decisions.querySelectorAll('article.decision')).toHaveLength(2));
+    expect(decisions.textContent!.split('not spec semantics')).toHaveLength(2);
+    for (const card of decisions.querySelectorAll('article.decision')) expect(card.textContent).not.toContain('not spec semantics');
+  });
+
+  it('with scripted and other cards open, each scripted card carries the label and no region note shows', async () => {
+    const plain = { ...waitingRun, id: 'run-5', request: 'Update the pricing note', startedAt: '2026-12-14T09:30:00Z', scripted: false };
+    await open({
+      'GET /api/runs': { runs: [waitingRun, plain], totals: { runs: 2, costUsd: 0, openGates: 2, byStatus: {}, byTree: [] } },
+      'GET /api/runs/run-5': detail(plain),
+    });
+    const decisions = screen.getByRole('region', { name: 'Open decisions' });
+    await waitFor(() => expect(decisions.querySelectorAll('article.decision')).toHaveLength(2));
+    const [first, second] = [...decisions.querySelectorAll('article.decision')];
+    expect(first!.textContent).toContain('not spec semantics');
+    expect(second!.textContent).not.toContain('not spec semantics');
+    expect(decisions.querySelector('.decisions-note')).toBeNull();
   });
 
   it('with scripted and other runs in the messages, each scripted message carries the label', async () => {

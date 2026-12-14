@@ -72,10 +72,10 @@ export function totals(t: RunTotals): string {
  * The status tabs: All and each status, with its count where it is known. Arrow keys, Home and End move between them
  * and choose (a tablist with automatic activation); the chosen one is the only tab stop.
  */
-function statusTabs(controls: string, choose: (status: Status | undefined) => void) {
+function statusTabs(panel: HTMLElement, choose: (status: Status | undefined) => void) {
   const values: (Status | undefined)[] = [undefined, ...STATUSES];
   const tabs = values.map((value) => {
-    const tab = el('button', { type: 'button', role: 'tab', class: 'status-tab', 'aria-controls': controls, 'data-status': value ?? '' });
+    const tab = el('button', { type: 'button', role: 'tab', id: `status-tab-${value ?? 'all'}`, class: 'status-tab', 'aria-controls': panel.id, 'data-status': value ?? '' });
     tab.addEventListener('click', () => choose(value));
     return tab;
   });
@@ -92,6 +92,8 @@ function statusTabs(controls: string, choose: (status: Status | undefined) => vo
   return {
     node: list,
     paint(current: Status | undefined, counts: Partial<Record<Status | 'all', number>>) {
+      // The panel is labelled by the chosen tab.
+      panel.setAttribute('aria-labelledby', `status-tab-${current ?? 'all'}`);
       tabs.forEach((tab, i) => {
         const value = values[i];
         const n = counts[value ?? 'all'];
@@ -112,31 +114,32 @@ function runRow(ctx: AppContext, s: RunSummary, labelEach: boolean): HTMLTableRo
   const dark = s.mode === 'dark';
   const go = link(human(people, s.request) || s.id, runPath(s.id), 'run-link');
   if (dark) go.setAttribute('aria-describedby', darkId);
+  // Explicit roles: at 740 px and under the table is laid out as blocks and grids, which drops its implicit ones.
   return el(
     'tr',
-    { class: 'run-row', 'data-run': s.id },
+    { class: 'run-row', role: 'row', 'data-run': s.id },
     el(
       'td',
-      { class: 'cell-request' },
+      { class: 'cell-request', role: 'cell' },
       go,
       txt('run-id mono', s.id),
       s.historical && txt('small historical-note', HISTORICAL),
       answer && txt('small muted run-decision', `${who(people, answer.by)} · ${answer.decision} · ${human(people, answer.reason)}`),
     ),
-    el('td', { class: 'cell-automation' }, txt('', s.displayName), s.mode && modeBadge(s.mode)),
-    el('td', { class: 'cell-requester' }, s.requester ? who(people, s.requester) : 'An unknown member'),
+    el('td', { class: 'cell-automation', role: 'cell' }, txt('', s.displayName), s.mode && modeBadge(s.mode)),
+    el('td', { class: 'cell-requester', role: 'cell' }, s.requester ? who(people, s.requester) : 'An unknown member'),
     el(
       'td',
-      { class: 'cell-status' },
+      { class: 'cell-status', role: 'cell' },
       runStatus(s.status, true),
       n > 0 && txt('small', ` · ${plural(n, 'gate')}`),
       // The dark notice stays with a dark run's row: a short flag, with the whole sentence as the link's description.
       dark && [txt('dark-flag', 'Dark'), el('span', { id: darkId, class: 'visually-hidden dark-notice' }, DARK_NOTICE)],
       labelEach && s.scripted && [' ', scriptLabel()],
     ),
-    el('td', { class: 'cell-events num' }, String(s.events)),
-    el('td', { class: 'cell-cost num' }, money(s.costUsd)),
-    el('td', { class: 'cell-started num' }, started(s.startedAt)),
+    el('td', { class: 'cell-events num', role: 'cell' }, String(s.events)),
+    el('td', { class: 'cell-cost num', role: 'cell' }, money(s.costUsd)),
+    el('td', { class: 'cell-started num', role: 'cell' }, started(s.startedAt)),
   );
 }
 
@@ -212,37 +215,41 @@ export function runsPage(ctx: AppContext, r: Route = route()): HTMLElement {
     return out;
   };
 
-  const tableId = 'runs-table';
-  const tabs = statusTabs(tableId, (s) => {
+  // The status tabs' panel: the list as the chosen tab filters it.
+  const panel = el('div', { id: 'runs-tabpanel', role: 'tabpanel', class: 'runs-tabpanel' });
+  const tabs = statusTabs(panel, (s) => {
     filter = { ...read(), ...(s ? { status: s } : {}) };
     if (!s) delete filter.status;
     commit();
   });
   const summaryLine = txt('runs-summary', '');
   const note = el('p', { class: 'table-note' });
-  const body = el('tbody', {});
+  const body = el('tbody', { role: 'rowgroup' });
   const table = el(
     'table',
-    { id: tableId, class: 'runs-table', 'aria-label': 'Factory runs' },
+    { id: 'runs-table', class: 'runs-table', role: 'table', 'aria-label': 'Factory runs' },
     el(
       'thead',
-      {},
+      { role: 'rowgroup' },
       el(
         'tr',
-        {},
+        { role: 'row' },
         ['Request', 'Automation', 'Requester', 'Status', 'Events', 'Cost', 'Started'].map((h, i) =>
-          el('th', { scope: 'col', class: i >= 4 ? `num col-${h.toLowerCase()}` : `col-${h.toLowerCase()}` }, h),
+          el('th', { scope: 'col', role: 'columnheader', class: i >= 4 ? `num col-${h.toLowerCase()}` : `col-${h.toLowerCase()}` }, h),
         ),
       ),
     ),
     body,
   );
   const state = it('run-list', loading('Loading runs…'));
-  // A click anywhere on a row opens its run, as its link does; the link is the row's keyboard stop.
+  // A click anywhere on a row opens its run, as its link does; the link is the row's keyboard stop. A click with a
+  // modifier or another button is the browser's (a new tab, a new window), and one that ends a text selection selects.
   body.addEventListener('click', (e: MouseEvent) => {
-    if (e.defaultPrevented || e.button !== 0) return;
+    if (e.defaultPrevented || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
     const target = e.target as Element | null;
     if (target?.closest('a, button, input, select')) return;
+    const selection = getSelection();
+    if (selection && !selection.isCollapsed && selection.toString().trim() !== '' && target?.closest('tr')?.contains(selection.anchorNode)) return;
     target?.closest('tr')?.querySelector<HTMLAnchorElement>('a.run-link')?.click();
   });
   /** Shown rows by run id, each with the summary and names it was drawn from: an unchanged run keeps its node. */
@@ -347,6 +354,7 @@ export function runsPage(ctx: AppContext, r: Route = route()): HTMLElement {
     typing = setTimeout(() => scope.alive() && apply(), TYPING_MS);
   });
   tabs.paint(filter.status as Status | undefined, {});
+  panel.append(note, table, state);
 
   root.append(
     title('Runs', summaryLine, link('Open room', '/room', 'button', 'room')),
@@ -355,9 +363,7 @@ export function runsPage(ctx: AppContext, r: Route = route()): HTMLElement {
       { class: 'panel runs-panel', 'aria-label': 'Factory runs' },
       it('runs-head', tabs.node),
       it('filterbar', find, tree, workflow, mode, person),
-      note,
-      table,
-      state,
+      panel,
     ),
   );
 

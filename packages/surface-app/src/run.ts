@@ -374,12 +374,18 @@ function runView(ctx: AppContext, scope: Scope, first: RunDetail, initial: numbe
     limit = TIMELINE_PAGE;
     fill();
   });
+  // Said once above the rows (R-15), from the first scripted row on: on open, or when one arrives live.
+  const scriptNote = el('p', { class: 'table-note' }, 'Rows marked scripted come from scripted workers · ', scriptLabel());
+  const paintNote = () => {
+    scriptNote.hidden = !rows.some((r) => r.item.scripted);
+  };
+  paintNote();
   const timeline = el(
     'section',
     { class: 'panel timeline', 'aria-label': 'Event timeline' },
     it('panelhead', el('h2', {}, 'Event timeline'), tally),
     it('trace-filter', search),
-    d.stages.some((g) => g.items.some((i) => i.scripted)) && el('p', { class: 'table-note' }, 'Rows marked scripted come from scripted workers · ', scriptLabel()),
+    scriptNote,
     list,
     it('timeline-foot', more),
   );
@@ -389,7 +395,7 @@ function runView(ctx: AppContext, scope: Scope, first: RunDetail, initial: numbe
   const previous = btn('Previous', () => step(-1), 'button');
   const next = btn('Next', () => step(1), 'button', 'arrow');
   const inset = it('inset');
-  const inspector = el('section', { class: 'teaching' }, it('panelhead', heading, it('pager', previous, next)), inset);
+  const inspector = el('section', { class: 'teaching', tabindex: -1 }, it('panelhead', heading, it('pager', previous, next)), inset);
   const teachings = new Map<number, Promise<{ event: RunEvent; teaching: Teaching }>>();
   const teach = (seq: number) => {
     let read = teachings.get(seq);
@@ -406,25 +412,70 @@ function runView(ctx: AppContext, scope: Scope, first: RunDetail, initial: numbe
     next.disabled = at < 0 || at >= rows.length - 1;
   };
   let showing: number | undefined;
+  /** What the inspector of `seq` is drawn from in the detail: when it is unchanged, a re-read leaves the inspector alone. */
+  const inspectorKey = (seq: number | undefined): string => {
+    const row = rows.find((r) => r.item.seq === seq);
+    if (seq === undefined || !row) return `none:${seq}`;
+    const chain = row.item.call ? rows.filter((r) => r.item.call === row.item.call).map((r) => r.item) : [];
+    const seqs = new Set(chain.map((c) => c.seq).concat(seq));
+    const s = d.summary;
+    return JSON.stringify([seq, row.item, chain, d.darkNotice, d.gates.map((g) => [g.stage, g.gate, g.prompt]), d.tools.filter((c) => seqs.has(c.seq)), s.id, s.tree, s.historical]);
+  };
+  let drawnKey: string | null = null;
+  /** The open sections and the focused control of the inspector, so a redraw of the same event puts them back. */
+  const remember = () => {
+    const open = [...inset.querySelectorAll('details')].filter((x) => x.open).map((x) => x.querySelector(':scope > summary')?.textContent ?? '');
+    const active = document.activeElement;
+    let focus: { tag: string; text: string; nth: number } | null = null;
+    if (active instanceof HTMLElement && inset.contains(active)) {
+      const same = [...inset.querySelectorAll<HTMLElement>(active.tagName)].filter((x) => x.textContent === active.textContent);
+      focus = { tag: active.tagName, text: active.textContent ?? '', nth: same.indexOf(active) };
+    }
+    return { open, focus };
+  };
+  const restore = (kept: ReturnType<typeof remember>) => {
+    for (const x of inset.querySelectorAll('details')) {
+      if (x.open || !kept.open.includes(x.querySelector(':scope > summary')?.textContent ?? '')) continue;
+      x.open = true;
+      // The envelope fills itself on toggle; browsers fire it later, so it is fired now (filling twice is a no-op).
+      x.dispatchEvent(new Event('toggle'));
+    }
+    if (!kept.focus) return;
+    const { tag, text, nth } = kept.focus;
+    const same = [...inset.querySelectorAll<HTMLElement>(tag)].filter((x) => x.textContent === text);
+    (same[nth] ?? same[0] ?? inspector).focus();
+  };
   const inspect = () => {
     const seq = selected;
+    // The same event drawn again (its data changed): the old body stays until the new one is ready, then the open
+    // sections and the focus come back. Another event starts afresh.
+    const again = seq !== undefined && seq === showing && inset.dataset.seq === String(seq);
+    const kept = again ? remember() : null;
     showing = seq;
+    drawnKey = inspectorKey(seq);
     paintPager();
     inspector.setAttribute('aria-label', seq === undefined ? 'Inside event' : `Inside event ${seq}`);
     heading.textContent = seq === undefined ? 'No event selected' : `Inside event ${seq}`;
     const row = rows.find((r) => r.item.seq === seq);
     if (seq === undefined || !row) {
+      delete inset.dataset.seq;
       inset.replaceChildren(el('p', {}, seq === undefined ? 'This run has no recorded event yet.' : 'This sequence has no recorded event.'));
       return;
     }
-    inset.replaceChildren(loading('Reading the event…'));
+    if (!again) {
+      delete inset.dataset.seq;
+      inset.replaceChildren(loading('Reading the event…'));
+    }
     teach(seq).then(
       ({ event, teaching }) => {
         if (showing !== seq || !scope.alive()) return;
         inset.replaceChildren(...inspectorBody(ctx, d, rows, row.item, event, teaching));
+        inset.dataset.seq = String(seq);
+        if (kept) restore(kept);
       },
       (e: unknown) => {
         if (showing !== seq || !scope.alive()) return;
+        delete inset.dataset.seq;
         inset.replaceChildren(errorState(messageOf(e), inspect));
       },
     );
@@ -500,14 +551,21 @@ function runView(ctx: AppContext, scope: Scope, first: RunDetail, initial: numbe
   return {
     node,
     update(next: RunDetail) {
+      // A focused timeline row is focused again once the rows are drawn from the new detail.
+      const active = document.activeElement;
+      const focusedSeq = active instanceof HTMLAnchorElement && list.contains(active) ? [...anchors].find(([, a]) => a === active)?.[0] : undefined;
       d = structuredClone(next);
       index();
       paintHead();
       paintPath();
+      paintNote();
       fill();
+      if (focusedSeq !== undefined) anchors.get(focusedSeq)?.focus();
       if (!rows.some((r) => r.item.seq === selected)) selected = initial ?? defaultSeq();
-      // The inspector is drawn again from the new detail (a gate answered, a card re-read); its event read is cached.
-      inspect();
+      // The inspector is drawn again only when what it shows changed (a gate answered, a card re-read): a re-read
+      // that leaves the event alone keeps its node, its open sections and its focus.
+      if (selected !== showing || inspectorKey(selected) !== drawnKey) inspect();
+      else paintPager();
     },
     append(e: RunEvent, item: TimelineItem) {
       if (rows.some((r) => r.item.seq === item.seq)) return;
@@ -547,6 +605,7 @@ function runView(ctx: AppContext, scope: Scope, first: RunDetail, initial: numbe
       paintMore();
       paintPath();
       paintPager();
+      paintNote();
     },
     summary(s: RunSummary) {
       if (s.status !== d.summary.status || s.openGates !== d.summary.openGates) {

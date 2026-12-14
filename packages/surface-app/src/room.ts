@@ -181,7 +181,7 @@ export function reviewDecision(ctx: AppContext, r: RunSummary, d: RunDetail, g: 
 }
 
 /** One open gate as Codex's decision card: the request, who asked, `stage / gate`, the prompt with its line, and actions. */
-function decision(ctx: AppContext, r: RunSummary, d: RunDetail, g: GateCardView, reads: Readers, settle: () => void): { card: HTMLElement; paint: () => void } {
+function decision(ctx: AppContext, r: RunSummary, d: RunDetail, g: GateCardView, reads: Readers, settle: () => void, labelEach: boolean): { card: HTMLElement; paint: () => void } {
   const headingId = `decision-${r.id}-${g.stage}-${g.gate}`.replace(/[^\w-]/g, '-');
   const line = txt('gate-line');
   void reads.walk(r.tree).then((walk) => {
@@ -206,7 +206,7 @@ function decision(ctx: AppContext, r: RunSummary, d: RunDetail, g: GateCardView,
     { class: 'decision', 'aria-labelledby': headingId },
     it('decision-label', txt('icon-tile', icon('gate', 21)), el('span', { id: headingId }, 'Needs a decision'), txt('small muted', 'Human gate')),
     heading,
-    it('request-meta', asked, txt('dot-sep', '·'), txt('mono', `${g.stage} / ${g.gate}`), r.scripted && [txt('dot-sep', '·'), scriptLabel()]),
+    it('request-meta', asked, txt('dot-sep', '·'), txt('mono', `${g.stage} / ${g.gate}`), labelEach && r.scripted && [txt('dot-sep', '·'), scriptLabel()]),
     factoryQuote(g.prompt, line),
     actions,
   );
@@ -260,20 +260,25 @@ function openGates(ctx: AppContext, scope: Scope, reads: Readers, focusComposer:
       if (mine !== generation || !scope.alive()) return;
       const cards: HTMLElement[] = [];
       painters = [];
+      // "not spec semantics" is said once for the region when every card's run is scripted; with a mix, each
+      // scripted card carries it (R-15).
+      const scripted = read.filter((x) => x.r.scripted).length;
+      const labelEach = scripted > 0 && scripted < read.length;
       for (const x of read) {
         if ('error' in x) {
           cards.push(it('decision', el('p', { class: 'form-error' }, `Run ${x.r.id} could not be read: ${x.error}`), btn('Try again', again)));
           continue;
         }
         for (const g of x.d.gates.filter((g) => g.status === 'open')) {
-          const made = decision(ctx, x.r, x.d, g, reads, settle);
+          const made = decision(ctx, x.r, x.d, g, reads, settle, labelEach);
           cards.push(made.card);
           painters.push(made.paint);
         }
       }
       if (!cards.length) return void box.replaceChildren(clear(runs));
       const [first, ...more] = cards;
-      box.replaceChildren(...present(first, more.length > 0 && el('details', { class: 'more-reviews' }, el('summary', {}, `${more.length} more waiting for review`), more)));
+      const note = scripted > 0 && !labelEach && el('p', { class: 'small muted decisions-note' }, 'Scripted runs · ', NOT_SPEC);
+      box.replaceChildren(...present(note, first, more.length > 0 && el('details', { class: 'more-reviews' }, el('summary', {}, `${more.length} more waiting for review`), more)));
     });
   };
   show();
@@ -341,9 +346,11 @@ function composer(ctx: AppContext, scope: Scope, commands: () => readonly Comman
   const hint = it('command-hint', list, note);
   let options: readonly CommandInfo[] = [];
   let active = -1;
+  // The textarea stays a textbox (no combobox role: it is multi-line); it names the listbox it drives with
+  // aria-controls, and its active option with aria-activedescendant only while the list is open.
   const mark = () => {
     [...list.children].forEach((li, i) => li.setAttribute('aria-selected', String(i === active)));
-    if (active >= 0) input.setAttribute('aria-activedescendant', `command-option-${active}`);
+    if (!list.hidden && active >= 0 && active < options.length) input.setAttribute('aria-activedescendant', `command-option-${active}`);
     else input.removeAttribute('aria-activedescendant');
   };
   const update = () => {
@@ -413,6 +420,7 @@ function composer(ctx: AppContext, scope: Scope, commands: () => readonly Comman
       choose(options[active]!);
     } else if (e.key === 'Escape') {
       options = [];
+      active = -1;
       list.replaceChildren();
       list.hidden = true;
       hint.hidden = !note.textContent;

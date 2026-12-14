@@ -76,6 +76,10 @@
 .more-reviews > summary {
   margin: 0 0 12px;
 }
+/* Said once above the open decisions when every card's run is scripted (R-15). */
+.decisions-note {
+  margin: 0 0 -6px;
+}
 .more-reviews .decision {
   margin-bottom: 14px;
 }
@@ -553,6 +557,10 @@
   position: absolute;
   width: 1px;
   height: 1px;
+  /* A hidden .dark-notice keeps none of its callout box: style.css sets these at the same specificity, earlier. */
+  margin: 0;
+  padding: 0;
+  border: 0;
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;

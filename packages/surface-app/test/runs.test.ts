@@ -320,6 +320,70 @@ describe('runs', () => {
     expect(opened).toBe('/runs/run-2');
   });
 
+  it('a row click with a modifier, a middle click or one that ends a text selection is left to the browser', async () => {
+    const { root, user } = await openList();
+    const opened: string[] = [];
+    root.addEventListener('click', (e) => {
+      const a = (e.target as Element).closest('a');
+      if (a) {
+        e.preventDefault();
+        opened.push(a.getAttribute('href')!);
+      }
+    });
+    const cell = () => rows(root)[1]!.querySelector('.cell-cost')! as HTMLElement;
+    for (const key of ['Control', 'Meta', 'Shift', 'Alt']) {
+      await user.keyboard(`{${key}>}`);
+      await user.click(cell());
+      await user.keyboard(`{/${key}}`);
+    }
+    await user.pointer({ keys: '[MouseMiddle]', target: cell() });
+    expect(opened).toEqual([]);
+    // A drag that selects text in the row ends in a click; it selects, it does not open.
+    const range = document.createRange();
+    range.selectNodeContents(rows(root)[1]!.querySelector('.cell-requester')!);
+    getSelection()!.removeAllRanges();
+    getSelection()!.addRange(range);
+    cell().dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, button: 0 }));
+    expect(opened).toEqual([]);
+    getSelection()!.removeAllRanges();
+    await user.click(cell());
+    expect(opened).toEqual(['/runs/run-2']);
+  });
+
+  it('the runs table keeps explicit table roles, so the narrow two-line layout is still read as a table', async () => {
+    const { root } = await openList();
+    const table = screen.getByRole('table', { name: 'Factory runs' });
+    expect(table.getAttribute('role')).toBe('table');
+    expect([...table.querySelectorAll('thead, tbody')].map((g) => g.getAttribute('role'))).toEqual(['rowgroup', 'rowgroup']);
+    expect([...table.querySelectorAll('tr')].every((tr) => tr.getAttribute('role') === 'row')).toBe(true);
+    expect([...table.querySelectorAll('th')].every((th) => th.getAttribute('role') === 'columnheader')).toBe(true);
+    expect([...root.querySelectorAll('.run-row td')].every((td) => td.getAttribute('role') === 'cell')).toBe(true);
+    expect(within(table).getAllByRole('row')).toHaveLength(3);
+  });
+
+  it('the status tabs control a tab panel labelled by the chosen tab', async () => {
+    const { user } = await openList('/runs', { 'GET /api/runs?status=waiting': { runs: [summary()], totals: totalsOf([summary()]) } });
+    const panel = screen.getByRole('tabpanel');
+    for (const tab of screen.getAllByRole('tab')) expect(tab.getAttribute('aria-controls')).toBe(panel.id);
+    expect(panel.getAttribute('aria-labelledby')).toBe(statusTab('All').id);
+    expect(within(panel).getByRole('table', { name: 'Factory runs' })).toBeTruthy();
+    await user.click(statusTab('Waiting'));
+    await waitFor(() => expect(panel.getAttribute('aria-labelledby')).toBe(statusTab('Waiting').id));
+  });
+
+  it('a visually hidden dark notice has no padding, border or margin of its own', async () => {
+    const { readFileSync } = await import('node:fs');
+    const path = await import('node:path');
+    const { fileURLToPath } = await import('node:url');
+    const src = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../src');
+    const trace = readFileSync(path.join(src, 'trace.css'), 'utf8');
+    const body = /\n\.visually-hidden \{([^}]*)\}/.exec(trace)![1]!;
+    for (const reset of [/\bpadding: 0;/, /\bborder: 0;/, /\bmargin: 0;/]) expect(body).toMatch(reset);
+    // trace.css loads after style.css, whose .dark-notice sets all three at the same specificity.
+    const main = readFileSync(path.join(src, 'main.ts'), 'utf8');
+    expect(main.indexOf("'./trace.css'")).toBeGreaterThan(main.indexOf("'./style.css'"));
+  });
+
   it('status tabs work from the keyboard', async () => {
     const { root, user } = await openList('/runs', { 'GET /api/runs?status=waiting': { runs: [summary()], totals: totalsOf([summary()]) } });
     expect(screen.getAllByRole('tab').map((t) => t.tabIndex)).toEqual([0, -1, -1, -1, -1]);
@@ -447,6 +511,54 @@ describe('runs', () => {
     await user.click(eventLinks()[0]!);
     await waitFor(() => expect(inspectorEl().getAttribute('aria-label')).toBe('Inside event 1'));
     expect(inspectorEl().querySelector('.event-summary')!.textContent).not.toContain(NOT_SPEC);
+  });
+
+  it('the not spec semantics note appears when the first scripted row arrives live', async () => {
+    const plain = detail(summary(), {
+      stages: [{ key: '', label: 'Start', items: [ITEMS.start] }],
+      path: [{ kind: 'request', key: 'request', label: 'Request', seq: 1 }],
+      refused: [], tools: [], sessions: [], gates: [],
+    });
+    const { live } = await openRun(1, { 'GET /api/runs/run-1': plain });
+    const note = () => timelineEl().querySelector<HTMLElement>('.table-note');
+    expect(note() === null || note()!.hidden).toBe(true);
+    live.emit({ type: 'event', event: event(2, { kind: 'tool.call' }), item: ITEMS.call });
+    await waitFor(() => expect(eventLinks()).toHaveLength(2));
+    expect(note()!.hidden).toBe(false);
+    expect(note()!.textContent).toBe(`Rows marked scripted come from scripted workers · ${NOT_SPEC}`);
+  });
+
+  it('a re-read of the run with the same event data keeps the inspector: its focus and its open envelope', async () => {
+    const { ctx, user } = await openRun(6);
+    const envelope = inspectorEl().querySelector('details.raw-event') as HTMLDetailsElement;
+    await user.click(within(envelope).getByText('Full event envelope'));
+    await waitFor(() => expect(envelope.open).toBe(true));
+    const discussButton = within(inspectorEl()).getByRole('button', { name: 'Discuss event' });
+    discussButton.focus();
+    // A reconnect's catch-up or a live run change reads the run again: the summary moved on, the event did not.
+    await ctx.state.load('run', 'run-1');
+    await new Promise((r) => setTimeout(r, 0));
+    expect(inspectorEl().querySelector('details.raw-event')).toBe(envelope);
+    expect(envelope.open).toBe(true);
+    expect(document.activeElement).toBe(discussButton);
+  });
+
+  it('when the selected event\'s data changes, the inspector is drawn again with its focus and open sections kept', async () => {
+    let result = 'x'.repeat(2000);
+    const { ctx, user } = await openRun(4, {
+      'GET /api/runs/run-1': () => detail(summary(), { tools: [{ seq: 2, tool: 'write_file', args: '{"path":"a.md"}', result, truncated: true, fullChars: 500000, ms: 12, costUsd: null, verdicts: [] }] }),
+    });
+    const envelope = inspectorEl().querySelector('details.raw-event') as HTMLDetailsElement;
+    await user.click(within(envelope).getByText('Full event envelope'));
+    await waitFor(() => expect(envelope.open).toBe(true));
+    within(inspectorEl()).getByRole('button', { name: 'Discuss event' }).focus();
+    result = 'y'.repeat(2000);
+    await ctx.state.load('run', 'run-1');
+    await waitFor(() => expect(inspectorEl().querySelector('pre.tool-result')!.textContent).toBe('y'.repeat(2000)));
+    const again = inspectorEl().querySelector('details.raw-event') as HTMLDetailsElement;
+    expect(again.open).toBe(true);
+    expect(again.querySelector('pre')!.textContent).not.toBe('');
+    expect(document.activeElement).toBe(within(inspectorEl()).getByRole('button', { name: 'Discuss event' }));
   });
 
   it('tool card shows truncation', async () => {
