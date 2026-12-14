@@ -541,7 +541,8 @@ function conversation(ctx: AppContext, scope: Scope, write: Composer): HTMLEleme
       if (shown.has(m.seq)) continue;
       const node = entry(m);
       // A later seq goes after every shown one; an earlier one (a late read) before the first that follows it.
-      const next = [...shown.entries()].filter(([s]) => s > m.seq).sort((a, b) => a[0] - b[0])[0]?.[1];
+      const last = all.lastElementChild instanceof HTMLElement ? Number(all.lastElementChild.dataset.seq) : 0;
+      const next = m.seq > last ? undefined : [...shown.entries()].filter(([s]) => s > m.seq).sort((a, b) => a[0] - b[0])[0]?.[1];
       all.insertBefore(node, next ?? null);
       shown.set(m.seq, node);
       if (ready && !(m.author.kind === 'person' && m.author.personId === me)) {
