@@ -38,6 +38,7 @@ export const RULE_TITLES: Record<string, string> = {
   'S-029': 'Harness reasoning effort',
   'S-041': 'Secret names and values',
   'S-053': 'Who can start a worker',
+  'S-062': 'A leaf stage and its prompt',
   'S-066': 'An inline stage',
   'S-087': 'Match every trigger filter',
   'S-088': 'Recognized triggers and filters',
@@ -45,15 +46,20 @@ export const RULE_TITLES: Record<string, string> = {
   'S-104': 'Webhook authentication',
   'S-114': 'Unique scorer names',
   'S-121': 'Benchmark configurations',
-  'S-062': 'A leaf stage and its prompt',
-  'S-083': 'At least one trigger',
   'S-077': 'Ordered human gates',
   'S-078': 'Opening a gate',
   'S-079': 'A satisfactory human answer',
   'S-080': 'Routing by a gate answer',
   'S-081': 'The reviewer’s prompt',
   'S-082': 'Stage labels and identity',
+  'S-083': 'At least one trigger',
 };
+
+/**
+ * The walkthrough's related rules (Codex's reader), one block per section rather than one link per row (R-15):
+ * the trigger section's, and the stages section's for leaf stages and for gates. Curated by hand (L-23).
+ */
+export const WALKTHROUGH_RULES = { trigger: ['S-083'], leafStage: ['S-062'], gate: ['S-079'] } as const;
 
 /** Plain titles for the runtime graph's packages, by package name (the reference's `packageTitles`). */
 export const PACKAGE_TITLES: Record<string, string> = {

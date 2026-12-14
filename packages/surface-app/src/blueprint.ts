@@ -30,6 +30,28 @@ const messageOf = (e: unknown): string => (e instanceof Error ? e.message : Stri
 export const ruleLink = (id: string): HTMLAnchorElement | null =>
   Object.hasOwn(RULE_TITLES, id) ? link(`${id} · ${RULE_TITLES[id]}`, nodePath(`spec:statement:${id}`), 'text-link', 'book') : null;
 
+/**
+ * Curated rule links shown apart from the definition, as Related (L-23: chosen by hand and checked against the
+ * graphs), or nothing when none of the ids is curated.
+ */
+export function relatedBlock(ids: readonly string[]): HTMLElement | null {
+  const linked = ids.map(ruleLink).filter((r): r is HTMLAnchorElement => r !== null);
+  if (!linked.length) return null;
+  return el(
+    'div',
+    { class: 'teach-block related-block', role: 'group', 'aria-label': 'Related rules' },
+    txt('micro', 'Related rule'),
+    txt('small muted', 'Suggested reading, chosen by hand, not part of the definition.'),
+    linked,
+  );
+}
+
+/** The run a tree's views trace by default: the newest run waiting at a gate (the decision at hand), else the newest. */
+export function defaultRun(runs: readonly RunSummary[]): string {
+  const newest = [...runs].sort((a, b) => b.startedAt.localeCompare(a.startedAt) || b.id.localeCompare(a.id));
+  return (newest.find((r) => r.status === 'waiting') ?? newest[0])?.id ?? '';
+}
+
 /** Codex's stageOf: a stage of the walkthrough by key. */
 export const stageOf = (entry: WalkEntry | undefined, key: string): WalkStage | undefined => entry?.stages.find((s) => s.key === key);
 /** Codex's runDefinition: the walkthrough entry of the automation a run started, else the tree's first. */
@@ -500,7 +522,7 @@ function inspectPoint(tree: string, entry: WalkEntry, p: Point, routes: Route[],
   const s = p.stage;
   let body: Child[];
   let file: Child;
-  let rules: (HTMLAnchorElement | null)[] = [];
+  let rules: string[] = [];
   switch (p.kind) {
     case 'start':
       body = [el('p', {}, `A run of the ${entry.trigger.automation} automation enters the blueprint at ${nameOf(entry, entry.start)}.`)];
@@ -509,7 +531,7 @@ function inspectPoint(tree: string, entry: WalkEntry, p: Point, routes: Route[],
     case 'stage':
       body = [el('p', {}, s!.prompt || 'This stage has no prompt.'), txt('small muted', el('code', {}, s!.key), ` · worker ${s!.worker || 'not named'}`)];
       file = defLink(tree, s!.line);
-      rules = [ruleLink('S-082')];
+      rules = ['S-082'];
       break;
     case 'gate':
       body = [
@@ -518,16 +540,15 @@ function inspectPoint(tree: string, entry: WalkEntry, p: Point, routes: Route[],
         p.gate!.alternatives.length > 0 && txt('small muted', `Answers: ${p.gate!.alternatives.join(' · ')}`),
       ];
       file = defLink(tree, p.gate!.line);
-      rules = [ruleLink('S-079'), ruleLink('S-081')];
+      rules = ['S-079', 'S-081'];
       break;
     case 'end':
       body = [el('p', {}, ending.length ? 'The scope ends when a route reaches here.' : 'No declared route reaches the end.')];
       file = link('factory.yaml', filePath(tree, 'factory.yaml'), 'text-link', 'file');
-      rules = [ruleLink('S-080')];
+      rules = ['S-080'];
       break;
   }
   const shown = p.kind === 'end' ? ending : leaving;
-  const linked = rules.filter((r): r is HTMLAnchorElement => r !== null);
   return [
     txt('inspector-type', icon(glyph, 15), type),
     el('h3', {}, p.name),
@@ -539,7 +560,7 @@ function inspectPoint(tree: string, entry: WalkEntry, p: Point, routes: Route[],
         shown.map((r) => el('li', {}, routeText(entry, r), r.line !== null && [' · ', link(`line ${r.line}`, filePath(tree, 'factory.yaml', r.line), 'quiet-link')])),
       ),
     it('teach-block', txt('micro', 'Factory definition'), file),
-    linked.length > 0 && it('teach-block related-block', txt('micro', 'Related rule'), txt('small muted', 'Suggested reading, not part of the definition.'), linked),
+    relatedBlock(rules),
     run &&
       (visit
         ? link(`Inspect event ${visit.seq}`, runPath(run.detail.summary.id, visit.seq), 'button', 'runs')
@@ -706,8 +727,7 @@ export function blueprintView(ctx: AppContext, tree: string, run?: string): HTML
       select.append(...runs.map((r) => el('option', { value: r.id }, `${r.id} · ${human(ctx.state.people, r.request) || r.automation}`)));
       if (chosen === null) {
         // The newest run waiting at a gate (the decision at hand, as Codex's demo opened on), else the newest run.
-        const newest = [...runs].sort((a, b) => b.startedAt.localeCompare(a.startedAt) || b.id.localeCompare(a.id));
-        chosen = (newest.find((r) => r.status === 'waiting') ?? newest[0])?.id ?? '';
+        chosen = defaultRun(runs);
         if (chosen) showRun(chosen);
       }
       select.value = runs.some((r) => r.id === chosen) ? chosen : '';

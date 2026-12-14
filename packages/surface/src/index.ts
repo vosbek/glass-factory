@@ -18,7 +18,7 @@ export { costMeter } from './views/cost.ts';
 export type { CostMeter } from './views/cost.ts';
 export { COMPONENT_NODES, resolveSpecRef, resolveSymbol, teachingFor } from './teaching.ts';
 export type { GraphEdge, GraphLike, GraphNode, Teaching } from './teaching.ts';
-export { EXAMPLE_ORDER, GUIDED_REVIEW, guideFor, LINK_NOTES, PACKAGE_TITLES, PRIVATE_CLASSES, RELATED, RULE_TITLES } from './guide.ts';
+export { EXAMPLE_ORDER, GUIDED_REVIEW, guideFor, LINK_NOTES, PACKAGE_TITLES, PRIVATE_CLASSES, RELATED, RULE_TITLES, WALKTHROUGH_RULES } from './guide.ts';
 export type { GuideStep } from './guide.ts';
 export { correspondence } from './correspondence.ts';
 export type { Trace } from './correspondence.ts';

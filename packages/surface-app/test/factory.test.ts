@@ -195,17 +195,27 @@ describe('factory tab', () => {
     expect(screen.getByText(/Start it from the room/)).toBeTruthy();
   });
 
-  it('the walkthrough links each trigger, stage and gate to its rule, as related reading, as the reference does', async () => {
+  it('the walkthrough gives each section one Related block of curated rules, apart from the definition', async () => {
     mount((ctx) => factoryPage(ctx, 'gate-demo'), { api: fakeApi(BASE) });
     const walk = await screen.findByRole('region', { name: 'Walkthrough' });
     const trigger = await within(walk).findByRole('region', { name: 'Trigger' });
-    expect(within(trigger).getByRole('link', { name: /^S-083 · / }).getAttribute('href')).toBe('/architecture/maps?node=spec%3Astatement%3AS-083');
-    const draft = within(walk).getByRole('article', { name: /draft|Draft/ });
-    expect(within(draft).getAllByRole('link', { name: /^S-062 · / })).toHaveLength(1);
-    const gate = within(draft).getByRole('group', { name: 'Gate approval' });
-    expect(within(gate).getByRole('link', { name: /^S-079 · / })).toBeTruthy();
-    // The links are said once to be suggested reading, not part of the definition.
-    expect(within(walk).getByText(/Rule links are suggested reading, not part of the definition\./)).toBeTruthy();
+    const triggerRules = within(trigger).getByRole('group', { name: 'Related rules' });
+    expect(within(triggerRules).getByRole('link', { name: /^S-083 · / }).getAttribute('href')).toBe('/architecture/maps?node=spec%3Astatement%3AS-083');
+    expect(triggerRules.textContent).toContain('Suggested reading, chosen by hand, not part of the definition.');
+    // The stages share one block: S-062 and S-079 once each, never on a stage or gate row.
+    const groups = within(walk).getAllByRole('group', { name: 'Related rules' });
+    expect(groups).toHaveLength(2);
+    expect(within(groups[1]!).getAllByRole('link').map((a) => a.textContent!.split(' · ')[0])).toEqual(['S-062', 'S-079']);
+    for (const article of within(walk).getAllByRole('article')) expect(within(article).queryByRole('link', { name: /^S-\d+/ })).toBeNull();
+  });
+
+  it('a tree with no leaf stage prompt or gate gets no S-062 or S-079', async () => {
+    const scopes = [{ ...WALK[0]!, stages: [{ ...STAGES[1]!, prompt: '', gates: [] }] }];
+    mount((ctx) => factoryPage(ctx, 'gate-demo'), { api: fakeApi({ ...BASE, '/api/factory/gate-demo/walkthrough': scopes }) });
+    const walk = await screen.findByRole('region', { name: 'Walkthrough' });
+    await within(walk).findByRole('region', { name: 'Trigger' });
+    expect(within(walk).getAllByRole('group', { name: 'Related rules' })).toHaveLength(1);
+    expect(within(walk).queryByRole('link', { name: /^S-062|^S-079/ })).toBeNull();
   });
 
   it('a tree that failed its check shows its findings', async () => {

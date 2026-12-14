@@ -3,7 +3,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import type { RunEvent } from '@glass-factory/runtime';
-import { EXAMPLE_ORDER, GUIDED_REVIEW, guideFor, LINK_NOTES, PACKAGE_TITLES, PRIVATE_CLASSES, RELATED, resolveSymbol, RULE_TITLES } from '../src/index.ts';
+import { EXAMPLE_ORDER, GUIDED_REVIEW, guideFor, LINK_NOTES, PACKAGE_TITLES, PRIVATE_CLASSES, RELATED, resolveSymbol, RULE_TITLES, WALKTHROUGH_RULES } from '../src/index.ts';
 import type { GraphLike } from '../src/index.ts';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -35,11 +35,16 @@ function symbolProblem(symbol: string): string | null {
 }
 
 describe('curated guide', () => {
+  it('every walkthrough rule has a title, so its link is drawn', () => {
+    for (const id of Object.values(WALKTHROUGH_RULES).flat()) expect(Object.hasOwn(RULE_TITLES, id)).toBe(true);
+  });
+
   it('every curated id exists in the graphs', () => {
     const statements = [
       ...Object.values(RELATED).map((r) => r.statement),
       ...GUIDED_REVIEW.map((s) => s.statement),
       ...Object.keys(RULE_TITLES),
+      ...Object.values(WALKTHROUGH_RULES).flat(),
       ...Object.keys(LINK_NOTES),
       ...EXAMPLE_ORDER,
     ];

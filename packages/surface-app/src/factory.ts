@@ -9,8 +9,9 @@
 // from the read model, with no branch on a tree or command name (F2); history comes from /api/factory/:tree/history.
 // @anchor support: the Factory tab: tree tabs, the walkthrough, automations by mode, history and the annotated source view
 import type { CommandInfo } from '@glass-factory/surface';
+import { WALKTHROUGH_RULES } from '@glass-factory/surface/browser';
 import type { AppContext } from './app.ts';
-import { blueprintView, ruleLink, runDefinition, stageOf } from './blueprint.ts';
+import { blueprintView, relatedBlock, runDefinition, stageOf } from './blueprint.ts';
 import type { Walk, WalkStage } from './blueprint.ts';
 import { FACTORY_VIEWS, filePath, nodePath } from './router.ts';
 import type { Route } from './router.ts';
@@ -168,7 +169,6 @@ function stageArticle(t: FactoryTree, s: WalkStage): HTMLElement {
       s.label !== s.key && el('code', {}, s.key),
       s.worker ? (t.files.some((f) => f.path === worker) ? link(s.worker, filePath(t.name, worker), 'text-link', 'user') : txt('small', s.worker)) : txt('small muted', 'No worker named'),
       lineLink(t.name, s.line, `stage ${s.key}`),
-      ruleLink('S-062'),
     ),
     s.description && el('p', { class: 'small muted' }, s.description),
     el('p', {}, s.prompt || 'This stage has no prompt.'),
@@ -176,7 +176,7 @@ function stageArticle(t: FactoryTree, s: WalkStage): HTMLElement {
       el(
         'div',
         { class: 'read-gate', role: 'group', 'aria-label': `Gate ${g.name}` },
-        it('flow-entry', el('strong', {}, `Wait for ${g.name}`), lineLink(t.name, g.line, `gate ${g.name}`), ruleLink('S-079')),
+        it('flow-entry', el('strong', {}, `Wait for ${g.name}`), lineLink(t.name, g.line, `gate ${g.name}`)),
         el('p', {}, g.prompt),
         g.alternatives.length > 0 && el('p', { class: 'small' }, txt('muted', 'Answers '), el('span', { class: 'mono' }, g.alternatives.join(' · '))),
       ),
@@ -229,13 +229,15 @@ function walkthroughView(t: FactoryTree, scope: Scope, read: Reader, walk: Walk)
     return el(
       'section',
       { class: 'trigger', 'aria-label': walk.length === 1 ? 'Trigger' : `Trigger ${w.trigger.automation}` },
-      it('flow-entry', el('h3', {}, walk.length === 1 ? 'Trigger' : `Trigger · ${w.trigger.automation}`), fileLink(t, w.trigger.file), ruleLink('S-083')),
+      it('flow-entry', el('h3', {}, walk.length === 1 ? 'Trigger' : `Trigger · ${w.trigger.automation}`), fileLink(t, w.trigger.file)),
       w.trigger.command
         ? el('p', {}, el('code', {}, `/${w.trigger.command}`), ` in the room starts the ${c?.displayName ?? w.trigger.automation} automation at `, el('code', {}, w.start), '.', c?.mode ? ` Mode: ${c.mode}.` : '')
         : el('p', {}, `No room command starts the ${w.trigger.automation} automation; it starts at `, el('code', {}, w.start), '.'),
       el('p', { class: 'small muted' }, 'The automation’s body is the run prompt. Text after the command travels with it as requester content.'),
+      relatedBlock(WALKTHROUGH_RULES.trigger),
     );
   });
+  const stageRules = [...(stages.some((s) => s.prompt) ? WALKTHROUGH_RULES.leafStage : []), ...(stages.some((s) => s.gates.length > 0) ? WALKTHROUGH_RULES.gate : [])];
   return el(
     'section',
     { class: 'panel walkthrough', 'aria-label': 'Walkthrough' },
@@ -244,9 +246,10 @@ function walkthroughView(t: FactoryTree, scope: Scope, read: Reader, walk: Walk)
       'read-copy',
       triggers,
       workers.map((w) => workerInstructions(t, scope, read, w)),
-      el('h3', { class: 'walk-heading' }, 'Stages in declared order'),
+      it('flow-entry walk-heading', el('h3', {}, 'Stages in declared order')),
+      relatedBlock(stageRules),
       el('div', { class: 'walk-stages' }, stages.map((s) => stageArticle(t, s))),
-      el('p', { class: 'small muted' }, 'The walkthrough reads the loaded definition. Rule links are suggested reading, not part of the definition. Events show what actually happened.'),
+      el('p', { class: 'small muted' }, 'The walkthrough reads the loaded definition. Events show what actually happened.'),
     ),
   );
 }
