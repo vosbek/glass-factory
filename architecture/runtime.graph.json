@@ -7453,6 +7453,14 @@
       }
     },
     {
+      "id": "rt:symbol:packages/surface-app/src/blueprint.ts#ruleLink",
+      "kind": "symbol",
+      "label": "ruleLink",
+      "source": {
+        "file": "packages/surface-app/src/blueprint.ts"
+      }
+    },
+    {
       "id": "rt:symbol:packages/surface-app/src/blueprint.ts#runDefinition",
       "kind": "symbol",
       "label": "runDefinition",
@@ -7936,6 +7944,14 @@
       "id": "rt:symbol:packages/surface-app/src/room.ts#FOREMAN",
       "kind": "symbol",
       "label": "FOREMAN",
+      "source": {
+        "file": "packages/surface-app/src/room.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/room.ts#REASON_MAX",
+      "kind": "symbol",
+      "label": "REASON_MAX",
       "source": {
         "file": "packages/surface-app/src/room.ts"
       }
@@ -8973,6 +8989,14 @@
       }
     },
     {
+      "id": "rt:symbol:packages/surface/src/auth.ts#NAME_MIN_LETTERS",
+      "kind": "symbol",
+      "label": "NAME_MIN_LETTERS",
+      "source": {
+        "file": "packages/surface/src/auth.ts"
+      }
+    },
+    {
       "id": "rt:symbol:packages/surface/src/auth.ts#Person",
       "kind": "symbol",
       "label": "Person",
@@ -9381,6 +9405,14 @@
       }
     },
     {
+      "id": "rt:symbol:packages/surface/src/room.ts#REASON_MAX",
+      "kind": "symbol",
+      "label": "REASON_MAX",
+      "source": {
+        "file": "packages/surface/src/room.ts"
+      }
+    },
+    {
       "id": "rt:symbol:packages/surface/src/room.ts#ROOM_REFUSALS",
       "kind": "symbol",
       "label": "ROOM_REFUSALS",
@@ -9576,6 +9608,14 @@
       "id": "rt:symbol:packages/surface/src/views/runs.ts#ToolCard",
       "kind": "symbol",
       "label": "ToolCard",
+      "source": {
+        "file": "packages/surface/src/views/runs.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface/src/views/runs.ts#pathOf",
+      "kind": "symbol",
+      "label": "pathOf",
       "source": {
         "file": "packages/surface/src/views/runs.ts"
       }
@@ -11589,6 +11629,14 @@
       }
     },
     {
+      "id": "rt:symbol:tools/surface/local-launcher.ts#gateAnswers",
+      "kind": "symbol",
+      "label": "gateAnswers",
+      "source": {
+        "file": "tools/surface/local-launcher.ts"
+      }
+    },
+    {
       "id": "rt:symbol:tools/surface/references.ts#GraphReferenceResolver",
       "kind": "adapter",
       "label": "GraphReferenceResolver",
@@ -11741,9 +11789,25 @@
       }
     },
     {
+      "id": "rt:symbol:tools/surface/shots.ts#JOIN_SHOT",
+      "kind": "symbol",
+      "label": "JOIN_SHOT",
+      "source": {
+        "file": "tools/surface/shots.ts"
+      }
+    },
+    {
       "id": "rt:symbol:tools/surface/shots.ts#SHOT_WIDTHS",
       "kind": "symbol",
       "label": "SHOT_WIDTHS",
+      "source": {
+        "file": "tools/surface/shots.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/surface/shots.ts#joinLeaks",
+      "kind": "symbol",
+      "label": "joinLeaks",
       "source": {
         "file": "tools/surface/shots.ts"
       }
@@ -11768,6 +11832,14 @@
       "id": "rt:symbol:tools/surface/shots.ts#shots",
       "kind": "symbol",
       "label": "shots",
+      "source": {
+        "file": "tools/surface/shots.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/surface/shots.ts#shotsArgs",
+      "kind": "symbol",
+      "label": "shotsArgs",
       "source": {
         "file": "tools/surface/shots.ts"
       }
@@ -17440,6 +17512,11 @@
     },
     {
       "from": "rt:module:packages/surface-app/src/blueprint.ts",
+      "to": "rt:symbol:packages/surface-app/src/blueprint.ts#ruleLink",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/blueprint.ts",
       "to": "rt:symbol:packages/surface-app/src/blueprint.ts#runDefinition",
       "kind": "contains"
     },
@@ -17866,6 +17943,11 @@
     {
       "from": "rt:module:packages/surface-app/src/room.ts",
       "to": "rt:symbol:packages/surface-app/src/room.ts#FOREMAN",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/room.ts",
+      "to": "rt:symbol:packages/surface-app/src/room.ts#REASON_MAX",
       "kind": "contains"
     },
     {
@@ -18660,6 +18742,11 @@
     },
     {
       "from": "rt:module:packages/surface/src/auth.ts",
+      "to": "rt:symbol:packages/surface/src/auth.ts#NAME_MIN_LETTERS",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface/src/auth.ts",
       "to": "rt:symbol:packages/surface/src/auth.ts#Person",
       "kind": "contains"
     },
@@ -19070,6 +19157,11 @@
     },
     {
       "from": "rt:module:packages/surface/src/room.ts",
+      "to": "rt:symbol:packages/surface/src/room.ts#REASON_MAX",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface/src/room.ts",
       "to": "rt:symbol:packages/surface/src/room.ts#ROOM_REFUSALS",
       "kind": "contains"
     },
@@ -19241,6 +19333,11 @@
     {
       "from": "rt:module:packages/surface/src/views/runs.ts",
       "to": "rt:symbol:packages/surface/src/views/runs.ts#ToolCard",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface/src/views/runs.ts",
+      "to": "rt:symbol:packages/surface/src/views/runs.ts#pathOf",
       "kind": "contains"
     },
     {
@@ -21425,6 +21522,11 @@
     },
     {
       "from": "rt:module:tools/surface/local-launcher.ts",
+      "to": "rt:symbol:tools/surface/local-launcher.ts#gateAnswers",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/surface/local-launcher.ts",
       "to": "rt:module:tools/run/local.ts",
       "kind": "imports"
     },
@@ -21660,7 +21762,17 @@
     },
     {
       "from": "rt:module:tools/surface/shots.ts",
+      "to": "rt:symbol:tools/surface/shots.ts#JOIN_SHOT",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/surface/shots.ts",
       "to": "rt:symbol:tools/surface/shots.ts#SHOT_WIDTHS",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/surface/shots.ts",
+      "to": "rt:symbol:tools/surface/shots.ts#joinLeaks",
       "kind": "contains"
     },
     {
@@ -21676,6 +21788,11 @@
     {
       "from": "rt:module:tools/surface/shots.ts",
       "to": "rt:symbol:tools/surface/shots.ts#shots",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/surface/shots.ts",
+      "to": "rt:symbol:tools/surface/shots.ts#shotsArgs",
       "kind": "contains"
     },
     {
