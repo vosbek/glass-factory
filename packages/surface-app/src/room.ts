@@ -24,6 +24,8 @@ export const ANSWER_CHOICE = 'Choose an answer.';
 /** The core's ROOM_REFUSALS.answer and ANSWER_MAX, for a gate that asks for a written answer. */
 export const ANSWER_WRITE = 'Write an answer.';
 export const ANSWER_MAX = 500;
+/** The core's REASON_MAX: the longest reason the room takes. */
+export const REASON_MAX = 500;
 export const ANSWER_PUBLIC = 'Everyone in this room can read your answer and reason.';
 export { NOT_SPEC } from './ui.ts';
 /** Role labels for the authors that are not people (the core stores no name for them). */
@@ -116,7 +118,7 @@ function gateForm(ctx: AppContext, r: RunSummary, d: RunDetail, g: GateCardView,
   const typed = written
     ? el('input', { type: 'text', id: 'gate-answer', name: 'answer', required: true, maxlength: ANSWER_MAX, autocomplete: 'off', 'aria-describedby': asked ? asked.id : null })
     : null;
-  const reason = el('textarea', { rows: 3, maxlength: 2000, id: 'gate-reason', name: 'reason', placeholder: 'What led you to this decision?' });
+  const reason = el('textarea', { rows: 3, maxlength: REASON_MAX, id: 'gate-reason', name: 'reason', placeholder: 'What led you to this decision?' });
   const error = el('p', { id: 'gate-error', class: 'form-error', role: 'alert' });
   const submit = el('button', { type: 'submit', class: 'button primary' }, 'Record answer', icon('arrow', 16));
   const fail = (text: string, field?: HTMLElement) => {

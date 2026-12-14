@@ -5,7 +5,7 @@ export { activePeople, checkName, COOKIE, nameKey, fileStores, INVITE_DAYS, make
 export type { Auth, InviteRecord, Person, Refusal, Role, SessionRecord, SurfaceStores } from './auth.ts';
 export { EXCERPT_HEADER, EXCERPT_MAX, excerptFor, HANDLE, newHandle, toHandles } from './privacy.ts';
 export type { AnswerRequest, AnswerResult, CommandInfo, ReferenceResolver, RoomReference, RunLauncher, RunReader, StartRequest } from './ports.ts';
-export { ANSWER_MAX, parseCommand, Room, ROOM_REFUSALS } from './room.ts';
+export { ANSWER_MAX, parseCommand, REASON_MAX, Room, ROOM_REFUSALS } from './room.ts';
 export type { RoomMessage } from './room.ts';
 export { gateCard, stageLabel } from './presentation.ts';
 export { CARD_MAX, callOf, eventTitle, explain, liveEvent, summarize, timelineItem } from './views/summary.ts';

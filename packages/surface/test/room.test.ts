@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { ANSWER_MAX, MemoryCollection, Mutex, parseCommand, Room, ROOM_REFUSALS } from '../src/index.ts';
+import { ANSWER_MAX, MemoryCollection, Mutex, parseCommand, REASON_MAX, Room, ROOM_REFUSALS } from '../src/index.ts';
 import type { AnswerRequest, AnswerResult, CommandInfo, Person, ReferenceResolver, RoomMessage, RoomReference, RunLauncher, StartRequest } from '../src/index.ts';
 
 const person = (id: string, handle: string, name: string): Person => ({
@@ -229,6 +229,18 @@ describe('Room', () => {
     expect(await room.answer(ana, { ...req, answer: `  ${'x'.repeat(ANSWER_MAX)}  ` })).toEqual({ ok: true });
     expect(launcher.answers[0]!.answer).toBe('x'.repeat(ANSWER_MAX));
     expect(await room.list()).toHaveLength(1);
+  });
+
+  it('a reason must be short too, the same cap as the answer', async () => {
+    const { room, launcher } = await seeded();
+    const req = { run: 'run-1', stage: 'review', gate: 'approve', answer: 'approve', openedAt: 'x' };
+    expect(REASON_MAX).toBe(ANSWER_MAX);
+    expect(await room.answer(ana, { ...req, reason: 'y'.repeat(REASON_MAX + 1) })).toEqual({ ok: false, reason: 'refused', message: ROOM_REFUSALS.reasonLong });
+    expect(ROOM_REFUSALS.reasonLong).toBe(`Keep the reason to ${REASON_MAX} characters or fewer.`);
+    expect(launcher.answers).toHaveLength(0);
+    expect(await room.list()).toEqual([]);
+    expect(await room.answer(ana, { ...req, reason: `  ${'y'.repeat(REASON_MAX)}  ` })).toEqual({ ok: true });
+    expect(launcher.answers[0]!.reason).toBe('y'.repeat(REASON_MAX));
   });
 
   it('a revoked or unknown person can neither post nor answer', async () => {

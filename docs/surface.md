@@ -71,7 +71,7 @@ The Room is where work starts and where gates are answered.
 
 - **Open decisions.** Each open gate is a card: the request, who asked, `stage / gate`, the gate's prompt as the tree
   writes it, and a link to the prompt's line in `factory.yaml`. Review decision opens the form: the alternatives the
-  gate's `outputs` list, a required reason, and the declared routes in order. A gate whose `outputs` lists fewer than
+  gate's `outputs` list, a required reason of at most 500 characters, and the declared routes in order. A gate whose `outputs` lists fewer than
   two alternatives asks for a written answer instead, of at most 500 characters, as the engine then takes any
   non-empty answer. Everyone in the room can read the
   answer and the reason. When two people answer the same gate at once, one answer is recorded and the other person
