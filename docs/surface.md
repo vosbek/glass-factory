@@ -40,8 +40,9 @@ Other commands:
 - `gf surface invite [--role member|owner]` prints a new invite link, made as the room's earliest owner. It may run
   beside a running server on the same state directory.
 - `gf surface seed [--state-dir <dir>]` seeds a demo state directory without starting a server.
-- `gf surface shots [--out <dir>]` starts the demo on a temp state directory and a free port, and writes a screenshot
-  of every tab and a run's page at 1440, 1024, 720 and 390 px wide to `<dir>/<width>/<screen>.png` (default
+- `gf surface shots [--demo] [--out <dir>]` starts the demo (its only source, so `--demo` is optional) on a temp state
+  directory and a free port, and writes a screenshot of the join page, every tab and a run's page at 1440, 1024, 720
+  and 390 px wide to `<dir>/<width>/<screen>.png` (default
   `.glass/shots`).
 - `gf surface scan-artifacts <dir>` fails when any file under `<dir>` holds a join link or a session cookie, or is an
   archive it cannot read through. CI runs it on the end-to-end suite's failure output before uploading it.
