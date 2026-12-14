@@ -93,7 +93,7 @@ async function freePort(): Promise<number> {
   return port;
 }
 
-async function start(opts: { publicUrl?: (port: number) => string; join?: boolean; stateDir?: string; messages?: MemoryCollection<RoomMessage> } = {}) {
+async function start(opts: { publicUrl?: (port: number) => string; join?: boolean; stateDir?: string; messages?: MemoryCollection<RoomMessage>; brokenDir?: string } = {}) {
   const port = await freePort();
   const publicUrl = opts.publicUrl ? opts.publicUrl(port) : `http://127.0.0.1:${port}`;
   const origin = new URL(publicUrl).origin;
@@ -115,7 +115,7 @@ async function start(opts: { publicUrl?: (port: number) => string; join?: boolea
     stateDir, appDir, publicUrl, room, auth, launcher, reader, people: stores.people,
     trees: {
       'gate-demo': { dir: gateDemo.tree.root, tree: gateDemo.tree, commit: 'tree-1', check: { ok: true, findings: [] } },
-      broken: { dir: gateDemo.tree.root, tree: broken, commit: 'tree-2', check: { ok: false, findings: ['factory.yaml: schemaVersion must be "0.1"'] } },
+      broken: { dir: opts.brokenDir ?? gateDemo.tree.root, tree: broken, commit: 'tree-2', check: { ok: false, findings: ['factory.yaml: schemaVersion must be "0.1"'] } },
     },
     scripts: { 'gate-demo/review': SCRIPT, 'gate-demo/review@reject': 'examples/scripts/not-in-snapshot.yaml' },
     ledger: new MemoryLedgerStore(), limits: DEFAULT_LIMITS, architecture, versions: VERSIONS, refreshVersions: () => VERSIONS, sources, codeIndex, revision,
@@ -620,9 +620,29 @@ describe('createSurfaceServer', () => {
     expect(JSON.stringify(worker.body)).toContain('You are the foreman.');
     expect(JSON.stringify(worker.body)).not.toContain('workerRole');
     expect(file.meta).toBeUndefined();
+    // The syntax tree carries no source positions: the app never reads them.
+    expect(JSON.stringify(worker.body)).not.toContain('"position"');
+    expect(file.file.tooLarge).toBeUndefined();
     expect((await s.request('GET', '/api/factory/constructor/walkthrough', { cookie: s.owner.cookie })).status).toBe(404);
     expect((await s.request('GET', '/api/factory/gate-demo/walkthrough', { cookie: s.owner.cookie })).json()[0].trigger.automation).toBe('review');
     expect(Array.isArray((await s.request('GET', '/api/factory/gate-demo/history', { cookie: s.owner.cookie })).json())).toBe(true);
+  });
+
+  it('a file too large to show is flagged, and its reading is not parsed', async () => {
+    const dir = mkdtempSync(path.join(tmpdir(), 'gf-tree-'));
+    cleanups.push(() => rmSync(dir, { recursive: true, force: true }));
+    fs.cpSync(gateDemo.tree.root, dir, { recursive: true });
+    mkdirSync(path.join(dir, 'notes'));
+    writeFileSync(path.join(dir, 'notes', 'big.md'), `---\ndescription: big\n---\n${'x'.repeat(300 * 1024)}`);
+    const s = await start({ brokenDir: dir });
+    const big = (await s.request('GET', `/api/factory/broken/file?path=${encodeURIComponent('notes/big.md')}&read=1`, { cookie: s.owner.cookie })).json();
+    expect(big.file.tooLarge).toBe(301);
+    expect(big.body).toBeUndefined();
+    expect(big.meta).toBeUndefined();
+    // A reading is parsed once per file and served again from memory.
+    const url = `/api/factory/gate-demo/file?path=${encodeURIComponent('workers/foreman/worker.md')}&read=1`;
+    const first = await s.request('GET', url, { cookie: s.owner.cookie });
+    expect((await s.request('GET', url, { cookie: s.owner.cookie })).text).toBe(first.text);
   });
 
   it('architecture, guide, versions and revision answer from what was computed at start', async () => {

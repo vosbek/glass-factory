@@ -107,6 +107,15 @@ class Refused extends Error {
 type Obj = Record<string, unknown>;
 const isObj = (v: unknown): v is Obj => v !== null && typeof v === 'object' && !Array.isArray(v);
 const own = <T>(rec: Record<string, T>, key: string): T | undefined => (Object.hasOwn(rec, key) ? rec[key] : undefined);
+/** A syntax tree without the `position` of each node: the app never reads them, and they would triple the reply. */
+function withoutPositions<T>(node: T): T {
+  if (Array.isArray(node)) return node.map(withoutPositions) as T;
+  if (!isObj(node)) return node;
+  const out: Obj = {};
+  for (const [k, v] of Object.entries(node)) if (k !== 'position') out[k] = withoutPositions(v);
+  return out as T;
+}
+
 const publicPerson = (p: Person) => ({ id: p.id, handle: p.handle, name: p.name, role: p.role });
 
 const TYPES: Record<string, string> = {
@@ -203,7 +212,7 @@ export function createSurfaceServer(opts: SurfaceServerOptions): { server: http.
   // ---- read once at start ----------------------------------------------------------------------------------------
   const app = readApp(opts.appDir);
   const index = app.get('/index.html');
-  const treeData = new Map<string, { files: TreeFile[]; walk?: ReturnType<typeof walkthrough>; history?: ReturnType<typeof treeHistory> }>();
+  const treeData = new Map<string, { files: TreeFile[]; walk?: ReturnType<typeof walkthrough>; history?: ReturnType<typeof treeHistory>; readings?: Map<string, { meta: unknown; body: unknown }> }>();
   for (const [name, t] of Object.entries(trees)) treeData.set(name, { files: treeFiles(t.dir) });
   const testLines: Record<string, Record<string, number>> = {};
   for (const n of architecture.spec.nodes) {
@@ -577,14 +586,21 @@ export function createSurfaceServer(opts: SurfaceServerOptions): { server: http.
           const annotations = annotate(file, architecture.spec);
           // A Markdown file's reading (`read=1`): its front matter as data and its body as a syntax tree, which the app
           // renders through its fixed tag table. A front matter that does not parse leaves the whole text as the body.
-          if (q('read') === '1' && file.path.endsWith('.md')) {
-            let doc: { meta: unknown; body: string };
-            try {
-              doc = parseFrontmatter(file.text, file.path);
-            } catch {
-              doc = { meta: {}, body: file.text };
+          // It is parsed once per file, without source positions; a file too large to show is never parsed.
+          if (q('read') === '1' && file.path.endsWith('.md') && !file.tooLarge) {
+            const readings = (data.readings ??= new Map());
+            let reading = readings.get(file.path);
+            if (!reading) {
+              let doc: { meta: unknown; body: string };
+              try {
+                doc = parseFrontmatter(file.text, file.path);
+              } catch {
+                doc = { meta: {}, body: file.text };
+              }
+              reading = { meta: doc.meta, body: withoutPositions(fromMarkdown(doc.body)) };
+              readings.set(file.path, reading);
             }
-            return json(res, 200, { file, annotations, meta: doc.meta, body: fromMarkdown(doc.body) });
+            return json(res, 200, { file, annotations, ...reading });
           }
           return json(res, 200, { file, annotations });
         }

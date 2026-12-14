@@ -212,6 +212,9 @@ describe('factory tab', () => {
       return found!;
     });
     expect(svg.getAttribute('role')).toBe('group');
+    // The drawing keeps its natural size: its width and height are its viewBox's, so wide trees scroll, never shrink.
+    const [, , vw, vh] = svg.getAttribute('viewBox')!.split(' ');
+    expect([svg.getAttribute('width'), svg.getAttribute('height')]).toEqual([vw, vh]);
     expect([...svg.querySelectorAll('[data-key]')].map((n) => n.getAttribute('data-key'))).toEqual(['start', 'stage:draft', 'gate:draft:approval', 'stage:ship', 'end']);
     // Each declared route is a wire carrying its `when` text.
     const wires = [...svg.querySelectorAll('.route')].map((w) => w.querySelector('title')?.textContent);
@@ -225,10 +228,17 @@ describe('factory tab', () => {
     const list = screen.getByRole('list', { name: 'Declared routes' });
     expect(within(list).getAllByRole('listitem').map((li) => li.textContent)).toEqual([
       'Start → Draft the change',
-      'Draft the change → Ship · if the approval gate answered approve',
-      'Draft the change → End · if the approval gate answered reject',
-      'Ship → End',
+      'Draft the change → Ship · if the approval gate answered approve · Line 21',
+      'Draft the change → End · if the approval gate answered reject · Line 23',
+      'Ship → End · Line 28',
     ]);
+    expect(within(list).getByRole('link', { name: 'Line 21' }).getAttribute('href')).toBe(filePath('gate-demo', 'factory.yaml', 21));
+    // A straight wire's `when` text starts past the halo of the point it leaves (r 34).
+    const approve = [...svg.querySelectorAll('.route')].find((g) => g.querySelector('title')?.textContent?.startsWith('draft → ship'))!;
+    const text = approve.querySelector('text')!;
+    const gateX = Number(svg.querySelector('[data-key="gate:draft:approval"]')!.getAttribute('transform')!.match(/\((\d+)/)![1]);
+    expect(text.getAttribute('text-anchor')).toBe('start');
+    expect(Number(text.getAttribute('x'))).toBeGreaterThanOrEqual(gateX + 40);
     // A node opens its definition in the inspector.
     await userEvent.click(svg.querySelector('[data-key="gate:draft:approval"]')!);
     const inspector = screen.getByRole('complementary', { name: 'Blueprint point' });
@@ -245,10 +255,10 @@ describe('factory tab', () => {
     const list = await screen.findByRole('list', { name: 'Declared routes' });
     expect(within(list).getAllByRole('listitem').map((li) => li.textContent)).toEqual([
       'Start → Draft the change',
-      'Draft the change → Ship · if the approval gate answered approve',
-      'Draft the change → End · if the approval gate answered reject',
-      'Ship → Draft the change · if the change needs work',
-      'Ship → End',
+      'Draft the change → Ship · if the approval gate answered approve · Line 21',
+      'Draft the change → End · if the approval gate answered reject · Line 23',
+      'Ship → Draft the change · if the change needs work · Line 29',
+      'Ship → End · Line 30',
     ]);
     const back = [...document.querySelectorAll('.route')].find((g) => g.querySelector('title')?.textContent === 'ship → draft: if the change needs work')!;
     expect(back.querySelector('text')?.textContent).toBe('…needs work');
@@ -256,6 +266,53 @@ describe('factory tab', () => {
     const d = back.querySelector('path')!.getAttribute('d')!;
     const ys = [...d.matchAll(/[VQ]\S*?(-?\d+(?:\.\d+)?)/g)].map((m) => Number(m[1]));
     expect(Math.max(...ys)).toBeGreaterThan(Number(document.querySelector('[data-key="stage:draft"]')!.getAttribute('transform')!.match(/ (\d+)\)/)![1]) + 100);
+  });
+
+  it('a wide tree keeps its text at full size and scrolls inside the plate', async () => {
+    const many = Array.from({ length: 7 }, (_, i) => ({ ...STAGES[1]!, key: `s${i}`, label: `Stage ${i}`, line: 40 + i, to: [{ when: null, to: i < 6 ? `s${i + 1}` : 'end', line: 50 + i }] }));
+    mount((ctx) => blueprintView(ctx, 'gate-demo'), { api: fakeApi({ ...BASE, '/api/factory/gate-demo/walkthrough': [{ ...WALK[0]!, start: 's0', stages: many }], '/api/runs?tree=gate-demo': { runs: [], totals: runTotals([]) } }) });
+    const svg = await waitFor(() => {
+      const found = document.querySelector('.plate-svg > svg.drawing');
+      expect(found).not.toBeNull();
+      return found!;
+    });
+    const width = Number(svg.getAttribute('viewBox')!.split(' ')[2]);
+    expect(width).toBeGreaterThan(1200);
+    expect(Number(svg.getAttribute('width'))).toBe(width);
+    // The style sheets let the plate's drawing keep that width: the last rule for it sets no 100% width and lifts the cap.
+    const css = ['style.css', 'guide.css'].map((f) => readFileSync(path.resolve(path.dirname(fileURLToPath(import.meta.url)), `../src/${f}`), 'utf8')).join('\n');
+    const rules = [...css.matchAll(/(^|\})\s*([^{}]*\.plate-svg\s*>\s*\.drawing[^{}]*)\{([^}]*)\}/g)].map((m) => m[3]!);
+    expect(rules.length).toBeGreaterThan(0);
+    const last = rules.at(-1)!;
+    expect(last).toMatch(/width:\s*auto/);
+    expect(last).toMatch(/max-width:\s*none/);
+  });
+
+  it('every declared route is listed, even one the drawing cannot place, and parallel routes keep their own wires', async () => {
+    const twin = [{ ...WALK[0]!, stages: [
+      { ...STAGES[0]!, to: [{ when: 'the approval gate answered approve', to: 'ship', line: 21 }, { when: 'the approval gate answered later', to: 'ship', line: 22 }, { when: 'the approval gate answered reject', to: 'end', line: 23 }] },
+      { ...STAGES[1]!, to: [{ when: 'a nested scope asks', to: 'inner.review', line: 29 }, { when: null, to: 'end', line: 30 }] },
+    ] }];
+    const runs = [summary()];
+    const api = fakeApi({ ...BASE, '/api/factory/gate-demo/walkthrough': twin, '/api/runs?tree=gate-demo': { runs, totals: runTotals(runs) }, '/api/runs/run-1': detail(summary()) });
+    at('/factory/gate-demo/blueprint?run=run-1');
+    mount((ctx) => blueprintView(ctx, 'gate-demo', 'run-1'), { api });
+    const list = await screen.findByRole('list', { name: 'Declared routes' });
+    expect(within(list).getAllByRole('listitem').map((li) => li.textContent)).toEqual([
+      'Start → Draft the change',
+      'Draft the change → Ship · if the approval gate answered approve · Line 21',
+      'Draft the change → Ship · if the approval gate answered later · Line 22',
+      'Draft the change → End · if the approval gate answered reject · Line 23',
+      'Ship → inner.review · if a nested scope asks · Line 29 · not in the drawing',
+      'Ship → End · Line 30',
+    ]);
+    await waitFor(() => expect(document.querySelectorAll('.drawing .observed').length).toBeGreaterThan(0));
+    // The two routes from Draft to Ship are two wires, and the run's step between them is not pinned to either.
+    const twins = [...document.querySelectorAll('.route')].filter((g) => g.querySelector('title')?.textContent?.startsWith('draft → ship')).map((g) => g.querySelector('path')!.getAttribute('d'));
+    expect(twins).toHaveLength(2);
+    expect(new Set(twins).size).toBe(2);
+    const observed = [...document.querySelectorAll('.drawing .observed')].map((p) => p.getAttribute('d'));
+    for (const d of twins) expect(observed).not.toContain(d);
   });
 
   it('the spec section the blueprint links to is in the committed spec graph', () => {
@@ -316,8 +373,19 @@ describe('factory tab', () => {
     // The caption is the recorded stand-in note and the preset's name, never the city the person asked for.
     expect(within(figure).getByText(NOTE)).toBeTruthy();
     expect(within(figure).getByText(NOT_SPEC)).toBeTruthy();
+    expect(within(figure).getByText('Recorded tool call')).toBeTruthy();
     expect(figure.textContent).not.toContain('Tokyo');
     expect(within(figure).getByRole('link', { name: /Event 8/ }).getAttribute('href')).toBe('/runs/run-city/8');
+  });
+
+  it('the drawing carries the not-spec label even when nothing marks the run scripted', async () => {
+    const plainRun = { ...cityRun, scripted: false };
+    const card = { ...sketch(PARIS), args: JSON.stringify({ skill: 'city-sketch', note: NOTE, preset: PARIS }) };
+    const d = { ...cityDetail([card]), summary: plainRun, stages: [{ key: 'draw', label: 'Sketch the city', items: [item(8, { kind: 'tool.call', stage: 'draw', call: 'c1', scripted: false })] }] };
+    const api = fakeApi({ ...BASE, '/api/runs?tree=city-demo': { runs: [plainRun], totals: runTotals([plainRun]) }, '/api/runs/run-city': d });
+    mount((ctx) => blueprintView(ctx, 'city-demo', 'run-city'), { api });
+    const figure = await screen.findByRole('figure', { name: /Paris/ });
+    expect(within(figure).getByText(NOT_SPEC)).toBeTruthy();
   });
 
   it('a run with no preset in its events shows no drawing', async () => {
@@ -377,8 +445,10 @@ describe('factory tab', () => {
   it('lines from a teaching link are highlighted and scrolled into view', async () => {
     const scrolled: Element[] = [];
     const had = Object.getOwnPropertyDescriptor(Element.prototype, 'scrollIntoView');
-    Element.prototype.scrollIntoView = function scrollIntoView(this: Element) {
+    const options: unknown[] = [];
+    Element.prototype.scrollIntoView = function scrollIntoView(this: Element, arg?: unknown) {
       scrolled.push(this);
+      options.push(arg);
     };
     onTestFinished(() => {
       if (had) Object.defineProperty(Element.prototype, 'scrollIntoView', had);
@@ -396,6 +466,8 @@ describe('factory tab', () => {
     expect(marked.getAttribute('data-line')).toBe('3');
     expect(marked.textContent).toContain('blueprint:');
     expect(scrolled).toContain(marked);
+    // Only up and down: the gutter stays in view on a narrow screen.
+    expect(options.at(-1)).toEqual({ block: 'center', inline: 'start' });
     // A range marks every line in it.
     at('/factory/gate-demo/source?file=factory.yaml&line=4-5');
     mount((ctx) => factoryTab(ctx, route()), { api: fakeApi(BASE) });
@@ -428,10 +500,16 @@ describe('factory tab', () => {
 
   it('large file notice', async () => {
     at('/factory/gate-demo/source?file=factory.yaml');
-    const api = fakeApi({ ...BASE, [`/api/factory/gate-demo/file?path=${enc('factory.yaml')}`]: { ...fileRead('(file too large to show: 300 KB)'), annotations: [] } });
+    const big = fileRead('(file too large to show: 300 KB)');
+    const api = fakeApi({ ...BASE, [`/api/factory/gate-demo/file?path=${enc('factory.yaml')}`]: { file: { ...big.file, tooLarge: 300 }, annotations: [] } });
     mount((ctx) => factoryPage(ctx, 'gate-demo', 'source'), { api });
     expect(await screen.findByText('This file is 300 KB, larger than the surface shows.')).toBeTruthy();
     expect(document.querySelectorAll('[data-line]')).toHaveLength(0);
+    // The server's flag says so, not the text: a small file holding that text is shown as it is.
+    document.body.replaceChildren();
+    mount((ctx) => factoryPage(ctx, 'gate-demo', 'source'), { api: fakeApi({ ...BASE, [`/api/factory/gate-demo/file?path=${enc('factory.yaml')}`]: { ...big, annotations: [] } }) });
+    await waitFor(() => expect(document.querySelectorAll('[data-line]')).toHaveLength(1));
+    expect(screen.queryByText(/larger than the surface shows/)).toBeNull();
   });
 
   it('an unknown tree or file says so, and a failed read can be tried again', async () => {

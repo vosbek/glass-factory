@@ -539,6 +539,14 @@
   white-space: nowrap;
   vertical-align: top;
 }
+/* A long field name ends in an ellipsis inside the gutter; its full key path is the link's title. */
+.annotation a {
+  display: inline-block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  vertical-align: top;
+}
 .annotation a + a {
   margin-left: 6px;
 }
@@ -657,10 +665,12 @@
 .city-accent {
   fill: var(--brand);
 }
-/* The plate's text is drawn at size: the inspector moves under it before the drawing would shrink, and the narrow
- * drawing (top to bottom) keeps to a column. */
-.drawing.narrow {
-  max-width: 460px;
+/* The plate's drawing keeps its natural size (its width and height attributes), so its text is drawn at size: a
+ * wide tree scrolls in the plate instead of shrinking, and the narrow drawing (top to bottom) keeps to a column. */
+.plate-svg > .drawing {
+  width: auto;
+  height: auto;
+  max-width: none;
   margin-inline: auto;
 }
 @media (max-width: 1100px) {

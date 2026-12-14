@@ -43,7 +43,6 @@ const KINDS: readonly [string, string][] = [
   ['other', 'Other files'],
 ];
 /** What the core's treeFiles holds instead of a file over its size cap. */
-const TOO_LARGE = /^\(file too large to show: (\d+) KB\)$/;
 
 /** Codex's definitionFor: the loaded tree a run belongs to. */
 export const definitionFor = (trees: readonly FactoryTree[], run: { tree: string }): FactoryTree | undefined => trees.find((t) => t.name === run.tree);
@@ -304,7 +303,8 @@ function historyPanel(t: FactoryTree, scope: Scope, read: Reader): HTMLElement {
 // Source
 
 interface FileRead {
-  file: { path: string; kind: string; text: string };
+  /** `tooLarge` is the file's size in KB when it is over the server's cap; its text is then a note. */
+  file: { path: string; kind: string; text: string; tooLarge?: number };
   annotations: { line: number; keyPath: string; node: string; label: string }[];
 }
 
@@ -361,8 +361,8 @@ function sourceView(t: FactoryTree, scope: Scope, read: Reader, file: string, li
 }
 
 function numbered(t: FactoryTree, doc: FileRead, lines: [number, number] | null): Child {
-  const large = TOO_LARGE.exec(doc.file.text);
-  if (large) return el('p', { class: 'large-notice' }, `This file is ${large[1]} KB, larger than the surface shows.`);
+  const large = doc.file.tooLarge;
+  if (typeof large === 'number') return el('p', { class: 'large-notice' }, `This file is ${large} KB, larger than the surface shows.`);
   const byLine = new Map<number, FileRead['annotations']>();
   for (const a of doc.annotations) byLine.set(a.line, [...(byLine.get(a.line) ?? []), a]);
   const text = doc.file.text.replace(/\r\n?/g, '\n').replace(/\n$/, '');
@@ -408,7 +408,8 @@ function mark(root: HTMLElement, lines: [number, number] | null, scroll: boolean
     span.classList.toggle('source-mark', on);
     if (on && !first) first = span;
   }
-  if (scroll) first?.scrollIntoView?.({ block: 'center' });
+  // Up and down only: the marked line is wider than the code box, and a sideways scroll would hide the gutter.
+  if (scroll) first?.scrollIntoView?.({ block: 'center', inline: 'start' });
 }
 
 // ---------------------------------------------------------------------------------------------------------------

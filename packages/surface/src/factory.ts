@@ -18,6 +18,8 @@ export interface TreeFile {
   path: string;
   kind: 'factory' | 'worker' | 'automation' | 'runner' | 'webhook' | 'skill' | 'other';
   text: string;
+  /** Set only for a file over the size cap: its size in KB. Its `text` is then a note, never the file. */
+  tooLarge?: number;
 }
 
 /** At most this many files are read from a tree. */
@@ -53,8 +55,9 @@ export function treeFiles(root: string): TreeFile[] {
   return rels.map((rel) => {
     const abs = path.join(root, ...rel.split('/'));
     const size = fs.lstatSync(abs).size;
-    const text = size > MAX_BYTES ? `(file too large to show: ${Math.ceil(size / 1024)} KB)` : fs.readFileSync(abs, 'utf8');
-    return { path: rel, kind: kindOf(rel), text };
+    if (size <= MAX_BYTES) return { path: rel, kind: kindOf(rel), text: fs.readFileSync(abs, 'utf8') };
+    const kb = Math.ceil(size / 1024);
+    return { path: rel, kind: kindOf(rel), text: `(file too large to show: ${kb} KB)`, tooLarge: kb };
   });
 }
 

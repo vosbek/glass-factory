@@ -111,7 +111,10 @@ describe('factory model', () => {
   it('shows a file too large to read as a note', () => {
     const dir = copyDemo();
     fs.writeFileSync(path.join(dir, 'big.txt'), 'x'.repeat(300 * 1024));
-    expect(treeFiles(dir).find((f) => f.path === 'big.txt')).toEqual({ path: 'big.txt', kind: 'other', text: '(file too large to show: 300 KB)' });
+    expect(treeFiles(dir).find((f) => f.path === 'big.txt')).toEqual({ path: 'big.txt', kind: 'other', text: '(file too large to show: 300 KB)', tooLarge: 300 });
+    // The flag, not the note's text, says a file was too large: a small file holding that text is read as it is.
+    fs.writeFileSync(path.join(dir, 'note.txt'), '(file too large to show: 300 KB)');
+    expect(treeFiles(dir).find((f) => f.path === 'note.txt')).toEqual({ path: 'note.txt', kind: 'other', text: '(file too large to show: 300 KB)' });
   });
 
   it('modeOf', () => {

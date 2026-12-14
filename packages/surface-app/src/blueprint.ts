@@ -81,8 +81,6 @@ interface Recorded {
   drawing: Drawing;
   /** The call's own note, when it recorded one (the scripted stand-in says what it is). */
   note: string | null;
-  /** Whether the call says it is scripted, or its event came from the scripted harness. */
-  scripted: boolean;
 }
 
 /** The newest tool card of the run whose arguments (or result) hold a preset of exactly the recorded shape. */
@@ -94,9 +92,8 @@ function recorded(detail: RunDetail): Recorded | null {
       if (!isObj(doc)) continue;
       const preset = presetOf(doc.preset);
       if (!preset) continue;
-      const item = detail.stages.flatMap((s) => s.items).find((i) => i.seq === card.seq);
       const note = typeof doc.note === 'string' && doc.note.trim() && doc.note.length <= 400 ? doc.note.trim() : null;
-      return { drawing: { seq: card.seq, ...preset }, note, scripted: doc.scripted === true || item?.scripted === true || detail.summary.scripted };
+      return { drawing: { seq: card.seq, ...preset }, note };
     }
   }
   return null;
@@ -165,7 +162,7 @@ export function drawing(d: Pick<Drawing, 'name' | 'river' | 'accent' | 'heights'
   return svg;
 }
 
-/** Codex's result: the recorded sketch with its caption, from the recorded call alone. */
+/** Codex's result: the recorded sketch with its caption, from the recorded call alone. It always carries the not-spec label (R-11). */
 export function result(run: RunSummary, rec: Recorded): HTMLElement {
   const d = rec.drawing;
   return el(
@@ -175,10 +172,10 @@ export function result(run: RunSummary, rec: Recorded): HTMLElement {
     el(
       'figcaption',
       { class: 'read-copy' },
-      txt('micro', 'Recorded result'),
+      txt('micro', 'Recorded tool call'),
       el('h2', {}, `${d.name} · ${d.river}`),
       rec.note && el('p', {}, rec.note),
-      el('p', { class: 'small muted' }, `Drawn from the ${d.name} preset recorded in event ${d.seq}. Building heights are illustrative.`, rec.scripted && [' ', scriptLabel()]),
+      el('p', { class: 'small muted' }, `Drawn from the ${d.name} preset recorded in event ${d.seq}. Building heights are illustrative.`, ' ', scriptLabel()),
       link(`Event ${d.seq} · the recorded call`, runPath(run.id, d.seq), 'text-link', 'runs'),
     ),
   );
@@ -194,9 +191,12 @@ const label = (x: number, y: number, t: string, c = 'svg-label', anchor = 'middl
 /** Codex's path: a stroked line in the drawing. */
 const path = (d: string, cls = 'wire') => vec('path', { d, class: cls, fill: 'none' });
 
-/** Codex's plate: the drawing's ground, a faint grid in a token colour, and registration marks at its corners. */
+/**
+ * Codex's plate: the drawing's ground, a faint grid in a token colour, and registration marks at its corners. It is
+ * drawn at its natural size (width and height equal the viewBox), so a wide tree scrolls in the plate and its text keeps its size.
+ */
 function plate(w: number, h: number, description: string): SVGSVGElement {
-  const svg = vec('svg', { viewBox: `0 0 ${w} ${h}`, class: 'drawing', role: 'group', 'aria-label': description });
+  const svg = vec('svg', { viewBox: `0 0 ${w} ${h}`, width: w, height: h, class: 'drawing', role: 'group', 'aria-label': description });
   const grid = `blueprint-grid-${Math.random().toString(36).slice(2, 8)}`;
   svg.append(
     vec('defs', {}, vec('pattern', { id: grid, width: 24, height: 24, patternUnits: 'userSpaceOnUse' }, vec('path', { d: 'M24 0H0V24', class: 'plate-grid', fill: 'none' }))),
@@ -240,7 +240,7 @@ interface Point {
   gate?: WalkGate;
 }
 interface Route {
-  /** The stage the route leaves (`null` for the start edge), and the points it joins. */
+  /** The stage the route leaves (`null` for the start edge), and the points it joins (`to` is -1 when the drawing has no point for its target). */
   stage: string | null;
   from: number;
   to: number;
@@ -260,7 +260,10 @@ function pointsOf(entry: WalkEntry): Point[] {
   return out;
 }
 
-/** The start edge, then every stage's routes in declared order; a route leaves after the stage's last gate. */
+/**
+ * The start edge, then every stage's routes in declared order; a route leaves after the stage's last gate. Every declared
+ * route is kept: one whose target is neither End nor a stage of this scope (a nested scope, drawn flat) has `to` -1.
+ */
 function routesOf(entry: WalkEntry, points: Point[]): Route[] {
   const index = (key: string) => points.findIndex((p) => p.key === key);
   const target = (to: string) => (to === 'end' ? points.length - 1 : index(`stage:${to}`));
@@ -269,10 +272,7 @@ function routesOf(entry: WalkEntry, points: Point[]): Route[] {
   if (first >= 0) out.push({ stage: null, from: 0, to: first, toKey: entry.start, when: null, line: null });
   for (const s of entry.stages) {
     const last = s.gates.length ? index(`gate:${s.key}:${s.gates.at(-1)!.name}`) : index(`stage:${s.key}`);
-    for (const r of s.to) {
-      const to = target(r.to);
-      if (to >= 0) out.push({ stage: s.key, from: last, to, toKey: r.to, when: r.when, line: r.line });
-    }
+    for (const r of s.to) out.push({ stage: s.key, from: last, to: target(r.to), toKey: r.to, when: r.when, line: r.line });
   }
   return out;
 }
@@ -293,12 +293,21 @@ function shortWhen(when: string, max = 18): string {
   return `…${out || when.slice(-(max - 1))}`;
 }
 
-/** Each route above or below the line gets a lane, so spans that overlap never share one. */
+/**
+ * Each route above or below the line gets a lane, so spans that overlap never share one. The first route to the next
+ * point runs straight; a second route between the same two points bends to a lane like any other.
+ */
 function lanes(routes: Route[]): Map<Route, number> {
   const out = new Map<Route, number>();
   const placed: { lo: number; hi: number; lane: number; up: boolean }[] = [];
   const span = (r: Route) => Math.abs(r.to - r.from);
-  for (const r of [...routes].filter((x) => x.to !== x.from + 1).sort((a, b) => span(a) - span(b))) {
+  const straight = new Set<number>();
+  const bent = routes.filter((x) => {
+    if (x.to !== x.from + 1 || straight.has(x.from)) return true;
+    straight.add(x.from);
+    return false;
+  });
+  for (const r of bent.sort((a, b) => span(a) - span(b))) {
     const lo = Math.min(r.from, r.to);
     const hi = Math.max(r.from, r.to);
     const up = r.to > r.from;
@@ -340,13 +349,14 @@ interface Plate {
 /** Codex's blueprint, for any tree: the points along one line, each route a wire with its `when` text, the run's path in the teal tint. */
 function drawBlueprint(tree: string, entry: WalkEntry, points: Point[], run: { detail: RunDetail; visits: ReturnType<typeof visitsOf> } | null, choose: (key: string) => void, narrow: boolean): Plate {
   const routes = routesOf(entry, points);
-  const lane = lanes(routes);
-  const above = Math.max(0, ...routes.filter((r) => r.to > r.from && lane.has(r)).map((r) => lane.get(r)!));
-  const below = Math.max(0, ...routes.filter((r) => r.to <= r.from && lane.has(r)).map((r) => lane.get(r)!));
+  const drawable = routes.filter((r) => r.to >= 0);
+  const lane = lanes(drawable);
+  const above = Math.max(0, ...drawable.filter((r) => r.to > r.from && lane.has(r)).map((r) => lane.get(r)!));
+  const below = Math.max(0, ...drawable.filter((r) => r.to <= r.from && lane.has(r)).map((r) => lane.get(r)!));
   const n = points.length;
   // Along the main axis: x when wide, y when narrow. Across it, routes that skip a point bend away in lanes.
   const step = narrow ? 92 : 190;
-  const lead = narrow ? 64 : 80;
+  const lead = narrow ? 64 : 70;
   const laneGap = narrow ? 22 : 30;
   const base = narrow ? 62 : 70 + (above ? above * laneGap + 40 : 0);
   const w = narrow ? 340 + Math.max(0, above + below - 2) * laneGap : lead * 2 + (n - 1) * step;
@@ -357,14 +367,18 @@ function drawBlueprint(tree: string, entry: WalkEntry, points: Point[], run: { d
   const across = narrow ? 60 : base;
   const pos = (i: number): [number, number] => (narrow ? [across, along(i)] : [along(i), across]);
 
-  /** The path of a route: straight to the next point, else bent out to its lane (forward on one side, back on the other). */
-  const routePath = (r: Route): { d: string; at: [number, number]; anchor: string } => {
+  /**
+   * The path of a route: straight to the next point, else bent out to its lane (forward on one side, back on the other).
+   * `max` is how many characters of its `when` fit where its label sits.
+   */
+  const routePath = (r: Route): { d: string; at: [number, number]; anchor: string; max: number } => {
     const [x1, y1] = pos(r.from);
     const [x2, y2] = pos(r.to);
     const k = lane.get(r);
     if (k === undefined) {
-      if (narrow) return { d: `M${x1} ${y1 + 36}V${y2 - 36}M${x2 - 5} ${y2 - 42}l5 6 5-6`, at: [x1 + 12, (y1 + y2) / 2 + 4], anchor: 'start' };
-      return { d: `M${x1 + 36} ${y1}H${x2 - 36}M${x2 - 42} ${y2 - 5}l6 5-6 5`, at: [(x1 + x2) / 2, y1 - 12], anchor: 'middle' };
+      if (narrow) return { d: `M${x1} ${y1 + 36}V${y2 - 36}M${x2 - 5} ${y2 - 42}l5 6 5-6`, at: [x1 + 12, (y1 + y2) / 2 + 4], anchor: 'start', max: 16 };
+      // The label starts past the leaving point's halo (r 34) and stops short of the next one's: 13px mono is about 8px a character.
+      return { d: `M${x1 + 36} ${y1}H${x2 - 36}M${x2 - 42} ${y2 - 5}l6 5-6 5`, at: [x1 + 40, y1 - 12], anchor: 'start', max: Math.floor((step - 40 - 36) / 8) };
     }
     const forward = r.to > r.from;
     if (narrow) {
@@ -376,17 +390,18 @@ function drawBlueprint(tree: string, entry: WalkEntry, points: Point[], run: { d
       const to = y2 - 30 * dir;
       return {
         d: `M${x1 + 24} ${from}H${x - 9}Q${x} ${from} ${x} ${from + 9 * dir}V${to - 9 * dir}Q${x} ${to} ${x - 9} ${to}H${x2 + 30}M${x2 + 36} ${to - 5}l-6 5 6 5`,
-        at: [x - 6, from + 16 * dir],
+        at: [x - 10, from + 20 * dir],
         anchor: 'end',
+        max: 16,
       };
     }
     if (forward) {
       const y = base - 60 - (k - 1) * laneGap;
-      return { d: `M${x1} ${y1 - 30}V${y + 9}Q${x1} ${y} ${x1 + 9} ${y}H${x2 - 9}Q${x2} ${y} ${x2} ${y + 9}V${y2 - 36}M${x2 - 5} ${y2 - 42}l5 6 5-6`, at: [(x1 + x2) / 2, y - 8], anchor: 'middle' };
+      return { d: `M${x1} ${y1 - 30}V${y + 9}Q${x1} ${y} ${x1 + 9} ${y}H${x2 - 9}Q${x2} ${y} ${x2} ${y + 9}V${y2 - 36}M${x2 - 5} ${y2 - 42}l5 6 5-6`, at: [(x1 + x2) / 2, y - 8], anchor: 'middle', max: 17 };
     }
     // Back routes run under the labels and the gate brackets.
     const y = base + 114 + (k - 1) * 26;
-    return { d: `M${x1} ${y1 + 88}V${y - 9}Q${x1} ${y} ${x1 - 9} ${y}H${x2 + 9}Q${x2} ${y} ${x2} ${y - 9}V${y2 + 92}M${x2 - 5} ${y2 + 98}l5-6 5 6`, at: [(x1 + x2) / 2, y + 16], anchor: 'middle' };
+    return { d: `M${x1} ${y1 + 88}V${y - 9}Q${x1} ${y} ${x1 - 9} ${y}H${x2 + 9}Q${x2} ${y} ${x2} ${y - 9}V${y2 + 92}M${x2 - 5} ${y2 + 98}l5-6 5 6`, at: [(x1 + x2) / 2, y + 16], anchor: 'middle', max: 17 };
   };
   /** The wire from a stage to its gate, and between its gates: the gates sit inside the stage. */
   const innerPath = (a: number, b: number): string => {
@@ -395,25 +410,27 @@ function drawBlueprint(tree: string, entry: WalkEntry, points: Point[], run: { d
     return narrow ? `M${x1} ${y1 + 36}V${y2 - 34}` : `M${x1 + 36} ${y1}H${x2 - 34}`;
   };
 
-  const paths = new Map<string, string>();
+  // The wires between each pair of points. Every route keeps its own wire; two routes may join the same pair.
+  const paths = new Map<string, string[]>();
+  const join = (key: string, d: string) => paths.set(key, [...(paths.get(key) ?? []), d]);
   points.forEach((p, i) => {
     const next = points[i + 1];
     if (p.kind !== 'end' && next?.kind === 'gate' && next.stage === p.stage) {
       const d = innerPath(i, i + 1);
       svg.append(path(d, 'wire inner'));
-      paths.set(`${p.key}>${next.key}`, d);
+      join(`${p.key}>${next.key}`, d);
     }
   });
-  for (const r of routes) {
-    const { d, at, anchor } = routePath(r);
-    paths.set(`${r.stage === null ? 'start' : `stage:${r.stage}`}>${r.to === points.length - 1 ? 'end' : `stage:${r.toKey}`}`, d);
+  for (const r of drawable) {
+    const { d, at, anchor, max } = routePath(r);
+    join(`${r.stage === null ? 'start' : `stage:${r.stage}`}>${r.to === points.length - 1 ? 'end' : `stage:${r.toKey}`}`, d);
     svg.append(
       vec(
         'g',
         { class: 'route' },
         vec('title', {}, routeTitle(r)),
         path(d),
-        r.when && label(at[0], at[1], shortWhen(r.when, narrow ? 16 : 17), 'edge-label', anchor),
+        r.when && label(at[0], at[1], shortWhen(r.when, max), 'edge-label', anchor),
       ),
     );
   }
@@ -428,15 +445,16 @@ function drawBlueprint(tree: string, entry: WalkEntry, points: Point[], run: { d
       svg.append(path(`M${x1} ${base + 90}v9H${x2}v-9`, 'scope-bracket'));
     }
 
-  // The run's path: each step it took between two points, over the declared wire.
+  // The run's path: each step it took between two points, over the declared wire. The path names points, not routes,
+  // so a step between two points that several routes join is not pinned to one of them (the points stay marked).
   if (run) {
     const { steps } = run.visits;
     for (let i = 1; i < steps.length; i++) {
       const from = steps[i - 1]!;
       const to = steps[i]!;
       const fromStage = points.find((p) => p.key === from)?.stage;
-      const direct = paths.get(`${from}>${to}`) ?? (fromStage ? paths.get(`stage:${fromStage.key}>${to}`) : undefined);
-      if (direct) svg.append(path(direct, 'observed'));
+      const wires = paths.get(`${from}>${to}`) ?? (fromStage ? paths.get(`stage:${fromStage.key}>${to}`) : undefined);
+      if (wires?.length === 1) svg.append(path(wires[0]!, 'observed'));
     }
   }
 
@@ -608,7 +626,19 @@ export function blueprintView(ctx: AppContext, tree: string, run?: string): HTML
       lists.replaceChildren(
         ...flat([
           el('h3', { id: 'declared-routes' }, 'Declared routes'),
-          el('ol', { class: 'route-list', 'aria-label': 'Declared routes' }, drawn.routes.map((r) => el('li', {}, routeText(entry, r)))),
+          el(
+            'ol',
+            { class: 'route-list', 'aria-label': 'Declared routes' },
+            drawn.routes.map((r) =>
+              el(
+                'li',
+                {},
+                routeText(entry, r),
+                r.line !== null && [' · ', link(`Line ${r.line}`, filePath(tree, 'factory.yaml', r.line), 'quiet-link')],
+                r.to < 0 && ' · not in the drawing',
+              ),
+            ),
+          ),
           current && [
             el('h3', {}, 'Recorded path'),
             el(
