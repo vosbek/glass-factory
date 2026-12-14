@@ -2,6 +2,56 @@
 .topology {
   color: var(--ink);
 }
+/* A map too wide for its pane, as a list of its nodes and the relations each points along. */
+.system-list {
+  list-style: none;
+  margin: 0;
+  padding: 4px 0;
+  display: grid;
+  gap: 10px;
+}
+.system-list .list-node {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 8px;
+  color: var(--deep);
+  text-decoration: none;
+  border-radius: 4px;
+}
+.system-list .list-node .system-label {
+  font: 630 15px var(--font-ui);
+  letter-spacing: -0.35px;
+}
+.system-list .list-node .system-key {
+  font: 12px var(--font-mono);
+  color: var(--ink-muted);
+}
+.system-list .list-node:hover .system-label,
+.system-list .list-node.selected .system-label {
+  color: var(--brand-hover);
+  text-decoration: underline;
+}
+.system-list .list-node.matched .system-label {
+  color: var(--gf-accent-2-ink);
+}
+.system-list .list-node:focus-visible {
+  outline: 2px solid var(--deep);
+  outline-offset: 2px;
+}
+.list-wires {
+  list-style: none;
+  margin: 2px 0 0;
+  padding: 0 0 0 14px;
+  border-left: 1px solid var(--border);
+}
+.list-wire {
+  font: 13px var(--font-ui);
+  color: var(--ink);
+  line-height: 1.5;
+}
+.list-wire.adjacent {
+  color: var(--deep);
+}
 /* Drawn at full size (its width and height are its viewBox), so map text is never scaled below the size it is set at. */
 .system-map {
   display: block;
@@ -13,6 +63,7 @@
 .system-wire {
   stroke: var(--border-strong);
   stroke-width: 1.35;
+  stroke-linejoin: round;
   fill: none;
 }
 .wire-verb {
@@ -913,9 +964,6 @@
     padding: 4px 7px;
   }
 
-  .wire-verb {
-    font-size: 14px;
-  }
   .example-run .quiet-link:last-child {
     margin-left: 0;
   }
@@ -963,8 +1011,16 @@
   stroke-width: 2;
 }
 
-.tracing :is(.system-wire, .wire-verb):not(.adjacent) {
-  opacity: 0.64;
+/* Wires away from the selection step back in colour, never in opacity: a dimmed label keeps its opaque ground and
+   muted ink, at 4.5:1 or more. */
+.tracing .system-wire:not(.adjacent) {
+  stroke: var(--border);
+}
+.tracing .wire-verb:not(.adjacent) .verb-ground {
+  stroke: var(--border);
+}
+.tracing .list-wire:not(.adjacent) {
+  color: var(--ink-muted);
 }
 
 @media (min-width: 641px) {
@@ -986,14 +1042,6 @@
 @media (max-width: 1100px) {
   .example-links {
     gap: 4px 8px;
-  }
-}
-@media (max-width: 640px) {
-  .system-node .system-label {
-    font-size: 18px;
-  }
-  .system-node .system-key {
-    font-size: 14px;
   }
 }
 

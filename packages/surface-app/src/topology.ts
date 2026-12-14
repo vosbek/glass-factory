@@ -3,13 +3,15 @@
 // - the spec map shows the concepts SPEC.md §5 names (each section's file or blueprint key, matched against the schema
 //   resources), plus any definition two or more of them point at, with the relation each `links` edge records;
 // - the application map shows the runtime graph's packages, with the count of module imports between each pair.
-// `mapLayout` is the pure part: a fixed grid, the busiest node in the middle and each next one beside its neighbours,
-// wires bent round any node they would cross, and labels placed clear of every node and every other label. The
-// drawing, the selection paint and the hover preview only read it. Symbols are decoration keyed by concept or package.
+// `mapLayout` is the pure part: a layered drawing (rows in the direction relations point, the order in each row the one
+// with fewest crossings), orthogonal wires that run only in the channels between rows and columns, so never across a
+// node or a label, and each label on its own wire in a band under its source. Where even two columns are wider than
+// the pane it lists the same nodes and relations instead. The drawing, the selection paint and the preview only read it. Symbols are decoration keyed by concept or package.
 // @anchor support: the paired maps' layout, drawing, selection paint and preview, computed from the anchor graphs
 import type { correspondence, GraphLike, GraphNode, Trace } from '@glass-factory/surface/browser';
 import { PACKAGE_TITLES } from '@glass-factory/surface/browser';
-import { it, txt, vec } from './ui.ts';
+import { textWidth } from './map-type.ts';
+import { el, it, txt, vec } from './ui.ts';
 
 export type Side = 'spec' | 'app';
 export type Index = ReturnType<typeof correspondence>;
@@ -47,6 +49,8 @@ export interface MapEdge {
   box: Box;
 }
 export interface MapLayout {
+  /** A drawing, or (where even two columns are wider than the pane) the same nodes and relations as a list. */
+  mode: 'map' | 'list';
   side: Side;
   columns: number;
   width: number;
@@ -55,20 +59,9 @@ export interface MapLayout {
   edges: MapEdge[];
 }
 
-/**
- * Column pitch: the natural one, and the narrowest that still holds a wrapped label and the relation labels between
- * columns. A map is drawn at full size (one viewBox unit per pixel) so its text is never scaled below the size it is
- * set at; the pitch narrows to fit the pane instead.
- */
-const GRID = { 3: { col: 206, min: 180, row: 150 }, 2: { col: 176, min: 168, row: 150 } } as const;
-
-/** The columns a map is laid out in for a pane `width` px wide: three where they fit at their narrowest pitch, else two. */
-export const columnsFor = (width: number): 2 | 3 => (width >= GRID[3].min * 3 ? 3 : 2);
-const TOP = 46;
-/** Approximate advance widths, in px, of the map's type: Geist 15 px semibold, Geist Mono 12 px, Geist 12 px. */
-const W_TITLE = 8.3;
-const W_MONO = 7.3;
-const W_VERB = 6.7;
+/** The columns a map is drawn in for a pane `width` px wide: three from 540 px, else two (fewer where they do not fit). */
+export const columnsFor = (width: number): 2 | 3 => (width >= 540 ? 3 : 2);
+/** A wrapped relation's line height, in px. */
 const LINE = 15;
 
 const clean = (s: string) => s.replaceAll('`', '');
@@ -163,88 +156,397 @@ export function packageImports(runtime: GraphLike): Map<string, number> {
 }
 
 // ---------------------------------------------------------------------------------------------------------------
-// Geometry
+// Layout
 
-const overlaps = (a: Box, b: Box, pad = 0): boolean =>
-  a.x < b.x + b.w + pad && b.x < a.x + a.w + pad && a.y < b.y + b.h + pad && b.y < a.y + a.h + pad;
-const inside = (p: { x: number; y: number }, b: Box, pad = 0): boolean => p.x > b.x - pad && p.x < b.x + b.w + pad && p.y > b.y - pad && p.y < b.y + b.h + pad;
+/** A node's box, from its symbol's centre: 27 px above it to 64 px below, over its title and key. */
+const NODE_TOP = 27;
+const NODE_H = 91;
+/** Between two parallel wires. */
+const TRACK = 8;
+/** Between a channel's outermost wire and the nodes or labels beside it. */
+const PAD = 9;
+/** Between two labels under one node, and between a node and the labels under it. */
+const LABEL_GAP = 6;
+/** Between two wires arriving at one node. */
+const IN_GAP = 9;
+/** The least room between two columns, or two rows, that no wire runs through. */
+const SPACE = 18;
+const MARGIN = 4;
+/** A relation wraps at this many characters. */
+const RELATION_CHARS = 16;
 
-function nodeBox(x: number, y: number, label: string, caption: string): Box {
-  const half = Math.max(30, (Math.max(label.length * W_TITLE, caption.length * W_MONO) + 8) / 2);
-  return { x: x - half, y: y - 27, w: half * 2, h: 27 + 64 };
+const round = (n: number) => Math.round(n * 10) / 10;
+
+interface Relation {
+  from: string;
+  to: string;
+  label: string;
+  relation: MapEdge['relation'];
 }
 
 /**
- * Places nodes on a `columns`-wide grid: cells are taken from the middle outwards, the node with most neighbours first,
- * then each next one (by neighbours, then in the given order) in the free cell nearest the neighbours already placed.
+ * The rows of a layered drawing: each relation points down a row or more, but for the fewest that close a cycle
+ * (found by a depth-first walk in the given order), which point back up. A node sits in the first row below every
+ * node pointing at it that still has room for it; a node with no relation in the last row with room.
  */
-function place(ids: string[], pairs: [string, string][], columns: number): Map<string, [number, number]> {
-  const rows = Math.max(1, Math.ceil(ids.length / columns));
-  const neighbours = new Map(ids.map((id) => [id, new Set<string>()]));
-  for (const [a, b] of pairs) {
-    neighbours.get(a)?.add(b);
-    neighbours.get(b)?.add(a);
+function layers(ids: string[], relations: Relation[], columns: number): string[][] {
+  const index = new Map(ids.map((id, i) => [id, i]));
+  const out = new Map(ids.map((id) => [id, [] as string[]]));
+  for (const r of relations) if (r.from !== r.to && !out.get(r.from)!.includes(r.to)) out.get(r.from)!.push(r.to);
+  for (const list of out.values()) list.sort((x, y) => index.get(x)! - index.get(y)!);
+  const state = new Map<string, number>();
+  const back = new Set<string>();
+  const visit = (id: string): void => {
+    state.set(id, 1);
+    for (const n of out.get(id)!) {
+      if (state.get(n) === 1) back.add(`${id}>${n}`);
+      else if (!state.get(n)) visit(n);
+    }
+    state.set(id, 2);
+  };
+  for (const id of ids) if (!state.get(id)) visit(id);
+  const preds = new Map(ids.map((id) => [id, [] as string[]]));
+  for (const [id, list] of out) for (const n of list) if (!back.has(`${id}>${n}`)) preds.get(n)!.push(id);
+  const rank = new Map<string, number>();
+  const rankOf = (id: string): number => {
+    if (!rank.has(id)) rank.set(id, Math.max(0, ...preds.get(id)!.map((p) => rankOf(p) + 1)));
+    return rank.get(id)!;
+  };
+  const linked = new Set(relations.flatMap((r) => (r.from === r.to ? [] : [r.from, r.to])));
+  const rows: string[][] = [];
+  const row = new Map<string, number>();
+  for (const id of ids.filter((i) => linked.has(i)).sort((x, y) => rankOf(x) - rankOf(y) || index.get(x)! - index.get(y)!)) {
+    let r = Math.max(0, ...preds.get(id)!.map((p) => row.get(p)! + 1));
+    while ((rows[r]?.length ?? 0) >= columns) r++;
+    (rows[r] ??= []).push(id);
+    row.set(id, r);
   }
-  const mid = [(rows - 1) / 2, (columns - 1) / 2];
-  const cells: [number, number][] = [];
-  for (let r = 0; r < rows; r++) for (let c = 0; c < columns; c++) cells.push([r, c]);
-  const dist = (a: readonly number[], b: readonly number[]) => Math.hypot(a[0]! - b[0]!, a[1]! - b[1]!);
-  cells.sort((a, b) => dist(a, mid) - dist(b, mid) || a[0] - b[0] || a[1] - b[1]);
-  const order = ids.map((id, i) => ({ id, i, n: neighbours.get(id)!.size })).sort((a, b) => b.n - a.n || a.i - b.i);
-  const at = new Map<string, [number, number]>();
-  const free = [...cells];
-  for (const { id } of order) {
-    const placed = [...neighbours.get(id)!].map((n) => at.get(n)).filter((p): p is [number, number] => p !== undefined);
-    let best = 0;
-    let score = Infinity;
-    free.forEach((cell, i) => {
-      const s = placed.reduce((sum, p) => sum + dist(cell, p), 0);
-      if (s < score - 1e-9) {
-        score = s;
-        best = i;
-      }
+  for (const id of ids.filter((i) => !linked.has(i))) {
+    let r = rows.length - 1;
+    while (r >= 0 && rows[r]!.length >= columns) r--;
+    if (r < 0) rows.push([id]);
+    else rows[r]!.push(id);
+  }
+  return rows.filter((r) => r.length);
+}
+
+const cross = (p: number[], q: number[], r: number[], s: number[]): boolean => {
+  const d = (a: number[], b: number[], c: number[]) => (b[0]! - a[0]!) * (c[1]! - a[1]!) - (b[1]! - a[1]!) * (c[0]! - a[0]!);
+  return d(p, q, r) * d(p, q, s) < 0 && d(r, s, p) * d(r, s, q) < 0;
+};
+
+/** Every way to put `k` nodes in `columns` slots, in a stable order. */
+function arrangements(k: number, columns: number): number[][] {
+  const out: number[][] = [];
+  const walk = (taken: number[]): void => {
+    if (taken.length === k) out.push(taken);
+    else for (let c = 0; c < columns; c++) if (!taken.includes(c)) walk([...taken, c]);
+  };
+  walk([]);
+  return out;
+}
+
+/**
+ * The column of each node: row by row, the arrangement with the fewest crossing relations (drawn straight between
+ * cells) and then the shortest, until no row changes. Deterministic: ties keep the earlier arrangement.
+ */
+function columnsOf(rows: string[][], relations: Relation[], columns: number): Map<string, number> {
+  const col = new Map<string, number>();
+  const rowOf = new Map<string, number>();
+  rows.forEach((row, r) => {
+    const off = Math.floor((columns - row.length) / 2);
+    row.forEach((id, i) => {
+      col.set(id, off + i);
+      rowOf.set(id, r);
     });
-    at.set(id, free.splice(best, 1)[0]!);
+  });
+  const pairs = relations.filter((r) => r.from !== r.to);
+  const cost = (): number => {
+    const seg = pairs.map((r) => [
+      [col.get(r.from)!, rowOf.get(r.from)!],
+      [col.get(r.to)!, rowOf.get(r.to)!],
+    ]);
+    let c = 0;
+    for (let i = 0; i < seg.length; i++) {
+      c += Math.abs(seg[i]![0]![0]! - seg[i]![1]![0]!) * 0.01;
+      for (let j = i + 1; j < seg.length; j++) if (cross(seg[i]![0]!, seg[i]![1]!, seg[j]![0]!, seg[j]![1]!)) c += 1;
+    }
+    return c;
+  };
+  for (let sweep = 0; sweep < 8; sweep++) {
+    let changed = false;
+    for (const row of rows) {
+      let best = cost();
+      let keep = row.map((id) => col.get(id)!);
+      for (const option of arrangements(row.length, columns)) {
+        row.forEach((id, i) => col.set(id, option[i]!));
+        const c = cost();
+        if (c < best - 1e-9) {
+          best = c;
+          keep = option;
+          changed = true;
+        }
+      }
+      row.forEach((id, i) => col.set(id, keep[i]!));
+    }
+    if (!changed) break;
   }
-  return at;
+  return col;
+}
+
+/** Gives each interval the first track whose last interval ends before it starts; returns the track count. */
+function tracks<T extends { lo: number; hi: number; track: number }>(items: T[], gap: number): number {
+  const ends: number[] = [];
+  for (const it of [...items].sort((a, b) => a.lo - b.lo || a.hi - b.hi)) {
+    let t = ends.findIndex((end) => end + gap < it.lo);
+    if (t < 0) t = ends.push(-Infinity) - 1;
+    ends[t] = it.hi;
+    it.track = t;
+  }
+  return ends.length;
+}
+
+interface Wire {
+  r: Relation;
+  a: string;
+  b: string;
+  lines: string[];
+  w: number;
+  h: number;
+  /** Where it leaves its source (under it) and reaches its target (above it). */
+  out: number;
+  in: number;
+  /**
+   * Straight down to the next row; or, past the rows between, down an empty column (`lane`) or round them by a gap
+   * between columns (`gap`): the index and the track in it.
+   */
+  via: { kind: 'lane' | 'gap'; index: number; track: number } | null;
+  h1: { lo: number; hi: number; track: number; channel: number } | null;
+  h2: { lo: number; hi: number; track: number; channel: number } | null;
+}
+
+/**
+ * Draws a layered map in `columns` columns: rows top to bottom in the direction relations point, each node's
+ * outgoing wires leaving from under it with their labels side by side in a band of their own, running in the
+ * channels between rows and between columns (never across a node or a label), and arriving at the top of the target.
+ * Returns null when it is wider than `pane`.
+ */
+function draw(side: Side, concepts: Concept[], relations: Relation[], columns: number, pane: number): MapLayout | null {
+  const ids = concepts.map((c) => c.id);
+  const rows = layers(ids, relations, columns);
+  const col = columnsOf(rows, relations, columns);
+  const rowOf = new Map(rows.flatMap((row, r) => row.map((id) => [id, r] as [string, number])));
+  const R = rows.length;
+  const nodeW = new Map(concepts.map((c) => [c.id, Math.ceil(Math.max(58, textWidth('title', c.label), textWidth('key', c.caption)) + 8)]));
+
+  const wires: Wire[] = relations.map((r) => {
+    const lines = side === 'spec' ? wrap(r.label, RELATION_CHARS) : [String((r.relation as { count: number }).count)];
+    const w = Math.ceil(Math.max(...lines.map((l) => textWidth('verb', l)))) + 10;
+    return { r, a: r.from, b: r.to, lines, w, h: lines.length * LINE + 4, out: 0, in: 0, via: null, h1: null, h2: null };
+  });
+  const adjacent = (w: Wire) => rowOf.get(w.b)! === rowOf.get(w.a)! + 1;
+
+  // A wire down past rows between runs down a column empty in all of them: its source's, its target's or the nearest.
+  // Any other (one back up, or none empty) runs in a gap between columns (0 is left of column 0, `columns` right of
+  // the last) beside its source towards its target, the less used one when both are as near.
+  const at = new Set(ids.map((id) => `${rowOf.get(id)}:${col.get(id)}`));
+  const routes = new Map<string, { lo: number; hi: number; track: number; wire: Wire }[]>();
+  const order = wires
+    .filter((x) => !adjacent(x))
+    .sort((x, y) => Math.abs(rowOf.get(x.b)! - rowOf.get(x.a)!) - Math.abs(rowOf.get(y.b)! - rowOf.get(y.a)!) || wires.indexOf(x) - wires.indexOf(y));
+  for (const w of order) {
+    const ra = rowOf.get(w.a)!;
+    const rb = rowOf.get(w.b)!;
+    const ca = col.get(w.a)!;
+    const cb = col.get(w.b)!;
+    const lo = Math.min(ra + 1, rb);
+    const hi = Math.max(ra + 1, rb);
+    const busy = (key: string) => (routes.get(key) ?? []).filter((s) => s.lo <= hi && lo <= s.hi).length;
+    let key: string;
+    const empty = Array.from({ length: columns }, (_, c) => c)
+      .filter((c) => rb > ra && Array.from({ length: rb - ra - 1 }, (_, i) => ra + 1 + i).every((r) => !at.has(`${r}:${c}`)))
+      .sort((p, q) => (p === ca ? -1 : q === ca ? 1 : 0) || (p === cb ? -1 : q === cb ? 1 : 0) || Math.abs(p - (ca + cb) / 2) - Math.abs(q - (ca + cb) / 2) || p - q);
+    if (empty.length) {
+      key = `lane:${empty[0]}`;
+      w.via = { kind: 'lane', index: empty[0]!, track: 0 };
+    } else {
+      const options = ca < cb ? [ca + 1] : ca > cb ? [ca] : [ca + 1, ca];
+      const g = options.reduce((best, o) => (busy(`gap:${o}`) < busy(`gap:${best}`) ? o : best));
+      key = `gap:${g}`;
+      w.via = { kind: 'gap', index: g, track: 0 };
+    }
+    routes.set(key, [...(routes.get(key) ?? []), { lo, hi, track: 0, wire: w }]);
+  }
+  // Wires to one target down one lane or gap share a track: a trunk that ends in one arrow.
+  const trunk = (w: Wire) => `${w.via!.kind}:${w.via!.index}>${w.b}`;
+  const count = new Map<string, number>();
+  for (const [key, segs] of routes) {
+    const shared = new Map<string, { lo: number; hi: number; track: number; wires: Wire[] }>();
+    for (const seg of segs) {
+      const t = shared.get(trunk(seg.wire));
+      if (t) {
+        t.lo = Math.min(t.lo, seg.lo);
+        t.hi = Math.max(t.hi, seg.hi);
+        t.wires.push(seg.wire);
+      } else shared.set(trunk(seg.wire), { lo: seg.lo, hi: seg.hi, track: 0, wires: [seg.wire] });
+    }
+    count.set(key, tracks([...shared.values()], 0));
+    for (const t of shared.values()) for (const w of t.wires) w.via!.track = t.track;
+  }
+  const width_of = (n: number) => 2 * PAD + (n - 1) * TRACK;
+  const gapW: number[] = [];
+  for (let g = 0; g <= columns; g++) {
+    const n = count.get(`gap:${g}`) ?? 0;
+    gapW.push(n ? width_of(n) : g === 0 || g === columns ? MARGIN : SPACE);
+  }
+
+  // Columns are as wide as their widest node or its labels; a node's labels sit side by side, each over its wire.
+  const outs = new Map(ids.map((id) => [id, wires.filter((w) => w.a === id)]));
+  const ins = new Map(ids.map((id) => [id, wires.filter((w) => w.b === id)]));
+  for (const list of outs.values()) list.sort((x, y) => col.get(x.b)! - col.get(y.b)! || rowOf.get(x.b)! - rowOf.get(y.b)! || wires.indexOf(x) - wires.indexOf(y));
+  const spread = (id: string) => {
+    const list = outs.get(id)!;
+    return list.reduce((s, w) => s + w.w, 0) + LABEL_GAP * Math.max(0, list.length - 1);
+  };
+  const colW = Array.from({ length: columns }, (_, c) =>
+    Math.max(count.has(`lane:${c}`) ? width_of(count.get(`lane:${c}`)!) : 0, ...ids.filter((id) => col.get(id) === c).map((id) => Math.max(nodeW.get(id)!, spread(id), IN_GAP * (ins.get(id)!.length - 1) + 12))),
+  );
+  const gapX: number[] = [];
+  const colX: number[] = [];
+  let x = 0;
+  for (let c = 0; c <= columns; c++) {
+    gapX.push(x);
+    x += gapW[c]!;
+    if (c < columns) {
+      colX.push(x + colW[c]! / 2);
+      x += colW[c]!;
+    }
+  }
+  const width = Math.ceil(x);
+  if (width > pane) return null;
+  const nodeX = (id: string) => colX[col.get(id)!]!;
+  const viaX = (w: Wire): number => {
+    const v = w.via!;
+    if (v.kind === 'gap') return gapX[v.index]! + PAD + v.track * TRACK;
+    return colX[v.index]! + (v.track - (count.get(`lane:${v.index}`)! - 1) / 2) * TRACK;
+  };
+
+  for (const [id, list] of outs) {
+    let at = nodeX(id) - spread(id) / 2;
+    for (const w of list) {
+      w.out = at + w.w / 2;
+      at += w.w + LABEL_GAP;
+    }
+  }
+  // Wires reach a node in the order they come from, left to right.
+  // A trunk arrives once.
+  const from = (w: Wire) => (w.via === null ? w.out : viaX(w));
+  const arrivals = (id: string): Wire[][] => {
+    const groups = new Map<string, Wire[]>();
+    for (const w of ins.get(id)!) {
+      const key = w.via === null ? `direct:${wires.indexOf(w)}` : trunk(w);
+      groups.set(key, [...(groups.get(key) ?? []), w]);
+    }
+    return [...groups.values()].sort((p, q) => from(p[0]!) - from(q[0]!) || wires.indexOf(p[0]!) - wires.indexOf(q[0]!));
+  };
+  for (const id of ids) {
+    const list = arrivals(id);
+    list.forEach((group, i) => {
+      for (const w of group) w.in = nodeX(id) + (i - (list.length - 1) / 2) * IN_GAP;
+    });
+    // A wire straight down to the node under it needs no turn.
+    const only = list.length === 1 && list[0]!.length === 1 ? list[0]![0]! : null;
+    if (only && only.via === null && Math.abs(only.out - nodeX(id)) < nodeW.get(id)! / 2 - 6) only.in = only.out;
+  }
+
+  // Channel k runs above row k: first the band with row k-1's labels, then its tracks.
+  const flat = new Map<number, { lo: number; hi: number; track: number }[]>();
+  const turns = new Map<string, { lo: number; hi: number; track: number; channel: number }>();
+  const put = (channel: number, a: number, b: number) => {
+    const key = `${channel}:${round(a)}:${round(b)}`;
+    if (turns.has(key)) return turns.get(key)!;
+    const seg = { lo: Math.min(a, b), hi: Math.max(a, b), track: 0, channel };
+    flat.set(channel, [...(flat.get(channel) ?? []), seg]);
+    turns.set(key, seg);
+    return seg;
+  };
+  for (const w of wires) {
+    const below = rowOf.get(w.a)! + 1;
+    const turn = (channel: number, a: number, b: number) => (Math.abs(a - b) < 0.5 ? null : put(channel, a, b));
+    if (w.via === null) w.h1 = turn(below, w.out, w.in);
+    else {
+      w.h1 = turn(below, w.out, viaX(w));
+      w.h2 = turn(rowOf.get(w.b)!, viaX(w), w.in);
+    }
+  }
+  const bandH: number[] = [];
+  const chanH: number[] = [];
+  for (let k = 0; k <= R; k++) {
+    const labels = k > 0 ? rows[k - 1]!.flatMap((id) => outs.get(id)!.map((w) => w.h)) : [];
+    bandH.push(labels.length ? Math.max(...labels) + 2 * LABEL_GAP : 0);
+    const n = tracks(flat.get(k) ?? [], 6);
+    chanH.push(bandH[k]! + (n ? 2 * PAD + (n - 1) * TRACK : k === 0 || k === R ? MARGIN : SPACE));
+  }
+  const chanY: number[] = [];
+  const rowY: number[] = [];
+  let y = 0;
+  for (let k = 0; k <= R; k++) {
+    chanY.push(y);
+    y += chanH[k]!;
+    if (k < R) {
+      rowY.push(y);
+      y += NODE_H;
+    }
+  }
+  const height = Math.ceil(y);
+  const trackY = (h: { track: number; channel: number }) => chanY[h.channel]! + bandH[h.channel]! + PAD + h.track * TRACK;
+
+  const nodes: MapNode[] = concepts.map((c) => {
+    const nx = nodeX(c.id);
+    const top = rowY[rowOf.get(c.id)!]!;
+    const w = nodeW.get(c.id)!;
+    return { ...c, x: nx, y: top + NODE_TOP, box: { x: nx - w / 2, y: top, w, h: NODE_H } };
+  });
+  const node = new Map(nodes.map((n) => [n.id, n]));
+  const edges: MapEdge[] = wires.map((w) => {
+    const a = node.get(w.a)!;
+    const b = node.get(w.b)!;
+    const bottom = a.box.y + a.box.h;
+    const top = b.box.y;
+    const pts: Point[] = [];
+    // A wire leaves from under its node; one whose label sits beyond the node's edge runs along under it first.
+    const foot = Math.min(Math.max(w.out, a.box.x + 6), a.box.x + a.box.w - 6);
+    if (Math.abs(foot - w.out) > 0.5) pts.push({ x: foot, y: bottom }, { x: foot, y: bottom + LABEL_GAP / 2 }, { x: w.out, y: bottom + LABEL_GAP / 2 });
+    else pts.push({ x: w.out, y: bottom });
+    const via = w.via === null ? w.in : viaX(w);
+    if (w.h1) pts.push({ x: w.out, y: trackY(w.h1) }, { x: via, y: trackY(w.h1) });
+    if (w.h2) pts.push({ x: via, y: trackY(w.h2) }, { x: w.in, y: trackY(w.h2) });
+    pts.push({ x: w.in, y: top });
+    const band = chanY[rowOf.get(w.a)! + 1]!;
+    const at = { x: w.out, y: band + LABEL_GAP + (bandH[rowOf.get(w.a)! + 1]! - 2 * LABEL_GAP) / 2 };
+    return {
+      from: w.r.from,
+      to: w.r.to,
+      label: w.r.label,
+      lines: w.lines,
+      relation: w.r.relation,
+      path: `M${pts.map((p) => `${round(p.x)} ${round(p.y)}`).join(' L')}`,
+      label_at: { x: round(at.x), y: round(at.y) },
+      box: { x: at.x - w.w / 2, y: at.y - w.h / 2, w: w.w, h: w.h },
+    };
+  });
+  return { mode: 'map', side, columns, width, height, nodes, edges };
 }
 
 type Point = { x: number; y: number };
-const bezier = (a: Point, c: Point, b: Point, t: number): Point => ({
-  x: (1 - t) ** 2 * a.x + 2 * (1 - t) * t * c.x + t ** 2 * b.x,
-  y: (1 - t) ** 2 * a.y + 2 * (1 - t) * t * c.y + t ** 2 * b.y,
-});
-const SAMPLES = 48;
-
-/** The wire from a to b, bent by `bend` px to its left, as points outside both end boxes. */
-function wire(a: MapNode, b: MapNode, bend: number): Point[] {
-  const dx = b.x - a.x;
-  const dy = b.y - a.y;
-  const len = Math.hypot(dx, dy) || 1;
-  // Wires meet a node at the middle of its drawn box, not at its symbol, so they never cross its own label.
-  const pa = { x: a.x, y: a.box.y + a.box.h / 2 };
-  const pb = { x: b.x, y: b.box.y + b.box.h / 2 };
-  const c = { x: (pa.x + pb.x) / 2 + (-dy / len) * bend, y: (pa.y + pb.y) / 2 + (dx / len) * bend };
-  const pts: Point[] = [];
-  for (let i = 0; i <= SAMPLES; i++) {
-    const p = bezier(pa, c, pb, i / SAMPLES);
-    if (!inside(p, a.box, 3) && !inside(p, b.box, 3)) pts.push(p);
-  }
-  return pts;
-}
-
-const crosses = (pts: Point[], boxes: Box[]): boolean => pts.some((p) => boxes.some((bx) => inside(p, bx, 6)));
-const round = (n: number) => Math.round(n * 10) / 10;
 
 /**
- * The map of one side, computed from the graphs: nodes on a fixed grid in a stable order, wires that bend round the
- * nodes they would cross, and each label where it overlaps no node and no other label.
+ * The map of one side, computed from the graphs: a layered drawing in `columns` columns, or fewer where those are
+ * wider than `pane`; where even two are, the same nodes and relations as a list.
  */
 export function mapLayout(graphs: { spec: GraphLike; runtime: GraphLike }, side: Side, columns = 3, pane = Infinity): MapLayout {
-  const grid = GRID[columns === 2 ? 2 : 3];
-  const g = { row: grid.row, col: Math.max(grid.min, Math.min(grid.col, Math.floor(pane / (columns === 2 ? 2 : 3)))) };
   let concepts: Concept[];
-  let relations: { from: string; to: string; label: string; relation: MapEdge['relation'] }[];
+  let relations: Relation[];
   if (side === 'spec') {
     concepts = specConcepts(graphs.spec);
     const byAlias = new Map(concepts.map((c) => [c.alias, c.id]));
@@ -267,73 +569,21 @@ export function mapLayout(graphs: { spec: GraphLike; runtime: GraphLike }, side:
         return { from, to, label: `${count} ${count === 1 ? 'import' : 'imports'}`, relation: { kind: 'imports' as const, count } };
       });
   }
-
-  const cells = place(concepts.map((c) => c.id), relations.map((r) => [r.from, r.to]), columns);
-  const rows = Math.max(1, Math.ceil(concepts.length / columns));
-  const width = g.col * columns;
-  const height = TOP + g.row * (rows - 1) + 64 + 30;
-  const nodes: MapNode[] = concepts.map((c) => {
-    const [r, col] = cells.get(c.id)!;
-    const x = g.col / 2 + g.col * col;
-    const y = TOP + g.row * r;
-    return { ...c, x, y, box: nodeBox(x, y, c.label, c.caption) };
-  });
-  const byId = new Map(nodes.map((n) => [n.id, n]));
-  const placed: Box[] = [];
-  const edges: MapEdge[] = [];
-  for (const r of relations) {
-    const a = byId.get(r.from)!;
-    const b = byId.get(r.to)!;
-    const others = nodes.filter((n) => n !== a && n !== b).map((n) => n.box);
-    const pair = relations.some((o) => o.from === r.to && o.to === r.from);
-    let pts: Point[] = [];
-    for (const bend of pair ? [22, 44, 70, 100] : [0, 34, -34, 60, -60, 90, -90, 120, -120]) {
-      pts = wire(a, b, bend);
-      if (!crosses(pts, others)) break;
-    }
-    if (pts.length < 2) pts = [{ x: a.x, y: a.y }, { x: b.x, y: b.y }];
-    const lines = side === 'spec' ? wrap(r.label) : [String((r.relation as { count: number }).count)];
-    const w = Math.max(...lines.map((l) => l.length)) * W_VERB + 10;
-    const h = lines.length * LINE + 4;
-    const boxAt = (p: Point): Box => ({ x: p.x - w / 2, y: p.y - h / 2, w, h });
-    const fits = (bx: Box) =>
-      bx.x >= 0 && bx.y >= 0 && bx.x + bx.w <= width && bx.y + bx.h <= height && !nodes.some((n) => overlaps(bx, n.box, 2)) && !placed.some((p) => overlaps(bx, p, 2));
-    let at: Point | null = null;
-    search: for (const t of [0.5, 0.4, 0.6, 0.3, 0.7, 0.2, 0.8, 0.12, 0.88]) {
-      const p = pts[Math.min(pts.length - 1, Math.round(t * (pts.length - 1)))]!;
-      for (const [ox, oy] of [[0, 0], [0, -(h / 2 + 3)], [0, h / 2 + 3], [-(w / 2 + 3), 0], [w / 2 + 3, 0], [0, -h], [0, h], [-w, 0], [w, 0]] as const) {
-        const q = { x: p.x + ox, y: p.y + oy };
-        if (fits(boxAt(q))) {
-          at = q;
-          break search;
-        }
-      }
-    }
-    // Nothing on the wire is free: the nearest free spot in the map, scanning outwards from the wire's middle.
-    if (!at) {
-      const mid = pts[Math.floor(pts.length / 2)]!;
-      for (let d = 8; d < Math.max(width, height) && !at; d += 8) {
-        for (let k = 0; k < 16 && !at; k++) {
-          const q = { x: mid.x + Math.cos((k * Math.PI) / 8) * d, y: mid.y + Math.sin((k * Math.PI) / 8) * d };
-          if (fits(boxAt(q))) at = q;
-        }
-      }
-    }
-    at ??= pts[Math.floor(pts.length / 2)]!;
-    const box = boxAt(at);
-    placed.push(box);
-    edges.push({
-      from: r.from,
-      to: r.to,
-      label: r.label,
-      lines,
-      relation: r.relation,
-      path: `M${pts.map((p) => `${round(p.x)} ${round(p.y)}`).join(' L')}`,
-      label_at: { x: round(at.x), y: round(at.y) },
-      box,
-    });
+  for (let c = Math.max(2, columns); c >= 2; c--) {
+    const layout = draw(side, concepts, relations, c, pane);
+    if (layout) return layout;
   }
-  return { side, columns, width, height, nodes, edges };
+  const lines = (r: Relation) => (side === 'spec' ? wrap(r.label, RELATION_CHARS) : [String((r.relation as { count: number }).count)]);
+  const none: Box = { x: 0, y: 0, w: 0, h: 0 };
+  return {
+    mode: 'list',
+    side,
+    columns: 1,
+    width: 0,
+    height: 0,
+    nodes: concepts.map((c) => ({ ...c, x: 0, y: 0, box: none })),
+    edges: relations.map((r) => ({ ...r, lines: lines(r), path: '', label_at: { x: 0, y: 0 }, box: none })),
+  };
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -371,6 +621,8 @@ const GENERIC: [string, string] = ['M5 5h22v22H5Z', 'M10 12h12m-12 5h8'];
  */
 export function drawMap(layout: MapLayout, href: (id: string) => string): HTMLElement {
   const spec = layout.side === 'spec';
+  const legend = () => it('system-legend', txt('', spec ? 'Relations the spec records' : 'Module imports between packages'), txt('map-swatch', ''));
+  if (layout.mode === 'list') return it('topology', drawList(layout, href), legend());
   const mark = `arrow-${layout.side}`;
   const svg = vec('svg', {
     viewBox: `0 0 ${layout.width} ${layout.height}`,
@@ -429,7 +681,44 @@ export function drawMap(layout: MapLayout, href: (id: string) => string): HTMLEl
       ),
     );
   }
-  return it('topology', svg, it('system-legend', txt('', spec ? 'Relations the spec records' : 'Module imports between packages'), txt('map-swatch', '')));
+  return it('topology', svg, legend());
+}
+
+/**
+ * A map too wide for its pane, as a list: each node a link to its selection (the same `data-node` and `data-alias`
+ * the drawing carries), followed by the relations it points along, each carrying `data-from` and `data-to`.
+ */
+function drawList(layout: MapLayout, href: (id: string) => string): HTMLElement {
+  const spec = layout.side === 'spec';
+  const title = new Map(layout.nodes.map((n) => [n.id, n.label]));
+  const list = el('ul', {
+    class: 'system-list',
+    'data-side': layout.side,
+    'aria-label': spec ? 'Spec concepts and the relations the spec records' : 'Application packages and their module imports',
+  });
+  for (const n of layout.nodes) {
+    const out = layout.edges.filter((e) => e.from === n.id);
+    list.append(
+      el(
+        'li',
+        {},
+        el(
+          'a',
+          { href: href(n.id), class: 'system-node list-node', 'data-node': n.id, 'data-alias': n.alias, 'data-caption': n.caption, 'aria-label': `${n.label} · ${n.caption}` },
+          txt('system-label', n.label),
+          txt('system-key', n.caption),
+        ),
+        out.length
+          ? el(
+              'ul',
+              { class: 'list-wires' },
+              out.map((e) => el('li', { class: 'list-wire', 'data-from': e.from, 'data-to': e.to }, `→ ${title.get(e.to)} · ${e.label}`)),
+            )
+          : null,
+      ),
+    );
+  }
+  return list;
 }
 
 // ---------------------------------------------------------------------------------------------------------------
