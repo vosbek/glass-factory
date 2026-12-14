@@ -27,9 +27,12 @@ export interface RoomMessage {
   reference?: RoomReference;
 }
 
-/** The longest gate answer the room takes, in characters (after trimming). */
+/**
+ * The longest gate answer the room takes, in characters (after trimming). The cap is on what the person typed: the
+ * scrub that follows can lengthen it, by up to 10 characters for each 3-letter name it swaps for a 13-character handle.
+ */
 export const ANSWER_MAX = 500;
-/** The longest reason the room takes with a gate answer, in characters (after trimming): the answer's cap. */
+/** The longest reason the room takes with a gate answer, in characters (after trimming): the answer's cap, on the same terms. */
 export const REASON_MAX = ANSWER_MAX;
 
 /** The plain copy of the room's own refusals. */
