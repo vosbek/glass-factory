@@ -195,6 +195,9 @@ interface Client {
 
 /** A socket whose session cannot be checked this many times in a row is closed: revalidation fails closed. */
 export const REVALIDATE_FAILURES = 3;
+
+/** What a runs row shows that a live event can change: a summary is pushed again only when this does. */
+export const runPushKey = (s: RunSummary): string => JSON.stringify([s.status, s.openGates, s.answers, s.costUsd, s.path]);
 /** The events that make a foreman post in the room. */
 const FOREMAN_KINDS = new Set(['requester.asked', 'run.completed', 'run.stopped']);
 
@@ -275,7 +278,6 @@ export function createSurfaceServer(opts: SurfaceServerOptions): { server: http.
 
   // What each run's summary last showed of status, open gates, answers and cost: a change is pushed, nothing else.
   const shown = new Map<string, string>();
-  const shownOf = (s: RunSummary) => JSON.stringify([s.status, s.openGates, s.answers, s.costUsd]);
   let pending = Promise.resolve();
   const tailer = new EventTailer(opts.stateDir, { intervalMs: timing.tailMs });
   const touched = new Set<string>();
@@ -318,7 +320,7 @@ export function createSurfaceServer(opts: SurfaceServerOptions): { server: http.
       const { events, state, ctx } = await loadRun(run);
       const [summary] = runSummaries([{ events, state, ...ctx }]);
       if (!summary) continue;
-      const sig = shownOf(summary);
+      const sig = runPushKey(summary);
       if (shown.get(run) === sig) continue;
       shown.set(run, sig);
       broadcast({ type: 'run', summary });

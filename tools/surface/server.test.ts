@@ -16,7 +16,7 @@ import { architectureData } from './architecture.ts';
 import type { CodeDetail, CodeIndex } from './code-index.ts';
 import { FileRunReader } from './file-reader.ts';
 import { GraphReferenceResolver } from './references.ts';
-import { CSP, createSurfaceServer } from './server.ts';
+import { CSP, createSurfaceServer, runPushKey } from './server.ts';
 import { sourceSnapshot } from './sources.ts';
 import type { Versions } from './versions.ts';
 
@@ -233,6 +233,15 @@ const until = async <T>(fn: () => T | undefined, timeout = 3000): Promise<T> => 
 };
 
 // ---- tests ------------------------------------------------------------------------------------------------------
+
+describe('runPushKey', () => {
+  it('changes with what a runs row shows, its path included, so a row never lags a stage change', () => {
+    const base = { status: 'running', openGates: 0, answers: [], costUsd: 0.1, path: ['Request'] } as unknown as Parameters<typeof runPushKey>[0];
+    expect(runPushKey({ ...base, path: ['Request', 'Draft'] })).not.toBe(runPushKey(base));
+    expect(runPushKey({ ...base, status: 'waiting' })).not.toBe(runPushKey(base));
+    expect(runPushKey({ ...base })).toBe(runPushKey(base));
+  });
+});
 
 describe('createSurfaceServer', () => {
   it('sets the security headers on every response', async () => {
