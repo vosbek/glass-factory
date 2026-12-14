@@ -24,14 +24,14 @@ const summary = (over: Partial<RunSummary> = {}): RunSummary => ({
 
 const item = (seq: number, over: Partial<TimelineItem> = {}): TimelineItem => ({
   seq, time: `2026-12-14T09:0${Math.min(seq, 9)}:00Z`, kind: 'turn', source: 'scripted', stage: 'draft', title: 'Worker turn',
-  summary: 'worker writer, 0 tool calls', explanation: 'The scripted harness recorded a worker turn.', scripted: true, call: null, ...over,
+  summary: 'worker writer, 0 tool calls', explanation: 'The scripted harness recorded a worker turn.', scripted: true, call: null, component: 'harness', tool: null, ...over,
 });
 
 const ITEMS = {
   start: item(1, { kind: 'entry.received', source: 'runtime', stage: null, title: 'Command received', summary: 'chat/command', scripted: false }),
-  call: item(2, { kind: 'tool.call', title: 'Tool requested', summary: 'write_file by writer', call: 'c1' }),
-  refused: item(3, { kind: 'move.rejected', source: 'runtime', title: 'Move refused', summary: 'tool move, rule run.not-running', scripted: false, call: 'c1' }),
-  result: item(4, { kind: 'tool.result', title: 'Tool result returned', summary: 'write_file ok', call: 'c1' }),
+  call: item(2, { kind: 'tool.call', title: 'Tool requested', summary: 'write_file by writer', call: 'c1', component: 'hooks.tap', tool: 'write_file' }),
+  refused: item(3, { kind: 'move.rejected', source: 'runtime', title: 'Move refused', summary: 'tool move, rule run.not-running', scripted: false, call: 'c1', component: 'engine', tool: 'move' }),
+  result: item(4, { kind: 'tool.result', title: 'Tool result returned', summary: 'write_file ok', call: 'c1', component: 'hooks.tap', tool: 'write_file' }),
   gate: item(5, { kind: 'gate.opened', source: 'runtime', stage: 'review', title: 'Human decision requested', summary: 'stage review, gate approval', scripted: false }),
   turn: item(6, { stage: 'review' }),
 };
@@ -478,6 +478,18 @@ describe('runs', () => {
     // The key, the stage's identity, stays beside its label.
     expect(heads[1]!.querySelector('code')?.textContent).toBe('draft');
     expect(eventLinks().map((a) => a.getAttribute('href'))).toEqual(['/runs/run-1/1', '/runs/run-1/2', '/runs/run-1/3', '/runs/run-1/4', '/runs/run-1/5', '/runs/run-1/6']);
+  });
+
+  it('each timeline row names its tool and the component that recorded it, as the reference\'s rows do', async () => {
+    await openRun();
+    const row = (seq: number) => eventLinks().find((a) => a.getAttribute('href') === `/runs/run-1/${seq}`)!;
+    expect(row(2).querySelector('strong')!.textContent).toBe('Tool requested · write_file');
+    expect(row(2).textContent).toContain('tool.call · hooks.tap · scripted');
+    expect(row(3).querySelector('strong')!.textContent).toBe('Move refused · move');
+    expect(row(3).textContent).toContain('move.rejected · engine');
+    expect(row(3).textContent).not.toContain('scripted');
+    expect(row(1).querySelector('strong')!.textContent).toBe('Command received');
+    expect(row(6).textContent).toContain('turn · harness · scripted');
   });
 
   it('timeline pages long runs', async () => {

@@ -329,7 +329,7 @@ function runView(ctx: AppContext, scope: Scope, first: RunDetail, initial: numbe
   let lastGroup: Group | null = null;
   const matching = (r: Row) => {
     const q = search.value.toLowerCase().trim();
-    return !q || [r.item.kind, r.item.title, r.item.summary, r.item.stage ?? '', r.group.label, `#${r.item.seq}`].join(' ').toLowerCase().includes(q);
+    return !q || [r.item.kind, r.item.title, r.item.summary, r.item.stage ?? '', r.item.tool ?? '', r.item.component, r.group.label, `#${r.item.seq}`].join(' ').toLowerCase().includes(q);
   };
   const stageHead = (g: Group): HTMLElement =>
     el('h3', { class: 'stagehead' }, g.key === '' ? 'Start' : [`Stage · ${g.label}`, g.label !== g.key && code(g.key)]);
@@ -340,7 +340,12 @@ function runView(ctx: AppContext, scope: Scope, first: RunDetail, initial: numbe
       { href: runPath(id, item.seq), class: item.seq === selected ? 'event selected' : 'event', 'aria-current': item.seq === selected ? 'step' : null },
       txt('mono micro', String(item.seq).padStart(2, '0')),
       // A scripted row names its source as data; what that means is said once, above the list (R-15).
-      it('', el('strong', { class: REFUSALS.has(item.kind) ? 'warning' : null }, item.title), txt('micro', item.scripted ? `${item.kind} · scripted` : item.kind)),
+      // Codex's row: the event's name and the tool it names, then its kind and the component that recorded it.
+      it(
+        '',
+        el('strong', { class: REFUSALS.has(item.kind) ? 'warning' : null }, item.tool ? `${item.title} · ${item.tool}` : item.title),
+        txt('micro', [item.kind, item.component, item.scripted && 'scripted'].filter(Boolean).join(' · ')),
+      ),
       txt('mono micro', time(item.time)),
     );
     anchors.set(item.seq, a);

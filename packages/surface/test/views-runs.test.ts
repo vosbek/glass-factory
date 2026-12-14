@@ -257,6 +257,17 @@ describe('runDetail', () => {
     expect(shown).not.toContain('Ana Lima');
   });
 
+  it('a timeline item carries its component and the tool it names, as the reference\'s rows show them', () => {
+    const call = events.find((e) => e.kind === 'tool.call')!;
+    expect(timelineItem(call)).toMatchObject({ component: 'hooks.tap', tool: call.payload.name });
+    expect(timelineItem(events.find((e) => e.kind === 'move.rejected')!)).toMatchObject({ component: 'engine', tool: expect.stringMatching(/^(transition|merge_pr)$/) });
+    expect(timelineItem(events[0]!)).toMatchObject({ component: 'engine', tool: null });
+    // Only a non-empty string names a tool, and a long one is cut.
+    expect(timelineItem({ ...call, payload: { name: 7 } }).tool).toBeNull();
+    expect(timelineItem({ ...call, payload: { name: '' } }).tool).toBeNull();
+    expect(timelineItem({ ...call, payload: { tool: 'x'.repeat(200) } }).tool!.length).toBeLessThanOrEqual(80);
+  });
+
   it('an unlisted event kind still has a title', () => {
     expect(timelineItem(events[0]!).title).toBe('Command received');
     expect(timelineItem(events.find((e) => e.kind === 'gate.opened')!).title).toBe('Human decision requested');

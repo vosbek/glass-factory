@@ -95,7 +95,7 @@ const summary = (over: Partial<RunSummary> = {}): RunSummary => ({
   requester: 'member-aaaaaa', request: 'Tighten the onboarding copy', events: 9, historical: false, build: { spec: 'spec-0', runtime: 'runtime-0' }, answers: [], ...over,
 });
 const item = (seq: number, over: Partial<TimelineItem> = {}): TimelineItem => ({
-  seq, time: '2026-12-14T09:01:00Z', kind: 'turn', source: 'scripted', stage: null, title: 'Worker turn', summary: '', explanation: '', scripted: true, call: null, ...over,
+  seq, time: '2026-12-14T09:01:00Z', kind: 'turn', source: 'scripted', stage: null, title: 'Worker turn', summary: '', explanation: '', scripted: true, call: null, component: 'harness', tool: null, ...over,
 });
 const detail = (s: RunSummary, over: Partial<RunDetail> = {}): RunDetail => ({
   summary: s, darkNotice: null, revisions: { spec: 'b'.repeat(40), tree: 't'.repeat(40), runtime: 'a'.repeat(40) },

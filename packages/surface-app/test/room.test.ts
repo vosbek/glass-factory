@@ -45,7 +45,7 @@ const detail = (s: RunSummary, over: Partial<RunDetail> = {}): RunDetail => ({
     { seq: 3, tool: 'move', rule: 'run.not-running', message: 'Not now' },
     { seq: 4, tool: 'move', rule: 'run.not-running', message: 'Not now' },
   ],
-  stages: [{ key: 'review', label: 'Review', items: [{ seq: 5, time: s.updatedAt, kind: 'gate.opened', source: 'scripted', stage: 'review', title: 'Human decision requested', summary: 'The stage paused for a human decision. The draft is ready.', explanation: '', scripted: true, call: null }] }],
+  stages: [{ key: 'review', label: 'Review', items: [{ seq: 5, time: s.updatedAt, kind: 'gate.opened', source: 'scripted', stage: 'review', title: 'Human decision requested', summary: 'The stage paused for a human decision. The draft is ready.', explanation: '', scripted: true, call: null, component: 'carrier', tool: 'open_gate' }] }],
   decisions: [],
   sessions: [],
   tools: [],

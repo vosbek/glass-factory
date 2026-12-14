@@ -174,6 +174,9 @@ export function explain(e: RunEvent): string {
   return text.trim() === '' ? 'Inspect the recorded fields in the event envelope.' : text;
 }
 
+/** The longest tool name a timeline row shows. */
+const TOOL_MAX = 80;
+
 /** One row of a run's timeline. `call` ties together the events of one tool call: its request, refusal and result. */
 export interface TimelineItem {
   seq: number;
@@ -186,6 +189,10 @@ export interface TimelineItem {
   explanation: string;
   scripted: boolean;
   call: string | null;
+  /** The component that recorded the event (`engine`, `carrier`, `hooks.tap` and so on). */
+  component: RunEvent['component'];
+  /** The tool the event names (`payload.tool`, else `payload.name`), cut to 80 characters, or null. */
+  tool: string | null;
 }
 
 /** The tool call an event belongs to: `payload.call`, or a tool request's and result's own `payload.id`. */
@@ -204,6 +211,11 @@ export function timelineItem(e: RunEvent): TimelineItem {
     explanation: explain(e),
     scripted: e.source === 'scripted',
     call: callOf(e),
+    component: e.component,
+    tool: (() => {
+      const t = nonEmpty(e.payload.tool) ?? nonEmpty(e.payload.name);
+      return t === undefined ? null : head(t, TOOL_MAX);
+    })(),
   };
 }
 
