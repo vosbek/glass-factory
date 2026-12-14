@@ -90,7 +90,7 @@ export interface SurfaceServerOptions {
   codeIndex: CodeIndex;
   revision: Pick<RevisionWatch, 'check'>;
   /** Computes Versions again; called when the revision watch turns stale, never per request. */
-  refreshVersions?: () => Versions;
+  refreshVersions: () => Versions;
   /** Intervals: session revalidation (30 s), event tailing (400 ms), revision checks while a socket is open (10 s). */
   timing?: { revalidateMs?: number; tailMs?: number; revisionMs?: number };
   now?: () => number;
@@ -151,21 +151,42 @@ function readApp(appDir: string | null): Map<string, { body: Buffer; type: strin
 /** True for a URL whose host is a loopback address. */
 const isLoopback = (url: URL): boolean => ['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname) || /^127\.\d+\.\d+\.\d+$/.test(url.hostname);
 
-/** The value of cookie `name` in a Cookie header, or ''. */
-function cookieValue(header: string | undefined, name: string): string {
-  if (!header) return '';
+/**
+ * Every value of cookie `name` in a Cookie header, in order. Cookies ignore ports, so another app on the same loopback
+ * host can set one of the same name: each value is tried, and the first live session wins.
+ */
+function cookieValues(header: string | undefined, name: string): string[] {
+  if (!header) return [];
+  const out: string[] = [];
   for (const part of header.split(';')) {
     const at = part.indexOf('=');
-    if (at > 0 && part.slice(0, at).trim() === name) return part.slice(at + 1).trim();
+    if (at > 0 && part.slice(0, at).trim() === name) out.push(part.slice(at + 1).trim());
   }
-  return '';
+  return out.slice(0, 8);
+}
+
+/** The first of `values` that is a live session, with its person; or null. */
+async function sessionOf(auth: Auth, values: string[]): Promise<{ session: string; person: Person } | null> {
+  for (const session of values) {
+    if (!session) continue;
+    const person = await auth.sessionFrom(session);
+    if (person) return { session, person };
+  }
+  return null;
 }
 
 interface Client {
   ws: WebSocket;
   personId: string;
   session: string;
+  /** Revalidations in a row that could not reach the session store. */
+  failures: number;
 }
+
+/** A socket whose session cannot be checked this many times in a row is closed: revalidation fails closed. */
+export const REVALIDATE_FAILURES = 3;
+/** The events that make a foreman post in the room. */
+const FOREMAN_KINDS = new Set(['requester.asked', 'run.completed', 'run.stopped']);
 
 export function createSurfaceServer(opts: SurfaceServerOptions): { server: http.Server; close(): Promise<void> } {
   const { room, auth, people, launcher, reader, trees, ledger, limits, architecture, sources, codeIndex, revision } = opts;
@@ -249,22 +270,35 @@ export function createSurfaceServer(opts: SurfaceServerOptions): { server: http.
   const tailer = new EventTailer(opts.stateDir, { intervalMs: timing.tailMs });
   const touched = new Set<string>();
   let costChanged = false;
+  const queue = (work: () => Promise<void>, what: string): void => {
+    pending = pending.then(work).catch((err: unknown) => console.warn(`${what} failed (${(err as Error)?.name ?? typeof err})`));
+  };
   const offTail = tailer.on((e) => {
-    broadcast({ type: 'event', event: e, item: timelineItem(e) });
+    // The room and the summaries come first: a malformed event that the timeline cannot show still gets its post.
     touched.add(e.run);
     if (e.cost) costChanged = true;
-    pending = pending.then(() => foreman(e)).catch((err: unknown) => console.warn(`a foreman post failed (${(err as Error).name})`));
+    if (FOREMAN_KINDS.has(e.kind)) queue(() => foreman(e), 'a foreman post');
     // Summaries are worked out once per batch of events, after the tailer's listeners have all run.
-    queueMicrotask(() => {
-      pending = pending.then(flushRuns).catch((err: unknown) => console.warn(`a run summary failed (${(err as Error).name})`));
-    });
+    queueMicrotask(() => queue(flushRuns, 'a run summary'));
+    broadcast({ type: 'event', event: e, item: timelineItem(e) });
   });
 
+  /**
+   * The foreman's room post for `e`, made once per run and seq (`Room.foremanPost` checks the stored messages), so a
+   * post missed while the server was down is made on the next start and never twice.
+   */
   async function foreman(e: RunEvent): Promise<void> {
     const p = e.payload;
-    if (e.kind === 'requester.asked' && typeof p.question === 'string' && p.question.trim() !== '') await room.foremanPost(e.run, p.question);
-    else if (e.kind === 'run.completed') await room.foremanPost(e.run, `Run ${e.run} completed.`);
-    else if (e.kind === 'run.stopped') await room.foremanPost(e.run, `Run ${e.run} stopped: ${typeof p.message === 'string' ? p.message : ''}`.trimEnd());
+    if (e.kind === 'requester.asked' && typeof p.question === 'string' && p.question.trim() !== '') await room.foremanPost(e.run, p.question, e.seq);
+    else if (e.kind === 'run.completed') await room.foremanPost(e.run, `Run ${e.run} completed.`, e.seq);
+    else if (e.kind === 'run.stopped') await room.foremanPost(e.run, `Run ${e.run} stopped: ${typeof p.message === 'string' ? p.message : ''}`.trimEnd(), e.seq);
+  }
+
+  /** On start: the foreman posts of every event already on disk that the room does not hold yet. */
+  async function catchUp(): Promise<void> {
+    for (const run of await reader.list()) {
+      for (const e of await reader.events(run)) if (FOREMAN_KINDS.has(e.kind)) await foreman(e);
+    }
   }
 
   async function flushRuns(): Promise<void> {
@@ -292,7 +326,9 @@ export function createSurfaceServer(opts: SurfaceServerOptions): { server: http.
         let person: Person | null;
         try {
           person = await auth.sessionFrom(c.session);
+          c.failures = 0;
         } catch {
+          if (++c.failures >= REVALIDATE_FAILURES) signOut((x) => x === c);
           continue;
         }
         if (!person) signOut((x) => x === c);
@@ -313,7 +349,7 @@ export function createSurfaceServer(opts: SurfaceServerOptions): { server: http.
     }
     if (stale === lastStale) return;
     lastStale = stale;
-    if (stale && opts.refreshVersions) {
+    if (stale) {
       try {
         versions = opts.refreshVersions();
       } catch (e) {
@@ -409,9 +445,9 @@ export function createSurfaceServer(opts: SurfaceServerOptions): { server: http.
       return json(res, 200, { person: publicPerson(result.person) });
     }
 
-    const session = cookieValue(req.headers.cookie, cookieName);
-    const person = session ? await auth.sessionFrom(session) : null;
-    if (!person) throw new Refused(401, REFUSALS.signIn);
+    const signedIn = await sessionOf(auth, cookieValues(req.headers.cookie, cookieName));
+    if (!signedIn) throw new Refused(401, REFUSALS.signIn);
+    const { session, person } = signedIn;
 
     const seg = pathname.split('/').slice(2).map((s) => {
       try {
@@ -504,12 +540,13 @@ export function createSurfaceServer(opts: SurfaceServerOptions): { server: http.
         const run = await knownRun(seg[1]!);
         const result = await room.answer(person, { run, stage: seg[3]!, gate: seg[4]!, answer: str(body!.answer), reason: str(body!.reason), openedAt: str(body!.openedAt) });
         if (!result.ok && result.reason === 'refused' && result.message === REFUSALS.signIn) throw new Refused(401, REFUSALS.signIn);
-        return json(res, 200, result);
+        // Already answered is not an error (F21); a refusal or a gate that is not open is, as a room refusal is.
+        return json(res, result.ok || result.reason === 'already-answered' ? 200 : 409, result);
       }
       case 'GET cost': {
         if (seg.length !== 1) break;
         const run = q('run');
-        if (run !== null && !RUN_DIR.test(run)) throw new Refused(404, SERVER_REFUSALS.noRun);
+        if (run !== null) await knownRun(run);
         return json(res, 200, costMeter((await ledger.load()).state, limits, run ?? undefined, new Date(now())));
       }
       case 'GET factory': {
@@ -615,11 +652,11 @@ export function createSurfaceServer(opts: SurfaceServerOptions): { server: http.
       if (req.headers.host !== pub.host) return refuseUpgrade(socket, 403, 'Forbidden');
       if (new URL(req.url ?? '/', origin).pathname !== '/api/live') return refuseUpgrade(socket, 404, 'Not Found');
       if (req.headers.origin !== origin) return refuseUpgrade(socket, 403, 'Forbidden');
-      const session = cookieValue(req.headers.cookie, cookieName);
-      const person = session ? await auth.sessionFrom(session).catch(() => null) : null;
-      if (!person) return refuseUpgrade(socket, 401, 'Unauthorized');
+      const signedIn = await sessionOf(auth, cookieValues(req.headers.cookie, cookieName)).catch(() => null);
+      if (!signedIn) return refuseUpgrade(socket, 401, 'Unauthorized');
+      const { session, person } = signedIn;
       wss.handleUpgrade(req, socket, head, (ws) => {
-        const client: Client = { ws, personId: person.id, session };
+        const client: Client = { ws, personId: person.id, session, failures: 0 };
         clients.add(client);
         ws.on('close', () => clients.delete(client));
         ws.on('error', () => clients.delete(client));
@@ -629,17 +666,23 @@ export function createSurfaceServer(opts: SurfaceServerOptions): { server: http.
     })().catch(() => refuseUpgrade(socket, 500, 'Internal Server Error'));
   });
 
-  server.on('listening', () => tailer.start());
+  // Priming keeps old events off the sockets; the room's foreman posts are caught up from the files instead.
+  server.on('listening', () => {
+    tailer.start();
+    queue(catchUp, 'catching up the foreman posts');
+  });
 
   let closing: Promise<void> | null = null;
   function close(): Promise<void> {
     closing ??= (async () => {
       clearInterval(revalidate);
       clearInterval(revisionTimer);
-      offTail();
-      offRoom();
       await tailer.stop();
+      // One last read, so events written since the last poll still get their posts; the next start catches up the rest.
+      await tailer.tick();
+      offTail();
       await pending.catch(() => undefined);
+      offRoom();
       for (const c of clients) c.ws.close(1001, 'The server is stopping.');
       clients.clear();
       await new Promise<void>((r) => wss.close(() => r()));

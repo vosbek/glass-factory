@@ -39,16 +39,17 @@ const COMMANDS: CommandInfo[] = [{ command: 'review', tree: 'gate-demo', automat
 class FakeLauncher implements RunLauncher {
   started: StartRequest[] = [];
   answers: AnswerRequest[] = [];
+  result: AnswerResult = { ok: true };
   async commands(): Promise<CommandInfo[]> {
     return COMMANDS.map((c) => ({ ...c }));
   }
   async start(req: StartRequest): Promise<{ run: string }> {
     this.started.push(req);
-    return { run: 'r-0000beef' };
+    return { run: 'r-20261212130000-beef' };
   }
   async answer(req: AnswerRequest): Promise<AnswerResult> {
     this.answers.push(req);
-    return { ok: true };
+    return this.result;
   }
 }
 
@@ -92,12 +93,12 @@ async function freePort(): Promise<number> {
   return port;
 }
 
-async function start(opts: { publicUrl?: (port: number) => string; join?: boolean } = {}) {
+async function start(opts: { publicUrl?: (port: number) => string; join?: boolean; stateDir?: string; messages?: MemoryCollection<RoomMessage> } = {}) {
   const port = await freePort();
   const publicUrl = opts.publicUrl ? opts.publicUrl(port) : `http://127.0.0.1:${port}`;
   const origin = new URL(publicUrl).origin;
   const host = new URL(publicUrl).host;
-  const stateDir = mkdtempSync(path.join(tmpdir(), 'gf-server-'));
+  const stateDir = opts.stateDir ?? mkdtempSync(path.join(tmpdir(), 'gf-server-'));
   const appDir = mkdtempSync(path.join(tmpdir(), 'gf-app-'));
   mkdirSync(path.join(appDir, 'assets'));
   writeFileSync(path.join(appDir, 'index.html'), '<!doctype html><title>Glass Factory</title>');
@@ -107,7 +108,7 @@ async function start(opts: { publicUrl?: (port: number) => string; join?: boolea
   const launcher = new FakeLauncher();
   const reader = new FileRunReader(stateDir);
   const codeIndex = fakeIndex();
-  const room = new Room({ messages: new MemoryCollection<RoomMessage>(), people: stores.people, launcher, references: new GraphReferenceResolver({ architecture, reader, codeIndex }) });
+  const room = new Room({ messages: opts.messages ?? new MemoryCollection<RoomMessage>(), people: stores.people, launcher, references: new GraphReferenceResolver({ architecture, reader, codeIndex }) });
   const revision = { stale: false, check: () => ({ signature: 'sig-1', stale: revision.stale }) };
   const broken = { ...gateDemo.tree, name: 'broken' };
   const surface = createSurfaceServer({
@@ -117,13 +118,13 @@ async function start(opts: { publicUrl?: (port: number) => string; join?: boolea
       broken: { dir: gateDemo.tree.root, tree: broken, commit: 'tree-2', check: { ok: false, findings: ['factory.yaml: schemaVersion must be "0.1"'] } },
     },
     scripts: { 'gate-demo/review': SCRIPT, 'gate-demo/review@reject': 'examples/scripts/not-in-snapshot.yaml' },
-    ledger: new MemoryLedgerStore(), limits: DEFAULT_LIMITS, architecture, versions: VERSIONS, sources, codeIndex, revision,
+    ledger: new MemoryLedgerStore(), limits: DEFAULT_LIMITS, architecture, versions: VERSIONS, refreshVersions: () => VERSIONS, sources, codeIndex, revision,
     timing: { revalidateMs: 50, tailMs: 25, revisionMs: 25 },
   });
   await new Promise<void>((r) => surface.server.listen(port, '127.0.0.1', r));
   const sockets: WebSocket[] = [];
   cleanups.push(() => {
-    rmSync(stateDir, { recursive: true, force: true });
+    if (!opts.stateDir) rmSync(stateDir, { recursive: true, force: true });
     rmSync(appDir, { recursive: true, force: true });
   });
   cleanups.push(async () => {
@@ -222,7 +223,7 @@ async function start(opts: { publicUrl?: (port: number) => string; join?: boolea
     if (state) writeFileSync(path.join(d, 'state.json'), JSON.stringify(state));
   };
 
-  return { port, publicUrl, origin, host, stateDir, appDir, auth, stores, launcher, room, revision, codeIndex, request, join, live, upgrade, owner, member, cookieName, writeRun };
+  return { port, publicUrl, origin, host, stateDir, appDir, auth, stores, launcher, room, revision, codeIndex, request, join, live, upgrade, owner, member, cookieName, writeRun, close: surface.close };
 }
 
 const until = async <T>(fn: () => T | undefined, timeout = 3000): Promise<T> => {
@@ -309,10 +310,10 @@ describe('createSurfaceServer', () => {
 
   it('every API route but join needs a session', async () => {
     const s = await start();
-    const gets = ['/api/me', '/api/people', '/api/commands', '/api/room', '/api/runs', '/api/runs/r-0000aaaa', '/api/runs/r-0000aaaa/events/1/teaching',
+    const gets = ['/api/me', '/api/people', '/api/commands', '/api/room', '/api/runs', '/api/runs/r-20261212100000-aaaa', '/api/runs/r-20261212100000-aaaa/events/1/teaching',
       '/api/cost', '/api/factory', '/api/factory/gate-demo/file?path=factory.yaml', '/api/factory/gate-demo/history', '/api/factory/gate-demo/walkthrough',
       '/api/architecture', '/api/guide', '/api/versions', '/api/revision', `/api/source?file=${SCRIPT}`, `/api/code?file=${CARRIER}`, '/api/nope'];
-    const posts = ['/api/signout', '/api/invites', `/api/people/${s.member.id}/revoke`, '/api/room', '/api/runs/r-0000aaaa/gates/review/approval'];
+    const posts = ['/api/signout', '/api/invites', `/api/people/${s.member.id}/revoke`, '/api/room', '/api/runs/r-20261212100000-aaaa/gates/review/approval'];
     for (const p of gets) {
       const r = await s.request('GET', p);
       expect(r.status, p).toBe(401);
@@ -369,7 +370,7 @@ describe('createSurfaceServer', () => {
     expect(app.headers['content-type']).toMatch(/^text\/javascript/);
     expect(app.text).toBe('console.log(1);');
     // SPA routes get the app's index
-    for (const p of ['/', '/runs', '/runs/r-0000aaaa', '/join/abc']) {
+    for (const p of ['/', '/runs', '/runs/r-20261212100000-aaaa', '/join/abc']) {
       const r = await s.request('GET', p);
       expect(r.status, p).toBe(200);
       expect(r.headers['content-type']).toMatch(/^text\/html/);
@@ -470,7 +471,7 @@ describe('createSurfaceServer', () => {
     const s = await start();
     const r = await s.request('POST', '/api/room', { cookie: s.member.cookie, body: { text: '/review ship it' } });
     expect(r.status).toBe(200);
-    expect(r.json().map((m: RoomMessage) => m.text)).toEqual(['/review ship it', 'Started run r-0000beef: Review']);
+    expect(r.json().map((m: RoomMessage) => m.text)).toEqual(['/review ship it', 'Started run r-20261212130000-beef: Review']);
     const sam = (await s.request('GET', '/api/me', { cookie: s.member.cookie })).json().person;
     expect(s.launcher.started[0]).toMatchObject({ tree: 'gate-demo', automation: 'review', requester: sam.handle, mode: null });
     expect((await s.request('GET', '/api/commands', { cookie: s.member.cookie })).json()).toEqual(COMMANDS);
@@ -479,39 +480,102 @@ describe('createSurfaceServer', () => {
 
   it('a gate answer goes through the room with the answerer handle', async () => {
     const s = await start();
-    s.writeRun('r-0000aaaa', [event('r-0000aaaa', 1, 'run.started', { automation: 'review' })], stateOf('r-0000aaaa', 'waiting'));
-    const r = await s.request('POST', '/api/runs/r-0000aaaa/gates/review/approval', { cookie: s.member.cookie, body: { answer: 'approve', reason: 'looks right', openedAt: '2026-12-12T10:00:02.000Z' } });
+    s.writeRun('r-20261212100000-aaaa', [event('r-20261212100000-aaaa', 1, 'run.started', { automation: 'review' })], stateOf('r-20261212100000-aaaa', 'waiting'));
+    const r = await s.request('POST', '/api/runs/r-20261212100000-aaaa/gates/review/approval', { cookie: s.member.cookie, body: { answer: 'approve', reason: 'looks right', openedAt: '2026-12-12T10:00:02.000Z' } });
     expect(r.status).toBe(200);
     expect(r.json()).toEqual({ ok: true });
     const sam = (await s.request('GET', '/api/me', { cookie: s.member.cookie })).json().person;
-    expect(s.launcher.answers).toEqual([{ run: 'r-0000aaaa', stage: 'review', gate: 'approval', answer: 'approve', reason: 'looks right', by: sam.handle, openedAt: '2026-12-12T10:00:02.000Z' }]);
-    expect((await s.request('POST', '/api/runs/r-0000ffff/gates/review/approval', { cookie: s.member.cookie, body: { answer: 'approve', reason: 'x', openedAt: 'x' } })).status).toBe(404);
+    expect(s.launcher.answers).toEqual([{ run: 'r-20261212100000-aaaa', stage: 'review', gate: 'approval', answer: 'approve', reason: 'looks right', by: sam.handle, openedAt: '2026-12-12T10:00:02.000Z' }]);
+    expect((await s.request('POST', '/api/runs/r-20261212140000-ffff/gates/review/approval', { cookie: s.member.cookie, body: { answer: 'approve', reason: 'x', openedAt: 'x' } })).status).toBe(404);
+  });
+
+  it('a refused or closed gate answer is 409, an answer already given is not an error', async () => {
+    const s = await start();
+    const RUN = 'r-20261212100000-aaaa';
+    s.writeRun(RUN, [event(RUN, 1, 'run.started', { automation: 'review' })], stateOf(RUN, 'waiting'));
+    const answer = () => s.request('POST', `/api/runs/${RUN}/gates/review/approval`, { cookie: s.member.cookie, body: { answer: 'approve', reason: 'fine', openedAt: 'x' } });
+    s.launcher.result = { ok: false, reason: 'already-answered', by: 'member-aaaaaa', at: '2026-12-12T10:42:00.000Z' };
+    expect((await answer()).status).toBe(200);
+    s.launcher.result = { ok: false, reason: 'not-open', message: 'This gate is not open.' };
+    const closed = await answer();
+    expect(closed.status).toBe(409);
+    expect(closed.json()).toEqual(s.launcher.result);
+    s.launcher.result = { ok: false, reason: 'refused', message: 'The tree changed on disk.' };
+    expect((await answer()).status).toBe(409);
+    const blank = await s.request('POST', `/api/runs/${RUN}/gates/review/approval`, { cookie: s.member.cookie, body: { answer: 'approve', reason: ' ', openedAt: 'x' } });
+    expect(blank.status).toBe(409);
+    expect(blank.json()).toEqual({ ok: false, reason: 'refused', message: ROOM_REFUSALS.reason });
+  });
+
+  it('cost for an unknown run is 404', async () => {
+    const s = await start();
+    expect((await s.request('GET', '/api/cost?run=r-20261212140000-ffff', { cookie: s.owner.cookie })).status).toBe(404);
+    expect((await s.request('GET', '/api/cost', { cookie: s.owner.cookie })).json()).toMatchObject({ run: null });
+  });
+
+  it('a shadowing cookie of the same name does not sign anyone out', async () => {
+    const s = await start();
+    const value = s.owner.cookie.slice(s.owner.cookie.indexOf('=') + 1);
+    const both = `${s.cookieName}=bogus; ${s.cookieName}=${value}`;
+    expect((await s.request('GET', '/api/me', { cookie: both })).status).toBe(200);
+    expect(await s.upgrade({ Cookie: both })).toBe(101);
+    expect((await s.request('GET', '/api/me', { cookie: `${s.cookieName}=bogus; ${s.cookieName}=also-bogus` })).status).toBe(401);
+  });
+
+  it('a streamed body over 16 kB is refused without a Content-Length', async () => {
+    const s = await start();
+    const status = await new Promise<number>((resolve, reject) => {
+      const req = http.request({ host: '127.0.0.1', port: s.port, method: 'POST', path: '/api/room', headers: { Host: s.host, Origin: s.origin, 'Content-Type': 'application/json', Cookie: s.owner.cookie, 'Transfer-Encoding': 'chunked' } }, (res) => {
+        res.resume();
+        resolve(res.statusCode!);
+      });
+      req.on('error', () => undefined);
+      req.write('{"text":"');
+      for (let i = 0; i < 20; i++) req.write('x'.repeat(1024));
+      req.end('"}');
+      setTimeout(() => reject(new Error('no answer')), 5000).unref();
+    });
+    expect(status).toBe(413);
+    expect(await s.room.list()).toEqual([]);
+  });
+
+  it('revalidation fails closed when the session store keeps failing', async () => {
+    const s = await start();
+    const sam = await s.live(s.member.cookie);
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const get = vi.spyOn(s.stores.sessions, 'get').mockRejectedValue(new Error('store unavailable'));
+    try {
+      expect(await sam.closed).toBe(4401);
+    } finally {
+      get.mockRestore();
+      warn.mockRestore();
+    }
   });
 
   it('runs returns totals for the filtered list', async () => {
     const s = await start();
-    s.writeRun('r-0000aaaa', [event('r-0000aaaa', 1, 'run.started', { automation: 'review' }), event('r-0000aaaa', 2, 'turn', {}, { cost: { usd: 1.5, inputTokens: 1, outputTokens: 1 } })], stateOf('r-0000aaaa', 'completed'));
-    s.writeRun('r-0000bbbb', [event('r-0000bbbb', 1, 'run.started', { automation: 'review' }), event('r-0000bbbb', 2, 'turn', {}, { cost: { usd: 0.25, inputTokens: 1, outputTokens: 1 } })], stateOf('r-0000bbbb', 'waiting', { startedAt: '2026-12-12T11:00:00.000Z' }));
+    s.writeRun('r-20261212100000-aaaa', [event('r-20261212100000-aaaa', 1, 'run.started', { automation: 'review' }), event('r-20261212100000-aaaa', 2, 'turn', {}, { cost: { usd: 1.5, inputTokens: 1, outputTokens: 1 } })], stateOf('r-20261212100000-aaaa', 'completed'));
+    s.writeRun('r-20261212110000-bbbb', [event('r-20261212110000-bbbb', 1, 'run.started', { automation: 'review' }), event('r-20261212110000-bbbb', 2, 'turn', {}, { cost: { usd: 0.25, inputTokens: 1, outputTokens: 1 } })], stateOf('r-20261212110000-bbbb', 'waiting', { startedAt: '2026-12-12T11:00:00.000Z' }));
     const all = (await s.request('GET', '/api/runs', { cookie: s.owner.cookie })).json();
-    expect(all.runs.map((r: { id: string }) => r.id)).toEqual(['r-0000bbbb', 'r-0000aaaa']);
+    expect(all.runs.map((r: { id: string }) => r.id)).toEqual(['r-20261212110000-bbbb', 'r-20261212100000-aaaa']);
     expect(all.totals).toMatchObject({ runs: 2, costUsd: 1.75 });
     expect(all.runs[0]).toMatchObject({ displayName: 'Review', historical: false });
     const waiting = (await s.request('GET', '/api/runs?status=waiting', { cookie: s.owner.cookie })).json();
-    expect(waiting.runs.map((r: { id: string }) => r.id)).toEqual(['r-0000bbbb']);
+    expect(waiting.runs.map((r: { id: string }) => r.id)).toEqual(['r-20261212110000-bbbb']);
     expect(waiting.totals).toMatchObject({ runs: 1, costUsd: 0.25, byStatus: { waiting: 1, completed: 0 } });
     const q = (await s.request('GET', '/api/runs?q=AAAA', { cookie: s.owner.cookie })).json();
-    expect(q.runs.map((r: { id: string }) => r.id)).toEqual(['r-0000aaaa']);
-    const detail = await s.request('GET', '/api/runs/r-0000aaaa', { cookie: s.owner.cookie });
-    expect(detail.json().summary).toMatchObject({ id: 'r-0000aaaa', status: 'completed', displayName: 'Review', historical: false });
-    expect((await s.request('GET', '/api/runs/r-0000ffff', { cookie: s.owner.cookie })).status).toBe(404);
+    expect(q.runs.map((r: { id: string }) => r.id)).toEqual(['r-20261212100000-aaaa']);
+    const detail = await s.request('GET', '/api/runs/r-20261212100000-aaaa', { cookie: s.owner.cookie });
+    expect(detail.json().summary).toMatchObject({ id: 'r-20261212100000-aaaa', status: 'completed', displayName: 'Review', historical: false });
+    expect((await s.request('GET', '/api/runs/r-20261212140000-ffff', { cookie: s.owner.cookie })).status).toBe(404);
     expect((await s.request('GET', '/api/runs/..%2F..', { cookie: s.owner.cookie })).status).toBe(404);
-    const cost = (await s.request('GET', '/api/cost?run=r-0000aaaa', { cookie: s.owner.cookie })).json();
+    const cost = (await s.request('GET', '/api/cost?run=r-20261212100000-aaaa', { cookie: s.owner.cookie })).json();
     expect(cost).toMatchObject({ run: { spent: 0, cap: DEFAULT_LIMITS.runUsd }, total: { spent: 0, cap: DEFAULT_LIMITS.totalUsd } });
   });
 
   it('a run on another tree commit is historical', async () => {
     const s = await start();
-    s.writeRun('r-0000aaaa', [event('r-0000aaaa', 1, 'run.started', { automation: 'review' }, { treeCommit: 'tree-0' })], stateOf('r-0000aaaa', 'completed', { treeCommit: 'tree-0' }));
+    s.writeRun('r-20261212100000-aaaa', [event('r-20261212100000-aaaa', 1, 'run.started', { automation: 'review' }, { treeCommit: 'tree-0' })], stateOf('r-20261212100000-aaaa', 'completed', { treeCommit: 'tree-0' }));
     const runs = (await s.request('GET', '/api/runs', { cookie: s.owner.cookie })).json().runs;
     expect(runs[0]).toMatchObject({ historical: true, displayName: 'Review' });
   });
@@ -519,16 +583,16 @@ describe('createSurfaceServer', () => {
   it('teaching returns the envelope with handles only', async () => {
     const s = await start();
     const sam = (await s.request('GET', '/api/me', { cookie: s.member.cookie })).json().person;
-    const answered = event('r-0000aaaa', 2, 'gate.answered', { gate: 'approval', answer: 'approve', reason: 'fine', accepted: true, approver: { id: sam.handle, name: sam.handle } }, { stage: 'review', source: 'person', component: 'gates' });
-    s.writeRun('r-0000aaaa', [event('r-0000aaaa', 1, 'run.started', { automation: 'review' }), answered], stateOf('r-0000aaaa', 'running'));
-    const r = await s.request('GET', '/api/runs/r-0000aaaa/events/2/teaching', { cookie: s.owner.cookie });
+    const answered = event('r-20261212100000-aaaa', 2, 'gate.answered', { gate: 'approval', answer: 'approve', reason: 'fine', accepted: true, approver: { id: sam.handle, name: sam.handle } }, { stage: 'review', source: 'person', component: 'gates' });
+    s.writeRun('r-20261212100000-aaaa', [event('r-20261212100000-aaaa', 1, 'run.started', { automation: 'review' }), answered], stateOf('r-20261212100000-aaaa', 'running'));
+    const r = await s.request('GET', '/api/runs/r-20261212100000-aaaa/events/2/teaching', { cookie: s.owner.cookie });
     expect(r.status).toBe(200);
     expect(r.json().event).toEqual(answered);
     expect(r.json().teaching.related.statement.id).toBe('S-080');
     expect(r.text).toContain(sam.handle);
     expect(r.text).not.toContain('Sam Ortiz');
-    expect((await s.request('GET', '/api/runs/r-0000aaaa/events/9/teaching', { cookie: s.owner.cookie })).status).toBe(404);
-    expect((await s.request('GET', '/api/runs/r-0000aaaa/events/x/teaching', { cookie: s.owner.cookie })).status).toBe(404);
+    expect((await s.request('GET', '/api/runs/r-20261212100000-aaaa/events/9/teaching', { cookie: s.owner.cookie })).status).toBe(404);
+    expect((await s.request('GET', '/api/runs/r-20261212100000-aaaa/events/x/teaching', { cookie: s.owner.cookie })).status).toBe(404);
   });
 
   it('factory lists each tree\'s check, commit and scripts', async () => {
@@ -564,8 +628,8 @@ describe('createSurfaceServer', () => {
     for (const [stmt, files] of lines.slice(0, 5)) for (const [file, line] of Object.entries(files)) expect(sources.testLine(stmt, file)).toBe(line);
     const guide = (await s.request('GET', '/api/guide', { cookie: s.owner.cookie })).json();
     expect(guide.map((g: { event: unknown }) => g.event)).toEqual([null, null, null, null, null]);
-    s.writeRun('r-0000aaaa', [event('r-0000aaaa', 1, 'automation.matched', { automation: 'review' })], null);
-    const ran = (await s.request('GET', '/api/guide?run=r-0000aaaa', { cookie: s.owner.cookie })).json();
+    s.writeRun('r-20261212100000-aaaa', [event('r-20261212100000-aaaa', 1, 'automation.matched', { automation: 'review' })], null);
+    const ran = (await s.request('GET', '/api/guide?run=r-20261212100000-aaaa', { cookie: s.owner.cookie })).json();
     expect(ran[0].event).toMatchObject({ seq: 1, kind: 'automation.matched' });
     expect((await s.request('GET', '/api/versions', { cookie: s.owner.cookie })).json()).toEqual(VERSIONS);
     expect((await s.request('GET', '/api/revision', { cookie: s.owner.cookie })).json()).toEqual({ signature: 'sig-1', stale: false });
@@ -616,30 +680,98 @@ describe('createSurfaceServer', () => {
     const room = await until(() => a.messages.find((m) => m.type === 'room'));
     expect(room.message).toMatchObject({ seq: 1, text: 'hello' });
 
-    s.writeRun('r-0000aaaa', [event('r-0000aaaa', 1, 'run.started', { automation: 'review' })], stateOf('r-0000aaaa', 'running'));
+    s.writeRun('r-20261212100000-aaaa', [event('r-20261212100000-aaaa', 1, 'run.started', { automation: 'review' })], stateOf('r-20261212100000-aaaa', 'running'));
     const ev = await until(() => a.messages.find((m) => m.type === 'event'));
-    expect(ev.event).toMatchObject({ run: 'r-0000aaaa', seq: 1, kind: 'run.started' });
+    expect(ev.event).toMatchObject({ run: 'r-20261212100000-aaaa', seq: 1, kind: 'run.started' });
     expect(ev.item).toMatchObject({ seq: 1, kind: 'run.started', title: expect.any(String) });
     const first = await until(() => a.messages.find((m) => m.type === 'run'));
-    expect(first.summary).toMatchObject({ id: 'r-0000aaaa', status: 'running', displayName: 'Review' });
+    expect(first.summary).toMatchObject({ id: 'r-20261212100000-aaaa', status: 'running', displayName: 'Review' });
 
-    s.writeRun('r-0000aaaa', [event('r-0000aaaa', 2, 'turn')], null);
+    s.writeRun('r-20261212100000-aaaa', [event('r-20261212100000-aaaa', 2, 'turn')], null);
     await until(() => a.messages.find((m) => m.type === 'event' && m.event.seq === 2));
-    s.writeRun('r-0000aaaa', [event('r-0000aaaa', 3, 'run.completed', {}, { outcome: 'completed', cost: { usd: 0.5, inputTokens: 1, outputTokens: 1 } })], stateOf('r-0000aaaa', 'completed'));
+    s.writeRun('r-20261212100000-aaaa', [event('r-20261212100000-aaaa', 3, 'run.completed', {}, { outcome: 'completed', cost: { usd: 0.5, inputTokens: 1, outputTokens: 1 } })], stateOf('r-20261212100000-aaaa', 'completed'));
     const done = await until(() => a.messages.find((m) => m.type === 'run' && m.summary.status === 'completed'));
     expect(done.summary.costUsd).toBe(0.5);
     // the turn changed nothing a summary shows: no run message for it
     expect(a.messages.filter((m) => m.type === 'run')).toHaveLength(2);
     await until(() => a.messages.find((m) => m.type === 'cost'));
     const foreman = await until(() => a.messages.find((m) => m.type === 'room' && m.message.author.kind === 'foreman'));
-    expect(foreman.message).toMatchObject({ text: 'Run r-0000aaaa completed.', run: 'r-0000aaaa' });
+    expect(foreman.message).toMatchObject({ text: 'Run r-20261212100000-aaaa completed.', run: 'r-20261212100000-aaaa' });
   });
 
   it('the foreman posts a requester question and a stop', async () => {
     const s = await start();
-    s.writeRun('r-0000aaaa', [event('r-0000aaaa', 1, 'requester.asked', { question: 'Which branch?' }), event('r-0000aaaa', 2, 'run.stopped', { rule: 'limit.cost', message: 'The run cap was reached.' })], stateOf('r-0000aaaa', 'stopped'));
-    await expect.poll(async () => (await s.room.list()).map((m) => m.text), { timeout: 3000 }).toEqual(['Which branch?', 'Run r-0000aaaa stopped: The run cap was reached.']);
-    expect((await s.room.list()).every((m) => m.author.kind === 'foreman' && m.run === 'r-0000aaaa')).toBe(true);
+    s.writeRun('r-20261212100000-aaaa', [event('r-20261212100000-aaaa', 1, 'requester.asked', { question: 'Which branch?' }), event('r-20261212100000-aaaa', 2, 'run.stopped', { rule: 'limit.cost', message: 'The run cap was reached.' })], stateOf('r-20261212100000-aaaa', 'stopped'));
+    await expect.poll(async () => (await s.room.list()).map((m) => m.text), { timeout: 3000 }).toEqual(['Which branch?', 'Run r-20261212100000-aaaa stopped: The run cap was reached.']);
+    expect((await s.room.list()).every((m) => m.author.kind === 'foreman' && m.run === 'r-20261212100000-aaaa')).toBe(true);
+  });
+
+  describe('foreman posts across restarts', () => {
+    const RUN = 'r-20261212100000-aaaa';
+    const SENTINEL = 'r-20261212150000-0000';
+    const shared = () => {
+      const stateDir = mkdtempSync(path.join(tmpdir(), 'gf-server-'));
+      cleanups.unshift(() => rmSync(stateDir, { recursive: true, force: true }));
+      return { stateDir, messages: new MemoryCollection<RoomMessage>() };
+    };
+    const write = (stateDir: string, run: string, events: RunEvent[]) => {
+      mkdirSync(path.join(stateDir, 'runs', run), { recursive: true });
+      appendFileSync(path.join(stateDir, 'runs', run, 'events.jsonl'), events.map((e) => `${JSON.stringify(e)}\n`).join(''));
+    };
+    const texts = async (m: MemoryCollection<RoomMessage>) => (await m.list()).sort((a, b) => a.seq - b.seq).map((x) => x.text);
+    /** Waits until the server has posted for every event before a sentinel run it is given now. */
+    const settled = async (stateDir: string, m: MemoryCollection<RoomMessage>, n: number) => {
+      const run = SENTINEL.replace(/0000$/, String(n).padStart(4, '0'));
+      write(stateDir, run, [event(run, 1, 'run.completed', {}, { outcome: 'completed' })]);
+      await expect.poll(async () => (await texts(m)).includes(`Run ${run} completed.`), { timeout: 3000 }).toBe(true);
+    };
+
+    it('restart with an unposted requester.asked posts it once', async () => {
+      const { stateDir, messages } = shared();
+      write(stateDir, RUN, [event(RUN, 1, 'run.started', { automation: 'review' }), event(RUN, 2, 'requester.asked', { question: 'Which branch?' })]);
+      const a = await start({ join: false, stateDir, messages });
+      await settled(stateDir, messages, 1);
+      expect((await texts(messages)).filter((t) => t === 'Which branch?')).toHaveLength(1);
+      const posted = (await messages.list()).find((x) => x.text === 'Which branch?')!;
+      expect(posted.author).toEqual({ kind: 'foreman', run: RUN, seq: 2 });
+      await a.close();
+    });
+
+    it('a second restart posts nothing new', async () => {
+      const { stateDir, messages } = shared();
+      write(stateDir, RUN, [event(RUN, 1, 'requester.asked', { question: 'Which branch?' }), event(RUN, 2, 'run.stopped', { message: 'The run cap was reached.' })]);
+      const a = await start({ join: false, stateDir, messages });
+      await settled(stateDir, messages, 1);
+      await a.close();
+      const before = await texts(messages);
+      expect(before).toEqual(['Which branch?', `Run ${RUN} stopped: The run cap was reached.`, `Run ${SENTINEL.replace(/0000$/, '0001')} completed.`]);
+      const b = await start({ join: false, stateDir, messages });
+      await settled(stateDir, messages, 2);
+      expect(await texts(messages)).toEqual([...before, `Run ${SENTINEL.replace(/0000$/, '0002')} completed.`]);
+      await b.close();
+    });
+
+    it('an event written during shutdown is posted on the next start', async () => {
+      const { stateDir, messages } = shared();
+      const a = await start({ join: false, stateDir, messages });
+      write(stateDir, RUN, [event(RUN, 1, 'requester.asked', { question: 'Which branch?' }), event(RUN, 2, 'run.completed', {}, { outcome: 'completed' })]);
+      await a.close();
+      const b = await start({ join: false, stateDir, messages });
+      await settled(stateDir, messages, 1);
+      const all = await texts(messages);
+      expect(all.filter((t) => t === 'Which branch?')).toHaveLength(1);
+      expect(all.filter((t) => t === `Run ${RUN} completed.`)).toHaveLength(1);
+      await b.close();
+    });
+
+    it('a start pushes no old event to a socket', async () => {
+      const { stateDir, messages } = shared();
+      write(stateDir, RUN, [event(RUN, 1, 'run.started', { automation: 'review' }), event(RUN, 2, 'requester.asked', { question: 'Which branch?' })]);
+      const s = await start({ stateDir, messages });
+      const live = await s.live(s.owner.cookie);
+      await settled(stateDir, messages, 1);
+      expect(live.messages.filter((m) => m.type === 'event').map((m) => m.event.run)).toEqual([SENTINEL.replace(/0000$/, '0001')]);
+    });
   });
 
   it('join is rate limited', async () => {

@@ -53,7 +53,7 @@ export class EventTailer {
   /** One poll: reads every file's new complete lines and pushes their new events. Polls never overlap. */
   tick(): Promise<void> {
     this.running ??= this.poll()
-      .catch((e: unknown) => console.warn(`the event tailer could not read the runs: ${(e as Error).message}`))
+      .catch((e: unknown) => console.warn(`the event tailer could not read the runs (${(e as Error)?.name ?? typeof e})`))
       .finally(() => {
         this.running = null;
       });
@@ -133,7 +133,7 @@ export class EventTailer {
         try {
           fn(e);
         } catch (err) {
-          console.warn(`an event listener failed: ${(err as Error).message}`);
+          console.warn(`an event listener failed (${(err as Error)?.name ?? typeof err})`);
         }
       }
     }

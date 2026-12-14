@@ -17,8 +17,10 @@ import type { Entry, EngineDeps, EventSink, RunEvent, RunState, Script } from '@
 import { summarize } from '@glass-factory/surface';
 import { parse } from 'yaml';
 import { register } from '../gf.ts';
+import { newRunId } from './run-id.ts';
 import { git, treeCommitOf } from './tree-pin.ts';
 
+export { newRunId, RUN_ID } from './run-id.ts';
 export { treeCommitOf } from './tree-pin.ts';
 // The event phrase lives with the surface's read models, which show it in the run timeline.
 export { summarize } from '@glass-factory/surface';
@@ -42,13 +44,6 @@ const printSink: EventSink = { write: async (e) => void process.stdout.write(`${
 
 // ---------------------------------------------------------------------------------------------------------------
 // Pieces of the engine's dependencies
-
-const pad = (n: number, w = 2): string => String(n).padStart(w, '0');
-/** `r-` + UTC `YYYYMMDDHHmmss` + `-` + 4 random hex. */
-export function newRunId(now: Date = new Date()): string {
-  const t = `${now.getUTCFullYear()}${pad(now.getUTCMonth() + 1)}${pad(now.getUTCDate())}${pad(now.getUTCHours())}${pad(now.getUTCMinutes())}${pad(now.getUTCSeconds())}`;
-  return `r-${t}-${randomBytes(2).toString('hex')}`;
-}
 
 /** The engine asks for the run id first (startRun), then for session ids. */
 function idSource(first?: string): () => string {

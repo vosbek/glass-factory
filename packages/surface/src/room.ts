@@ -18,7 +18,8 @@ export interface RoomMessage {
   /** 1, 2, 3 and so on, with no gaps. */
   seq: number;
   time: string;
-  author: { kind: 'person'; personId: string } | { kind: 'foreman'; run: string } | { kind: 'system' };
+  /** A foreman post made for an event carries that event's `seq`, so it is posted once per run and seq. */
+  author: { kind: 'person'; personId: string } | { kind: 'foreman'; run: string; seq?: number } | { kind: 'system' };
   text: string;
   command?: { name: string; rest: string };
   run?: string;
@@ -112,9 +113,14 @@ export class Room {
     return result;
   }
 
-  /** Posts `text` from the foreman of `run`. */
-  foremanPost(run: string, text: string): Promise<RoomMessage> {
-    return this.append({ author: { kind: 'foreman', run }, text, run });
+  /**
+   * Posts `text` from the foreman of `run`. Given the `seq` of the event it reports, the post is made once per run and
+   * seq: when one is stored already (by this process or an earlier one), that message is returned and nothing is added.
+   */
+  foremanPost(run: string, text: string, seq?: number): Promise<RoomMessage> {
+    if (seq === undefined) return this.append({ author: { kind: 'foreman', run }, text, run });
+    const same = (m: RoomMessage) => m.author.kind === 'foreman' && m.author.run === run && m.author.seq === seq;
+    return this.append({ author: { kind: 'foreman', run, seq }, text, run }, same);
   }
 
   /** Calls `fn` with every message appended from now on, in seq order; the function returned stops it. */
@@ -176,13 +182,17 @@ export class Room {
   }
 
   /**
-   * Stores `draft` with the next seq, one append at a time. The id is `msg-<seq>`, stored only when absent, so a
+   * Stores `draft` with the next seq, one append at a time, unless a stored message matches `existing` (that one is
+   * returned instead, and no listener is told). The id is `msg-<seq>`, stored only when absent, so a
    * seq is never given twice even if another writer shares the collection. Listeners are told in seq order; one
    * that throws is reported and the others still hear.
    */
-  private append(draft: Draft): Promise<RoomMessage> {
+  private append(draft: Draft, existing?: (m: RoomMessage) => boolean): Promise<RoomMessage> {
     return this.appending.run(async () => {
-      let seq = (await this.messages.list()).reduce((max, m) => Math.max(max, m.seq), 0) + 1;
+      const all = await this.messages.list();
+      const found = existing ? all.find(existing) : undefined;
+      if (found) return found;
+      let seq = all.reduce((max, m) => Math.max(max, m.seq), 0) + 1;
       const time = this.now().toISOString();
       for (;;) {
         const msg: RoomMessage = { id: `msg-${seq}`, seq, time, ...draft };

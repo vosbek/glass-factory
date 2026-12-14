@@ -21,8 +21,8 @@ const event = (run: string, seq: number, kind: RunEvent['kind']): RunEvent => ({
 
 function setup() {
   const reader: RunReader = {
-    list: vi.fn(async () => ['r-0000aaaa']),
-    events: vi.fn(async (run: string, from = 0) => (run === 'r-0000aaaa' ? [event(run, 1, 'run.started'), event(run, 2, 'gate.opened')].filter((e) => e.seq >= from) : [])),
+    list: vi.fn(async () => ['r-20261212100000-aaaa']),
+    events: vi.fn(async (run: string, from = 0) => (run === 'r-20261212100000-aaaa' ? [event(run, 1, 'run.started'), event(run, 2, 'gate.opened')].filter((e) => e.seq >= from) : [])),
     state: vi.fn(async () => null),
   };
   const detail: CodeDetail = {
@@ -40,9 +40,9 @@ describe('GraphReferenceResolver', () => {
     const rule = await resolver.resolve({ kind: 'rule', key: 'S-079' });
     expect(rule).toMatchObject({ kind: 'rule', key: 'S-079', build: BUILD });
     expect(rule!.label).toContain('S-079');
-    const ev = await resolver.resolve({ kind: 'event', run: 'r-0000aaaa', seq: 2 });
-    expect(ev).toMatchObject({ kind: 'event', run: 'r-0000aaaa', seq: 2, build: BUILD });
-    expect(ev!.label).toContain('r-0000aaaa');
+    const ev = await resolver.resolve({ kind: 'event', run: 'r-20261212100000-aaaa', seq: 2 });
+    expect(ev).toMatchObject({ kind: 'event', run: 'r-20261212100000-aaaa', seq: 2, build: BUILD });
+    expect(ev!.label).toContain('r-20261212100000-aaaa');
     const method = await resolver.resolve({ kind: 'architecture', key: `rt:module:${CARRIER}`, definition: 'Carrier', member: 'validateGateAnswer' });
     expect(method).toEqual({
       kind: 'architecture', key: `rt:module:${CARRIER}`, definition: 'Carrier', member: 'validateGateAnswer',
@@ -61,16 +61,16 @@ describe('GraphReferenceResolver', () => {
     expect(r).not.toHaveProperty('extra');
   });
 
-  it('a run id that is not r- plus 8 hex is refused before any read', async () => {
+  it('a run id not in the minted format is refused before any read', async () => {
     const { resolver, reader } = setup();
-    for (const run of ['../people', 'r-0000AAAA', 'r-0000aaa', 'r-0000aaaa/..', 'r-20261212101010-abcd', 7]) {
+    for (const run of ['../people', 'r-20261212100000-AAAA', 'r-2026121210000-aaaa', 'r-20261212100000-aaaa/..', 'r-0000aaaa', 'run-1', 7]) {
       expect(await resolver.resolve({ kind: 'event', run, seq: 1 })).toBeNull();
     }
     expect(reader.events).not.toHaveBeenCalled();
     expect(reader.state).not.toHaveBeenCalled();
     expect(reader.list).not.toHaveBeenCalled();
-    expect(await resolver.resolve({ kind: 'event', run: 'r-0000aaaa', seq: 9 })).toBeNull();
-    expect(await resolver.resolve({ kind: 'event', run: 'r-0000aaaa', seq: '2' })).toBeNull();
+    expect(await resolver.resolve({ kind: 'event', run: 'r-20261212100000-aaaa', seq: 9 })).toBeNull();
+    expect(await resolver.resolve({ kind: 'event', run: 'r-20261212100000-aaaa', seq: '2' })).toBeNull();
   });
 
   it('a member that the class does not have gives null', async () => {

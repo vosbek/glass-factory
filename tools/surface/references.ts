@@ -7,11 +7,12 @@
 import path from 'node:path';
 import { eventTitle, RULE_TITLES } from '@glass-factory/surface';
 import type { ReferenceResolver, RoomReference, RunReader } from '@glass-factory/surface';
+import { RUN_ID } from '../run/run-id.ts';
 import type { ArchitectureData } from './architecture.ts';
 import type { CodeIndex } from './code-index.ts';
 
-/** The run ids a reference may name. */
-export const RUN_ID = /^r-[0-9a-f]{8}$/;
+/** The run ids a reference may name: exactly the ids `gf run` mints (ruling T6-1). */
+export { RUN_ID };
 const STATEMENT = /^S-\d{3,4}$/;
 /** A definition or member name as the code index keys it (`static x`, `getter y` included). */
 const NAME = /^(?:(?:static|getter|setter) )?[A-Za-z_$][\w$]{0,127}$/;

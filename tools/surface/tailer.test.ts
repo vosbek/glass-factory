@@ -37,24 +37,24 @@ function setup() {
 describe('EventTailer', () => {
   it('pushes appended events in order', async () => {
     const { t, file, seen } = setup();
-    const f = file('r-0000aaaa');
-    writeFileSync(f, line(event('r-0000aaaa', 1)));
+    const f = file('r-20261212100000-aaaa');
+    writeFileSync(f, line(event('r-20261212100000-aaaa', 1)));
     t.start();
     await t.tick();
     expect(seen).toEqual([]); // what was there at start is not news
-    appendFileSync(f, line(event('r-0000aaaa', 2)) + line(event('r-0000aaaa', 3)));
+    appendFileSync(f, line(event('r-20261212100000-aaaa', 2)) + line(event('r-20261212100000-aaaa', 3)));
     await t.tick();
-    appendFileSync(f, line(event('r-0000aaaa', 4)));
+    appendFileSync(f, line(event('r-20261212100000-aaaa', 4)));
     await t.tick();
-    expect(seen).toEqual(['r-0000aaaa#2', 'r-0000aaaa#3', 'r-0000aaaa#4']);
+    expect(seen).toEqual(['r-20261212100000-aaaa#2', 'r-20261212100000-aaaa#3', 'r-20261212100000-aaaa#4']);
   });
 
   it('tailer skips a torn last line and resumes', async () => {
     const { t, file, seen } = setup();
-    const f = file('r-0000aaaa');
+    const f = file('r-20261212100000-aaaa');
     writeFileSync(f, '');
     t.start();
-    const whole = line(event('r-0000aaaa', 1));
+    const whole = line(event('r-20261212100000-aaaa', 1));
     const cut = Math.floor(whole.length / 2);
     appendFileSync(f, whole.slice(0, cut));
     await t.tick();
@@ -62,21 +62,21 @@ describe('EventTailer', () => {
     appendFileSync(f, whole.slice(cut));
     await t.tick();
     await t.tick();
-    expect(seen).toEqual(['r-0000aaaa#1']);
+    expect(seen).toEqual(['r-20261212100000-aaaa#1']);
   });
 
   it('never pushes a duplicate', async () => {
     const { t, file, seen } = setup();
-    const f = file('r-0000aaaa');
-    writeFileSync(f, line(event('r-0000aaaa', 1)));
+    const f = file('r-20261212100000-aaaa');
+    writeFileSync(f, line(event('r-20261212100000-aaaa', 1)));
     t.start();
-    appendFileSync(f, line(event('r-0000aaaa', 2)));
+    appendFileSync(f, line(event('r-20261212100000-aaaa', 2)));
     await t.tick();
     // The engine writes an event again after a crash: same run#seq, possibly after higher seqs, and even one from
     // before the tailer started.
-    appendFileSync(f, line(event('r-0000aaaa', 2)) + line(event('r-0000aaaa', 1)) + line(event('r-0000aaaa', 3)));
+    appendFileSync(f, line(event('r-20261212100000-aaaa', 2)) + line(event('r-20261212100000-aaaa', 1)) + line(event('r-20261212100000-aaaa', 3)));
     await t.tick();
-    expect(seen).toEqual(['r-0000aaaa#2', 'r-0000aaaa#3']);
+    expect(seen).toEqual(['r-20261212100000-aaaa#2', 'r-20261212100000-aaaa#3']);
   });
 
   it('picks up a new run directory', async () => {
@@ -84,33 +84,33 @@ describe('EventTailer', () => {
     mkdirSync(path.join(dir, 'runs'), { recursive: true });
     t.start();
     await t.tick();
-    const f = file('r-0000bbbb');
-    writeFileSync(f, line(event('r-0000bbbb', 1, 'run.started')) + line(event('r-0000bbbb', 2)));
+    const f = file('r-20261212110000-bbbb');
+    writeFileSync(f, line(event('r-20261212110000-bbbb', 1, 'run.started')) + line(event('r-20261212110000-bbbb', 2)));
     await t.tick();
-    expect(seen).toEqual(['r-0000bbbb#1', 'r-0000bbbb#2']);
+    expect(seen).toEqual(['r-20261212110000-bbbb#1', 'r-20261212110000-bbbb#2']);
   });
 
   it('skips a line that is not an event of its run, and keeps going', async () => {
     const { t, file, seen } = setup();
-    const f = file('r-0000aaaa');
+    const f = file('r-20261212100000-aaaa');
     t.start();
-    appendFileSync(f, 'not json\n' + line(event('r-0000cccc', 1)) + '{"run":"r-0000aaaa"}\n' + line(event('r-0000aaaa', 1)));
+    appendFileSync(f, 'not json\n' + line(event('r-20261212120000-cccc', 1)) + '{"run":"r-20261212100000-aaaa"}\n' + line(event('r-20261212100000-aaaa', 1)));
     await t.tick();
-    expect(seen).toEqual(['r-0000aaaa#1']);
+    expect(seen).toEqual(['r-20261212100000-aaaa#1']);
   });
 
   it('polls on its own while started, and stops', async () => {
     dir = mkdtempSync(path.join(tmpdir(), 'gf-tailer-'));
-    mkdirSync(path.join(dir, 'runs', 'r-0000aaaa'), { recursive: true });
+    mkdirSync(path.join(dir, 'runs', 'r-20261212100000-aaaa'), { recursive: true });
     const t = new EventTailer(dir, { intervalMs: 20 });
     tailer = t;
     const seen: number[] = [];
     const off = t.on((e) => seen.push(e.seq));
     t.start();
-    appendFileSync(path.join(dir, 'runs', 'r-0000aaaa', 'events.jsonl'), line(event('r-0000aaaa', 1)));
+    appendFileSync(path.join(dir, 'runs', 'r-20261212100000-aaaa', 'events.jsonl'), line(event('r-20261212100000-aaaa', 1)));
     await expect.poll(() => seen, { timeout: 2000 }).toEqual([1]);
     off();
-    appendFileSync(path.join(dir, 'runs', 'r-0000aaaa', 'events.jsonl'), line(event('r-0000aaaa', 2)));
+    appendFileSync(path.join(dir, 'runs', 'r-20261212100000-aaaa', 'events.jsonl'), line(event('r-20261212100000-aaaa', 2)));
     await t.tick();
     expect(seen).toEqual([1]);
     await t.stop();

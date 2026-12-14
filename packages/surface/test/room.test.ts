@@ -246,6 +246,20 @@ describe('Room', () => {
     expect((await room.list())[1]).toEqual(m);
   });
 
+  it('a foreman post for an event is stored once per run and seq, even when racing', async () => {
+    const { room } = await seeded();
+    const heard: RoomMessage[] = [];
+    room.onMessage((m) => heard.push(m));
+    const [a, b] = await Promise.all([room.foremanPost('run-7', 'Which branch?', 4), room.foremanPost('run-7', 'Which branch?', 4)]);
+    expect(a).toEqual(b);
+    expect(a).toMatchObject({ author: { kind: 'foreman', run: 'run-7', seq: 4 }, run: 'run-7', text: 'Which branch?' });
+    await room.foremanPost('run-7', 'Run run-7 completed.', 5);
+    await room.foremanPost('run-8', 'Which branch?', 4);
+    await room.foremanPost('run-7', 'Which branch?', 4);
+    expect((await room.list()).map((m) => [m.run, m.author.kind === 'foreman' ? m.author.seq : null])).toEqual([['run-7', 4], ['run-7', 5], ['run-8', 4]]);
+    expect(heard).toHaveLength(3);
+  });
+
   it('onMessage sees every appended message until unsubscribed', async () => {
     const { room } = await seeded();
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);

@@ -2981,6 +2981,14 @@
       }
     },
     {
+      "id": "rt:module:tools/run/run-id.ts",
+      "kind": "module",
+      "label": "tools/run/run-id.ts",
+      "source": {
+        "file": "tools/run/run-id.ts"
+      }
+    },
+    {
       "id": "rt:module:tools/run/tree-pin.ts",
       "kind": "module",
       "label": "tools/run/tree-pin.ts",
@@ -9013,11 +9021,19 @@
       }
     },
     {
-      "id": "rt:symbol:tools/run/commands.ts#newRunId",
+      "id": "rt:symbol:tools/run/run-id.ts#RUN_ID",
+      "kind": "symbol",
+      "label": "RUN_ID",
+      "source": {
+        "file": "tools/run/run-id.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/run/run-id.ts#newRunId",
       "kind": "symbol",
       "label": "newRunId",
       "source": {
-        "file": "tools/run/commands.ts"
+        "file": "tools/run/run-id.ts"
       }
     },
     {
@@ -9429,14 +9445,6 @@
       }
     },
     {
-      "id": "rt:symbol:tools/surface/references.ts#RUN_ID",
-      "kind": "symbol",
-      "label": "RUN_ID",
-      "source": {
-        "file": "tools/surface/references.ts"
-      }
-    },
-    {
       "id": "rt:symbol:tools/surface/revision.ts#MIN_INTERVAL_MS",
       "kind": "symbol",
       "label": "MIN_INTERVAL_MS",
@@ -9496,6 +9504,14 @@
       "id": "rt:symbol:tools/surface/server.ts#LoadedTree",
       "kind": "symbol",
       "label": "LoadedTree",
+      "source": {
+        "file": "tools/surface/server.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/surface/server.ts#REVALIDATE_FAILURES",
+      "kind": "symbol",
+      "label": "REVALIDATE_FAILURES",
       "source": {
         "file": "tools/surface/server.ts"
       }
@@ -17074,12 +17090,12 @@
     },
     {
       "from": "rt:module:tools/run/commands.ts",
-      "to": "rt:symbol:tools/run/commands.ts#newRunId",
-      "kind": "contains"
+      "to": "rt:module:tools/gf.ts",
+      "kind": "imports"
     },
     {
       "from": "rt:module:tools/run/commands.ts",
-      "to": "rt:module:tools/gf.ts",
+      "to": "rt:module:tools/run/run-id.ts",
       "kind": "imports"
     },
     {
@@ -17111,6 +17127,16 @@
       "from": "rt:module:tools/run/commands.ts",
       "to": "spec:deviation:L-9",
       "kind": "realizes"
+    },
+    {
+      "from": "rt:module:tools/run/run-id.ts",
+      "to": "rt:symbol:tools/run/run-id.ts#RUN_ID",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/run/run-id.ts",
+      "to": "rt:symbol:tools/run/run-id.ts#newRunId",
+      "kind": "contains"
     },
     {
       "from": "rt:module:tools/run/tree-pin.ts",
@@ -17469,8 +17495,8 @@
     },
     {
       "from": "rt:module:tools/surface/references.ts",
-      "to": "rt:symbol:tools/surface/references.ts#RUN_ID",
-      "kind": "contains"
+      "to": "rt:module:tools/run/run-id.ts",
+      "kind": "imports"
     },
     {
       "from": "rt:module:tools/surface/references.ts",
@@ -17530,6 +17556,11 @@
     {
       "from": "rt:module:tools/surface/server.ts",
       "to": "rt:symbol:tools/surface/server.ts#LoadedTree",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/surface/server.ts",
+      "to": "rt:symbol:tools/surface/server.ts#REVALIDATE_FAILURES",
       "kind": "contains"
     },
     {
@@ -19060,6 +19091,11 @@
     {
       "from": "rt:package:tools",
       "to": "rt:module:tools/run/commands.ts",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:tools",
+      "to": "rt:module:tools/run/run-id.ts",
       "kind": "contains"
     },
     {
