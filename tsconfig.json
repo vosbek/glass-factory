@@ -1,4 +1,4 @@
 {
   "files": [],
-  "references": [{ "path": "packages/tree" }, { "path": "packages/runtime" }, { "path": "packages/agent-host" }, { "path": "packages/harness-claude" }, { "path": "packages/aws" }, { "path": "packages/surface" }, { "path": "packages/agent-host/tsconfig.main.json" }, { "path": "tools" }, { "path": "infra" }]
+  "references": [{ "path": "packages/tree" }, { "path": "packages/runtime" }, { "path": "packages/agent-host" }, { "path": "packages/harness-claude" }, { "path": "packages/aws" }, { "path": "packages/surface" }, { "path": "packages/surface-app" }, { "path": "packages/agent-host/tsconfig.main.json" }, { "path": "tools" }, { "path": "infra" }]
 }

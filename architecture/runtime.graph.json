@@ -2581,6 +2581,62 @@
       }
     },
     {
+      "id": "rt:module:packages/surface-app/src/api.ts",
+      "kind": "module",
+      "label": "packages/surface-app/src/api.ts",
+      "source": {
+        "file": "packages/surface-app/src/api.ts"
+      }
+    },
+    {
+      "id": "rt:module:packages/surface-app/src/app.ts",
+      "kind": "module",
+      "label": "packages/surface-app/src/app.ts",
+      "source": {
+        "file": "packages/surface-app/src/app.ts"
+      }
+    },
+    {
+      "id": "rt:module:packages/surface-app/src/live.ts",
+      "kind": "module",
+      "label": "packages/surface-app/src/live.ts",
+      "source": {
+        "file": "packages/surface-app/src/live.ts"
+      }
+    },
+    {
+      "id": "rt:module:packages/surface-app/src/main.ts",
+      "kind": "module",
+      "label": "packages/surface-app/src/main.ts",
+      "source": {
+        "file": "packages/surface-app/src/main.ts"
+      }
+    },
+    {
+      "id": "rt:module:packages/surface-app/src/router.ts",
+      "kind": "module",
+      "label": "packages/surface-app/src/router.ts",
+      "source": {
+        "file": "packages/surface-app/src/router.ts"
+      }
+    },
+    {
+      "id": "rt:module:packages/surface-app/src/state.ts",
+      "kind": "module",
+      "label": "packages/surface-app/src/state.ts",
+      "source": {
+        "file": "packages/surface-app/src/state.ts"
+      }
+    },
+    {
+      "id": "rt:module:packages/surface-app/src/ui.ts",
+      "kind": "module",
+      "label": "packages/surface-app/src/ui.ts",
+      "source": {
+        "file": "packages/surface-app/src/ui.ts"
+      }
+    },
+    {
       "id": "rt:module:packages/surface/src/auth.ts",
       "kind": "module",
       "label": "packages/surface/src/auth.ts",
@@ -3194,6 +3250,14 @@
       "label": "surface",
       "source": {
         "file": "packages/surface/src"
+      }
+    },
+    {
+      "id": "rt:package:surface-app",
+      "kind": "package",
+      "label": "surface-app",
+      "source": {
+        "file": "packages/surface-app/src"
       }
     },
     {
@@ -6978,6 +7042,662 @@
       "label": "RunStore",
       "source": {
         "file": "packages/runtime/src/store.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/api.ts#Api",
+      "kind": "symbol",
+      "label": "Api",
+      "source": {
+        "file": "packages/surface-app/src/api.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/api.ts#ApiError",
+      "kind": "symbol",
+      "label": "ApiError",
+      "source": {
+        "file": "packages/surface-app/src/api.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/api.ts#UNREACHABLE",
+      "kind": "symbol",
+      "label": "UNREACHABLE",
+      "source": {
+        "file": "packages/surface-app/src/api.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/api.ts#api",
+      "kind": "symbol",
+      "label": "api",
+      "source": {
+        "file": "packages/surface-app/src/api.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/app.ts#AppContext",
+      "kind": "symbol",
+      "label": "AppContext",
+      "source": {
+        "file": "packages/surface-app/src/app.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/app.ts#SCRIPTED_LABEL",
+      "kind": "symbol",
+      "label": "SCRIPTED_LABEL",
+      "source": {
+        "file": "packages/surface-app/src/app.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/app.ts#STALE_NOTICE",
+      "kind": "symbol",
+      "label": "STALE_NOTICE",
+      "source": {
+        "file": "packages/surface-app/src/app.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/app.ts#Screen",
+      "kind": "symbol",
+      "label": "Screen",
+      "source": {
+        "file": "packages/surface-app/src/app.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/app.ts#boot",
+      "kind": "symbol",
+      "label": "boot",
+      "source": {
+        "file": "packages/surface-app/src/app.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/app.ts#budget",
+      "kind": "symbol",
+      "label": "budget",
+      "source": {
+        "file": "packages/surface-app/src/app.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/app.ts#contextBar",
+      "kind": "symbol",
+      "label": "contextBar",
+      "source": {
+        "file": "packages/surface-app/src/app.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/app.ts#joinPage",
+      "kind": "symbol",
+      "label": "joinPage",
+      "source": {
+        "file": "packages/surface-app/src/app.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/app.ts#members",
+      "kind": "symbol",
+      "label": "members",
+      "source": {
+        "file": "packages/surface-app/src/app.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/app.ts#personMenu",
+      "kind": "symbol",
+      "label": "personMenu",
+      "source": {
+        "file": "packages/surface-app/src/app.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/app.ts#screens",
+      "kind": "symbol",
+      "label": "screens",
+      "source": {
+        "file": "packages/surface-app/src/app.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/app.ts#staleNotice",
+      "kind": "symbol",
+      "label": "staleNotice",
+      "source": {
+        "file": "packages/surface-app/src/app.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/app.ts#topBar",
+      "kind": "symbol",
+      "label": "topBar",
+      "source": {
+        "file": "packages/surface-app/src/app.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/live.ts#BACKOFF_S",
+      "kind": "symbol",
+      "label": "BACKOFF_S",
+      "source": {
+        "file": "packages/surface-app/src/live.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/live.ts#LIVE_TYPES",
+      "kind": "symbol",
+      "label": "LIVE_TYPES",
+      "source": {
+        "file": "packages/surface-app/src/live.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/live.ts#Live",
+      "kind": "port",
+      "label": "Live",
+      "source": {
+        "file": "packages/surface-app/src/live.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/live.ts#LiveMessage",
+      "kind": "symbol",
+      "label": "LiveMessage",
+      "source": {
+        "file": "packages/surface-app/src/live.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/live.ts#SIGNED_OUT",
+      "kind": "symbol",
+      "label": "SIGNED_OUT",
+      "source": {
+        "file": "packages/surface-app/src/live.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/live.ts#SocketLive",
+      "kind": "adapter",
+      "label": "SocketLive",
+      "source": {
+        "file": "packages/surface-app/src/live.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/live.ts#connectLive",
+      "kind": "symbol",
+      "label": "connectLive",
+      "source": {
+        "file": "packages/surface-app/src/live.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/live.ts#parseLive",
+      "kind": "symbol",
+      "label": "parseLive",
+      "source": {
+        "file": "packages/surface-app/src/live.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/router.ts#ARCHITECTURE_VIEWS",
+      "kind": "symbol",
+      "label": "ARCHITECTURE_VIEWS",
+      "source": {
+        "file": "packages/surface-app/src/router.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/router.ts#FACTORY_VIEWS",
+      "kind": "symbol",
+      "label": "FACTORY_VIEWS",
+      "source": {
+        "file": "packages/surface-app/src/router.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/router.ts#Route",
+      "kind": "symbol",
+      "label": "Route",
+      "source": {
+        "file": "packages/surface-app/src/router.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/router.ts#architecturePath",
+      "kind": "symbol",
+      "label": "architecturePath",
+      "source": {
+        "file": "packages/surface-app/src/router.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/router.ts#filePath",
+      "kind": "symbol",
+      "label": "filePath",
+      "source": {
+        "file": "packages/surface-app/src/router.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/router.ts#go",
+      "kind": "symbol",
+      "label": "go",
+      "source": {
+        "file": "packages/surface-app/src/router.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/router.ts#nodePath",
+      "kind": "symbol",
+      "label": "nodePath",
+      "source": {
+        "file": "packages/surface-app/src/router.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/router.ts#onRoute",
+      "kind": "symbol",
+      "label": "onRoute",
+      "source": {
+        "file": "packages/surface-app/src/router.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/router.ts#parse",
+      "kind": "symbol",
+      "label": "parse",
+      "source": {
+        "file": "packages/surface-app/src/router.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/router.ts#route",
+      "kind": "symbol",
+      "label": "route",
+      "source": {
+        "file": "packages/surface-app/src/router.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/router.ts#runPath",
+      "kind": "symbol",
+      "label": "runPath",
+      "source": {
+        "file": "packages/surface-app/src/router.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/router.ts#sourcePath",
+      "kind": "symbol",
+      "label": "sourcePath",
+      "source": {
+        "file": "packages/surface-app/src/router.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/state.ts#FactoryTree",
+      "kind": "symbol",
+      "label": "FactoryTree",
+      "source": {
+        "file": "packages/surface-app/src/state.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/state.ts#PublicPerson",
+      "kind": "symbol",
+      "label": "PublicPerson",
+      "source": {
+        "file": "packages/surface-app/src/state.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/state.ts#StateData",
+      "kind": "symbol",
+      "label": "StateData",
+      "source": {
+        "file": "packages/surface-app/src/state.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/state.ts#SurfaceState",
+      "kind": "symbol",
+      "label": "SurfaceState",
+      "source": {
+        "file": "packages/surface-app/src/state.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/state.ts#runsQuery",
+      "kind": "symbol",
+      "label": "runsQuery",
+      "source": {
+        "file": "packages/surface-app/src/state.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/ui.ts#AttrValue",
+      "kind": "symbol",
+      "label": "AttrValue",
+      "source": {
+        "file": "packages/surface-app/src/ui.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/ui.ts#Attrs",
+      "kind": "symbol",
+      "label": "Attrs",
+      "source": {
+        "file": "packages/surface-app/src/ui.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/ui.ts#Child",
+      "kind": "symbol",
+      "label": "Child",
+      "source": {
+        "file": "packages/surface-app/src/ui.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/ui.ts#Handler",
+      "kind": "symbol",
+      "label": "Handler",
+      "source": {
+        "file": "packages/surface-app/src/ui.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/ui.ts#IconName",
+      "kind": "symbol",
+      "label": "IconName",
+      "source": {
+        "file": "packages/surface-app/src/ui.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/ui.ts#MdNode",
+      "kind": "symbol",
+      "label": "MdNode",
+      "source": {
+        "file": "packages/surface-app/src/ui.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/ui.ts#SPEC_URL",
+      "kind": "symbol",
+      "label": "SPEC_URL",
+      "source": {
+        "file": "packages/surface-app/src/ui.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/ui.ts#SourceOptions",
+      "kind": "symbol",
+      "label": "SourceOptions",
+      "source": {
+        "file": "packages/surface-app/src/ui.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/ui.ts#announce",
+      "kind": "symbol",
+      "label": "announce",
+      "source": {
+        "file": "packages/surface-app/src/ui.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/ui.ts#atPointer",
+      "kind": "symbol",
+      "label": "atPointer",
+      "source": {
+        "file": "packages/surface-app/src/ui.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/ui.ts#avatar",
+      "kind": "symbol",
+      "label": "avatar",
+      "source": {
+        "file": "packages/surface-app/src/ui.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/ui.ts#btn",
+      "kind": "symbol",
+      "label": "btn",
+      "source": {
+        "file": "packages/surface-app/src/ui.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/ui.ts#code",
+      "kind": "symbol",
+      "label": "code",
+      "source": {
+        "file": "packages/surface-app/src/ui.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/ui.ts#dialog",
+      "kind": "symbol",
+      "label": "dialog",
+      "source": {
+        "file": "packages/surface-app/src/ui.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/ui.ts#el",
+      "kind": "symbol",
+      "label": "el",
+      "source": {
+        "file": "packages/surface-app/src/ui.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/ui.ts#empty",
+      "kind": "symbol",
+      "label": "empty",
+      "source": {
+        "file": "packages/surface-app/src/ui.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/ui.ts#errorState",
+      "kind": "symbol",
+      "label": "errorState",
+      "source": {
+        "file": "packages/surface-app/src/ui.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/ui.ts#factoryQuote",
+      "kind": "symbol",
+      "label": "factoryQuote",
+      "source": {
+        "file": "packages/surface-app/src/ui.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/ui.ts#human",
+      "kind": "symbol",
+      "label": "human",
+      "source": {
+        "file": "packages/surface-app/src/ui.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/ui.ts#icon",
+      "kind": "symbol",
+      "label": "icon",
+      "source": {
+        "file": "packages/surface-app/src/ui.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/ui.ts#initials",
+      "kind": "symbol",
+      "label": "initials",
+      "source": {
+        "file": "packages/surface-app/src/ui.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/ui.ts#invite",
+      "kind": "symbol",
+      "label": "invite",
+      "source": {
+        "file": "packages/surface-app/src/ui.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/ui.ts#it",
+      "kind": "symbol",
+      "label": "it",
+      "source": {
+        "file": "packages/surface-app/src/ui.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/ui.ts#link",
+      "kind": "symbol",
+      "label": "link",
+      "source": {
+        "file": "packages/surface-app/src/ui.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/ui.ts#liveRegion",
+      "kind": "symbol",
+      "label": "liveRegion",
+      "source": {
+        "file": "packages/surface-app/src/ui.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/ui.ts#loading",
+      "kind": "symbol",
+      "label": "loading",
+      "source": {
+        "file": "packages/surface-app/src/ui.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/ui.ts#mark",
+      "kind": "symbol",
+      "label": "mark",
+      "source": {
+        "file": "packages/surface-app/src/ui.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/ui.ts#modal",
+      "kind": "symbol",
+      "label": "modal",
+      "source": {
+        "file": "packages/surface-app/src/ui.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/ui.ts#money",
+      "kind": "symbol",
+      "label": "money",
+      "source": {
+        "file": "packages/surface-app/src/ui.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/ui.ts#pill",
+      "kind": "symbol",
+      "label": "pill",
+      "source": {
+        "file": "packages/surface-app/src/ui.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/ui.ts#prose",
+      "kind": "symbol",
+      "label": "prose",
+      "source": {
+        "file": "packages/surface-app/src/ui.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/ui.ts#readable",
+      "kind": "symbol",
+      "label": "readable",
+      "source": {
+        "file": "packages/surface-app/src/ui.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/ui.ts#safeHref",
+      "kind": "symbol",
+      "label": "safeHref",
+      "source": {
+        "file": "packages/surface-app/src/ui.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/ui.ts#showSource",
+      "kind": "symbol",
+      "label": "showSource",
+      "source": {
+        "file": "packages/surface-app/src/ui.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/ui.ts#sourceButton",
+      "kind": "symbol",
+      "label": "sourceButton",
+      "source": {
+        "file": "packages/surface-app/src/ui.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/ui.ts#time",
+      "kind": "symbol",
+      "label": "time",
+      "source": {
+        "file": "packages/surface-app/src/ui.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/ui.ts#title",
+      "kind": "symbol",
+      "label": "title",
+      "source": {
+        "file": "packages/surface-app/src/ui.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/ui.ts#txt",
+      "kind": "symbol",
+      "label": "txt",
+      "source": {
+        "file": "packages/surface-app/src/ui.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/ui.ts#vec",
+      "kind": "symbol",
+      "label": "vec",
+      "source": {
+        "file": "packages/surface-app/src/ui.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/ui.ts#who",
+      "kind": "symbol",
+      "label": "who",
+      "source": {
+        "file": "packages/surface-app/src/ui.ts"
       }
     },
     {
@@ -15110,6 +15830,491 @@
       "kind": "imports"
     },
     {
+      "from": "rt:module:packages/surface-app/src/api.ts",
+      "to": "rt:symbol:packages/surface-app/src/api.ts#Api",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/api.ts",
+      "to": "rt:symbol:packages/surface-app/src/api.ts#ApiError",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/api.ts",
+      "to": "rt:symbol:packages/surface-app/src/api.ts#UNREACHABLE",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/api.ts",
+      "to": "rt:symbol:packages/surface-app/src/api.ts#api",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/app.ts",
+      "to": "rt:symbol:packages/surface-app/src/app.ts#AppContext",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/app.ts",
+      "to": "rt:symbol:packages/surface-app/src/app.ts#SCRIPTED_LABEL",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/app.ts",
+      "to": "rt:symbol:packages/surface-app/src/app.ts#STALE_NOTICE",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/app.ts",
+      "to": "rt:symbol:packages/surface-app/src/app.ts#Screen",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/app.ts",
+      "to": "rt:symbol:packages/surface-app/src/app.ts#boot",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/app.ts",
+      "to": "rt:symbol:packages/surface-app/src/app.ts#budget",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/app.ts",
+      "to": "rt:symbol:packages/surface-app/src/app.ts#contextBar",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/app.ts",
+      "to": "rt:symbol:packages/surface-app/src/app.ts#joinPage",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/app.ts",
+      "to": "rt:symbol:packages/surface-app/src/app.ts#members",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/app.ts",
+      "to": "rt:symbol:packages/surface-app/src/app.ts#personMenu",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/app.ts",
+      "to": "rt:symbol:packages/surface-app/src/app.ts#screens",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/app.ts",
+      "to": "rt:symbol:packages/surface-app/src/app.ts#staleNotice",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/app.ts",
+      "to": "rt:symbol:packages/surface-app/src/app.ts#topBar",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/app.ts",
+      "to": "rt:module:packages/surface-app/src/api.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/app.ts",
+      "to": "rt:module:packages/surface-app/src/live.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/app.ts",
+      "to": "rt:module:packages/surface-app/src/router.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/app.ts",
+      "to": "rt:module:packages/surface-app/src/state.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/app.ts",
+      "to": "rt:module:packages/surface-app/src/ui.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/live.ts",
+      "to": "rt:symbol:packages/surface-app/src/live.ts#BACKOFF_S",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/live.ts",
+      "to": "rt:symbol:packages/surface-app/src/live.ts#LIVE_TYPES",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/live.ts",
+      "to": "rt:symbol:packages/surface-app/src/live.ts#Live",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/live.ts",
+      "to": "rt:symbol:packages/surface-app/src/live.ts#LiveMessage",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/live.ts",
+      "to": "rt:symbol:packages/surface-app/src/live.ts#SIGNED_OUT",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/live.ts",
+      "to": "rt:symbol:packages/surface-app/src/live.ts#SocketLive",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/live.ts",
+      "to": "rt:symbol:packages/surface-app/src/live.ts#connectLive",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/live.ts",
+      "to": "rt:symbol:packages/surface-app/src/live.ts#parseLive",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/live.ts",
+      "to": "rt:package:runtime",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/live.ts",
+      "to": "rt:package:surface",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/main.ts",
+      "to": "rt:module:packages/surface-app/src/app.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/router.ts",
+      "to": "rt:symbol:packages/surface-app/src/router.ts#ARCHITECTURE_VIEWS",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/router.ts",
+      "to": "rt:symbol:packages/surface-app/src/router.ts#FACTORY_VIEWS",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/router.ts",
+      "to": "rt:symbol:packages/surface-app/src/router.ts#Route",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/router.ts",
+      "to": "rt:symbol:packages/surface-app/src/router.ts#architecturePath",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/router.ts",
+      "to": "rt:symbol:packages/surface-app/src/router.ts#filePath",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/router.ts",
+      "to": "rt:symbol:packages/surface-app/src/router.ts#go",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/router.ts",
+      "to": "rt:symbol:packages/surface-app/src/router.ts#nodePath",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/router.ts",
+      "to": "rt:symbol:packages/surface-app/src/router.ts#onRoute",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/router.ts",
+      "to": "rt:symbol:packages/surface-app/src/router.ts#parse",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/router.ts",
+      "to": "rt:symbol:packages/surface-app/src/router.ts#route",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/router.ts",
+      "to": "rt:symbol:packages/surface-app/src/router.ts#runPath",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/router.ts",
+      "to": "rt:symbol:packages/surface-app/src/router.ts#sourcePath",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/state.ts",
+      "to": "rt:symbol:packages/surface-app/src/state.ts#FactoryTree",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/state.ts",
+      "to": "rt:symbol:packages/surface-app/src/state.ts#PublicPerson",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/state.ts",
+      "to": "rt:symbol:packages/surface-app/src/state.ts#StateData",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/state.ts",
+      "to": "rt:symbol:packages/surface-app/src/state.ts#SurfaceState",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/state.ts",
+      "to": "rt:symbol:packages/surface-app/src/state.ts#runsQuery",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/state.ts",
+      "to": "rt:module:packages/surface-app/src/api.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/state.ts",
+      "to": "rt:module:packages/surface-app/src/live.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/state.ts",
+      "to": "rt:package:surface",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/ui.ts",
+      "to": "rt:symbol:packages/surface-app/src/ui.ts#AttrValue",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/ui.ts",
+      "to": "rt:symbol:packages/surface-app/src/ui.ts#Attrs",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/ui.ts",
+      "to": "rt:symbol:packages/surface-app/src/ui.ts#Child",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/ui.ts",
+      "to": "rt:symbol:packages/surface-app/src/ui.ts#Handler",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/ui.ts",
+      "to": "rt:symbol:packages/surface-app/src/ui.ts#IconName",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/ui.ts",
+      "to": "rt:symbol:packages/surface-app/src/ui.ts#MdNode",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/ui.ts",
+      "to": "rt:symbol:packages/surface-app/src/ui.ts#SPEC_URL",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/ui.ts",
+      "to": "rt:symbol:packages/surface-app/src/ui.ts#SourceOptions",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/ui.ts",
+      "to": "rt:symbol:packages/surface-app/src/ui.ts#announce",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/ui.ts",
+      "to": "rt:symbol:packages/surface-app/src/ui.ts#atPointer",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/ui.ts",
+      "to": "rt:symbol:packages/surface-app/src/ui.ts#avatar",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/ui.ts",
+      "to": "rt:symbol:packages/surface-app/src/ui.ts#btn",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/ui.ts",
+      "to": "rt:symbol:packages/surface-app/src/ui.ts#code",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/ui.ts",
+      "to": "rt:symbol:packages/surface-app/src/ui.ts#dialog",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/ui.ts",
+      "to": "rt:symbol:packages/surface-app/src/ui.ts#el",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/ui.ts",
+      "to": "rt:symbol:packages/surface-app/src/ui.ts#empty",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/ui.ts",
+      "to": "rt:symbol:packages/surface-app/src/ui.ts#errorState",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/ui.ts",
+      "to": "rt:symbol:packages/surface-app/src/ui.ts#factoryQuote",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/ui.ts",
+      "to": "rt:symbol:packages/surface-app/src/ui.ts#human",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/ui.ts",
+      "to": "rt:symbol:packages/surface-app/src/ui.ts#icon",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/ui.ts",
+      "to": "rt:symbol:packages/surface-app/src/ui.ts#initials",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/ui.ts",
+      "to": "rt:symbol:packages/surface-app/src/ui.ts#invite",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/ui.ts",
+      "to": "rt:symbol:packages/surface-app/src/ui.ts#it",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/ui.ts",
+      "to": "rt:symbol:packages/surface-app/src/ui.ts#link",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/ui.ts",
+      "to": "rt:symbol:packages/surface-app/src/ui.ts#liveRegion",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/ui.ts",
+      "to": "rt:symbol:packages/surface-app/src/ui.ts#loading",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/ui.ts",
+      "to": "rt:symbol:packages/surface-app/src/ui.ts#mark",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/ui.ts",
+      "to": "rt:symbol:packages/surface-app/src/ui.ts#modal",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/ui.ts",
+      "to": "rt:symbol:packages/surface-app/src/ui.ts#money",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/ui.ts",
+      "to": "rt:symbol:packages/surface-app/src/ui.ts#pill",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/ui.ts",
+      "to": "rt:symbol:packages/surface-app/src/ui.ts#prose",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/ui.ts",
+      "to": "rt:symbol:packages/surface-app/src/ui.ts#readable",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/ui.ts",
+      "to": "rt:symbol:packages/surface-app/src/ui.ts#safeHref",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/ui.ts",
+      "to": "rt:symbol:packages/surface-app/src/ui.ts#showSource",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/ui.ts",
+      "to": "rt:symbol:packages/surface-app/src/ui.ts#sourceButton",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/ui.ts",
+      "to": "rt:symbol:packages/surface-app/src/ui.ts#time",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/ui.ts",
+      "to": "rt:symbol:packages/surface-app/src/ui.ts#title",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/ui.ts",
+      "to": "rt:symbol:packages/surface-app/src/ui.ts#txt",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/ui.ts",
+      "to": "rt:symbol:packages/surface-app/src/ui.ts#vec",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/ui.ts",
+      "to": "rt:symbol:packages/surface-app/src/ui.ts#who",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/ui.ts",
+      "to": "rt:module:packages/surface-app/src/api.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/ui.ts",
+      "to": "rt:module:packages/surface-app/src/app.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/ui.ts",
+      "to": "rt:module:packages/surface-app/src/router.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/ui.ts",
+      "to": "rt:module:packages/surface-app/src/state.ts",
+      "kind": "imports"
+    },
+    {
       "from": "rt:module:packages/surface/src/auth.ts",
       "to": "rt:symbol:packages/surface/src/auth.ts#Auth",
       "kind": "contains"
@@ -19420,6 +20625,41 @@
       "kind": "contains"
     },
     {
+      "from": "rt:package:surface-app",
+      "to": "rt:module:packages/surface-app/src/api.ts",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:surface-app",
+      "to": "rt:module:packages/surface-app/src/app.ts",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:surface-app",
+      "to": "rt:module:packages/surface-app/src/live.ts",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:surface-app",
+      "to": "rt:module:packages/surface-app/src/main.ts",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:surface-app",
+      "to": "rt:module:packages/surface-app/src/router.ts",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:surface-app",
+      "to": "rt:module:packages/surface-app/src/state.ts",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:surface-app",
+      "to": "rt:module:packages/surface-app/src/ui.ts",
+      "kind": "contains"
+    },
+    {
       "from": "rt:package:tools",
       "to": "rt:module:tools/anchors/check.ts",
       "kind": "contains"
@@ -20047,6 +21287,11 @@
     {
       "from": "rt:symbol:packages/runtime/src/store.ts#MemoryRunStore",
       "to": "rt:symbol:packages/runtime/src/store.ts#RunStore",
+      "kind": "implements"
+    },
+    {
+      "from": "rt:symbol:packages/surface-app/src/live.ts#SocketLive",
+      "to": "rt:symbol:packages/surface-app/src/live.ts#Live",
       "kind": "implements"
     },
     {

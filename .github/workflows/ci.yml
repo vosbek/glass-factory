@@ -56,6 +56,8 @@ jobs:
 
       - run: npm run typecheck
       - run: npm test
+      # The surface app (Vite): the build the surface server serves from packages/surface-app/dist.
+      - run: npm run build -w @glass-factory/surface-app
       - run: npm run gf -- spec-integrity
       - run: npm run gf -- check-tree conformance/fixtures/pass/* examples/trees/*
       - run: npm run gf -- statements

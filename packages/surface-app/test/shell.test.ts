@@ -1,0 +1,223 @@
+// @vitest-environment jsdom
+import { REFUSALS } from '@glass-factory/surface';
+import type { CostMeter, RoomMessage, RunSummary } from '@glass-factory/surface';
+import { screen, waitFor, within } from '@testing-library/dom';
+import { userEvent } from '@testing-library/user-event';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { ApiError } from '../src/api.ts';
+import { boot } from '../src/app.ts';
+import type { PublicPerson } from '../src/state.ts';
+import { ana, fakeApi, FakeLive, makeCtx, sam } from './harness.ts';
+
+const STALE = 'The files behind this room changed. Restart the surface to load them.';
+
+const meter = (day = 1.2): CostMeter => ({ run: null, day: { spent: day, cap: 20 }, total: { spent: 3.45, cap: 100 } });
+const summary = (over: Partial<RunSummary> = {}): RunSummary => ({
+  id: 'run-1', tree: 'gate-demo', automation: 'review', displayName: 'Review', workflow: null, mode: null, status: 'running',
+  startedAt: '2026-12-14T10:00:00Z', updatedAt: '2026-12-14T10:01:00Z', costUsd: 0.4, openGates: 0, scripted: false,
+  requester: 'member-aaaaaa', request: 'Rename the export button', events: 4, historical: false, answers: [], ...over,
+});
+const totals = (runs: RunSummary[]) => ({ runs: runs.length, costUsd: 0, openGates: 0, byStatus: {}, byTree: [] });
+
+function routes(me: PublicPerson = ana, over: Record<string, unknown> = {}) {
+  const runs = [summary()];
+  return {
+    'GET /api/me': { person: me },
+    'GET /api/people': [ana, sam],
+    'GET /api/cost': meter(),
+    'GET /api/runs': { runs, totals: totals(runs) },
+    'GET /api/revision': { signature: 'sig', stale: false },
+    ...over,
+  };
+}
+
+async function start(me: PublicPerson = ana, over: Record<string, unknown> = {}, path = '/room') {
+  history.replaceState(null, '', path);
+  const api = fakeApi(routes(me, over));
+  const live = new FakeLive();
+  const ctx = makeCtx({ api, live });
+  document.body.replaceChildren();
+  await boot(document.body, ctx);
+  return { api, live, ctx, user: userEvent.setup() };
+}
+
+const openMenu = async (user: ReturnType<typeof userEvent.setup>, name = 'Ana Lima') => {
+  await user.click(screen.getByRole('button', { name: new RegExp(name) }));
+  return screen.getByRole('dialog');
+};
+
+describe('shell', () => {
+  let confirmSpy: ReturnType<typeof vi.fn>;
+  beforeEach(() => {
+    confirmSpy = vi.fn(() => true);
+    vi.stubGlobal('confirm', confirmSpy);
+    window.confirm = confirmSpy as unknown as typeof window.confirm;
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    history.replaceState(null, '', '/');
+  });
+
+  it('four tabs, in order, with aria-current on the active one', async () => {
+    const { user } = await start(ana, {}, '/runs/run-1');
+    const nav = screen.getByRole('navigation', { name: 'Workspace' });
+    const tabs = within(nav).getAllByRole('link');
+    expect(tabs.map((t) => t.textContent)).toEqual(['Room', 'Runs', 'Factory', 'Architecture']);
+    expect(tabs.map((t) => t.getAttribute('href'))).toEqual(['/room', '/runs', '/factory', '/architecture']);
+    expect(tabs.filter((t) => t.getAttribute('aria-current') === 'page').map((t) => t.textContent)).toEqual(['Runs']);
+    await user.click(tabs[2]!);
+    expect(location.pathname).toBe('/factory');
+    expect(within(nav).getByRole('link', { name: 'Factory' }).getAttribute('aria-current')).toBe('page');
+    expect(within(nav).getByRole('link', { name: 'Runs' }).getAttribute('aria-current')).toBeNull();
+    expect(document.activeElement?.id).toBe('main');
+  });
+
+  it('the cost meter shows three figures as spent / cap', async () => {
+    await start(ana, { 'GET /api/cost?run=run-1': { ...meter(), run: { spent: 0.4, cap: 5 } } }, '/runs/run-1');
+    const bar = screen.getByRole('region', { name: 'Workspace status' });
+    const figures = [...bar.querySelectorAll('.budget > span')].map((f) => f.textContent);
+    expect(figures).toEqual(['This run $0.40 / $5.00', 'Today $1.20 / $20.00', 'Total $3.45 / $100.00']);
+  });
+
+  it('a live cost message updates the meter', async () => {
+    const { live } = await start();
+    live.open();
+    live.emit({ type: 'cost', meter: meter(2.5) });
+    expect(screen.getByText('$2.50 / $20.00')).toBeTruthy();
+  });
+
+  it('the context bar says not spec semantics while any run is scripted, and Connecting until live opens', async () => {
+    const { live } = await start();
+    const bar = screen.getByRole('region', { name: 'Workspace status' });
+    expect(within(bar).getByText('Local factory')).toBeTruthy();
+    expect(bar.textContent).not.toContain('not spec semantics');
+    expect(within(bar).getByText('Connecting')).toBeTruthy();
+    live.open();
+    expect(within(bar).getByText('Live')).toBeTruthy();
+    live.emit({ type: 'run', summary: summary({ id: 'run-2', scripted: true }) });
+    expect(within(bar).getByText('Scripted workers · simulated costs · not spec semantics')).toBeTruthy();
+    live.drop(1006);
+    expect(within(bar).getByText('Connecting')).toBeTruthy();
+  });
+
+  it('401 from /api/me shows the join prompt copy', async () => {
+    await start(ana, { 'GET /api/me': new ApiError(401, REFUSALS.signIn) });
+    expect(screen.getByText(REFUSALS.signIn)).toBeTruthy();
+    expect(screen.queryByRole('navigation', { name: 'Workspace' })).toBeNull();
+  });
+
+  it('a socket closed with 4401 brings back the sign-in prompt', async () => {
+    let signedIn = true;
+    const { live } = await start(ana, { 'GET /api/me': () => (signedIn ? { person: ana } : new ApiError(401, REFUSALS.signIn)) });
+    live.open();
+    signedIn = false;
+    live.drop(4401);
+    expect(await screen.findByText(REFUSALS.signIn)).toBeTruthy();
+    expect(live.closed).toBe(true);
+  });
+
+  it('an owner sees Invite member and Remove; a member sees neither', async () => {
+    const owner = await start(ana);
+    let dialog = await openMenu(owner.user);
+    expect(within(dialog).getByText('Room owner')).toBeTruthy();
+    expect(within(dialog).getByRole('button', { name: 'Invite member' })).toBeTruthy();
+    const list = within(dialog).getByRole('list', { name: 'Members' });
+    expect(within(list).getAllByRole('listitem').map((li) => li.textContent)).toEqual([expect.stringContaining('Ana Lima'), expect.stringContaining('Sam Ortiz')]);
+    // Remove beside each member, never beside an owner
+    expect(within(dialog).getAllByRole('button', { name: /^Remove/ }).map((b) => b.getAttribute('aria-label'))).toEqual(['Remove Sam Ortiz']);
+
+    const member = await start(sam);
+    dialog = await openMenu(member.user, 'Sam Ortiz');
+    expect(within(dialog).getByText('Member', { selector: 'small' })).toBeTruthy();
+    expect(within(dialog).queryByRole('button', { name: 'Invite member' })).toBeNull();
+    expect(within(dialog).queryByRole('button', { name: /^Remove/ })).toBeNull();
+    expect(within(within(dialog).getByRole('list', { name: 'Members' })).getAllByRole('listitem')).toHaveLength(2);
+  });
+
+  it('the person menu shows spend against limits and signs out without confirm', async () => {
+    const { api, user, live } = await start(ana, { 'POST /api/signout': { ok: true } });
+    const dialog = await openMenu(user);
+    expect(within(dialog).getByText('Today').nextElementSibling?.textContent).toBe('$1.20 / $20.00');
+    api.calls.length = 0;
+    await user.click(within(dialog).getByRole('button', { name: 'Sign out' }));
+    expect(api.calls[0]).toMatchObject({ method: 'POST', path: '/api/signout' });
+    expect(confirmSpy).not.toHaveBeenCalled();
+    expect(live.closed).toBe(true);
+  });
+
+  it('removing a member asks first, in a dialog', async () => {
+    const { api, user, live } = await start(ana, { 'POST /api/people/p-sam/revoke': { ok: true } });
+    let dialog = await openMenu(user);
+    await user.click(within(dialog).getByRole('button', { name: 'Remove Sam Ortiz' }));
+    dialog = screen.getByRole('dialog');
+    expect(within(dialog).getByRole('heading', { name: 'Remove Sam Ortiz?' })).toBeTruthy();
+    expect(api.calls.some((c) => c.path.endsWith('/revoke'))).toBe(false);
+    await user.click(within(dialog).getByRole('button', { name: 'Remove' }));
+    expect(api.calls.filter((c) => c.method === 'POST')).toEqual([{ method: 'POST', path: '/api/people/p-sam/revoke', body: {} }]);
+    expect(confirmSpy).not.toHaveBeenCalled();
+    // the server's people message refreshes the list
+    api.calls.length = 0;
+    live.emit({ type: 'people' });
+    await waitFor(() => expect(api.calls.some((c) => c.path === '/api/people')).toBe(true));
+  });
+
+  it('cancelling a removal posts nothing', async () => {
+    const { api, user } = await start(ana);
+    const dialog = await openMenu(user);
+    await user.click(within(dialog).getByRole('button', { name: 'Remove Sam Ortiz' }));
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancel' }));
+    expect(api.calls.filter((c) => c.method === 'POST')).toEqual([]);
+  });
+
+  it('the invite link is shown once', async () => {
+    const link = 'http://127.0.0.1:4317/join/secret-token';
+    const { api, user } = await start(ana, { 'POST /api/invites': { link, expiresAt: '2026-12-21T00:00:00Z' } });
+    let dialog = await openMenu(user);
+    await user.click(within(dialog).getByRole('button', { name: 'Invite member' }));
+    dialog = screen.getByRole('dialog');
+    await user.click(within(dialog).getByRole('button', { name: 'Create invite' }));
+    expect(api.calls.find((c) => c.path === '/api/invites')).toEqual({ method: 'POST', path: '/api/invites', body: { role: 'member' } });
+    expect((within(dialog).getByLabelText('Invitation link') as HTMLInputElement).value).toBe(link);
+    expect(within(dialog).getByRole('button', { name: 'Copy link' })).toBeTruthy();
+    await user.click(within(dialog).getByRole('button', { name: 'Close dialog' }));
+    expect(document.body.textContent).not.toContain(link);
+    dialog = await openMenu(user);
+    await user.click(within(dialog).getByRole('button', { name: 'Invite member' }));
+    dialog = screen.getByRole('dialog');
+    expect(within(dialog).queryByLabelText('Invitation link')).toBeNull();
+    expect(within(dialog).getByRole('button', { name: 'Create invite' })).toBeTruthy();
+    expect(document.body.innerHTML).not.toContain('secret-token');
+  });
+
+  it('stale notice appears on a revision message', async () => {
+    const { live } = await start();
+    expect(screen.queryByText(STALE)).toBeNull();
+    live.open();
+    live.emit({ type: 'revision', stale: true });
+    expect(screen.getByText(STALE)).toBeTruthy();
+    live.emit({ type: 'revision', stale: false });
+    expect(screen.queryByText(STALE)).toBeNull();
+  });
+
+  it('stale notice shows at start when /api/revision says stale', async () => {
+    await start(ana, { 'GET /api/revision': { signature: 'sig', stale: true } });
+    expect(screen.getByText(STALE)).toBeTruthy();
+  });
+
+  it('after a reconnect it catches up with typed reads, never everything', async () => {
+    const message: RoomMessage = { id: 'msg-3', seq: 3, time: '2026-12-14T10:02:00Z', author: { kind: 'system' }, text: 'hello' };
+    const { api, ctx, live } = await start(ana, {
+      'GET /api/room?after=0': [{ ...message, id: 'msg-2', seq: 2 }],
+      'GET /api/room?after=2': [message],
+    });
+    await ctx.state.load('room');
+    live.open();
+    live.drop(1006);
+    api.calls.length = 0;
+    live.open();
+    await waitFor(() => expect(api.calls.some((c) => c.path === '/api/room?after=2')).toBe(true));
+    expect(api.calls.map((c) => c.path)).not.toContain('/api/runs');
+    expect(api.calls.map((c) => c.path)).not.toContain('/api/room?after=0');
+    await waitFor(() => expect(ctx.state.room?.map((m) => m.seq)).toEqual([2, 3]));
+  });
+});
