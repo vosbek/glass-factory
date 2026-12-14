@@ -1,6 +1,6 @@
 import type { RunSummary } from '@glass-factory/surface';
 import { describe, expect, it } from 'vitest';
-import { JOIN_SHOT, joinLeaks, redact, screens, SHOT_WIDTHS, shots, shotsArgs, shownRun } from './shots.ts';
+import { JOIN_SHOT, joinLeaks, joinMasks, redact, screens, SHOT_WIDTHS, shots, shotsArgs, shownRun } from './shots.ts';
 
 const run = (over: Partial<RunSummary>): RunSummary => ({
   id: 'r-1', tree: 'case', automation: 'review', displayName: 'Review', workflow: null, mode: null, status: 'completed',
@@ -46,6 +46,13 @@ describe('gf surface shots', () => {
     expect(joinLeaks('Join the shared room. Name shown to teammates', [''])).toBe(false);
     expect(joinLeaks('Open http://127.0.0.1:5000/join/abc to join', [])).toBe(true);
     expect(joinLeaks('', ['http://127.0.0.1:5000/join/abc'])).toBe(true);
+  });
+
+  it('masks what leaks: a link in a field masks the fields, a link in the page text masks the text that holds it', () => {
+    expect(joinMasks('Join the shared room.', [''])).toEqual({ fields: false, text: false });
+    expect(joinMasks('Join the shared room.', ['http://127.0.0.1:5000/join/abc'])).toEqual({ fields: true, text: false });
+    expect(joinMasks('Open http://127.0.0.1:5000/join/abc to join', [''])).toEqual({ fields: false, text: true });
+    expect(joinMasks('Open http://127.0.0.1:5000/join/abc', ['http://127.0.0.1:5000/join/abc'])).toEqual({ fields: true, text: true });
   });
 
   it('takes --demo, the only source it shoots, and --out', () => {

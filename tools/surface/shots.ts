@@ -2,8 +2,8 @@
 // for a person to look over. It starts the demo surface (the only source it shoots, so `--demo` is optional) in this
 // process on a temp state directory and a free loopback port (never 4317, which a person's own copy may hold), shoots
 // the join page, signs in through the owner link the demo prints (kept in memory, never printed), and writes
-// `<out>/<width>/<screen>.png`, by default under .glass/shots (git-ignored). A join shot holding a join link anywhere
-// on the page masks every field. Chromium comes from @playwright/test; motion is reduced so no shot catches a
+// `<out>/<width>/<screen>.png`, by default under .glass/shots (git-ignored). A join shot masks a join link wherever
+// it shows: the fields that hold one, and the page text that holds one. Chromium comes from @playwright/test; motion is reduced so no shot catches a
 // transition half-way.
 // @anchor support: the gf surface shots command: screenshots of the join page, every tab and a run at the four widths
 import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
@@ -48,6 +48,15 @@ export function shownRun(runs: readonly RunSummary[]): RunSummary | undefined {
 
 /** Whether a page's text or field values hold a join link, so its shot must mask them. */
 export const joinLeaks = (text: string, values: readonly string[]): boolean => [text, ...values].some((t) => t.includes('/join/'));
+
+/**
+ * What a join shot masks: the fields when a field holds a join link, and the page text that holds one when the text
+ * does (each element whose own text has it, any join anchor and any code), so a link is never shot in either place.
+ */
+export const joinMasks = (text: string, values: readonly string[]): { fields: boolean; text: boolean } => ({
+  fields: values.some((v) => v.includes('/join/')),
+  text: text.includes('/join/'),
+});
 
 /** The options: `--out <dir>`, and `--demo`, which changes nothing (the demo is the only source). Throws on any other. */
 export function shotsArgs(args: string[]): { out: string | undefined } {
@@ -144,7 +153,11 @@ export async function shots(args: string[], io: ServeIo = { out: (s) => void pro
         text: document.body.innerText,
         values: [...document.querySelectorAll('input, textarea')].map((f) => (f as HTMLInputElement).value),
       }));
-      const mask = joinLeaks(shown.text, shown.values) ? [page.locator('input, textarea, a, code')] : [];
+      const leaks = joinMasks(shown.text, shown.values);
+      const mask = [
+        ...(leaks.fields ? [page.locator('input, textarea')] : []),
+        ...(leaks.text ? [page.getByText('/join/'), page.locator('a[href*="/join/"], code')] : []),
+      ];
       await page.screenshot({ path: path.join(out, String(width), `${JOIN_SHOT}.png`), fullPage: true, mask });
       count++;
     }
