@@ -19,7 +19,7 @@ const NOT_SPEC = 'not spec semantics';
 const summary = (over: Partial<RunSummary> = {}): RunSummary => ({
   id: 'run-1', tree: 'gate-demo', automation: 'review', displayName: 'Change review · Supervised', workflow: 'change', mode: 'supervised', status: 'waiting',
   startedAt: '2026-12-14T09:00:00Z', updatedAt: '2026-12-14T09:05:00Z', costUsd: 0.25, openGates: 1, scripted: true,
-  requester: ana.handle, request: 'Tighten the onboarding copy', events: 6, historical: false, answers: [], ...over,
+  requester: ana.handle, request: 'Tighten the onboarding copy', events: 6, historical: false, build: { spec: 'spec-0', runtime: 'runtime-0' }, answers: [], ...over,
 });
 
 const item = (seq: number, over: Partial<TimelineItem> = {}): TimelineItem => ({

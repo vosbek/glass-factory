@@ -44,6 +44,13 @@ async function open(path: string, opts: { api?: ReturnType<typeof routes>; live?
 const pane = (side: 'spec' | 'app') => document.querySelector<HTMLElement>(`.paired-pane[data-side="${side}"]`)!;
 const mapNode = (id: string) => document.querySelector<SVGElement>(`.system-map [data-node="${CSS.escape(id)}"]`)!;
 const query = () => new URLSearchParams(location.search);
+/** Statements the register shows before Show all. */
+const SHOWN = 25;
+/** Presses Tab until `target` has focus, as a keyboard reader would; fails if Tab never reaches it. */
+async function tabTo(user: ReturnType<typeof userEvent.setup>, target: Element): Promise<void> {
+  for (let i = 0; i < 400 && document.activeElement !== target; i++) await user.tab();
+  expect(document.activeElement).toBe(target);
+}
 
 beforeEach(() => {
   discussion.reference = null;
@@ -112,7 +119,7 @@ describe('architecture: maps', () => {
     expect(document.querySelectorAll('.is-preview')).toHaveLength(0);
 
     // Focus previews too; Enter selects.
-    mapNode('rt:package:runtime').focus();
+    await tabTo(user, mapNode('rt:package:runtime'));
     expect(mapNode('rt:package:runtime').classList.contains('is-preview')).toBe(true);
     expect(location.href).toBe(before);
     await user.keyboard('{Enter}');
@@ -138,15 +145,15 @@ describe('architecture: maps', () => {
     await open('/architecture/maps');
     const spec = within(pane('spec')).getByRole('combobox', { name: 'Find a specification item' });
     const app = within(pane('app')).getByRole('combobox', { name: 'Find an application component' });
-    // By rule id.
-    spec.focus();
+    // By rule id. Each field is reached with Tab, as a keyboard reader reaches it.
+    await tabTo(user, spec);
     await user.keyboard('S-079');
     expect(spec.getAttribute('aria-expanded')).toBe('true');
     expect(within(pane('spec')).getAllByRole('option')[0]!.textContent).toContain('S-079');
     await user.keyboard('{Enter}');
     expect(query().get('node')).toBe('spec:statement:S-079');
     // By source path.
-    app.focus();
+    await tabTo(user, app);
     await user.keyboard('runtime/src/carrier/carrier.ts');
     await user.keyboard('{Enter}');
     expect(query().get('node')).toBe('rt:module:packages/runtime/src/carrier/carrier.ts');
@@ -261,13 +268,17 @@ describe('architecture: full outline', () => {
       const toggles = tree.querySelectorAll('button[aria-expanded]');
       expect(toggles.length).toBeGreaterThan(5);
     }
-    // A toggle opens its branch.
-    const tests = within(screen.getByRole('region', { name: 'Implementation outline' })).getByRole('button', { name: 'Test files' });
+    // A toggle opens its branch, and is named for what it does.
+    const tests = within(screen.getByRole('region', { name: 'Implementation outline' })).getByRole('button', { name: 'Expand Test files' });
     expect(tests.getAttribute('aria-expanded')).toBe('false');
     expect(document.getElementById(tests.getAttribute('aria-controls')!)!.hidden).toBe(true);
     await user.click(tests);
     expect(tests.getAttribute('aria-expanded')).toBe('true');
+    expect(tests.getAttribute('aria-label')).toBe('Collapse Test files');
     expect(document.getElementById(tests.getAttribute('aria-controls')!)!.hidden).toBe(false);
+    // Every toggle is named for its branch; the scrolling list is a named group.
+    for (const t of document.querySelectorAll<HTMLButtonElement>('.outline-toggle')) expect(t.getAttribute('aria-label')).toMatch(/^(Expand|Collapse) \S/);
+    for (const l of document.querySelectorAll<HTMLElement>('.outline-list')) expect(l.getAttribute('role')).toBe('group');
   });
 
   it('selecting a name reveals its counterpart, and switching views keeps the selection', async () => {
@@ -297,7 +308,7 @@ describe('architecture: full outline', () => {
   it('the spec side keeps local decisions and limits apart from the spec’s own text', async () => {
     await open('/architecture/outline');
     const spec = screen.getByRole('region', { name: 'Specification outline' });
-    const decisions = within(spec).getByRole('button', { name: 'Project decisions and limits' }).closest<HTMLElement>('.outline-branch')!;
+    const decisions = within(spec).getByRole('button', { name: 'Expand Project decisions and limits' }).closest<HTMLElement>('.outline-branch')!;
     const deviations = SPEC.nodes.filter((n) => n.kind === 'deviation').map((n) => n.id);
     const inside = [...decisions.querySelectorAll<HTMLElement>('.outline-item[data-node]')].map((a) => a.dataset.node!);
     expect(inside.sort()).toEqual([...deviations].sort());
@@ -335,6 +346,23 @@ describe('architecture: conformance', () => {
     // A statement opens on the maps.
     const s = statements.find((n) => n.data?.status === 'limit')!;
     expect(within(rows[0]!).getByRole('link', { name: s.id.split(':').pop() }).getAttribute('href')).toBe(`/architecture/maps?node=${enc(s.id)}`);
+  });
+
+  it('the register shows the first 25 statements with Show all, and the decision log is one step away', async () => {
+    const user = userEvent.setup();
+    await open('/architecture/conformance');
+    const statements = SPEC.nodes.filter((n) => n.kind === 'statement');
+    expect(statements.length).toBeGreaterThan(SHOWN);
+    const table = screen.getByRole('table', { name: 'All statements' });
+    expect(within(table).getAllByRole('row').slice(1)).toHaveLength(SHOWN);
+    await user.click(screen.getByRole('button', { name: `Show all ${statements.length}` }));
+    expect(within(table).getAllByRole('row').slice(1)).toHaveLength(statements.length);
+    expect(screen.queryByRole('button', { name: /^Show all/ })).toBeNull();
+    // Focus goes to the first statement the button revealed.
+    expect(document.activeElement).toBe(within(within(table).getAllByRole('row')[SHOWN + 1]!).getByRole('link'));
+    // The decision log is reached from the top of the report.
+    await user.click(screen.getByRole('button', { name: `Decision and limit log · ${DATA.deviations.length}` }));
+    expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'Decision and limit log' }));
   });
 
   it('deviation log lists id, label, class and status, filterable by class', async () => {

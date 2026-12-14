@@ -153,14 +153,23 @@
   grid-template-columns: minmax(0, 1fr);
   gap: 18px;
 }
-.comparison button.text-link {
+.comparison button.text-link,
+.coverage button.text-link {
   padding: 2px 0;
   color: var(--brand);
   background: transparent;
   border: 0;
 }
-.comparison button.text-link:hover {
+.comparison button.text-link:hover,
+.coverage button.text-link:hover {
   text-decoration: underline;
+}
+.coverage button.text-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font: 500 14px var(--font-ui);
+  cursor: pointer;
 }
 .compare-panel {
   overflow: hidden;
@@ -319,19 +328,13 @@
 .map-point.matched {
   border-color: var(--viz-2);
 }
-.map-point.selected::after,
-.map-point.matched::after {
+/* Linked cards carry no caption of their own: the list they sit in is headed as linked (R-15). */
+.map-point.selected::after {
   margin-left: auto;
   font-size: 12px;
   white-space: nowrap;
-}
-.map-point.selected::after {
   content: 'Selected';
   font-weight: 600;
-}
-.map-point.matched::after {
-  content: 'Linked';
-  color: var(--on-deep-muted);
 }
 .node-copy,
 .node-title,
@@ -1692,8 +1695,56 @@
   gap: 16px;
   align-content: start;
 }
+/* Dense commit rows: the subject leads; the PR, then the hash and date, muted, at the end. */
 .commit-row summary {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
   font-size: 13px;
+}
+.commit-row summary {
+  list-style: none;
+}
+.commit-row summary::-webkit-details-marker {
+  display: none;
+}
+.commit-row summary::before {
+  content: '›';
+  flex: none;
+  width: 10px;
+  color: var(--ink-muted);
+  transition: transform 0.12s ease;
+}
+.commit-row[open] summary::before {
+  transform: rotate(90deg);
+}
+@media (prefers-reduced-motion: reduce) {
+  .commit-row summary::before {
+    transition: none;
+  }
+}
+.commit-row summary:hover .commit-subject {
+  text-decoration: underline;
+}
+.commit-row .commit-subject {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ink);
+}
+.commit-row .commit-pr,
+.commit-row .commit-meta {
+  flex: none;
+  font: 12px var(--font-mono);
+  color: var(--ink-muted);
+}
+.evidence-register .show-all {
+  margin: 12px 24px 4px;
+}
+.report-title .log-jump {
+  margin-left: auto;
 }
 .commit-row .commit-body {
   font-size: 13px;
@@ -1703,8 +1754,11 @@
 .schedule-note {
   font-weight: 600;
 }
-.logs .panel > .commit-row {
-  padding: 8px 20px;
+.logs .panel > .reader-details.commit-row {
+  padding: 7px 20px;
+}
+.logs .reader-details.commit-row[open] summary {
+  margin-bottom: 6px;
 }
 .logs .commit-row summary {
   line-height: 1.4;

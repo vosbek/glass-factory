@@ -22,10 +22,13 @@ const TREE = (name: string): FactoryTree => ({
   name, commit: 'c'.repeat(40), check: { ok: true, findings: [] }, files: [{ path: 'factory.yaml', kind: 'factory' }],
   automations: { supervised: [], twilight: [], dark: [], none: [] }, scripts: [],
 });
-const RUN = (id: string, tree: string, request: string): RunSummary => ({
+/** The build the architecture payload was drawn from, and an earlier one. */
+const CURRENT = { spec: architecturePayload().commits.spec, runtime: architecturePayload().commits.runtime };
+const EARLIER = { spec: CURRENT.spec, runtime: 'e'.repeat(40) };
+const RUN = (id: string, tree: string, request: string, build = CURRENT): RunSummary => ({
   id, tree, automation: 'review', displayName: 'Change review', workflow: null, mode: 'supervised', status: 'waiting',
   startedAt: '2026-12-14T10:00:00Z', updatedAt: '2026-12-14T10:05:00Z', costUsd: 0, openGates: 1, scripted: true,
-  requester: 'ana', request, events: 20, historical: false, answers: [],
+  requester: 'ana', request, events: 20, historical: false, build, answers: [],
 }) as RunSummary;
 /** /api/guide for a run that recorded the given steps. */
 const guide = (recorded: Record<string, [number, string]> = {}) =>
@@ -162,6 +165,44 @@ describe('guided review', () => {
     await user.click(within(strip()).getByRole('link', { name: /Enter stage/ }));
     expect(query().get('step')).toBe('enter-stage');
     await waitFor(() => expect(example().textContent).toContain('No example run yet. Start one in Room.'));
+  });
+
+  it('a run of an earlier build says so; the picker starts on the newest run of the current build', async () => {
+    const user = userEvent.setup();
+    const runs = { runs: [RUN('r-3', 'gate-demo', 'Before the rebuild', EARLIER), RUN('r-1', 'gate-demo', 'Tidy the README')], totals: runTotals([]) };
+    await open(`/architecture/maps?${new URLSearchParams({ node: 'spec:statement:S-079', step: 'pause-for-review' })}`, routes({ '/api/runs': runs, '/api/guide?run=r-3': guide() }));
+    // r-3 is newer, but r-1 ran on the build the maps were drawn from.
+    expect(await inExample('link', '#14 move.rejected')).toBeTruthy();
+    expect((within(example()).getByRole('combobox', { name: 'Example run' }) as HTMLSelectElement).value).toBe('r-1');
+    await user.selectOptions(within(example()).getByRole('combobox', { name: 'Example run' }), 'r-3');
+    await waitFor(() => expect(example().textContent).toContain('This run ran on an earlier build (eeeeeee). Start a new run to see this step.'));
+    expect(example().textContent).not.toContain('This run did not record this step.');
+  });
+
+  it('a run that cannot be read shows the error state, and Try again reads it again', async () => {
+    const user = userEvent.setup();
+    let fail = true;
+    const answer = () => (fail ? new ApiError(500, 'down') : guide({ 'pause-for-review': [14, 'edit_file refused while the gate was open'] }));
+    await open(`/architecture/maps?${new URLSearchParams({ node: 'spec:statement:S-079', step: 'pause-for-review', run: 'r-1' })}`, routes({ '/api/guide?run=r-1': answer }));
+    await waitFor(() => expect(within(example()).getByRole('alert').textContent).toBe('The run’s events could not be read.'));
+    expect(example().textContent).not.toContain('Reading the run…');
+    fail = false;
+    await user.click(within(example()).getByRole('button', { name: 'Try again' }));
+    expect(await inExample('link', '#14 move.rejected')).toBeTruthy();
+  });
+
+  it('when the runs cannot be read, the example says so rather than that there are none', async () => {
+    const user = userEvent.setup();
+    let fail = true;
+    const runs = () => (fail ? new ApiError(500, 'down') : { runs: [RUN('r-1', 'gate-demo', 'Tidy the README')], totals: runTotals([]) });
+    await open(`/architecture/maps?${new URLSearchParams({ node: 'spec:statement:S-079', step: 'pause-for-review' })}`, routes({ '/api/runs': runs }));
+    await waitFor(() => expect(within(example()).getByRole('alert').textContent).toBe('The runs could not be read.'));
+    expect(example().textContent).not.toContain('No example run yet');
+    // The steps still came from the guide.
+    expect(within(strip()).getAllByRole('link')).toHaveLength(5);
+    fail = false;
+    await user.click(within(example()).getByRole('button', { name: 'Try again' }));
+    expect(await inExample('link', '#14 move.rejected')).toBeTruthy();
   });
 
   it('the example links to its event and to the blueprint', async () => {

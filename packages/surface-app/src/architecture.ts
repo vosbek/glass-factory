@@ -70,6 +70,8 @@ export function evidence(data: ArchitectureData, statement: GraphNode): { kind: 
 // ---------------------------------------------------------------------------------------------------------------
 // Conformance (Codex's coverage)
 
+/** Statements the register shows before Show all. */
+export const STATEMENTS_SHOWN = 25;
 const EVIDENCE_WORDS: Record<string, [string, string]> = { carries: ['carrier', 'carriers'], proves: ['test', 'tests'], deviates: ['decision', 'decisions'], realizes: ['resource', 'resources'] };
 
 /** The scorecard (status → count), the statements of the chosen status, and the decision and limit log. */
@@ -91,6 +93,31 @@ export function conformance(ctx: AppContext, data: ArchitectureData, status?: st
     ),
   );
   const name = selected ? pretty[selected] : 'All';
+  const statementRow = (n: GraphNode) =>
+    el(
+      'tr',
+      {},
+      el('td', { class: 'mono' }, link(sid(n), nodePath(n.id), 'text-link')),
+      el('td', { class: 'statement-wording' }, n.label.replaceAll('`', '')),
+      !selected && el('td', { class: 'statement-status' }, pretty[n.data?.status as Status] ?? String(n.data?.status ?? '')),
+      el('td', { class: 'small muted' }, evidence(data, n).map((g) => `${g.items.length} ${EVIDENCE_WORDS[g.kind]![g.items.length === 1 ? 0 : 1]}`).join(' · ') || 'None recorded'),
+    );
+  // The first STATEMENTS_SHOWN rows, then the rest on request; focus goes to the first row it adds.
+  const rows = el('tbody', {}, included.slice(0, STATEMENTS_SHOWN).map(statementRow));
+  const more =
+    included.length > STATEMENTS_SHOWN
+      ? btn(
+          `Show all ${included.length}`,
+          () => {
+            const added = included.slice(STATEMENTS_SHOWN).map(statementRow);
+            rows.append(...added);
+            more?.remove();
+            added[0]?.querySelector('a')?.focus();
+          },
+          'button show-all',
+        )
+      : null;
+  const logHeading = el('h2', { id: 'decision-log', tabindex: -1 }, 'Decision and limit log');
   const register = el(
     'section',
     { id: 'statement-evidence', 'aria-label': 'Statement evidence', class: 'evidence-register' },
@@ -101,22 +128,10 @@ export function conformance(ctx: AppContext, data: ArchitectureData, status?: st
           'table',
           { class: 'data-table statement-table', 'aria-label': `${name} statements` },
           el('thead', {}, el('tr', {}, el('th', { scope: 'col' }, 'ID'), el('th', { scope: 'col' }, 'Statement'), !selected && el('th', { scope: 'col' }, 'Status'), el('th', { scope: 'col' }, 'Evidence'))),
-          el(
-            'tbody',
-            {},
-            included.map((n) =>
-              el(
-                'tr',
-                {},
-                el('td', { class: 'mono' }, link(sid(n), nodePath(n.id), 'text-link')),
-                el('td', { class: 'statement-wording' }, n.label.replaceAll('`', '')),
-                !selected && el('td', { class: 'statement-status' }, pretty[n.data?.status as Status] ?? String(n.data?.status ?? '')),
-                el('td', { class: 'small muted' }, evidence(data, n).map((g) => `${g.items.length} ${EVIDENCE_WORDS[g.kind]![g.items.length === 1 ? 0 : 1]}`).join(' · ') || 'None recorded'),
-              ),
-            ),
-          ),
+          rows,
         )
       : el('p', { class: 'register-empty' }, 'No tracked statements have this status.'),
+    more,
   );
 
   // The decision and limit log: one dense table, filtered by class with the counts on the filter (R-15).
@@ -154,13 +169,26 @@ export function conformance(ctx: AppContext, data: ArchitectureData, status?: st
     el(
       'section',
       { class: 'conformance-report' },
-      it('report-title', el('h2', {}, 'Conformance'), txt('micro', `${statements.length} tracked statements`)),
+      it(
+        'report-title',
+        el('h2', {}, 'Conformance'),
+        txt('micro', `${statements.length} tracked statements`),
+        btn(
+          `Decision and limit log · ${data.deviations.length}`,
+          () => {
+            logHeading.scrollIntoView?.({ block: 'start' });
+            logHeading.focus();
+          },
+          'text-link log-jump',
+          'arrow',
+        ),
+      ),
       it('report-body', index, register),
     ),
     el(
       'section',
       { class: 'panel decision-log' },
-      it('panelhead', el('h2', {}, 'Decision and limit log'), filters),
+      it('panelhead', logHeading, filters),
       el(
         'table',
         { class: 'data-table log-table', 'aria-label': 'Decision and limit log' },

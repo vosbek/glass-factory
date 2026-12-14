@@ -29,6 +29,8 @@ export interface RunSummary {
   events: number;
   /** The run's tree commit is not the one now loaded. */
   historical: boolean;
+  /** The spec and runtime commits the run started on: the build its events were recorded by. */
+  build: { spec: string; runtime: string };
   answers: { stage: string; gate: string; /** A handle. */ by: string; at: string; decision: string; reason: string }[];
 }
 

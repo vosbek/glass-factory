@@ -15,7 +15,7 @@ const meter = (day = 1.2): CostMeter => ({ run: null, day: { spent: day, cap: 20
 const summary = (over: Partial<RunSummary> = {}): RunSummary => ({
   id: 'run-1', tree: 'gate-demo', automation: 'review', displayName: 'Review', workflow: null, mode: null, status: 'running',
   startedAt: '2026-12-14T10:00:00Z', updatedAt: '2026-12-14T10:01:00Z', costUsd: 0.4, openGates: 0, scripted: false,
-  requester: 'member-aaaaaa', request: 'Rename the export button', events: 4, historical: false, answers: [], ...over,
+  requester: 'member-aaaaaa', request: 'Rename the export button', events: 4, historical: false, build: { spec: 'spec-0', runtime: 'runtime-0' }, answers: [], ...over,
 });
 const totals = (runs: RunSummary[]) => ({ runs: runs.length, costUsd: 0, openGates: 0, byStatus: {}, byTree: [] });
 

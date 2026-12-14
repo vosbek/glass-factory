@@ -2645,6 +2645,14 @@
       }
     },
     {
+      "id": "rt:module:packages/surface-app/src/map-type.ts",
+      "kind": "module",
+      "label": "packages/surface-app/src/map-type.ts",
+      "source": {
+        "file": "packages/surface-app/src/map-type.ts"
+      }
+    },
+    {
       "id": "rt:module:packages/surface-app/src/room.ts",
       "kind": "module",
       "label": "packages/surface-app/src/room.ts",
@@ -7269,6 +7277,14 @@
       }
     },
     {
+      "id": "rt:symbol:packages/surface-app/src/architecture.ts#STATEMENTS_SHOWN",
+      "kind": "symbol",
+      "label": "STATEMENTS_SHOWN",
+      "source": {
+        "file": "packages/surface-app/src/architecture.ts"
+      }
+    },
+    {
       "id": "rt:symbol:packages/surface-app/src/architecture.ts#STATUSES",
       "kind": "symbol",
       "label": "STATUSES",
@@ -7826,6 +7842,22 @@
       "label": "parseLive",
       "source": {
         "file": "packages/surface-app/src/live.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/map-type.ts#MAP_TYPE",
+      "kind": "symbol",
+      "label": "MAP_TYPE",
+      "source": {
+        "file": "packages/surface-app/src/map-type.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/map-type.ts#textWidth",
+      "kind": "symbol",
+      "label": "textWidth",
+      "source": {
+        "file": "packages/surface-app/src/map-type.ts"
       }
     },
     {
@@ -17119,6 +17151,11 @@
     },
     {
       "from": "rt:module:packages/surface-app/src/architecture.ts",
+      "to": "rt:symbol:packages/surface-app/src/architecture.ts#STATEMENTS_SHOWN",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/architecture.ts",
       "to": "rt:symbol:packages/surface-app/src/architecture.ts#STATUSES",
       "kind": "contains"
     },
@@ -17494,6 +17531,11 @@
     },
     {
       "from": "rt:module:packages/surface-app/src/compare.ts",
+      "to": "rt:module:packages/surface-app/src/versions.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/compare.ts",
       "to": "rt:package:surface",
       "kind": "imports"
     },
@@ -17631,6 +17673,16 @@
       "from": "rt:module:packages/surface-app/src/main.ts",
       "to": "rt:module:packages/surface-app/src/run.ts",
       "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/map-type.ts",
+      "to": "rt:symbol:packages/surface-app/src/map-type.ts#MAP_TYPE",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/map-type.ts",
+      "to": "rt:symbol:packages/surface-app/src/map-type.ts#textWidth",
+      "kind": "contains"
     },
     {
       "from": "rt:module:packages/surface-app/src/room.ts",
@@ -18021,6 +18073,11 @@
       "from": "rt:module:packages/surface-app/src/topology.ts",
       "to": "rt:symbol:packages/surface-app/src/topology.ts#wrap",
       "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/topology.ts",
+      "to": "rt:module:packages/surface-app/src/map-type.ts",
+      "kind": "imports"
     },
     {
       "from": "rt:module:packages/surface-app/src/topology.ts",
@@ -22760,6 +22817,11 @@
     {
       "from": "rt:package:surface-app",
       "to": "rt:module:packages/surface-app/src/main.ts",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:surface-app",
+      "to": "rt:module:packages/surface-app/src/map-type.ts",
       "kind": "contains"
     },
     {

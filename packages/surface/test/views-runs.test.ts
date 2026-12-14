@@ -274,6 +274,9 @@ describe('runSummaries', () => {
       requester: null, request: 'make the export button say Download', events: 42, historical: false,
     });
     expect(s!.costUsd).toBeCloseTo(0.02, 10);
+    // The build the run started on, so a reader can tell a run of an earlier build from one that skipped a step.
+    expect(s!.build).toEqual({ spec: events[0]!.specCommit, runtime: events[0]!.runtimeCommit });
+    expect(s!.build.runtime).toMatch(/\S/);
     // The server may name the automation's displayName; the run itself does not record it.
     expect(runSummaries([{ events, state, displayName: 'Review' }])[0]!.displayName).toBe('Review');
     // Without a state, the events alone give the summary.

@@ -22,7 +22,8 @@ import type { MapsQuery } from './router.ts';
 import type { ArchitectureData, FactoryTree, Status } from './state.ts';
 import { columnsFor, drawMap, mapLayout, paintTopology, previewTopology } from './topology.ts';
 import type { Example, Index, Side } from './topology.ts';
-import { announce, architecturePicker, btn, code, discuss, el, icon, it, link, modal, pill, scopeOf, showSource, txt } from './ui.ts';
+import { announce, architecturePicker, btn, code, discuss, el, errorState, icon, it, link, modal, pill, scopeOf, showSource, txt } from './ui.ts';
+import { short as shortCommit } from './versions.ts';
 import type { Child, IconName, Picker, PickerChoice, Scope } from './ui.ts';
 
 export const BLUEPRINT_SECTION = 'spec:section:SPEC.md#53-blueprint-factoryyaml--blueprint';
@@ -195,15 +196,17 @@ export function fullOutline(v: View, side: Side): Outline {
   const rows = new Map<string, { item: HTMLAnchorElement; container: HTMLElement; search: string }>();
   const toggles: { button: HTMLButtonElement; group: HTMLElement; key: string }[] = [];
   const placed = new Set<string>();
+  // A toggle is named for what it does to its branch: "Expand Test files", "Collapse Test files".
   const setOpen = (button: HTMLButtonElement, group: HTMLElement, open: boolean) => {
     button.setAttribute('aria-expanded', String(open));
+    if (button.dataset.name) button.setAttribute('aria-label', `${open ? 'Collapse' : 'Expand'} ${button.dataset.name}`);
     group.hidden = !open;
   };
   const disclosure = (key: string, label: Child, labelText: string | null, count: number, children: HTMLElement[], open: boolean, item?: HTMLAnchorElement): HTMLElement => {
     const group = el('div', { class: 'outline-children', role: 'group', id: `${prefix}-${toggles.length}` }, children);
     const button = el(
       'button',
-      { type: 'button', class: `outline-toggle${item ? '' : ' outline-group'}`, 'aria-controls': group.id, 'aria-label': labelText },
+      { type: 'button', class: `outline-toggle${item ? '' : ' outline-group'}`, 'aria-controls': group.id, 'data-name': labelText },
       icon('chevron', 14),
       item ? null : label,
     );
@@ -248,7 +251,8 @@ export function fullOutline(v: View, side: Side): Outline {
         ['Test files', (n) => n.kind === 'test', false],
         ['Validation checks', (n) => n.kind === 'check', false],
       ];
-  const list = el('div', { class: 'outline-list', tabindex: 0, 'aria-label': spec ? 'Specification items' : 'Implementation items' });
+  // The list scrolls on its own, so it takes focus; as a named group, not an unnamed box with a label.
+  const list = el('div', { class: 'outline-list', role: 'group', tabindex: 0, 'aria-label': spec ? 'Specification items' : 'Implementation items' });
   for (const [title, test, open] of groups) {
     const members = roots.filter(test).sort(order);
     if (!members.length) continue;
@@ -554,37 +558,57 @@ interface Annotation {
 }
 /** What the guided review has read for one view: the runs of every tree, each run's guide, and tree annotations. */
 export interface Guide {
-  /** Runs of every tree on the loaded commits, newest first; null until read. */
+  /** Runs of every tree on the loaded commits, newest first; null until read (or when the read failed). */
   runs: RunSummary[] | null;
+  /** The runs could not be read. */
+  runsFailed: boolean;
   /** /api/guide by run id; `''` is the guide with no run. */
   entries: Map<string, GuideEntry[]>;
+  /** Runs whose guide could not be read. */
+  failed: Set<string>;
   annotations: Map<string, Promise<Annotation[]>>;
-  /** The run the examples come from: the one `q` names, else the newest. */
+  /** The spec and runtime commits the maps were drawn from. */
+  build: { spec: string; runtime: string };
+  /** The run the examples come from: the one `q` names, else the newest on the current build, else the newest. */
   runOf(q: MapsQuery): RunSummary | null;
+  /** Whether a run started on another build than the maps were drawn from. */
+  earlier(run: RunSummary): boolean;
   /** Reads what `q` needs and is not held: the runs, then its run's guide. Resolves true when it read something. */
   load(q: MapsQuery): Promise<boolean>;
+  /** Forgets a failed read of the runs and of `run`'s guide, so the next load reads them again. */
+  retry(run: string): void;
 }
 
-export function newGuide(ctx: Pick<AppContext, 'api'>): Guide {
+export function newGuide(ctx: Pick<AppContext, 'api'>, build: { spec: string; runtime: string }): Guide {
   let runsRead: Promise<void> | null = null;
   const reads = new Map<string, Promise<void>>();
   const g: Guide = {
     runs: null,
+    runsFailed: false,
     entries: new Map(),
+    failed: new Set(),
     annotations: new Map(),
-    runOf: (q) => (g.runs ?? []).find((r) => r.id === q.run) ?? (q.run ? null : (g.runs?.[0] ?? null)),
+    build,
+    earlier: (r) => !!r.build?.runtime && (r.build.runtime !== build.runtime || r.build.spec !== build.spec),
+    runOf: (q) => {
+      if (q.run) return (g.runs ?? []).find((r) => r.id === q.run) ?? null;
+      return (g.runs ?? []).find((r) => !g.earlier(r)) ?? g.runs?.[0] ?? null;
+    },
     async load(q) {
       let read = false;
-      if (g.runs === null) {
+      if (g.runs === null && !g.runsFailed) {
         read = true;
         runsRead ??= ctx.api.get<{ runs: RunSummary[] }>('/api/runs').then(
           (r) => void (g.runs = r.runs.filter((x) => !x.historical)),
-          () => void (g.runs = []),
+          () => {
+            g.runsFailed = true;
+            runsRead = null;
+          },
         );
         await runsRead;
       }
       const run = g.runOf(q)?.id ?? '';
-      if (g.entries.has(run)) return read;
+      if (g.entries.has(run) || g.failed.has(run)) return read;
       let pending = reads.get(run);
       if (!pending) {
         pending = ctx.api
@@ -593,8 +617,19 @@ export function newGuide(ctx: Pick<AppContext, 'api'>): Guide {
           .finally(() => reads.delete(run));
         reads.set(run, pending);
       }
-      await pending;
+      try {
+        await pending;
+      } catch (error) {
+        // Without the steps there is no guided review; a run that cannot be read is shown as such in its example.
+        if (!run) throw error;
+        g.failed.add(run);
+        if (!stepsOf(g)) g.entries.set('', await ctx.api.get<GuideEntry[]>('/api/guide'));
+      }
       return true;
+    },
+    retry(run) {
+      g.runsFailed = false;
+      g.failed.delete(run);
     },
   };
   return g;
@@ -704,6 +739,11 @@ export function describeLink(app: GraphNode, edge: GraphEdge, key: string): stri
 function runExample(v: View, step: GuideStep): HTMLElement {
   const head = txt('inline-icon', icon('runs', 15), 'Run example');
   const runs = v.guide.runs;
+  const again = (run: string) => () => {
+    v.guide.retry(run);
+    v.navigate(v.q);
+  };
+  if (v.guide.runsFailed) return it('example-run', head, errorState('The runs could not be read.', again('')));
   if (runs === null) return it('example-run', head, txt('muted', 'Reading the runs…'));
   const run = v.guide.runOf(v.q);
   const entries = v.guide.entries.get(run?.id ?? '');
@@ -714,18 +754,25 @@ function runExample(v: View, step: GuideStep): HTMLElement {
         'select',
         { class: 'example-selector', 'aria-label': 'Example run', onchange: (e: Event) => v.navigate({ ...v.q, run: (e.target as HTMLSelectElement).value }) },
         !run && el('option', { value: '', selected: true, disabled: true }, 'Choose a run'),
-        runs.map((r) => el('option', { value: r.id, selected: r.id === run?.id }, `${r.id} · ${r.request}`)),
+        runs.map((r) => el('option', { value: r.id, selected: r.id === run?.id }, `${r.id} · ${r.request}${v.guide.earlier(r) ? ' · earlier build' : ''}`)),
       )
     : null;
   const body: Child = !runs.length
     ? [txt('muted', 'No example run yet. Start one in Room.'), link('Open Room', '/room', 'quiet-link')]
     : !run
       ? txt('muted', 'Choose a run to see its recorded events.')
-      : !entries
-        ? txt('muted', 'Reading the run…')
-        : entry?.event
-          ? [link(`#${entry.event.seq} ${entry.event.kind}`, runPath(run.id, entry.event.seq), 'quiet-link mono'), txt('', entry.event.outcome)]
-          : [txt('muted', 'This run did not record this step.'), link('Inspect run', runPath(run.id), 'quiet-link')];
+      : v.guide.failed.has(run.id)
+        ? errorState('The run’s events could not be read.', again(run.id))
+        : !entries
+          ? txt('muted', 'Reading the run…')
+          : entry?.event
+            ? [link(`#${entry.event.seq} ${entry.event.kind}`, runPath(run.id, entry.event.seq), 'quiet-link mono'), txt('', entry.event.outcome)]
+            : v.guide.earlier(run)
+              ? [
+                  txt('muted', `This run ran on an earlier build (${shortCommit(run.build.runtime !== v.guide.build.runtime ? run.build.runtime : run.build.spec)}). Start a new run to see this step.`),
+                  link('Open Room', '/room', 'quiet-link'),
+                ]
+              : [txt('muted', 'This run did not record this step.'), link('Inspect run', runPath(run.id), 'quiet-link')];
   return it(
     'example-run',
     head,
@@ -985,7 +1032,7 @@ export function comparison(ctx: AppContext, data: ArchitectureData, options: { o
   const q: MapsQuery = { ...(options.query ?? {}) };
   const root = it('comparison');
   const scope = scopeOf(root);
-  const v: View = { ctx, data, index, outline: options.outline === true, q, scope, navigate: (next) => navigate(next), guide: newGuide(ctx) };
+  const v: View = { ctx, data, index, outline: options.outline === true, q, scope, navigate: (next) => navigate(next), guide: newGuide(ctx, data.commits) };
   const strip = guidedReview(v);
 
   const summary = it('compare-summary');
@@ -1055,7 +1102,9 @@ export function comparison(ctx: AppContext, data: ArchitectureData, options: { o
   /** Shows any query of this view in place (a guided step, a run, a class member), then reads what it needs. */
   function navigate(next: MapsQuery): void {
     v.q = next;
-    history.pushState(null, '', mapsPath(v.q, v.outline));
+    // Showing the same view again (Try again) reads again without a second history entry.
+    const path = mapsPath(v.q, v.outline);
+    if (path !== `${location.pathname}${location.search}`) history.pushState(null, '', path);
     apply();
     v.guide.load(v.q).then(
       (read) => read && scope.alive() && apply(),
@@ -1068,8 +1117,7 @@ export function comparison(ctx: AppContext, data: ArchitectureData, options: { o
     const id = v.q.node;
     trace = id ? index.trace(id) : null;
     const rules = trace ? unique(asNodes(index, trace.links.map((e) => e.to))).sort((a, b) => endId(a).localeCompare(endId(b), 'en', { numeric: true })) : [];
-    example = exampleFor(index, trace ?? index.trace('spec:statement:S-079'), v.q.via && trace?.links.some((e) => e.to === v.q.via) ? v.q.via : undefined);
-    if (!trace) example = null;
+    example = trace ? exampleFor(index, trace, v.q.via && trace.links.some((e) => e.to === v.q.via) ? v.q.via : undefined) : null;
     paint();
     // Each picker shows the selection when it is on its side; it is built once, so focus stays in it.
     if (!v.outline)

@@ -129,7 +129,11 @@ describe('versions', () => {
     // At most 12 commits, each expandable to its files.
     const commits = app().querySelectorAll<HTMLDetailsElement>('details.commit-row');
     expect(commits).toHaveLength(12);
-    expect(commits[0]!.querySelector('summary')!.textContent).toContain('feat: change number 0');
+    // Dense rows: the subject leads; the hash and date follow, muted.
+    const first = commits[0]!.querySelector('summary')!;
+    expect(first.firstElementChild!.textContent).toBe('feat: change number 0');
+    expect(first.querySelector('.commit-meta')!.textContent).toBe(`${'00'.repeat(20).slice(0, 7)} · 2026-12-14`);
+    expect(commits[1]!.querySelector('summary')!.textContent).toContain('#1');
     await user.click(commits[1]!.querySelector('summary')!);
     expect(commits[1]!.open).toBe(true);
     expect(commits[1]!.textContent).toContain('packages/runtime/src/file-1.ts');

@@ -182,7 +182,13 @@ function page(ctx: AppContext, data: ArchitectureData, v: Versions): HTMLElement
           el(
             'details',
             { class: 'reader-details commit-row' },
-            el('summary', {}, code(short(row.commit)), ` · ${row.date} · ${row.subject}`, row.pr !== null && txt('micro', ` #${row.pr}`)),
+            el(
+              'summary',
+              {},
+              txt('commit-subject', row.subject),
+              row.pr !== null && txt('commit-pr', `#${row.pr}`),
+              txt('commit-meta', `${short(row.commit)} · ${row.date}`),
+            ),
             row.body && el('p', { class: 'commit-body' }, row.body),
             el('ul', { class: 'change-list' }, row.files.map(fileLine)),
           ),

@@ -203,6 +203,7 @@ function summaryOf(events: RunEvent[], state: RunState | null, ctx: RunContext, 
     ...requestOf(events),
     events: events.length,
     historical: ctx.loadedTreeCommit !== undefined && treeCommit !== ctx.loadedTreeCommit,
+    build: { spec: first?.specCommit ?? '', runtime: first?.runtimeCommit ?? '' },
     answers: gates.filter((g) => g.status === 'answered' && g.answer).map((g) => ({ stage: g.stage, gate: g.gate, ...g.answer! })),
   };
 }
