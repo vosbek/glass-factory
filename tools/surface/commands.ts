@@ -241,7 +241,6 @@ export async function serve(args: string[], io: ServeIo = processIo, opts: { app
       }
       const findings = [...result.findings.filter((f) => f.level === 'error').map(formatFinding), ...integrity];
       trees[name] = { dir, tree: result.tree, commit: treeCommitOf(dir), check: { ok: findings.length === 0, findings } };
-      dirs[name] = dir;
       if (findings.length > 0) io.err(`tree ${name} failed local checks; its commands are refused (see Factory)\n`);
     }
     const failed = Object.keys(trees).filter((name) => !trees[name]!.check.ok);
@@ -254,6 +253,9 @@ export async function serve(args: string[], io: ServeIo = processIo, opts: { app
       if (seeded) link = seeded.inviteLink;
       else {
         const owner = await cliOwner(stores);
+        // The link printed now is the only demo owner link that works: the unused ones the command line printed before
+        // (the demo owner never signs in, so every invite of theirs came from here or from gf surface invite) are dropped.
+        if (owner) for (const inv of await stores.invites.list()) if (inv.createdBy === owner.id && inv.role === 'owner' && !inv.usedAt) await stores.invites.delete(inv.id);
         const made = owner ? await auth.createInvite(owner, 'owner') : null;
         if (made && 'link' in made) link = made.link;
       }
@@ -340,7 +342,12 @@ export async function serve(args: string[], io: ServeIo = processIo, opts: { app
 // ---------------------------------------------------------------------------------------------------------------
 // invite and seed
 
-/** `gf surface invite`: a one-time link for a new member (or owner), made as the room's owner. Prints the link. */
+/**
+ * `gf surface invite`: a one-time link for a new member (or owner), made as the room's owner. Prints the link. It may run
+ * beside a server on the same state directory: `FileCollection` re-reads the file on every call but serialises writes
+ * only within one process, so an invite the app makes at the same instant could be lost. That is accepted for a
+ * command a person runs by hand; the lock that keeps a second server out does not cover it.
+ */
 export async function invite(args: string[], io: ServeIo = processIo): Promise<number> {
   let values;
   try {

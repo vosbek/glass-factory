@@ -20,6 +20,7 @@ const SCRIPTS = path.join(ROOT, 'examples', 'scripts');
 const GATE_NAME = loadTree(GATE).name;
 const CITY_NAME = loadTree(CITY).name;
 const ANA = 'member-anal2m';
+const SCRIPTED_NOTE = 'Scripted stand-in: this demo always sketches Paris. A real worker would look up the requested city.';
 const SAM = 'member-samq7z';
 
 const dirs: string[] = [];
@@ -150,6 +151,8 @@ describe('LocalLauncher', () => {
     expect(other).toMatchObject({ ok: false, reason: 'already-answered', by: winner });
     expect(eventsOf(stateDir, run).filter((e) => e.kind === 'gate.answered')).toHaveLength(1);
     expect(eventsOf(stateDir, run).filter((e) => e.kind === 'run.completed')).toHaveLength(1);
+    // the per-run lock goes once no answer is in flight
+    expect((launcher as unknown as { locks: Map<string, unknown> }).locks.size).toBe(0);
   });
 
   it('missing script is refused with the copy above', async () => {
@@ -249,7 +252,11 @@ describe('LocalLauncher', () => {
     expect(stateOf(stateDir, started.run).status).toBe('completed');
     // The preset the run used is in a recorded event: the sketch tool call's arguments.
     const sketch = events.find((e) => e.kind === 'tool.call' && (e.payload.args as Record<string, unknown>)?.preset !== undefined)!;
-    expect((sketch.payload.args as Record<string, unknown>).preset).toMatchObject({ name: 'Paris', river: 'Seine', accent: '#ad542a' });
+    expect((sketch.payload.args as Record<string, unknown>).preset).toMatchObject({ id: 'paris', name: 'Paris', river: 'Seine', accent: '#ad542a' });
+    // The recorded preset is the skill's own record, as cities.json holds it.
+    const cities = JSON.parse(readFileSync(path.join(CITY, 'skills', 'city-sketch', 'cities.json'), 'utf8')) as Record<string, unknown>;
+    const { id, ...preset } = (sketch.payload.args as { preset: { id: string } }).preset;
+    expect(preset).toEqual(cities[id]);
     // and every stage of the run has a display name in the tree
     expect(Object.values((loadTree(CITY).factory.blueprint as { stages: Record<string, { displayName?: string }> }).stages).every((s) => !!s.displayName)).toBe(true);
   });
@@ -262,6 +269,14 @@ describe('LocalLauncher', () => {
     const shape = (run: string) => eventsOf(stateDir, run).map((e) => e.kind);
     expect(shape(a.run)).toEqual(shape(b.run));
     expect(stateOf(stateDir, a.run).status).toBe('completed');
+    // The script stands in for a worker (ruling T7-1): every run sketches the same preset, and says so.
+    for (const run of [a.run, b.run]) {
+      const sketch = eventsOf(stateDir, run).find((e) => e.kind === 'tool.call' && (e.payload.args as Record<string, unknown>)?.preset !== undefined);
+      const args = sketch?.payload.args as { preset: { id: string }; scripted: unknown; note: unknown };
+      expect(args.preset.id).toBe('paris');
+      expect(args.scripted).toBe(true);
+      expect(args.note).toBe(SCRIPTED_NOTE);
+    }
     const src = readFileSync(path.join(ROOT, 'tools', 'surface', 'local-launcher.ts'), 'utf8');
     for (const word of ['Atlantis', 'Paris', 'city', 'review', 'approve', 'reject', 'gate-demo', 'city-demo', GATE_NAME]) {
       expect(src).not.toMatch(new RegExp(`['"\`]${word}['"\`]`));

@@ -1,13 +1,14 @@
 # examples/trees/city-demo, automation `city`: the foreman finds the preset, then sketches it. The sketch is the
 # city_sketch tool call: its arguments are the preset the run used, so the surface draws from that recorded event
-# alone. A script is fixed: it always records the Paris preset, whatever name the command carried.
+# alone. A script cannot read the command, so this one is a fixed stand-in for a worker (ruling T7-1): every run
+# sketches the Paris preset, and the call says so with `scripted: true` and a note the surface shows as the caption.
 workers:
   foreman:
-    - - say: Sketching the city.
+    - - say: "Scripted stand-in: this demo always sketches Paris, whatever city was asked."
       - call: enter_scope
         args: { scope: /, verdicts: [], choice: 0, reason: The only start edge. }
       - call: dispatch_stage
-        args: { stage: map, reason: Find the preset first. }
+        args: { stage: map, reason: "Scripted stand-in: the preset is always Paris." }
       - call: transition
         args: { stage: map, verdicts: [], choice: 0, reason: The preset is chosen. }
       - call: dispatch_stage
@@ -15,7 +16,10 @@ workers:
       - call: city_sketch
         args:
           skill: city-sketch
+          scripted: true
+          note: "Scripted stand-in: this demo always sketches Paris. A real worker would look up the requested city."
           preset:
+            id: paris
             name: Paris
             river: Seine
             accent: "#ad542a"

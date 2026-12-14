@@ -108,6 +108,10 @@ describe('gf surface serve', () => {
     const second = await start(['--demo', '--state-dir', state]);
     expect(JOIN.exec(second.io.text())?.[1]).toBeDefined();
     expect(JOIN.exec(second.io.text())?.[1]).not.toBe(JOIN.exec(first.io.text())?.[1]);
+    // only the newest demo link works: the one printed before is withdrawn
+    const old = JOIN.exec(first.io.text())![1]!;
+    expect((await request(second.port, 'POST', '/api/join', { body: { token: old, name: 'Early' } })).status).toBe(400);
+    await join(second.port, second.io.text(), 'Visitor');
     expect(readdirSync(path.join(state, 'runs'))).toHaveLength(runs);
   });
 

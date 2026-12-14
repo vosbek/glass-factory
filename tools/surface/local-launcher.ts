@@ -56,7 +56,8 @@ export class LocalLauncher implements RunLauncher {
   private readonly trees: Record<string, Tree> = {};
   private readonly scripts: Record<string, string>;
   private readonly failed: Set<string>;
-  private readonly locks = new Map<string, Mutex>();
+  /** One lock per run with answers in flight; dropped when its last answer settles, so the map never grows. */
+  private readonly locks = new Map<string, { mutex: Mutex; users: number }>();
 
   constructor(opts: LocalLauncherOptions) {
     this.stateDir = path.resolve(opts.stateDir);
@@ -113,8 +114,12 @@ export class LocalLauncher implements RunLauncher {
   answer(req: AnswerRequest): Promise<AnswerResult> {
     if (typeof req.run !== 'string' || !RUN_DIR.test(req.run)) return Promise.resolve(notOpen(LAUNCHER_COPY.noRun));
     let lock = this.locks.get(req.run);
-    if (!lock) this.locks.set(req.run, (lock = new Mutex()));
-    return lock.run(() => this.answerNow(req));
+    if (!lock) this.locks.set(req.run, (lock = { mutex: new Mutex(), users: 0 }));
+    const held = lock;
+    held.users++;
+    return held.mutex.run(() => this.answerNow(req)).finally(() => {
+      if (--held.users === 0 && this.locks.get(req.run) === held) this.locks.delete(req.run);
+    });
   }
 
   private async answerNow(req: AnswerRequest): Promise<AnswerResult> {

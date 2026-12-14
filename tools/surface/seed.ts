@@ -2,9 +2,10 @@
 // the scripted harness through the same Room and LocalLauncher the server uses. No event is written by hand: every run
 // is one the engine really ran, and every person in a run is a handle. The people, invites, sessions and room are kept
 // in memory while the runs are made and written at the end, people.json last, so a seed that stopped part-way is
-// seeded again rather than taken for done.
+// seeded again rather than taken for done. A seed that fails removes the runs and store files it wrote first, so the
+// next one does not add a second set beside them (the ledger keeps their spend; a crash, not a throw, leaves them).
 // @anchor support: the demo seed of people, room messages and real scripted runs of the example trees
-import { existsSync, mkdirSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, rmSync } from 'node:fs';
 import path from 'node:path';
 import { FileCollection, fileStores, makeAuth, MemoryCollection, memoryStores, Room } from '@glass-factory/surface';
 import type { Collection, Person, RoomMessage } from '@glass-factory/surface';
@@ -59,6 +60,23 @@ async function copyInto<T extends { id: string }>(from: Collection<T>, to: Colle
 export async function seedDemo(stateDir: string, repo: string, opts: { publicUrl?: string } = {}): Promise<{ owner: Person; inviteLink: string } | null> {
   const surfaceDir = path.join(stateDir, 'surface');
   if (existsSync(path.join(surfaceDir, 'people.json'))) return null;
+  const runsDir = path.join(stateDir, 'runs');
+  const list = (dir: string): string[] => (existsSync(dir) ? readdirSync(dir) : []);
+  const runsBefore = new Set(list(runsDir));
+  const filesBefore = new Set(list(surfaceDir));
+  try {
+    return await seedNow(stateDir, repo, opts);
+  } catch (e) {
+    for (const run of list(runsDir)) if (!runsBefore.has(run)) rmSync(path.join(runsDir, run), { recursive: true, force: true });
+    for (const file of STORE_FILES) if (!filesBefore.has(file)) rmSync(path.join(surfaceDir, file), { force: true });
+    throw e;
+  }
+}
+
+const STORE_FILES = ['room.json', 'sessions.json', 'invites.json', 'people.json'];
+
+async function seedNow(stateDir: string, repo: string, opts: { publicUrl?: string }): Promise<{ owner: Person; inviteLink: string }> {
+  const surfaceDir = path.join(stateDir, 'surface');
   const publicUrl = opts.publicUrl ?? DEMO_PUBLIC_URL;
   const { trees, scripts } = demoSetup(repo);
   const gate = loadTree(TREES_OF(repo)[0]).name;

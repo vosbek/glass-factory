@@ -1,9 +1,9 @@
-import { mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { RunEvent, RunState } from '@glass-factory/runtime';
-import { fileStores, FileCollection, makeAuth } from '@glass-factory/surface';
+import { fileStores, FileCollection, makeAuth, Room } from '@glass-factory/surface';
 import type { RoomMessage } from '@glass-factory/surface';
 import { loadTree } from '@glass-factory/tree';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -45,6 +45,26 @@ afterAll(() => rmSync(stateDir, { recursive: true, force: true }));
 const answered = (r: (typeof runs)[number], answer: string) => r.state.gates.some((g) => g.status === 'answered' && g.answer === answer);
 
 describe('seedDemo', () => {
+  it('a seed that fails part-way removes what it wrote, so the next one starts clean', async () => {
+    const dir = mkdtempSync(path.join(tmpdir(), 'gf-seed-fail-'));
+    try {
+      const real = Room.prototype.post;
+      let calls = 0;
+      const spy = vi.spyOn(Room.prototype, 'post').mockImplementation(function (this: Room, ...args: Parameters<Room['post']>) {
+        if (++calls === 8) throw new Error('stopped part-way');
+        return real.apply(this, args);
+      });
+      await expect(seedDemo(dir, ROOT, { publicUrl: PUBLIC })).rejects.toThrow('stopped part-way');
+      spy.mockRestore();
+      expect(existsSync(path.join(dir, 'runs')) ? readdirSync(path.join(dir, 'runs')) : []).toEqual([]);
+      expect(existsSync(path.join(dir, 'surface', 'people.json'))).toBe(false);
+      expect(await seedDemo(dir, ROOT, { publicUrl: PUBLIC })).not.toBeNull();
+      expect(readdirSync(path.join(dir, 'runs')).length).toBe(runs.length);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
   it('makes three people, the owner first, and returns an owner sign-in link', async () => {
     const people = await fileStores(path.join(stateDir, 'surface')).people.list();
     expect(people.map((p) => p.name).sort()).toEqual(['Ana Lima', 'Demo owner', 'Sam Ortiz']);
