@@ -563,7 +563,7 @@ const narrowQuery = (): MediaQueryList | null => (typeof window !== 'undefined' 
 
 /**
  * Codex's blueprints: the tree's blueprint with a run traced over it. `run` comes from `?run=` (empty for Definition
- * only); without it, the newest run of the tree is traced, as Codex's page did. A run on another tree commit is never
+ * only); without it, the newest run of the tree waiting at a gate (else the newest) is traced, as Codex's page did. A run on another tree commit is never
  * offered or drawn. Choosing a run (or Definition only) replaces the URL's query and redraws in place.
  */
 export function blueprintView(ctx: AppContext, tree: string, run?: string): HTMLElement {
@@ -705,7 +705,9 @@ export function blueprintView(ctx: AppContext, tree: string, run?: string): HTML
       if (!scope.alive()) return;
       select.append(...runs.map((r) => el('option', { value: r.id }, `${r.id} · ${human(ctx.state.people, r.request) || r.automation}`)));
       if (chosen === null) {
-        chosen = [...runs].sort((a, b) => b.startedAt.localeCompare(a.startedAt) || b.id.localeCompare(a.id))[0]?.id ?? '';
+        // The newest run waiting at a gate (the decision at hand, as Codex's demo opened on), else the newest run.
+        const newest = [...runs].sort((a, b) => b.startedAt.localeCompare(a.startedAt) || b.id.localeCompare(a.id));
+        chosen = (newest.find((r) => r.status === 'waiting') ?? newest[0])?.id ?? '';
         if (chosen) showRun(chosen);
       }
       select.value = runs.some((r) => r.id === chosen) ? chosen : '';

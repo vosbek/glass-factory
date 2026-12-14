@@ -386,6 +386,15 @@ describe('factory tab', () => {
     expect(location.search).toBe('');
   });
 
+  it('with no run in the URL, a run waiting at a gate is traced before a newer finished one', async () => {
+    const waiting = summary({ id: 'run-0', status: 'waiting', openGates: 1, startedAt: '2026-12-14T08:00:00Z' });
+    const stopped = summary({ id: 'run-1', status: 'stopped', startedAt: '2026-12-14T09:00:00Z' });
+    const runs = [stopped, waiting];
+    const api = fakeApi({ ...BASE, '/api/runs?tree=gate-demo': { runs, totals: runTotals(runs) }, '/api/runs/run-0': detail(waiting) });
+    mount((ctx) => blueprintView(ctx, 'gate-demo'), { api });
+    await waitFor(() => expect((screen.getByRole('combobox', { name: 'Trace run' }) as HTMLSelectElement).value).toBe('run-0'));
+  });
+
   it('Definition only in the URL draws no run', async () => {
     const runs = [summary()];
     const api = fakeApi({ ...BASE, '/api/runs?tree=gate-demo': { runs, totals: runTotals(runs) }, '/api/runs/run-1': detail(summary()) });
