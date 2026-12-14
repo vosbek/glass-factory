@@ -1614,9 +1614,9 @@
 .log-table td.mono {
   white-space: nowrap;
 }
-.log-table .row-action {
-  text-align: right;
-  white-space: nowrap;
+/* The decision's title opens it: a link-styled button that reads as the row's text. */
+.log-table .log-open {
+  text-align: left;
 }
 .decision-log .panelhead {
   flex-wrap: wrap;

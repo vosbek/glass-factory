@@ -153,10 +153,10 @@ export function conformance(ctx: AppContext, data: ArchitectureData, status?: st
             'tr',
             {},
             el('td', { class: 'mono' }, link(d.id, nodePath(`spec:deviation:${d.id}`), 'text-link')),
-            el('td', {}, d.label.replaceAll('`', '')),
+            // The decision's title opens it in full, as Codex's log rows did: no action repeated on every row (R-15).
+            el('td', {}, btn(d.label.replaceAll('`', ''), () => void showSource('DEVIATIONS.md', { api: ctx.api, ...(line ? { line } : {}) }), 'text-link log-open')),
             el('td', { class: 'mono small' }, d.class.join(' · ')),
             el('td', { class: 'small' }, d.status),
-            el('td', { class: 'row-action' }, btn('Read the full decision', () => void showSource('DEVIATIONS.md', { api: ctx.api, ...(line ? { line } : {}) }), 'source-link', 'file')),
           );
         }),
     );
@@ -195,7 +195,7 @@ export function conformance(ctx: AppContext, data: ArchitectureData, status?: st
       el(
         'table',
         { class: 'data-table log-table', 'aria-label': 'Decision and limit log' },
-        el('thead', {}, el('tr', {}, ['ID', 'Decision', 'Class', 'Status', ''].map((h) => el('th', { scope: 'col' }, h)))),
+        el('thead', {}, el('tr', {}, ['ID', 'Decision', 'Class', 'Status'].map((h) => el('th', { scope: 'col' }, h)))),
         body,
       ),
     ),

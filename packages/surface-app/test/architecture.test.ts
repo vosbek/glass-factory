@@ -464,7 +464,8 @@ describe('architecture: conformance', () => {
     await open('/architecture/conformance');
     const table = screen.getByRole('table', { name: 'Decision and limit log' });
     const head = within(table).getAllByRole('columnheader').map((h) => h.textContent);
-    expect(head).toEqual(['ID', 'Decision', 'Class', 'Status', '']);
+    // No action column: the same "Read the full decision" button on every row is gone (R-15); the decision's title opens it.
+    expect(head).toEqual(['ID', 'Decision', 'Class', 'Status']);
     expect(within(table).getAllByRole('row').slice(1)).toHaveLength(DATA.deviations.length);
     const classes = screen.getByRole('group', { name: 'Filter by class' });
     const limits = DATA.deviations.filter((d) => d.class.includes('limit'));
@@ -476,7 +477,8 @@ describe('architecture: conformance', () => {
     expect(rows[0]!.textContent).toContain(d.label);
     // The full decision opens in the source viewer at its line in DEVIATIONS.md.
     const line = SPEC.nodes.find((n) => n.id === `spec:deviation:${d.id}`)!.source!.line!;
-    await user.click(within(rows[0]!).getByRole('button', { name: 'Read the full decision' }));
+    expect(within(table).queryByRole('button', { name: 'Read the full decision' })).toBeNull();
+    await user.click(within(rows[0]!).getByRole('button', { name: d.label.replaceAll('`', '') }));
     const dialog = document.querySelector('dialog')!;
     await waitFor(() => expect(dialog.querySelector('.source-mark')).not.toBeNull());
     expect(dialog.querySelector('#dialog-title')!.textContent).toBe('DEVIATIONS.md');
