@@ -262,6 +262,28 @@ describe('room', () => {
     expect(document.activeElement).not.toBe(document.body);
   });
 
+  it('the answer note stays on the card when the runs list is redrawn while the dialog is open, until the card goes', async () => {
+    const { user, live } = await open({ 'POST /api/runs/run-2/gates/review/approval': { ok: true } });
+    const before = screen.getByRole('article', { name: 'Needs a decision' });
+    await user.click(within(before).getByRole('button', { name: 'Review decision' }));
+    const dialog = screen.getByRole('dialog');
+    await user.click(within(dialog).getByRole('radio', { name: 'approve' }));
+    await user.type(within(dialog).getByLabelText('Reason'), 'Looks right.');
+    // A new event on the same run redraws the open decisions under the dialog: the card is drawn again.
+    live.emit({ type: 'run', summary: { ...waitingRun, events: waitingRun.events + 1, updatedAt: '2026-12-14T10:06:00Z' } });
+    await waitFor(() => expect(before.isConnected).toBe(false));
+    await user.click(within(dialog).getByRole('button', { name: 'Record answer' }));
+    const shown = () => screen.getByRole('article', { name: 'Needs a decision' });
+    await within(shown()).findByText('Your answer is recorded and shared with the room.');
+    expect(shown().classList.contains('answered')).toBe(true);
+    // Another redraw while the gate is still open keeps the note.
+    live.emit({ type: 'run', summary: { ...waitingRun, events: waitingRun.events + 2, updatedAt: '2026-12-14T10:07:00Z' } });
+    await waitFor(() => expect(shown().textContent).toContain('Your answer is recorded and shared with the room.'));
+    // Once the gate is answered the card goes, and the note with it.
+    live.emit({ type: 'run', summary: { ...waitingRun, status: 'running', openGates: 0, events: waitingRun.events + 3, updatedAt: '2026-12-14T10:08:00Z' } });
+    await waitFor(() => expect(screen.queryByRole('article', { name: 'Needs a decision' })).toBeNull());
+  });
+
   it('a failed runs read shows the error state with a retry in the decisions and run path panels', async () => {
     const { table } = await open({ 'GET /api/runs': new ApiError(503, 'Runs are unavailable.') });
     const decisions = screen.getByRole('region', { name: 'Open decisions' });

@@ -193,8 +193,15 @@ export function reviewDecision(ctx: AppContext, r: RunSummary, d: RunDetail, g: 
   gateForm(ctx, r, d, g, readers(ctx), onAnswered);
 }
 
-/** One open gate as Codex's decision card: the request, who asked, `stage / gate`, the prompt with its line, and actions. */
-function decision(ctx: AppContext, r: RunSummary, d: RunDetail, g: GateCardView, reads: Readers, settle: () => void, labelEach: boolean): { card: HTMLElement; paint: () => void } {
+/** A decision card's identity across redraws: its run, its gate and the opening it answers. */
+const cardKey = (r: RunSummary, g: GateCardView): string => `${r.id}|${g.stage}|${g.gate}|${g.openedAt ?? ''}`;
+
+/**
+ * One open gate as Codex's decision card: the request, who asked, `stage / gate`, the prompt with its line, and actions.
+ * The dialog reports an answer through `onAnswer` by the card's key, so the note lands on whichever card is drawn for
+ * that gate then (the list may have been redrawn under the dialog); `mark` shows it.
+ */
+function decision(ctx: AppContext, r: RunSummary, d: RunDetail, g: GateCardView, reads: Readers, onAnswer: (key: string, note: string) => void, labelEach: boolean): { card: HTMLElement; paint: () => void; mark: (note: string) => void } {
   const headingId = `decision-${r.id}-${g.stage}-${g.gate}`.replace(/[^\w-]/g, '-');
   const line = txt('gate-line');
   void reads.walk(r.tree).then((walk) => {
@@ -204,7 +211,7 @@ function decision(ctx: AppContext, r: RunSummary, d: RunDetail, g: GateCardView,
   const seq = gateEvent(d, g);
   const actions = it(
     'decision-actions',
-    btn('Review decision', () => gateForm(ctx, r, d, g, reads, answered), 'button primary', 'gate'),
+    btn('Review decision', () => gateForm(ctx, r, d, g, reads, (note) => onAnswer(cardKey(r, g), note)), 'button primary', 'gate'),
     link('Inspect run', runPath(r.id, seq), 'button', 'runs'),
   );
   const heading = el('h2', {});
@@ -223,12 +230,11 @@ function decision(ctx: AppContext, r: RunSummary, d: RunDetail, g: GateCardView,
     factoryQuote(g.prompt, line),
     actions,
   );
-  function answered(note: string): void {
+  const mark = (note: string): void => {
     card.classList.add('answered');
     actions.replaceChildren(el('p', { class: 'answered-note' }, txt('inline-icon', icon('check', 15)), note), link('Inspect run', runPath(r.id, seq), 'button', 'runs'));
-    settle();
-  }
-  return { card, paint };
+  };
+  return { card, paint, mark };
 }
 
 /**
@@ -240,7 +246,14 @@ function openGates(ctx: AppContext, scope: Scope, reads: Readers, focusComposer:
   let shown: string | null = null;
   let generation = 0;
   let painters: (() => void)[] = [];
-  const settle = () => box.focus();
+  // Answer notes by card key, kept while their card is drawn: a redraw under the dialog, or after it, keeps the note.
+  const notes = new Map<string, string>();
+  let marks = new Map<string, (note: string) => void>();
+  const onAnswer = (key: string, note: string) => {
+    notes.set(key, note);
+    marks.get(key)?.(note);
+    box.focus();
+  };
   const clear = (runs: readonly RunSummary[]) =>
     it(
       'clear-state',
@@ -266,6 +279,8 @@ function openGates(ctx: AppContext, scope: Scope, reads: Readers, focusComposer:
     const mine = ++generation;
     if (!waiting.length) {
       painters = [];
+      marks = new Map();
+      notes.clear();
       box.replaceChildren(clear(runs));
       return;
     }
@@ -273,6 +288,7 @@ function openGates(ctx: AppContext, scope: Scope, reads: Readers, focusComposer:
       if (mine !== generation || !scope.alive()) return;
       const cards: HTMLElement[] = [];
       painters = [];
+      marks = new Map();
       // "not spec semantics" is said once for the region when every card's run is scripted; with a mix, each
       // scripted card carries it (R-15).
       const scripted = read.filter((x) => x.r.scripted).length;
@@ -283,11 +299,17 @@ function openGates(ctx: AppContext, scope: Scope, reads: Readers, focusComposer:
           continue;
         }
         for (const g of x.d.gates.filter((g) => g.status === 'open')) {
-          const made = decision(ctx, x.r, x.d, g, reads, settle, labelEach);
+          const made = decision(ctx, x.r, x.d, g, reads, onAnswer, labelEach);
+          const key = cardKey(x.r, g);
+          marks.set(key, made.mark);
+          const note = notes.get(key);
+          if (note !== undefined) made.mark(note);
           cards.push(made.card);
           painters.push(made.paint);
         }
       }
+      // A note whose card is gone goes with it.
+      for (const key of [...notes.keys()]) if (!marks.has(key)) notes.delete(key);
       if (!cards.length) return void box.replaceChildren(clear(runs));
       const [first, ...more] = cards;
       const note = scripted > 0 && !labelEach && el('p', { class: 'small muted decisions-note' }, 'Scripted runs · ', NOT_SPEC);
