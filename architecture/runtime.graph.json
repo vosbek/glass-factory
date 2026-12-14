@@ -3029,11 +3029,35 @@
       }
     },
     {
+      "id": "rt:module:tools/surface/architecture.ts",
+      "kind": "module",
+      "label": "tools/surface/architecture.ts",
+      "source": {
+        "file": "tools/surface/architecture.ts"
+      }
+    },
+    {
       "id": "rt:module:tools/surface/code-index.ts",
       "kind": "module",
       "label": "tools/surface/code-index.ts",
       "source": {
         "file": "tools/surface/code-index.ts"
+      }
+    },
+    {
+      "id": "rt:module:tools/surface/file-reader.ts",
+      "kind": "module",
+      "label": "tools/surface/file-reader.ts",
+      "source": {
+        "file": "tools/surface/file-reader.ts"
+      }
+    },
+    {
+      "id": "rt:module:tools/surface/references.ts",
+      "kind": "module",
+      "label": "tools/surface/references.ts",
+      "source": {
+        "file": "tools/surface/references.ts"
       }
     },
     {
@@ -3045,11 +3069,27 @@
       }
     },
     {
+      "id": "rt:module:tools/surface/server.ts",
+      "kind": "module",
+      "label": "tools/surface/server.ts",
+      "source": {
+        "file": "tools/surface/server.ts"
+      }
+    },
+    {
       "id": "rt:module:tools/surface/sources.ts",
       "kind": "module",
       "label": "tools/surface/sources.ts",
       "source": {
         "file": "tools/surface/sources.ts"
+      }
+    },
+    {
+      "id": "rt:module:tools/surface/tailer.ts",
+      "kind": "module",
+      "label": "tools/surface/tailer.ts",
+      "source": {
+        "file": "tools/surface/tailer.ts"
       }
     },
     {
@@ -7230,7 +7270,7 @@
     },
     {
       "id": "rt:symbol:packages/surface/src/ports.ts#ReferenceResolver",
-      "kind": "symbol",
+      "kind": "port",
       "label": "ReferenceResolver",
       "source": {
         "file": "packages/surface/src/ports.ts"
@@ -7254,7 +7294,7 @@
     },
     {
       "id": "rt:symbol:packages/surface/src/ports.ts#RunReader",
-      "kind": "symbol",
+      "kind": "port",
       "label": "RunReader",
       "source": {
         "file": "packages/surface/src/ports.ts"
@@ -9269,6 +9309,38 @@
       }
     },
     {
+      "id": "rt:symbol:tools/surface/architecture.ts#ArchitectureData",
+      "kind": "symbol",
+      "label": "ArchitectureData",
+      "source": {
+        "file": "tools/surface/architecture.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/surface/architecture.ts#Status",
+      "kind": "symbol",
+      "label": "Status",
+      "source": {
+        "file": "tools/surface/architecture.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/surface/architecture.ts#architectureData",
+      "kind": "symbol",
+      "label": "architectureData",
+      "source": {
+        "file": "tools/surface/architecture.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/surface/architecture.ts#buildCommits",
+      "kind": "symbol",
+      "label": "buildCommits",
+      "source": {
+        "file": "tools/surface/architecture.ts"
+      }
+    },
+    {
       "id": "rt:symbol:tools/surface/code-index.ts#CodeDefinition",
       "kind": "symbol",
       "label": "CodeDefinition",
@@ -9317,6 +9389,54 @@
       }
     },
     {
+      "id": "rt:symbol:tools/surface/file-reader.ts#FileRunReader",
+      "kind": "adapter",
+      "label": "FileRunReader",
+      "source": {
+        "file": "tools/surface/file-reader.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/surface/file-reader.ts#RUN_DIR",
+      "kind": "symbol",
+      "label": "RUN_DIR",
+      "source": {
+        "file": "tools/surface/file-reader.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/surface/file-reader.ts#eventOf",
+      "kind": "symbol",
+      "label": "eventOf",
+      "source": {
+        "file": "tools/surface/file-reader.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/surface/file-reader.ts#eventsIn",
+      "kind": "symbol",
+      "label": "eventsIn",
+      "source": {
+        "file": "tools/surface/file-reader.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/surface/references.ts#GraphReferenceResolver",
+      "kind": "adapter",
+      "label": "GraphReferenceResolver",
+      "source": {
+        "file": "tools/surface/references.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/surface/references.ts#RUN_ID",
+      "kind": "symbol",
+      "label": "RUN_ID",
+      "source": {
+        "file": "tools/surface/references.ts"
+      }
+    },
+    {
       "id": "rt:symbol:tools/surface/revision.ts#MIN_INTERVAL_MS",
       "kind": "symbol",
       "label": "MIN_INTERVAL_MS",
@@ -9341,6 +9461,86 @@
       }
     },
     {
+      "id": "rt:symbol:tools/surface/server.ts#BODY_MAX",
+      "kind": "symbol",
+      "label": "BODY_MAX",
+      "source": {
+        "file": "tools/surface/server.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/surface/server.ts#CSP",
+      "kind": "symbol",
+      "label": "CSP",
+      "source": {
+        "file": "tools/surface/server.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/surface/server.ts#DEFAULT_BIND",
+      "kind": "symbol",
+      "label": "DEFAULT_BIND",
+      "source": {
+        "file": "tools/surface/server.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/surface/server.ts#JOIN_TRIES",
+      "kind": "symbol",
+      "label": "JOIN_TRIES",
+      "source": {
+        "file": "tools/surface/server.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/surface/server.ts#LoadedTree",
+      "kind": "symbol",
+      "label": "LoadedTree",
+      "source": {
+        "file": "tools/surface/server.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/surface/server.ts#ROOM_TEXT_MAX",
+      "kind": "symbol",
+      "label": "ROOM_TEXT_MAX",
+      "source": {
+        "file": "tools/surface/server.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/surface/server.ts#SERVER_REFUSALS",
+      "kind": "symbol",
+      "label": "SERVER_REFUSALS",
+      "source": {
+        "file": "tools/surface/server.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/surface/server.ts#SIGNED_OUT",
+      "kind": "symbol",
+      "label": "SIGNED_OUT",
+      "source": {
+        "file": "tools/surface/server.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/surface/server.ts#SurfaceServerOptions",
+      "kind": "symbol",
+      "label": "SurfaceServerOptions",
+      "source": {
+        "file": "tools/surface/server.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/surface/server.ts#createSurfaceServer",
+      "kind": "symbol",
+      "label": "createSurfaceServer",
+      "source": {
+        "file": "tools/surface/server.ts"
+      }
+    },
+    {
       "id": "rt:symbol:tools/surface/sources.ts#SourceSnapshot",
       "kind": "symbol",
       "label": "SourceSnapshot",
@@ -9354,6 +9554,14 @@
       "label": "sourceSnapshot",
       "source": {
         "file": "tools/surface/sources.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/surface/tailer.ts#EventTailer",
+      "kind": "symbol",
+      "label": "EventTailer",
+      "source": {
+        "file": "tools/surface/tailer.ts"
       }
     },
     {
@@ -17145,6 +17353,46 @@
       "kind": "imports"
     },
     {
+      "from": "rt:module:tools/surface/architecture.ts",
+      "to": "rt:symbol:tools/surface/architecture.ts#ArchitectureData",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/surface/architecture.ts",
+      "to": "rt:symbol:tools/surface/architecture.ts#Status",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/surface/architecture.ts",
+      "to": "rt:symbol:tools/surface/architecture.ts#architectureData",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/surface/architecture.ts",
+      "to": "rt:symbol:tools/surface/architecture.ts#buildCommits",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/surface/architecture.ts",
+      "to": "rt:module:tools/anchors/graph.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:tools/surface/architecture.ts",
+      "to": "rt:module:tools/anchors/html.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:tools/surface/architecture.ts",
+      "to": "rt:module:tools/surface/versions.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:tools/surface/architecture.ts",
+      "to": "rt:package:surface",
+      "kind": "imports"
+    },
+    {
       "from": "rt:module:tools/surface/code-index.ts",
       "to": "rt:symbol:tools/surface/code-index.ts#CodeDefinition",
       "kind": "contains"
@@ -17185,6 +17433,61 @@
       "kind": "imports"
     },
     {
+      "from": "rt:module:tools/surface/file-reader.ts",
+      "to": "rt:symbol:tools/surface/file-reader.ts#FileRunReader",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/surface/file-reader.ts",
+      "to": "rt:symbol:tools/surface/file-reader.ts#RUN_DIR",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/surface/file-reader.ts",
+      "to": "rt:symbol:tools/surface/file-reader.ts#eventOf",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/surface/file-reader.ts",
+      "to": "rt:symbol:tools/surface/file-reader.ts#eventsIn",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/surface/file-reader.ts",
+      "to": "rt:package:runtime",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:tools/surface/file-reader.ts",
+      "to": "rt:package:surface",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:tools/surface/references.ts",
+      "to": "rt:symbol:tools/surface/references.ts#GraphReferenceResolver",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/surface/references.ts",
+      "to": "rt:symbol:tools/surface/references.ts#RUN_ID",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/surface/references.ts",
+      "to": "rt:module:tools/surface/architecture.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:tools/surface/references.ts",
+      "to": "rt:module:tools/surface/code-index.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:tools/surface/references.ts",
+      "to": "rt:package:surface",
+      "kind": "imports"
+    },
+    {
       "from": "rt:module:tools/surface/revision.ts",
       "to": "rt:symbol:tools/surface/revision.ts#MIN_INTERVAL_MS",
       "kind": "contains"
@@ -17205,6 +17508,106 @@
       "kind": "imports"
     },
     {
+      "from": "rt:module:tools/surface/server.ts",
+      "to": "rt:symbol:tools/surface/server.ts#BODY_MAX",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/surface/server.ts",
+      "to": "rt:symbol:tools/surface/server.ts#CSP",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/surface/server.ts",
+      "to": "rt:symbol:tools/surface/server.ts#DEFAULT_BIND",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/surface/server.ts",
+      "to": "rt:symbol:tools/surface/server.ts#JOIN_TRIES",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/surface/server.ts",
+      "to": "rt:symbol:tools/surface/server.ts#LoadedTree",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/surface/server.ts",
+      "to": "rt:symbol:tools/surface/server.ts#ROOM_TEXT_MAX",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/surface/server.ts",
+      "to": "rt:symbol:tools/surface/server.ts#SERVER_REFUSALS",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/surface/server.ts",
+      "to": "rt:symbol:tools/surface/server.ts#SIGNED_OUT",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/surface/server.ts",
+      "to": "rt:symbol:tools/surface/server.ts#SurfaceServerOptions",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/surface/server.ts",
+      "to": "rt:symbol:tools/surface/server.ts#createSurfaceServer",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/surface/server.ts",
+      "to": "rt:module:tools/surface/architecture.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:tools/surface/server.ts",
+      "to": "rt:module:tools/surface/code-index.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:tools/surface/server.ts",
+      "to": "rt:module:tools/surface/file-reader.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:tools/surface/server.ts",
+      "to": "rt:module:tools/surface/revision.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:tools/surface/server.ts",
+      "to": "rt:module:tools/surface/sources.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:tools/surface/server.ts",
+      "to": "rt:module:tools/surface/tailer.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:tools/surface/server.ts",
+      "to": "rt:module:tools/surface/versions.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:tools/surface/server.ts",
+      "to": "rt:package:runtime",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:tools/surface/server.ts",
+      "to": "rt:package:surface",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:tools/surface/server.ts",
+      "to": "rt:package:tree",
+      "kind": "imports"
+    },
+    {
       "from": "rt:module:tools/surface/sources.ts",
       "to": "rt:symbol:tools/surface/sources.ts#SourceSnapshot",
       "kind": "contains"
@@ -17217,6 +17620,21 @@
     {
       "from": "rt:module:tools/surface/sources.ts",
       "to": "rt:package:surface",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:tools/surface/tailer.ts",
+      "to": "rt:symbol:tools/surface/tailer.ts#EventTailer",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/surface/tailer.ts",
+      "to": "rt:module:tools/surface/file-reader.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:tools/surface/tailer.ts",
+      "to": "rt:package:runtime",
       "kind": "imports"
     },
     {
@@ -18676,7 +19094,22 @@
     },
     {
       "from": "rt:package:tools",
+      "to": "rt:module:tools/surface/architecture.ts",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:tools",
       "to": "rt:module:tools/surface/code-index.ts",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:tools",
+      "to": "rt:module:tools/surface/file-reader.ts",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:tools",
+      "to": "rt:module:tools/surface/references.ts",
       "kind": "contains"
     },
     {
@@ -18686,7 +19119,17 @@
     },
     {
       "from": "rt:package:tools",
+      "to": "rt:module:tools/surface/server.ts",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:tools",
       "to": "rt:module:tools/surface/sources.ts",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:tools",
+      "to": "rt:module:tools/surface/tailer.ts",
       "kind": "contains"
     },
     {
@@ -19117,6 +19560,16 @@
     {
       "from": "rt:symbol:packages/surface/src/store.ts#MemoryCollection",
       "to": "rt:symbol:packages/surface/src/store.ts#Collection",
+      "kind": "implements"
+    },
+    {
+      "from": "rt:symbol:tools/surface/file-reader.ts#FileRunReader",
+      "to": "rt:symbol:packages/surface/src/ports.ts#RunReader",
+      "kind": "implements"
+    },
+    {
+      "from": "rt:symbol:tools/surface/references.ts#GraphReferenceResolver",
+      "to": "rt:symbol:packages/surface/src/ports.ts#ReferenceResolver",
       "kind": "implements"
     },
     {

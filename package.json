@@ -6,6 +6,9 @@
   "license": "MIT",
   "engines": { "node": ">=22" },
   "workspaces": ["packages/*", "infra"],
+  "dependencies": {
+    "ws": "8.23.2"
+  },
   "scripts": {
     "test": "vitest run",
     "typecheck": "tsc -b",
@@ -13,6 +16,7 @@
   },
   "devDependencies": {
     "@types/node": "^22.0.0",
+    "@types/ws": "8.18.2",
     "esbuild": "0.25.12",
     "mdast-util-from-markdown": "2.1.0",
     "tsx": "^4.19.0",

@@ -134,9 +134,21 @@ export class Room {
 
   /**
    * Starts the automation `command` names, with the words after it and an excerpt of the messages before `seq`, all
-   * with names swapped for handles (revoked people's included), and posts the outcome as a system message.
+   * with names swapped for handles (revoked people's included), and posts the outcome as a system message. A launcher
+   * that throws gets the plain reply `Could not start /<name>. Try again.`
    */
   private async start(who: Person, command: { name: string; rest: string }, seq: number): Promise<RoomMessage> {
+    try {
+      return await this.launch(who, command, seq);
+    } catch (e) {
+      // The person's message is stored already: answer it plainly. The error's text stays out of the room and the
+      // log, since it may quote the request.
+      console.warn(`a run could not start (${e instanceof Error ? e.name : typeof e})`);
+      return this.system(`Could not start /${command.name}. Try again.`);
+    }
+  }
+
+  private async launch(who: Person, command: { name: string; rest: string }, seq: number): Promise<RoomMessage> {
     const commands = await this.launcher.commands();
     const match = commands.find((c) => c.command === command.name);
     if (!match) {

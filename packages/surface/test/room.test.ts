@@ -139,6 +139,24 @@ describe('Room', () => {
     expect(out[1]!.run).toBeUndefined();
   });
 
+  it('a launcher that fails gets a plain system reply, with no error text', async () => {
+    const { room, launcher } = await seeded();
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    launcher.start = async () => {
+      throw new Error('ENOENT secret/path/state.json');
+    };
+    const out = posted(await room.post(ana, '/review x'));
+    expect(out.map((m) => m.text)).toEqual(['/review x', 'Could not start /review. Try again.']);
+    expect(out[1]).toMatchObject({ author: { kind: 'system' } });
+    launcher.commands = async () => {
+      throw new Error('ENOENT secret/path/factory.yaml');
+    };
+    const again = posted(await room.post(ana, '/review y'));
+    expect(again[1]!.text).toBe('Could not start /review. Try again.');
+    expect(JSON.stringify(await room.list())).not.toContain('secret/path');
+    warn.mockRestore();
+  });
+
   it('no display name reaches the run directory', async () => {
     const { room, launcher } = await seeded();
     posted(await room.post(ana, 'Sam Ortiz said ship it'));
