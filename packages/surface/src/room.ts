@@ -38,8 +38,13 @@ export const ROOM_REFUSALS = {
   answer: 'Write an answer.',
   answerLong: `Keep the answer to ${ANSWER_MAX} characters or fewer.`,
   reasonLong: `Keep the reason to ${REASON_MAX} characters or fewer.`,
+  answerIsName:
+    "Your answer starts with a word that is also someone's display name in this room, so the room sends their handle in its place and the gate cannot read your choice. Answer this gate with gf answer on the machine that runs the room.",
   blank: 'Write a message first.',
 } as const;
+
+/** A handle at the very start of a text, as a whole word. */
+const LEAD_HANDLE = /^member-[a-z2-7]{6}(?![\p{L}\p{N}\p{M}_-])/u;
 
 const COMMAND = /^\/([a-z][a-z0-9-]{0,39})(?:\s+([\s\S]*))?$/u;
 
@@ -108,7 +113,9 @@ export class Room {
    * names in the answer and the reason swapped for handles: the answer is free text after its alternative (or all
    * free text, for a gate whose `outputs` list none), and the run records it as given. A blank or over-long answer and
    * a blank or over-long reason are refused before the launcher is asked; the launcher then checks the answer as the carrier does.
-   * When the answer wins, one system message records it; any other result is returned as the launcher gave it.
+   * When the answer wins, one system message records it. When the launcher refuses an answer whose first word was a
+   * name made a handle (a member named like an alternative, as "Approve"), the room says so in place of the carrier's
+   * message, which would quote the handle. Any other result is returned as the launcher gave it.
    */
   async answer(person: Person, req: Omit<AnswerRequest, 'by'>): Promise<AnswerResult> {
     const who = await this.active(person);
@@ -125,6 +132,8 @@ export class Room {
     const result = await this.launcher.answer({ run, stage, gate, answer, reason, by: who.handle, openedAt });
     if (result.ok) {
       await this.append({ author: { kind: 'system' }, text: `${who.handle} answered "${answer}" at gate ${gate} of stage ${stage}. Reason: ${reason}`, run });
+    } else if (result.reason === 'refused' && LEAD_HANDLE.test(answer) && !LEAD_HANDLE.test(said)) {
+      return { ok: false, reason: 'refused', message: ROOM_REFUSALS.answerIsName };
     }
     return result;
   }

@@ -35,6 +35,7 @@ class FakeLauncher implements RunLauncher {
 
   answer(req: AnswerRequest): Promise<AnswerResult> {
     this.answers.push(req);
+    if (this.refuse !== null) return Promise.resolve({ ok: false, reason: 'refused', message: this.refuse });
     let m = this.locks.get(req.run);
     if (!m) this.locks.set(req.run, (m = new Mutex()));
     return m.run(async () => {
@@ -241,6 +242,22 @@ describe('Room', () => {
     expect(await room.list()).toEqual([]);
     expect(await room.answer(ana, { ...req, reason: `  ${'y'.repeat(REASON_MAX)}  ` })).toEqual({ ok: true });
     expect(launcher.answers[0]!.reason).toBe('y'.repeat(REASON_MAX));
+  });
+
+  it('an alternative that scrubbing turned into a handle gets a clear room message, not the carrier\'s', async () => {
+    const { room, launcher, people } = await seeded();
+    const named = person('p-app', 'member-apprvv', 'Approve');
+    await people.put(named);
+    // The carrier refuses "member-apprvv" as no listed output, which tells the person nothing about why.
+    launcher.refuse = 'The answer "member-apprvv" is not one of approve, reject.';
+    const r = await room.answer(ana, { run: 'run-1', stage: 'review', gate: 'approve', answer: 'approve, looks right', reason: 'Checked.', openedAt: 'x' });
+    expect(r).toEqual({ ok: false, reason: 'refused', message: ROOM_REFUSALS.answerIsName });
+    expect(ROOM_REFUSALS.answerIsName).toMatch(/also someone's display name/);
+    expect(launcher.answers[0]!.answer).toBe('member-apprvv, looks right');
+    expect(await room.list()).toEqual([]);
+    // A handle the person typed, or a refusal with no name in the lead, keeps the launcher's own message.
+    expect(await room.answer(ana, { run: 'run-1', stage: 'review', gate: 'approve', answer: 'reject', reason: 'No.', openedAt: 'x' })).toEqual({ ok: false, reason: 'refused', message: launcher.refuse });
+    expect(await room.answer(ana, { run: 'run-1', stage: 'review', gate: 'approve', answer: 'member-apprvv', reason: 'No.', openedAt: 'x' })).toEqual({ ok: false, reason: 'refused', message: launcher.refuse });
   });
 
   it('a revoked or unknown person can neither post nor answer', async () => {
