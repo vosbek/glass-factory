@@ -43,6 +43,8 @@ Other commands:
 - `gf surface shots [--out <dir>]` starts the demo on a temp state directory and a free port, and writes a screenshot
   of every tab and a run's page at 1440, 1024, 720 and 390 px wide to `<dir>/<width>/<screen>.png` (default
   `.glass/shots`).
+- `gf surface scan-artifacts <dir>` fails when any file under `<dir>` holds a join link or a session cookie, or is an
+  archive it cannot read through. CI runs it on the end-to-end suite's failure output before uploading it.
 
 A room with real trees and no owner prints a first-owner link once, when the server starts. After that, owners make
 invites from the Room.
@@ -54,7 +56,7 @@ once, for 7 days, in the browser that opens it first. The person picks a display
 spaces that nobody in the room already uses. The session lasts 30 days in that browser.
 
 A used, expired or mistyped link shows a plain refusal that says what to do instead. An owner can remove a member
-from the person menu. The member's open tabs sign out within seconds, and every request they make after that is
+from the person menu. The member's open tabs sign out within 30 seconds, and every request they make after that is
 refused. Their messages stay in the room. An owner cannot be removed.
 
 ## Room
@@ -102,8 +104,8 @@ The inspector keeps two kinds of link apart:
   cites.
 
 The inspector also shows the factory definition the event points to. "Recorded by the event" means the event names
-the file and line. "Located by gate key" (or "Located by the stage key") means the surface found the line from the
-event's gate or stage. It shows the component of the runtime that emitted the event too.
+the file and line. "Located by gate key" (or by the stage key, an edge, or the automation name) means the surface
+found the line from what the event names. It shows the component of the runtime that emitted the event too.
 
 A run started on an earlier revision of its tree says so. Its open gate cannot be answered from this server.
 

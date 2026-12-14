@@ -1,9 +1,9 @@
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { FileRunStore, MemoryRunStore, RunConflict } from '../src/index.ts';
-import { replaceFile } from '../src/store.ts';
+import { replaceFile, writeReplacing } from '../src/store.ts';
 import type { RunState, RunStore } from '../src/index.ts';
 
 const state = (version: number, status: RunState['status'] = 'running', id = 'r1'): RunState => ({
@@ -89,5 +89,14 @@ describe('replaceFile', () => {
     const gone = failing(['ENOENT']);
     await expect(replaceFile('a.tmp', 'a', gone.rename)).rejects.toMatchObject({ code: 'ENOENT' });
     expect(gone.calls).toHaveLength(1);
+  });
+
+  it('writeReplacing leaves no temporary file when the replace fails', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'gf-replace-'));
+    // A directory with a file in it cannot be replaced by a file, on any platform.
+    mkdirSync(join(dir, 'state.json'));
+    writeFileSync(join(dir, 'state.json', 'keep'), '');
+    await expect(writeReplacing(join(dir, 'state.json'), '{}')).rejects.toThrow();
+    expect(readdirSync(dir)).toEqual(['state.json']);
   });
 });

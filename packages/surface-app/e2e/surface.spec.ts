@@ -35,16 +35,19 @@ let memberHandle = '';
 // ---------------------------------------------------------------------------------------------------------------
 // Helpers
 
-/** Opens a join link and joins as `name`. A failure's message never shows the link. */
+/**
+ * Opens a join link and joins as `name`. A failure anywhere in it (the goto, or a call log that says where the page
+ * navigated) is thrown again with the link redacted, and without the original error's stack or call log.
+ */
 async function join(page: Page, link: string, name: string): Promise<void> {
   try {
     await page.goto(link);
+    await page.getByLabel('Name shown to teammates').fill(name);
+    await page.getByRole('button', { name: 'Join room' }).click();
+    await expect(page.getByRole('heading', { name: 'Shared room', exact: true })).toBeVisible();
   } catch (e) {
-    throw new Error(redact(e instanceof Error ? e.message : String(e)));
+    throw new Error(`joining as ${name} failed: ${redact(e instanceof Error ? e.message : String(e))}`);
   }
-  await page.getByLabel('Name shown to teammates').fill(name);
-  await page.getByRole('button', { name: 'Join room' }).click();
-  await expect(page.getByRole('heading', { name: 'Shared room', exact: true })).toBeVisible();
 }
 
 /** Goes to an in-app path the way a link does, so the live connection stays open. */
@@ -165,6 +168,15 @@ test.beforeAll(async ({ browser }) => {
   server = await startSurface(stateDir, port);
   [ownerContext, owner] = await newPerson(browser);
   [memberContext, member] = await newPerson(browser);
+});
+
+// The failure screenshots CI keeps: both people's pages, with the invite link masked.
+test.afterEach(async ({}, info) => {
+  if (info.status === info.expectedStatus) return;
+  for (const [who, page] of [['owner', owner], ['member', member]] as const) {
+    if (!page || page.isClosed()) continue;
+    await page.screenshot({ path: info.outputPath(`${who}.png`), mask: [page.getByLabel('Invitation link')], timeout: 10_000 }).catch(() => undefined);
+  }
 });
 
 test.afterAll(async () => {
@@ -350,8 +362,11 @@ test('the guided review follows a real run', async () => {
   const steps = owner.getByRole('navigation', { name: 'Follow a review' }).getByRole('link');
   await expect(steps).toHaveCount(5);
   for (let i = 0; i < 5; i++) {
+    // This step's own id, so the evidence below cannot be the previous step's.
+    const step = new URL((await steps.nth(i).getAttribute('href'))!, server.url).searchParams.get('step');
+    expect(step, `step ${i + 1} has an id`).toBeTruthy();
     await steps.nth(i).click();
-    await expect(owner).toHaveURL(/step=/);
+    await expect.poll(() => new URL(owner.url()).searchParams.get('step')).toBe(step);
     const evidence = owner.getByRole('region', { name: /^Evidence for / });
     const picker = evidence.getByRole('combobox', { name: 'Example run' });
     if ((await picker.inputValue()) !== run) await picker.selectOption(run);

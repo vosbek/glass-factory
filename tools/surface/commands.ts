@@ -1,9 +1,9 @@
-// `gf surface serve | invite | seed | shots`: the surface on this machine (shots is in shots.ts). `serve` checks each
-// tree and the spec pin, builds the read-once data (graphs, versions, source snapshot, code index, revision watch),
-// and serves the API and the app on loopback unless told otherwise. One server per state directory: the room's
-// message order relies on it, so a lock file holds the directory while a server runs. An invite link is printed only
-// for a demo, or for the first owner of a room that has none; once an owner exists, no first-owner link is left
-// usable (ruling T2-4).
+// `gf surface serve | invite | seed | shots | scan-artifacts`: the surface on this machine (shots is in shots.ts,
+// scan-artifacts in artifact-scan.ts). `serve` checks each tree and the spec pin, builds the read-once data (graphs,
+// versions, source snapshot, code index, revision watch), and serves the API and the app on loopback unless told
+// otherwise. One server per state directory: the room's message order relies on it, so a lock file holds the
+// directory while a server runs. An invite link is printed only for a demo, or for the first owner of a room that has
+// none; once an owner exists, no first-owner link is left usable (ruling T2-4).
 // @anchor deviation L-21: the gf surface serve, invite, seed and shots commands, the one-server-per-state-dir lock and the first-owner link
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
@@ -49,6 +49,7 @@ const SERVE_USAGE =
 const INVITE_USAGE = 'usage: gf surface invite [--role member|owner] [--state-dir .glass] [--public-url <url>]\n';
 const SEED_USAGE = `usage: gf surface seed [--state-dir ${DEMO_STATE}] [--public-url <url>]\n`;
 const SHOTS_USAGE = 'usage: gf surface shots [--out .glass/shots]\n';
+const SCAN_USAGE = 'usage: gf surface scan-artifacts <dir>\n';
 
 /** Where the commands print: stdout and stderr, or a test's capture. */
 export interface ServeIo {
@@ -413,8 +414,9 @@ register('surface', async (args) => {
   if (sub === 'seed') return seed(rest);
   // Loaded only when asked for: it brings in the browser.
   if (sub === 'shots') return (await import('./shots.ts')).shots(rest);
+  if (sub === 'scan-artifacts') return (await import('./artifact-scan.ts')).scanCommand(rest);
   if (sub !== 'serve') {
-    process.stderr.write(`${SERVE_USAGE}${INVITE_USAGE}${SEED_USAGE}${SHOTS_USAGE}`);
+    process.stderr.write(`${SERVE_USAGE}${INVITE_USAGE}${SEED_USAGE}${SHOTS_USAGE}${SCAN_USAGE}`);
     return 2;
   }
   const surface = await serve(rest);

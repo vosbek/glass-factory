@@ -43,7 +43,8 @@ export function shownRun(runs: readonly RunSummary[]): RunSummary | undefined {
 }
 
 /** A message with its join links taken out: what this command may print. */
-export const redact = (text: string): string => text.replace(/\/join\/[^\s"'<>]+/g, '/join/<redacted>');
+export const redact = (text: string): string =>
+  text.replace(/\/join\/[^\s"'<>]+/g, '/join/<redacted>').replace(/(gf_session(?:_\d+)?=)[^;\s"']+/g, '$1<redacted>');
 
 async function freePort(): Promise<number> {
   for (;;) {

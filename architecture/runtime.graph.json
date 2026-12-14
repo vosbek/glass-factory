@@ -3189,6 +3189,14 @@
       }
     },
     {
+      "id": "rt:module:tools/surface/artifact-scan.ts",
+      "kind": "module",
+      "label": "tools/surface/artifact-scan.ts",
+      "source": {
+        "file": "tools/surface/artifact-scan.ts"
+      }
+    },
+    {
       "id": "rt:module:tools/surface/code-index.ts",
       "kind": "module",
       "label": "tools/surface/code-index.ts",
@@ -11354,6 +11362,30 @@
       "label": "buildCommits",
       "source": {
         "file": "tools/surface/architecture.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/surface/artifact-scan.ts#Finding",
+      "kind": "symbol",
+      "label": "Finding",
+      "source": {
+        "file": "tools/surface/artifact-scan.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/surface/artifact-scan.ts#scanArtifacts",
+      "kind": "symbol",
+      "label": "scanArtifacts",
+      "source": {
+        "file": "tools/surface/artifact-scan.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/surface/artifact-scan.ts#scanCommand",
+      "kind": "symbol",
+      "label": "scanCommand",
+      "source": {
+        "file": "tools/surface/artifact-scan.ts"
       }
     },
     {
@@ -21107,6 +21139,26 @@
       "kind": "imports"
     },
     {
+      "from": "rt:module:tools/surface/artifact-scan.ts",
+      "to": "rt:symbol:tools/surface/artifact-scan.ts#Finding",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/surface/artifact-scan.ts",
+      "to": "rt:symbol:tools/surface/artifact-scan.ts#scanArtifacts",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/surface/artifact-scan.ts",
+      "to": "rt:symbol:tools/surface/artifact-scan.ts#scanCommand",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/surface/artifact-scan.ts",
+      "to": "rt:module:tools/surface/commands.ts",
+      "kind": "imports"
+    },
+    {
       "from": "rt:module:tools/surface/code-index.ts",
       "to": "rt:symbol:tools/surface/code-index.ts#CodeDefinition",
       "kind": "contains"
@@ -23164,6 +23216,11 @@
     {
       "from": "rt:package:tools",
       "to": "rt:module:tools/surface/architecture.ts",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:tools",
+      "to": "rt:module:tools/surface/artifact-scan.ts",
       "kind": "contains"
     },
     {

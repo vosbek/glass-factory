@@ -243,13 +243,14 @@ export function runsPage(ctx: AppContext, r: Route = route()): HTMLElement {
   );
   const state = it('run-list', loading('Loading runs…'));
   // A click anywhere on a row opens its run, as its link does; the link is the row's keyboard stop. A click with a
-  // modifier or another button is the browser's (a new tab, a new window), and one that ends a text selection selects.
+  // modifier or another button is the browser's (a new tab, a new window), and one that ends a text selection in the
+  // table (begun in this row or another) selects.
   body.addEventListener('click', (e: MouseEvent) => {
     if (e.defaultPrevented || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
     const target = e.target as Element | null;
     if (target?.closest('a, button, input, select')) return;
     const selection = getSelection();
-    if (selection && !selection.isCollapsed && selection.toString().trim() !== '' && target?.closest('tr')?.contains(selection.anchorNode)) return;
+    if (selection && !selection.isCollapsed && selection.toString().trim() !== '' && (body.contains(selection.anchorNode) || body.contains(selection.focusNode))) return;
     target?.closest('tr')?.querySelector<HTMLAnchorElement>('a.run-link')?.click();
   });
   /** Shown rows by run id, each with the summary and names it was drawn from: an unchanged run keeps its node. */

@@ -345,6 +345,10 @@ describe('runs', () => {
     getSelection()!.addRange(range);
     cell().dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, button: 0 }));
     expect(opened).toEqual([]);
+    // So does a drag that starts in another row and ends in this one.
+    getSelection()!.setBaseAndExtent(rows(root)[0]!.querySelector('.cell-requester')!, 0, rows(root)[1]!.querySelector('.cell-requester')!, 0);
+    cell().dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, button: 0 }));
+    expect(opened).toEqual([]);
     getSelection()!.removeAllRanges();
     await user.click(cell());
     expect(opened).toEqual(['/runs/run-2']);

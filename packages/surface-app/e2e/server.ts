@@ -13,7 +13,8 @@ import { fileURLToPath } from 'node:url';
 export const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 /** The default port of `gf surface serve`: a person's own copy may hold it, so tests never use it. */
 const RESERVED = 4317;
-const START_MS = 180_000;
+// Under the 120 s test and hook timeout, so a slow start fails here, with the server's (redacted) output.
+const START_MS = 90_000;
 const STOP_MS = 15_000;
 
 /** Join links and session cookies, replaced in anything this file may show. */

@@ -35,8 +35,9 @@ describe('gf surface shots', () => {
     expect(shownRun([])).toBeUndefined();
   });
 
-  it('never prints a join link', () => {
+  it('never prints a join link or a session cookie', () => {
     expect(redact('page.goto: net::ERR at http://127.0.0.1:5000/join/abcDEF_123-x')).toBe('page.goto: net::ERR at http://127.0.0.1:5000/join/<redacted>');
+    expect(redact('cookie: gf_session_5000=abcDEF_123-x; Path=/')).toBe('cookie: gf_session_5000=<redacted>; Path=/');
   });
 
   it('refuses an unknown option before it starts anything', async () => {

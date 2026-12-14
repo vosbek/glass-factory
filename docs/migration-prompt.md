@@ -15,13 +15,15 @@ Claude Code asks you for the values it needs before it changes anything.
 Each repo arrives in the work organisation as one fresh import commit of its current `main`, authored by you, with
 no earlier history, so no personal account name travels with it (design §9.3).
 
-Two things only you do in part 1:
+Three things only you do in part 1:
 
 1. When Claude Code asks, write the file `.forbidden-names` in the root of the new `glass-factory` folder: one name
    per line, the names that must never appear in these repos (your employer's name and anything else you choose).
    The file is git-ignored. Claude Code never opens it, prints it or quotes it.
 2. Answer the questions at the start of the prompt: your work organisation, your work GitHub login, the account the
    repos come from, and the visibility of the new repos.
+3. Run the surface check of step 11 in your own terminal, and tell Claude Code whether it passed. Its link signs you
+   in: keep it out of the chat.
 
 Part 2 has its own "For you" list: what you confirm, approve and type yourself.
 
@@ -461,25 +463,34 @@ resume 0
 npm run gf -- runs
 ```
 
-The shared surface, the same scripted runs in a browser ([docs/surface.md](surface.md)). `--demo` seeds a room in
-`.glass/demo` and prints a one-use link that signs in as its owner. It is a credential: do not paste it into the chat
-or a log. Open it in a browser on this machine, join with any name, and check that the Room shows one open decision
-and that the run it names opens on the Runs tab. Stop the server with Ctrl-C:
+The shared surface: the same scripted runs in a browser ([docs/surface.md](surface.md)). The owner checks it, not
+you. `gf surface serve --demo` runs until it is stopped, and it prints a one-use link that signs in as the owner of
+the demo room. That link is a credential. Do not run the server yourself, do not open a browser, and do not read or
+ask for what it prints. This block builds the app and writes the owner's command to a file; it does not start the
+server:
 
 ```
 set -euo pipefail
 : "${WORK:?WORK is not set; see step 3}"
 cd "$WORK/glass-factory"
 npm run build -w @glass-factory/surface-app
-npm run gf -- surface serve --demo
+printf 'set -euo pipefail\ncd %q\nnpm run gf -- surface serve --demo\n' "$WORK/glass-factory" > "$WORK/surface-check.sh"
+echo "wrote $WORK/surface-check.sh"
 ```
+
+Then ask the owner to do this in their own terminal, giving the file's full path:
+
+1. Run `bash <the file's path>`.
+2. Open the link it prints in a browser on this machine, and join with any name. Keep the link out of this chat.
+3. Check that the Room shows one open decision, and that the run named on its card opens on the Runs tab.
+4. Stop the server with Ctrl-C, then tell you whether both checks passed.
 
 ### 12. Report
 
 Tell the owner: the repos created and their URLs; the secrets set (names only); branch protection and the Actions
 setting; the CI status on `main` of each repo, and the `deviations-approvals` result; the results of steps 10 and 11
-with their exit codes, and whether the surface opened; and anything you skipped or could not do, with the reason. The
-`$WORK/source/` clones and the `$WORK/protection-*.json` files can be deleted once the owner is satisfied.
+with their exit codes, and what the owner told you about the surface check; and anything you skipped or could not
+do, with the reason. The `$WORK/source/` clones and the `$WORK/protection-*.json` files can be deleted once the owner is satisfied.
 
 ---
 
