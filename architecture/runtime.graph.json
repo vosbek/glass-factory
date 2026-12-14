@@ -2589,6 +2589,38 @@
       }
     },
     {
+      "id": "rt:module:packages/surface/src/browser.ts",
+      "kind": "module",
+      "label": "packages/surface/src/browser.ts",
+      "source": {
+        "file": "packages/surface/src/browser.ts"
+      }
+    },
+    {
+      "id": "rt:module:packages/surface/src/correspondence.ts",
+      "kind": "module",
+      "label": "packages/surface/src/correspondence.ts",
+      "source": {
+        "file": "packages/surface/src/correspondence.ts"
+      }
+    },
+    {
+      "id": "rt:module:packages/surface/src/factory.ts",
+      "kind": "module",
+      "label": "packages/surface/src/factory.ts",
+      "source": {
+        "file": "packages/surface/src/factory.ts"
+      }
+    },
+    {
+      "id": "rt:module:packages/surface/src/guide.ts",
+      "kind": "module",
+      "label": "packages/surface/src/guide.ts",
+      "source": {
+        "file": "packages/surface/src/guide.ts"
+      }
+    },
+    {
       "id": "rt:module:packages/surface/src/index.ts",
       "kind": "module",
       "label": "packages/surface/src/index.ts",
@@ -2634,6 +2666,14 @@
       "label": "packages/surface/src/store.ts",
       "source": {
         "file": "packages/surface/src/store.ts"
+      }
+    },
+    {
+      "id": "rt:module:packages/surface/src/teaching.ts",
+      "kind": "module",
+      "label": "packages/surface/src/teaching.ts",
+      "source": {
+        "file": "packages/surface/src/teaching.ts"
       }
     },
     {
@@ -6965,6 +7005,174 @@
       }
     },
     {
+      "id": "rt:symbol:packages/surface/src/correspondence.ts#Trace",
+      "kind": "symbol",
+      "label": "Trace",
+      "source": {
+        "file": "packages/surface/src/correspondence.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface/src/correspondence.ts#correspondence",
+      "kind": "symbol",
+      "label": "correspondence",
+      "source": {
+        "file": "packages/surface/src/correspondence.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface/src/factory.ts#TreeFile",
+      "kind": "symbol",
+      "label": "TreeFile",
+      "source": {
+        "file": "packages/surface/src/factory.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface/src/factory.ts#annotate",
+      "kind": "symbol",
+      "label": "annotate",
+      "source": {
+        "file": "packages/surface/src/factory.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface/src/factory.ts#automationsByMode",
+      "kind": "symbol",
+      "label": "automationsByMode",
+      "source": {
+        "file": "packages/surface/src/factory.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface/src/factory.ts#lineAt",
+      "kind": "symbol",
+      "label": "lineAt",
+      "source": {
+        "file": "packages/surface/src/factory.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface/src/factory.ts#locateIn",
+      "kind": "symbol",
+      "label": "locateIn",
+      "source": {
+        "file": "packages/surface/src/factory.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface/src/factory.ts#modeOf",
+      "kind": "symbol",
+      "label": "modeOf",
+      "source": {
+        "file": "packages/surface/src/factory.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface/src/factory.ts#stagePath",
+      "kind": "symbol",
+      "label": "stagePath",
+      "source": {
+        "file": "packages/surface/src/factory.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface/src/factory.ts#treeFiles",
+      "kind": "symbol",
+      "label": "treeFiles",
+      "source": {
+        "file": "packages/surface/src/factory.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface/src/factory.ts#treeHistory",
+      "kind": "symbol",
+      "label": "treeHistory",
+      "source": {
+        "file": "packages/surface/src/factory.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface/src/factory.ts#walkthrough",
+      "kind": "symbol",
+      "label": "walkthrough",
+      "source": {
+        "file": "packages/surface/src/factory.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface/src/guide.ts#EXAMPLE_ORDER",
+      "kind": "symbol",
+      "label": "EXAMPLE_ORDER",
+      "source": {
+        "file": "packages/surface/src/guide.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface/src/guide.ts#GUIDED_REVIEW",
+      "kind": "symbol",
+      "label": "GUIDED_REVIEW",
+      "source": {
+        "file": "packages/surface/src/guide.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface/src/guide.ts#GuideStep",
+      "kind": "symbol",
+      "label": "GuideStep",
+      "source": {
+        "file": "packages/surface/src/guide.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface/src/guide.ts#LINK_NOTES",
+      "kind": "symbol",
+      "label": "LINK_NOTES",
+      "source": {
+        "file": "packages/surface/src/guide.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface/src/guide.ts#PACKAGE_TITLES",
+      "kind": "symbol",
+      "label": "PACKAGE_TITLES",
+      "source": {
+        "file": "packages/surface/src/guide.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface/src/guide.ts#PRIVATE_CLASSES",
+      "kind": "symbol",
+      "label": "PRIVATE_CLASSES",
+      "source": {
+        "file": "packages/surface/src/guide.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface/src/guide.ts#RELATED",
+      "kind": "symbol",
+      "label": "RELATED",
+      "source": {
+        "file": "packages/surface/src/guide.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface/src/guide.ts#RULE_TITLES",
+      "kind": "symbol",
+      "label": "RULE_TITLES",
+      "source": {
+        "file": "packages/surface/src/guide.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface/src/guide.ts#guideFor",
+      "kind": "symbol",
+      "label": "guideFor",
+      "source": {
+        "file": "packages/surface/src/guide.ts"
+      }
+    },
+    {
       "id": "rt:symbol:packages/surface/src/ports.ts#AnswerRequest",
       "kind": "symbol",
       "label": "AnswerRequest",
@@ -7162,6 +7370,70 @@
       "label": "Mutex",
       "source": {
         "file": "packages/surface/src/store.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface/src/teaching.ts#COMPONENT_NODES",
+      "kind": "symbol",
+      "label": "COMPONENT_NODES",
+      "source": {
+        "file": "packages/surface/src/teaching.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface/src/teaching.ts#GraphEdge",
+      "kind": "symbol",
+      "label": "GraphEdge",
+      "source": {
+        "file": "packages/surface/src/teaching.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface/src/teaching.ts#GraphLike",
+      "kind": "symbol",
+      "label": "GraphLike",
+      "source": {
+        "file": "packages/surface/src/teaching.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface/src/teaching.ts#GraphNode",
+      "kind": "symbol",
+      "label": "GraphNode",
+      "source": {
+        "file": "packages/surface/src/teaching.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface/src/teaching.ts#Teaching",
+      "kind": "symbol",
+      "label": "Teaching",
+      "source": {
+        "file": "packages/surface/src/teaching.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface/src/teaching.ts#resolveSpecRef",
+      "kind": "symbol",
+      "label": "resolveSpecRef",
+      "source": {
+        "file": "packages/surface/src/teaching.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface/src/teaching.ts#resolveSymbol",
+      "kind": "symbol",
+      "label": "resolveSymbol",
+      "source": {
+        "file": "packages/surface/src/teaching.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface/src/teaching.ts#teachingFor",
+      "kind": "symbol",
+      "label": "teachingFor",
+      "source": {
+        "file": "packages/surface/src/teaching.ts"
       }
     },
     {
@@ -14285,8 +14557,178 @@
       "kind": "imports"
     },
     {
+      "from": "rt:module:packages/surface/src/browser.ts",
+      "to": "rt:module:packages/surface/src/correspondence.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/surface/src/browser.ts",
+      "to": "rt:module:packages/surface/src/guide.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/surface/src/browser.ts",
+      "to": "rt:module:packages/surface/src/teaching.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/surface/src/browser.ts",
+      "to": "rt:module:packages/surface/src/views/totals.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/surface/src/correspondence.ts",
+      "to": "rt:symbol:packages/surface/src/correspondence.ts#Trace",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface/src/correspondence.ts",
+      "to": "rt:symbol:packages/surface/src/correspondence.ts#correspondence",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface/src/correspondence.ts",
+      "to": "rt:module:packages/surface/src/teaching.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/surface/src/factory.ts",
+      "to": "rt:symbol:packages/surface/src/factory.ts#TreeFile",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface/src/factory.ts",
+      "to": "rt:symbol:packages/surface/src/factory.ts#annotate",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface/src/factory.ts",
+      "to": "rt:symbol:packages/surface/src/factory.ts#automationsByMode",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface/src/factory.ts",
+      "to": "rt:symbol:packages/surface/src/factory.ts#lineAt",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface/src/factory.ts",
+      "to": "rt:symbol:packages/surface/src/factory.ts#locateIn",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface/src/factory.ts",
+      "to": "rt:symbol:packages/surface/src/factory.ts#modeOf",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface/src/factory.ts",
+      "to": "rt:symbol:packages/surface/src/factory.ts#stagePath",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface/src/factory.ts",
+      "to": "rt:symbol:packages/surface/src/factory.ts#treeFiles",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface/src/factory.ts",
+      "to": "rt:symbol:packages/surface/src/factory.ts#treeHistory",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface/src/factory.ts",
+      "to": "rt:symbol:packages/surface/src/factory.ts#walkthrough",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface/src/factory.ts",
+      "to": "rt:module:packages/surface/src/ports.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/surface/src/factory.ts",
+      "to": "rt:module:packages/surface/src/presentation.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/surface/src/factory.ts",
+      "to": "rt:module:packages/surface/src/teaching.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/surface/src/factory.ts",
+      "to": "rt:package:tree",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/surface/src/guide.ts",
+      "to": "rt:symbol:packages/surface/src/guide.ts#EXAMPLE_ORDER",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface/src/guide.ts",
+      "to": "rt:symbol:packages/surface/src/guide.ts#GUIDED_REVIEW",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface/src/guide.ts",
+      "to": "rt:symbol:packages/surface/src/guide.ts#GuideStep",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface/src/guide.ts",
+      "to": "rt:symbol:packages/surface/src/guide.ts#LINK_NOTES",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface/src/guide.ts",
+      "to": "rt:symbol:packages/surface/src/guide.ts#PACKAGE_TITLES",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface/src/guide.ts",
+      "to": "rt:symbol:packages/surface/src/guide.ts#PRIVATE_CLASSES",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface/src/guide.ts",
+      "to": "rt:symbol:packages/surface/src/guide.ts#RELATED",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface/src/guide.ts",
+      "to": "rt:symbol:packages/surface/src/guide.ts#RULE_TITLES",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface/src/guide.ts",
+      "to": "rt:symbol:packages/surface/src/guide.ts#guideFor",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface/src/guide.ts",
+      "to": "rt:package:runtime",
+      "kind": "imports"
+    },
+    {
       "from": "rt:module:packages/surface/src/index.ts",
       "to": "rt:module:packages/surface/src/auth.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/surface/src/index.ts",
+      "to": "rt:module:packages/surface/src/correspondence.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/surface/src/index.ts",
+      "to": "rt:module:packages/surface/src/factory.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/surface/src/index.ts",
+      "to": "rt:module:packages/surface/src/guide.ts",
       "kind": "imports"
     },
     {
@@ -14312,6 +14754,11 @@
     {
       "from": "rt:module:packages/surface/src/index.ts",
       "to": "rt:module:packages/surface/src/store.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/surface/src/index.ts",
+      "to": "rt:module:packages/surface/src/teaching.ts",
       "kind": "imports"
     },
     {
@@ -14493,6 +14940,66 @@
       "from": "rt:module:packages/surface/src/store.ts",
       "to": "rt:symbol:packages/surface/src/store.ts#Mutex",
       "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface/src/teaching.ts",
+      "to": "rt:symbol:packages/surface/src/teaching.ts#COMPONENT_NODES",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface/src/teaching.ts",
+      "to": "rt:symbol:packages/surface/src/teaching.ts#GraphEdge",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface/src/teaching.ts",
+      "to": "rt:symbol:packages/surface/src/teaching.ts#GraphLike",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface/src/teaching.ts",
+      "to": "rt:symbol:packages/surface/src/teaching.ts#GraphNode",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface/src/teaching.ts",
+      "to": "rt:symbol:packages/surface/src/teaching.ts#Teaching",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface/src/teaching.ts",
+      "to": "rt:symbol:packages/surface/src/teaching.ts#resolveSpecRef",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface/src/teaching.ts",
+      "to": "rt:symbol:packages/surface/src/teaching.ts#resolveSymbol",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface/src/teaching.ts",
+      "to": "rt:symbol:packages/surface/src/teaching.ts#teachingFor",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface/src/teaching.ts",
+      "to": "rt:module:packages/surface/src/factory.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/surface/src/teaching.ts",
+      "to": "rt:module:packages/surface/src/guide.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/surface/src/teaching.ts",
+      "to": "rt:package:runtime",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/surface/src/teaching.ts",
+      "to": "rt:package:tree",
+      "kind": "imports"
     },
     {
       "from": "rt:module:packages/surface/src/views/cost.ts",
@@ -17536,6 +18043,26 @@
     },
     {
       "from": "rt:package:surface",
+      "to": "rt:module:packages/surface/src/browser.ts",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:surface",
+      "to": "rt:module:packages/surface/src/correspondence.ts",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:surface",
+      "to": "rt:module:packages/surface/src/factory.ts",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:surface",
+      "to": "rt:module:packages/surface/src/guide.ts",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:surface",
       "to": "rt:module:packages/surface/src/index.ts",
       "kind": "contains"
     },
@@ -17562,6 +18089,11 @@
     {
       "from": "rt:package:surface",
       "to": "rt:module:packages/surface/src/store.ts",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:surface",
+      "to": "rt:module:packages/surface/src/teaching.ts",
       "kind": "contains"
     },
     {
