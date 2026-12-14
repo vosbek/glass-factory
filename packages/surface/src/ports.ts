@@ -53,7 +53,10 @@ export interface AnswerRequest {
 export type AnswerResult =
   | { ok: true }
   | { ok: false; reason: 'already-answered'; by: string; at: string }
-  | { ok: false; reason: 'not-open' | 'refused'; message: string };
+  | { ok: false; reason: 'not-open' | 'refused'; message: string; rule?: string };
+
+/** The carrier's rule when an answer names none of the gate's alternatives (an AnswerResult refusal's `rule`). */
+export const ANSWER_UNMATCHED = 'gate.answer-outside-outputs';
 
 /**
  * Starts runs and answers gates. `start` returns the new run's id, or plain refusal copy. `answer` lets exactly one

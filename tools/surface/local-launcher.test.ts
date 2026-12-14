@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { RunEvent, RunState } from '@glass-factory/runtime';
-import { HANDLE, MemoryCollection, Room, ROOM_REFUSALS } from '@glass-factory/surface';
+import { ANSWER_UNMATCHED, HANDLE, MemoryCollection, Room, ROOM_REFUSALS } from '@glass-factory/surface';
 import type { AnswerRequest, Person, RoomMessage, StartRequest } from '@glass-factory/surface';
 import { loadTree } from '@glass-factory/tree';
 import { afterEach, assert, describe, expect, it, vi } from 'vitest';
@@ -224,7 +224,8 @@ describe('LocalLauncher', () => {
     const run = await startReview(launcher);
     const before = readFileSync(path.join(runDir(stateDir, run), 'events.jsonl'), 'utf8');
     const outside = await launcher.answer(answerFor(stateDir, run, 'maybe'));
-    expect(outside).toMatchObject({ ok: false, reason: 'refused' });
+    // The refusal names the carrier's check, so the room can tell "not an alternative" from other refusals.
+    expect(outside).toMatchObject({ ok: false, reason: 'refused', rule: ANSWER_UNMATCHED });
     expect((outside as { message: string }).message).toContain('approve, reject');
     expect(await launcher.answer({ ...answerFor(stateDir, run, 'approve'), gate: 'nope' })).toMatchObject({ ok: false, reason: 'not-open' });
     expect(await launcher.answer({ ...answerFor(stateDir, run, 'approve'), stage: 'ship' })).toMatchObject({ ok: false, reason: 'not-open' });

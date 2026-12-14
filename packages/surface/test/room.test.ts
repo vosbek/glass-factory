@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { ANSWER_MAX, MemoryCollection, Mutex, parseCommand, REASON_MAX, Room, ROOM_REFUSALS } from '../src/index.ts';
+import { ANSWER_MAX, ANSWER_UNMATCHED, MemoryCollection, Mutex, parseCommand, REASON_MAX, Room, ROOM_REFUSALS } from '../src/index.ts';
 import type { AnswerRequest, AnswerResult, CommandInfo, Person, ReferenceResolver, RoomMessage, RoomReference, RunLauncher, StartRequest } from '../src/index.ts';
 
 const person = (id: string, handle: string, name: string): Person => ({
@@ -20,6 +20,8 @@ class FakeLauncher implements RunLauncher {
   started: StartRequest[] = [];
   answers: AnswerRequest[] = [];
   refuse: string | null = null;
+  /** The check an answer refusal names (the carrier's rule), when there is one. */
+  refuseRule: string | undefined = undefined;
   private readonly answered = new Map<string, { by: string; at: string }>();
   private readonly locks = new Map<string, Mutex>();
 
@@ -35,7 +37,7 @@ class FakeLauncher implements RunLauncher {
 
   answer(req: AnswerRequest): Promise<AnswerResult> {
     this.answers.push(req);
-    if (this.refuse !== null) return Promise.resolve({ ok: false, reason: 'refused', message: this.refuse });
+    if (this.refuse !== null) return Promise.resolve({ ok: false, reason: 'refused', message: this.refuse, ...(this.refuseRule ? { rule: this.refuseRule } : {}) });
     let m = this.locks.get(req.run);
     if (!m) this.locks.set(req.run, (m = new Mutex()));
     return m.run(async () => {
@@ -250,14 +252,22 @@ describe('Room', () => {
     await people.put(named);
     // The carrier refuses "member-apprvv" as no listed output, which tells the person nothing about why.
     launcher.refuse = 'The answer "member-apprvv" is not one of approve, reject.';
+    launcher.refuseRule = ANSWER_UNMATCHED;
     const r = await room.answer(ana, { run: 'run-1', stage: 'review', gate: 'approve', answer: 'approve, looks right', reason: 'Checked.', openedAt: 'x' });
     expect(r).toEqual({ ok: false, reason: 'refused', message: ROOM_REFUSALS.answerIsName });
     expect(ROOM_REFUSALS.answerIsName).toMatch(/also someone's display name/);
+    // The remedy never asks anyone to run gf answer beside a running server (a second writer of the state dir).
+    expect(ROOM_REFUSALS.answerIsName).toMatch(/owner/);
+    expect(ROOM_REFUSALS.answerIsName).toMatch(/stop/i);
     expect(launcher.answers[0]!.answer).toBe('member-apprvv, looks right');
     expect(await room.list()).toEqual([]);
     // A handle the person typed, or a refusal with no name in the lead, keeps the launcher's own message.
-    expect(await room.answer(ana, { run: 'run-1', stage: 'review', gate: 'approve', answer: 'reject', reason: 'No.', openedAt: 'x' })).toEqual({ ok: false, reason: 'refused', message: launcher.refuse });
-    expect(await room.answer(ana, { run: 'run-1', stage: 'review', gate: 'approve', answer: 'member-apprvv', reason: 'No.', openedAt: 'x' })).toEqual({ ok: false, reason: 'refused', message: launcher.refuse });
+    expect(await room.answer(ana, { run: 'run-1', stage: 'review', gate: 'approve', answer: 'reject', reason: 'No.', openedAt: 'x' })).toEqual({ ok: false, reason: 'refused', message: launcher.refuse, rule: ANSWER_UNMATCHED });
+    expect(await room.answer(ana, { run: 'run-1', stage: 'review', gate: 'approve', answer: 'member-apprvv', reason: 'No.', openedAt: 'x' })).toEqual({ ok: false, reason: 'refused', message: launcher.refuse, rule: ANSWER_UNMATCHED });
+    // Any other refusal (the tree changed, no script) keeps its own message, even with a name in the lead.
+    launcher.refuse = 'The tree changed on disk. Reload it before you answer.';
+    launcher.refuseRule = undefined;
+    expect(await room.answer(ana, { run: 'run-1', stage: 'review', gate: 'approve', answer: 'approve', reason: 'Yes.', openedAt: 'x' })).toEqual({ ok: false, reason: 'refused', message: launcher.refuse });
   });
 
   it('a revoked or unknown person can neither post nor answer', async () => {

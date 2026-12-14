@@ -7,6 +7,7 @@
 // @anchor support: the room's messages, commands, gate answers and resolved references
 import { REFUSALS } from './auth.ts';
 import type { Person } from './auth.ts';
+import { ANSWER_UNMATCHED } from './ports.ts';
 import type { AnswerRequest, AnswerResult, ReferenceResolver, RoomReference, RunLauncher } from './ports.ts';
 import { excerptFor, toHandles } from './privacy.ts';
 import { Mutex } from './store.ts';
@@ -39,7 +40,7 @@ export const ROOM_REFUSALS = {
   answerLong: `Keep the answer to ${ANSWER_MAX} characters or fewer.`,
   reasonLong: `Keep the reason to ${REASON_MAX} characters or fewer.`,
   answerIsName:
-    "Your answer starts with a word that is also someone's display name in this room, so the room sends their handle in its place and the gate cannot read your choice. Answer this gate with gf answer on the machine that runs the room.",
+    "Your answer starts with a word that is also someone's display name in this room, so the room sends their handle in its place and the gate cannot read your choice. Ask the room's owner to record it: they can stop the surface and answer with gf answer.",
   blank: 'Write a message first.',
 } as const;
 
@@ -132,7 +133,8 @@ export class Room {
     const result = await this.launcher.answer({ run, stage, gate, answer, reason, by: who.handle, openedAt });
     if (result.ok) {
       await this.append({ author: { kind: 'system' }, text: `${who.handle} answered "${answer}" at gate ${gate} of stage ${stage}. Reason: ${reason}`, run });
-    } else if (result.reason === 'refused' && LEAD_HANDLE.test(answer) && !LEAD_HANDLE.test(said)) {
+    } else if (result.reason === 'refused' && result.rule === ANSWER_UNMATCHED && LEAD_HANDLE.test(answer) && !LEAD_HANDLE.test(said)) {
+      // Only "not one of the alternatives": any other refusal (tree changed, no script) keeps its own copy.
       return { ok: false, reason: 'refused', message: ROOM_REFUSALS.answerIsName };
     }
     return result;

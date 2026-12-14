@@ -154,7 +154,7 @@ export class LocalLauncher implements RunLauncher {
     // The carrier's own check, so a refused answer never reaches the run: the room only ever records accepted ones.
     const graph = compileGraph(tree);
     const decision = new Carrier(tree, graph).validateGateAnswer(req.stage, req.gate, typeof req.answer === 'string' ? req.answer : '');
-    if (!decision.ok) return refused(decision.message);
+    if (!decision.ok) return { ok: false, reason: 'refused', message: decision.message, rule: decision.rule };
 
     const base = `${state.tree}/${state.automation}`;
     const said = req.answer.trim().toLowerCase();
