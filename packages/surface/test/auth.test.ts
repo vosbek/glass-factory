@@ -18,9 +18,9 @@ function ok<T extends object>(x: T | Refusal): T {
 const tokenOf = (link: string) => link.slice(link.lastIndexOf('/') + 1);
 
 /** A fresh auth with the owner ("Demo owner") signed in, on a clock the test moves. */
-async function setup(stores: SurfaceStores = memoryStores()) {
+async function setup(stores: SurfaceStores = memoryStores(), reserved?: () => Iterable<string>) {
   const clock = { t: START };
-  const auth = makeAuth({ stores, now: () => clock.t, publicUrl: 'http://127.0.0.1:4317/' });
+  const auth = makeAuth({ stores, now: () => clock.t, publicUrl: 'http://127.0.0.1:4317/', ...(reserved ? { reserved } : {}) });
   const boot = ok(await auth.createFirstOwnerInvite());
   const { person: owner, sessionId: ownerSession } = ok(await auth.redeemInvite(tokenOf(boot.link), 'Demo owner'));
   const join = async (name: string, by: Person = owner) => ok(await auth.redeemInvite(tokenOf(ok(await auth.createInvite(by, 'member')).link), name));
@@ -64,7 +64,7 @@ describe('invite sign-in', () => {
   });
 
   it('refusals', async () => {
-    const { auth, owner, clock, join } = await setup();
+    const { auth, owner, clock, join } = await setup(memoryStores(), () => ['approve', 'reject', 'send back']);
     const fresh = async () => tokenOf(ok(await auth.createInvite(owner, 'member')).link);
     const seen = new Set<string>();
     const expectRefusal = (got: unknown, status: Refusal['status'], key: keyof typeof REFUSALS) => {
@@ -95,6 +95,11 @@ describe('invite sign-in', () => {
     for (const bad of ['', '   ', 'x'.repeat(41), 'Ana <b>', "Sam O'Brien", 'Ana\tLima', 'Sam‮Ortiz', 'Ana 🙂']) {
       expectRefusal(await auth.redeemInvite(await fresh(), bad), 400, 'name');
     }
+    // a name of fewer than 3 letters (digits and spaces do not count)
+    for (const short of ['Al', 'A 1', 'Bo 12', 'x']) expectRefusal(await auth.redeemInvite(await fresh(), short), 400, 'short');
+    // a name that is a gate answer, or a word of one, in a loaded tree, ignoring case and accents
+    for (const word of ['Approve', 'REJECT', 'Send', 'back', 'send  back', 'Appróve']) expectRefusal(await auth.redeemInvite(await fresh(), word), 400, 'reserved');
+    expect(ok(await auth.redeemInvite(await fresh(), 'Approver Lee')).person.name).toBe('Approver Lee');
     // a member creating an invite
     const sam = await join('Sam Ortiz');
     expectRefusal(await auth.createInvite(sam.person, 'member'), 403, 'ownerOnly');

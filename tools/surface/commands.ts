@@ -20,7 +20,7 @@ import { checkIntegrity } from '../spec/integrity.ts';
 import { architectureData } from './architecture.ts';
 import { createCodeIndex } from './code-index.ts';
 import { FileRunReader } from './file-reader.ts';
-import { LAUNCHER_COPY, LocalLauncher } from './local-launcher.ts';
+import { gateAnswers, LAUNCHER_COPY, LocalLauncher } from './local-launcher.ts';
 import { GraphReferenceResolver } from './references.ts';
 import { RevisionWatch } from './revision.ts';
 import { DEMO_STATE, demoSetup, seedDemo } from './seed.ts';
@@ -249,7 +249,9 @@ export async function serve(args: string[], io: ServeIo = processIo, opts: { app
     const failed = Object.keys(trees).filter((name) => !trees[name]!.check.ok);
 
     const stores = fileStores(surfaceDir(stateDir));
-    const auth = makeAuth({ stores, publicUrl });
+    // A name equal to a gate answer would turn that answer into a handle in the room: such names are refused at join.
+    const answers = Object.values(trees).flatMap((t) => gateAnswers(t.tree));
+    const auth = makeAuth({ stores, publicUrl, reserved: () => answers });
     let link: string | null = null;
     if (demo) {
       const seeded = await seedDemo(stateDir, ROOT, { publicUrl });

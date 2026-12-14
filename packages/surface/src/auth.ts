@@ -28,6 +28,8 @@ const SEEN_EVERY = 5 * 60 * 1000;
 /** The plain copy of every refusal; each one says what to do instead. */
 export const REFUSALS = {
   name: 'Use 1 to 40 letters, numbers or spaces.',
+  short: 'Use a name with at least 3 letters.',
+  reserved: 'That name is also an answer to a gate in this room, so an answer could be mistaken for it. Pick another name.',
   taken: 'Someone here already uses that name. Add an initial or pick another name.',
   invalid: 'This invite link is not valid. Check that you copied all of it, or ask for a new one.',
   used: 'This invite link has been used. Ask whoever sent it for a new one.',
@@ -155,7 +157,24 @@ const sha = (s: string) => createHash('sha256').update(s).digest('hex');
 const secret = () => randomBytes(32).toString('base64url');
 const refuse = (status: Refusal['status'], message: string): Refusal => ({ status, message });
 
-export function makeAuth({ stores, now = () => Date.now(), publicUrl }: { stores: SurfaceStores; now?: () => number; publicUrl: string }) {
+/** Names shorter than this many letters are refused: a very short name, swapped for a handle, eats ordinary words. */
+export const NAME_MIN_LETTERS = 3;
+
+/**
+ * `reserved` gives the gate answers of the loaded trees: no name may equal one, or any word of one (compared by
+ * `nameKey`). A member named "Approve" would have every "approve" answer swapped for their handle (privacy.ts).
+ */
+export function makeAuth({
+  stores,
+  now = () => Date.now(),
+  publicUrl,
+  reserved = () => [],
+}: {
+  stores: SurfaceStores;
+  now?: () => number;
+  publicUrl: string;
+  reserved?: () => Iterable<string>;
+}) {
   const { people, invites, sessions } = stores;
   const iso = (ms: number) => new Date(ms).toISOString();
   const base = publicUrl.replace(/\/+$/u, '');
@@ -209,7 +228,8 @@ export function makeAuth({ stores, now = () => Date.now(), publicUrl }: { stores
   }
 
   /**
-   * Uses an invite: checks the link, then the name, then (one at a time) that the name is free among active people,
+   * Uses an invite: checks the link, then the name (its form, at least NAME_MIN_LETTERS letters, and no reserved word),
+   * then (one at a time) that the name is free among active people,
    * marks the invite used in one update, and makes the person and a session. A refusal changes nothing, and a failed
    * write after the invite is marked used rolls it back. A first-owner link redeemed after an owner exists is refused
    * as used, so a stale one can never make a second owner; an invite whose owner has been revoked is refused as invalid.
@@ -225,6 +245,12 @@ export function makeAuth({ stores, now = () => Date.now(), publicUrl }: { stores
     if (await issuerRevoked(inv)) return refuse(400, REFUSALS.invalid);
     const name = checkName(rawName);
     if (!name) return refuse(400, REFUSALS.name);
+    if ((name.match(/\p{L}/gu) ?? []).length < NAME_MIN_LETTERS) return refuse(400, REFUSALS.short);
+    const key = nameKey(name);
+    for (const answer of reserved()) {
+      const whole = nameKey(answer);
+      if (whole === key || whole.split(' ').includes(key)) return refuse(400, REFUSALS.reserved);
+    }
 
     return serial.run(async () => {
       const everyone = await people.list();

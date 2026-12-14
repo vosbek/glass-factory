@@ -100,6 +100,19 @@ describe('gf surface serve', () => {
     expect(commands.map((c) => c.command).sort()).toEqual(['city', 'review']);
   });
 
+  it('serve refuses a name that is a gate answer of a loaded tree, or under 3 letters, with the join page copy', async () => {
+    const state = temp('gf-surface-');
+    const { port, io } = await start(['--demo', '--state-dir', state]);
+    const token = JOIN.exec(io.text())![1]!;
+    for (const [name, message] of [['Approve', REFUSALS.reserved], ['reject', REFUSALS.reserved], ['Al', REFUSALS.short]] as const) {
+      const reply = await request(port, 'POST', '/api/join', { body: { token, name } });
+      expect(reply.status).toBe(400);
+      expect(reply.text).toContain(message);
+    }
+    // the link is still good for a name that is neither
+    await join(port, io.text(), 'Visitor');
+  });
+
   it('a second --demo start prints a fresh link and seeds nothing more', async () => {
     const state = temp('gf-surface-');
     const first = await start(['--demo', '--state-dir', state]);

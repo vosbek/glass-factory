@@ -50,6 +50,14 @@ const notOpen = (message: string): AnswerResult => ({ ok: false, reason: 'not-op
 const answerMatches = (answer: string, alt: string): boolean =>
   answer === alt || (answer.startsWith(alt) && !/[\p{L}\p{N}_-]/u.test(answer.charAt(alt.length)));
 
+/** Every alternative a gate of `tree` lists in its `outputs`, once each, in blueprint order: the answers no name may equal. */
+export function gateAnswers(tree: Tree): string[] {
+  const graph = compileGraph(tree);
+  const out = new Set<string>();
+  for (const stage of graph?.stages.values() ?? []) for (const g of stage.gates) for (const alt of gateAlternatives(g.outputs ?? '')) out.add(alt);
+  return [...out];
+}
+
 export class LocalLauncher implements RunLauncher {
   private readonly stateDir: string;
   private readonly dirs: Record<string, string> = {};

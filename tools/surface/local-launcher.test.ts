@@ -8,7 +8,7 @@ import type { AnswerRequest, Person, RoomMessage, StartRequest } from '@glass-fa
 import { loadTree } from '@glass-factory/tree';
 import { afterEach, assert, describe, expect, it, vi } from 'vitest';
 import { RUN_ID } from '../run/local.ts';
-import { LAUNCHER_COPY, LocalLauncher } from './local-launcher.ts';
+import { gateAnswers, LAUNCHER_COPY, LocalLauncher } from './local-launcher.ts';
 
 vi.setConfig({ testTimeout: 60_000 });
 
@@ -72,6 +72,11 @@ function answerFor(stateDir: string, run: string, answer: string, by = SAM): Ans
 }
 
 describe('LocalLauncher', () => {
+  it('lists every gate answer a tree offers, for the join page to keep out of names', () => {
+    expect(gateAnswers(loadTree(GATE))).toEqual(['approve', 'reject']);
+    expect(gateAnswers(loadTree(CITY))).toEqual([]);
+  });
+
   it('lists every automation with a chat/command trigger, with its mode', async () => {
     const { launcher } = setup();
     const commands = await launcher.commands();

@@ -22,7 +22,7 @@ describe('join', () => {
     expect(restart).toHaveBeenCalledOnce();
   });
 
-  for (const [status, message] of [[400, REFUSALS.name], [409, REFUSALS.taken], [400, REFUSALS.invalid], [410, REFUSALS.used], [410, REFUSALS.expired]] as const) {
+  for (const [status, message] of [[400, REFUSALS.name], [400, REFUSALS.short], [400, REFUSALS.reserved], [409, REFUSALS.taken], [400, REFUSALS.invalid], [410, REFUSALS.used], [410, REFUSALS.expired]] as const) {
     it(`a refusal shows under the field as an alert: ${message}`, async () => {
       const api = fakeApi({ 'POST /api/join': new ApiError(status, message) });
       mount((ctx) => joinPage(ctx, 'tok_123'), { api });
