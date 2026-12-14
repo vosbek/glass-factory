@@ -306,3 +306,391 @@
 .read-stage .flow-entry > a {
   overflow-wrap: anywhere;
 }
+
+/* The Factory tab (Task 11, R-15): view tabs and the check on one bar, the walkthrough beside a settings list of
+ * automations and a commit list, a code host's file tree by kind, and the blueprint's text lists under the plate. */
+.work-tabs a .mono {
+  color: var(--ink-muted);
+  font-weight: 400;
+}
+.work-tabs a[aria-current] .mono {
+  color: var(--brand-hover);
+}
+.tree-head {
+  margin-bottom: 18px;
+  display: grid;
+  gap: 10px;
+}
+.tree-bar {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  border-bottom: 1px solid var(--border);
+}
+.view-tabs {
+  display: flex;
+  gap: 0 4px;
+}
+.view-tab {
+  padding: 10px 12px 9px;
+  border-bottom: 2px solid transparent;
+  color: var(--ink-muted);
+  font-size: 14px;
+  font-weight: 550;
+}
+.view-tab:hover {
+  color: var(--ink);
+  text-decoration: none;
+}
+.view-tab[aria-current] {
+  color: var(--brand);
+  border-bottom-color: var(--brand);
+}
+.tree-facts {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding-bottom: 8px;
+}
+.pill.check-ok {
+  color: var(--success);
+  border-color: var(--success);
+  background: var(--success-tint);
+}
+.pill.check-failed {
+  color: var(--danger);
+  border-color: var(--danger);
+  background: var(--surface-0);
+}
+.check-findings {
+  border: 1px solid var(--danger);
+  border-radius: var(--radius-sm);
+  background: var(--surface-0);
+  padding: 10px 14px;
+  font-size: 14px;
+}
+.check-findings ul {
+  margin-top: 6px;
+  padding-left: 20px;
+}
+.start-hint {
+  color: var(--ink-muted);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+.start-hint .quiet-link {
+  margin-left: 8px;
+}
+.factory-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.9fr) minmax(280px, 0.9fr);
+  gap: 22px;
+  align-items: start;
+}
+.factory-aside {
+  display: grid;
+  gap: 20px;
+}
+.walkthrough .read-copy {
+  gap: 20px;
+}
+.trigger,
+.worker-instructions {
+  display: grid;
+  gap: 8px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--border);
+}
+.trigger p,
+.worker-instructions p {
+  color: var(--ink);
+}
+.trigger .small.muted {
+  color: var(--ink-muted);
+}
+.worker-body .prose {
+  display: grid;
+  gap: 8px;
+  border-left: 3px solid var(--gf-accent-2);
+  padding-left: 14px;
+}
+.walk-heading {
+  font-size: 16px;
+}
+.walk-stages {
+  display: grid;
+  gap: 22px;
+}
+.read-gate {
+  display: grid;
+  gap: 4px;
+}
+.read-gate p {
+  color: var(--ink);
+}
+.route-lines {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+}
+.read-copy .route-lines li + li {
+  margin-top: 0;
+}
+.line-link {
+  font-family: var(--font-mono);
+  font-weight: 500;
+}
+.settings-head {
+  padding: 12px 20px 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink-muted);
+}
+.settings-list,
+.commit-list,
+.file-list,
+.route-list,
+.inspector-routes {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.settings-list li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2px;
+  padding: 8px 20px;
+  border-top: 1px solid var(--border);
+  overflow-wrap: anywhere;
+}
+.settings-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  font-size: 14px;
+}
+.settings-list .text-link {
+  font: 12px var(--font-mono);
+  color: var(--ink-muted);
+}
+.panel-note {
+  padding: 14px 20px;
+  color: var(--ink-muted);
+  font-size: 14px;
+}
+.commit-list li {
+  display: grid;
+  gap: 3px;
+  padding: 9px 20px;
+  border-bottom: 1px solid var(--border);
+  overflow-wrap: anywhere;
+}
+.commit-list li:last-child {
+  border-bottom: 0;
+}
+.commit-subject {
+  font-size: 14px;
+  font-weight: 550;
+}
+.commit-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 10px;
+  color: var(--ink-muted);
+  font-size: 12px;
+}
+.commit-pr {
+  color: var(--brand-hover);
+}
+.history > .loading,
+.history .empty,
+.automations .loading {
+  padding: 14px 20px;
+}
+.file-group {
+  padding: 12px 15px 4px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink-muted);
+}
+.file-list .file {
+  padding: 5px 15px;
+}
+.file-grid nav.files {
+  display: block;
+  padding-bottom: 8px;
+}
+.source-body > .loading,
+.large-notice {
+  padding: 16px 20px;
+  color: var(--ink-muted);
+}
+.annotation {
+  width: 132px;
+  padding-right: 12px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: top;
+}
+.annotation a + a {
+  margin-left: 6px;
+}
+.source-code > span.source-mark {
+  box-shadow: inset 3px 0 0 var(--brand);
+}
+.blueprint-view {
+  display: grid;
+  gap: 18px;
+}
+.plate-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px 18px;
+}
+.plate-svg {
+  overflow-x: auto;
+}
+.plate-grid {
+  stroke: var(--viz-3);
+  stroke-width: 0.65;
+  opacity: 0.4;
+}
+.wire.inner {
+  stroke-dasharray: 4 3;
+}
+.drawing .diagram-node.visited .node-halo {
+  stroke: var(--gf-accent-2-pale);
+  stroke-dasharray: none;
+}
+.drawing .diagram-node.visited .node-kind {
+  fill: var(--gf-accent-2-pale);
+}
+.blueprint-text {
+  padding: 16px 20px;
+}
+.blueprint-lists {
+  display: grid;
+  gap: 8px;
+}
+.blueprint-lists h3 {
+  font-size: 14px;
+}
+.blueprint-lists .route-list {
+  list-style: decimal;
+  padding-left: 26px;
+  display: grid;
+  gap: 4px;
+  font-size: 14px;
+}
+.route-list li::marker {
+  color: var(--ink-muted);
+  font-family: var(--font-mono);
+}
+.route-list[aria-label='Recorded path'] li::marker {
+  color: var(--gf-accent-2-ink);
+}
+.blueprint-result:empty,
+.blueprint-notice:empty {
+  display: none;
+}
+.inspector-routes {
+  display: grid;
+  gap: 4px;
+  font-size: 13px;
+}
+.blueprint-result .city-result {
+  padding: 16px;
+  align-items: flex-start;
+}
+.city-result figcaption {
+  padding: 0;
+}
+.city-ground {
+  fill: var(--surface-200);
+}
+.city-river {
+  fill: var(--viz-2);
+}
+.city-bridge {
+  fill: var(--viz-4);
+}
+.city-bridge-top {
+  fill: var(--surface-100);
+}
+.city-plot {
+  fill: var(--viz-1);
+}
+.city-garden {
+  fill: var(--success-tint);
+}
+.city-tree {
+  fill: var(--gf-accent-2);
+}
+.city-side {
+  fill: var(--viz-3);
+}
+.city-front {
+  fill: var(--surface-100);
+  stroke: var(--viz-2);
+  stroke-width: 0.5;
+}
+.city-roof {
+  fill: var(--surface-0);
+  stroke: var(--viz-2);
+  stroke-width: 0.5;
+}
+.city-window {
+  fill: var(--viz-4);
+}
+.city-window-lit {
+  fill: var(--warning-tint);
+}
+.city-accent {
+  fill: var(--brand);
+}
+/* The plate's text is drawn at size: the inspector moves under it before the drawing would shrink, and the narrow
+ * drawing (top to bottom) keeps to a column. */
+.drawing.narrow {
+  max-width: 460px;
+  margin-inline: auto;
+}
+@media (max-width: 1100px) {
+  .blueprint-view .map-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .factory-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .factory-aside {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+  }
+}
+@media (max-width: 740px) {
+  .factory-aside {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .file-grid nav.files {
+    max-height: 280px;
+    overflow-y: auto;
+  }
+  .annotation {
+    width: 84px;
+    padding-right: 8px;
+  }
+  .tree-bar {
+    align-items: stretch;
+  }
+  .tree-facts {
+    padding-bottom: 6px;
+  }
+}

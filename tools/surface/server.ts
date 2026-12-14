@@ -18,6 +18,7 @@ import {
   teachingFor, timelineItem, treeFiles, treeHistory, walkthrough,
 } from '@glass-factory/surface';
 import type { Auth, Collection, Person, Role, Room, RoomMessage, RunContext, RunFilter, RunLauncher, RunReader, RunSummary, TreeFile } from '@glass-factory/surface';
+import { parseFrontmatter } from '@glass-factory/tree';
 import type { Tree } from '@glass-factory/tree';
 import { fromMarkdown } from 'mdast-util-from-markdown';
 import { WebSocket, WebSocketServer } from 'ws';
@@ -573,7 +574,19 @@ export function createSurfaceServer(opts: SurfaceServerOptions): { server: http.
         if (seg[2] === 'file') {
           const file = data.files.find((f) => f.path === q('path'));
           if (!file) throw new Refused(404, SERVER_REFUSALS.noFile);
-          return json(res, 200, { file, annotations: annotate(file, architecture.spec) });
+          const annotations = annotate(file, architecture.spec);
+          // A Markdown file's reading (`read=1`): its front matter as data and its body as a syntax tree, which the app
+          // renders through its fixed tag table. A front matter that does not parse leaves the whole text as the body.
+          if (q('read') === '1' && file.path.endsWith('.md')) {
+            let doc: { meta: unknown; body: string };
+            try {
+              doc = parseFrontmatter(file.text, file.path);
+            } catch {
+              doc = { meta: {}, body: file.text };
+            }
+            return json(res, 200, { file, annotations, meta: doc.meta, body: fromMarkdown(doc.body) });
+          }
+          return json(res, 200, { file, annotations });
         }
         if (seg[2] === 'history') return json(res, 200, (data.history ??= treeHistory(t.dir)));
         if (seg[2] === 'walkthrough') return json(res, 200, (data.walk ??= walkthrough(t.tree, data.files)));

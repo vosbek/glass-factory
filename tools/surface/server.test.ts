@@ -613,6 +613,13 @@ describe('createSurfaceServer', () => {
     expect(file.file.path).toBe('factory.yaml');
     expect(Array.isArray(file.annotations)).toBe(true);
     expect((await s.request('GET', '/api/factory/gate-demo/file?path=../../package.json', { cookie: s.owner.cookie })).status).toBe(404);
+    // A Markdown file's reading: its front matter as data and its body as a syntax tree, for the app's fixed tag table.
+    const worker = (await s.request('GET', '/api/factory/gate-demo/file?path=workers%2Fforeman%2Fworker.md&read=1', { cookie: s.owner.cookie })).json();
+    expect(worker.meta).toEqual({ description: 'Routes the work.', workerRole: 'foreman' });
+    expect(worker.body.type).toBe('root');
+    expect(JSON.stringify(worker.body)).toContain('You are the foreman.');
+    expect(JSON.stringify(worker.body)).not.toContain('workerRole');
+    expect(file.meta).toBeUndefined();
     expect((await s.request('GET', '/api/factory/constructor/walkthrough', { cookie: s.owner.cookie })).status).toBe(404);
     expect((await s.request('GET', '/api/factory/gate-demo/walkthrough', { cookie: s.owner.cookie })).json()[0].trigger.automation).toBe('review');
     expect(Array.isArray((await s.request('GET', '/api/factory/gate-demo/history', { cookie: s.owner.cookie })).json())).toBe(true);

@@ -333,14 +333,15 @@ export function prose(nodes: readonly MdNode[], depth = 0): (Node | string)[] {
   return out;
 }
 
-const titleCase = (name: string): string =>
+/** A key as words: `workerRole` and `worker_role` become `Worker role` (Codex's titleCase). */
+export const titleCase = (name: string): string =>
   name
     .replace(/([a-z])([A-Z])/g, '$1 $2')
     .replace(/[_-]/g, ' ')
     .replace(/^./, (c) => c.toUpperCase());
 
-/** A JSON value as nested definition lists. */
-function facts(value: unknown): Child {
+/** A JSON value as nested definition lists (Codex's facts). */
+export function facts(value: unknown): Child {
   if (value === null || typeof value !== 'object') return String(value);
   if (Array.isArray(value))
     return value.every((v) => v === null || typeof v !== 'object') ? value.join(', ') : el('ol', { class: 'read-list' }, value.map((item) => el('li', {}, facts(item))));

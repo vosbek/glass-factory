@@ -2597,6 +2597,22 @@
       }
     },
     {
+      "id": "rt:module:packages/surface-app/src/blueprint.ts",
+      "kind": "module",
+      "label": "packages/surface-app/src/blueprint.ts",
+      "source": {
+        "file": "packages/surface-app/src/blueprint.ts"
+      }
+    },
+    {
+      "id": "rt:module:packages/surface-app/src/factory.ts",
+      "kind": "module",
+      "label": "packages/surface-app/src/factory.ts",
+      "source": {
+        "file": "packages/surface-app/src/factory.ts"
+      }
+    },
+    {
       "id": "rt:module:packages/surface-app/src/live.ts",
       "kind": "module",
       "label": "packages/surface-app/src/live.ts",
@@ -7205,6 +7221,142 @@
       }
     },
     {
+      "id": "rt:symbol:packages/surface-app/src/blueprint.ts#BLUEPRINT_SECTION",
+      "kind": "symbol",
+      "label": "BLUEPRINT_SECTION",
+      "source": {
+        "file": "packages/surface-app/src/blueprint.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/blueprint.ts#Drawing",
+      "kind": "symbol",
+      "label": "Drawing",
+      "source": {
+        "file": "packages/surface-app/src/blueprint.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/blueprint.ts#Walk",
+      "kind": "symbol",
+      "label": "Walk",
+      "source": {
+        "file": "packages/surface-app/src/blueprint.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/blueprint.ts#WalkEntry",
+      "kind": "symbol",
+      "label": "WalkEntry",
+      "source": {
+        "file": "packages/surface-app/src/blueprint.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/blueprint.ts#WalkStage",
+      "kind": "symbol",
+      "label": "WalkStage",
+      "source": {
+        "file": "packages/surface-app/src/blueprint.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/blueprint.ts#blueprintView",
+      "kind": "symbol",
+      "label": "blueprintView",
+      "source": {
+        "file": "packages/surface-app/src/blueprint.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/blueprint.ts#drawing",
+      "kind": "symbol",
+      "label": "drawing",
+      "source": {
+        "file": "packages/surface-app/src/blueprint.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/blueprint.ts#drawingFrom",
+      "kind": "symbol",
+      "label": "drawingFrom",
+      "source": {
+        "file": "packages/surface-app/src/blueprint.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/blueprint.ts#result",
+      "kind": "symbol",
+      "label": "result",
+      "source": {
+        "file": "packages/surface-app/src/blueprint.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/blueprint.ts#runDefinition",
+      "kind": "symbol",
+      "label": "runDefinition",
+      "source": {
+        "file": "packages/surface-app/src/blueprint.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/blueprint.ts#stageOf",
+      "kind": "symbol",
+      "label": "stageOf",
+      "source": {
+        "file": "packages/surface-app/src/blueprint.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/factory.ts#View",
+      "kind": "symbol",
+      "label": "View",
+      "source": {
+        "file": "packages/surface-app/src/factory.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/factory.ts#definitionFor",
+      "kind": "symbol",
+      "label": "definitionFor",
+      "source": {
+        "file": "packages/surface-app/src/factory.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/factory.ts#factoryPage",
+      "kind": "symbol",
+      "label": "factoryPage",
+      "source": {
+        "file": "packages/surface-app/src/factory.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/factory.ts#factoryTab",
+      "kind": "symbol",
+      "label": "factoryTab",
+      "source": {
+        "file": "packages/surface-app/src/factory.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/factory.ts#linesOf",
+      "kind": "symbol",
+      "label": "linesOf",
+      "source": {
+        "file": "packages/surface-app/src/factory.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/factory.ts#selector",
+      "kind": "symbol",
+      "label": "selector",
+      "source": {
+        "file": "packages/surface-app/src/factory.ts"
+      }
+    },
+    {
       "id": "rt:symbol:packages/surface-app/src/live.ts#BACKOFF_S",
       "kind": "symbol",
       "label": "BACKOFF_S",
@@ -7765,6 +7917,14 @@
       }
     },
     {
+      "id": "rt:symbol:packages/surface-app/src/ui.ts#facts",
+      "kind": "symbol",
+      "label": "facts",
+      "source": {
+        "file": "packages/surface-app/src/ui.ts"
+      }
+    },
+    {
       "id": "rt:symbol:packages/surface-app/src/ui.ts#human",
       "kind": "symbol",
       "label": "human",
@@ -7960,6 +8120,14 @@
       "id": "rt:symbol:packages/surface-app/src/ui.ts#title",
       "kind": "symbol",
       "label": "title",
+      "source": {
+        "file": "packages/surface-app/src/ui.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/ui.ts#titleCase",
+      "kind": "symbol",
+      "label": "titleCase",
       "source": {
         "file": "packages/surface-app/src/ui.ts"
       }
@@ -16244,6 +16412,146 @@
       "kind": "imports"
     },
     {
+      "from": "rt:module:packages/surface-app/src/blueprint.ts",
+      "to": "rt:symbol:packages/surface-app/src/blueprint.ts#BLUEPRINT_SECTION",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/blueprint.ts",
+      "to": "rt:symbol:packages/surface-app/src/blueprint.ts#Drawing",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/blueprint.ts",
+      "to": "rt:symbol:packages/surface-app/src/blueprint.ts#Walk",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/blueprint.ts",
+      "to": "rt:symbol:packages/surface-app/src/blueprint.ts#WalkEntry",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/blueprint.ts",
+      "to": "rt:symbol:packages/surface-app/src/blueprint.ts#WalkStage",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/blueprint.ts",
+      "to": "rt:symbol:packages/surface-app/src/blueprint.ts#blueprintView",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/blueprint.ts",
+      "to": "rt:symbol:packages/surface-app/src/blueprint.ts#drawing",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/blueprint.ts",
+      "to": "rt:symbol:packages/surface-app/src/blueprint.ts#drawingFrom",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/blueprint.ts",
+      "to": "rt:symbol:packages/surface-app/src/blueprint.ts#result",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/blueprint.ts",
+      "to": "rt:symbol:packages/surface-app/src/blueprint.ts#runDefinition",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/blueprint.ts",
+      "to": "rt:symbol:packages/surface-app/src/blueprint.ts#stageOf",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/blueprint.ts",
+      "to": "rt:module:packages/surface-app/src/app.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/blueprint.ts",
+      "to": "rt:module:packages/surface-app/src/router.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/blueprint.ts",
+      "to": "rt:module:packages/surface-app/src/state.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/blueprint.ts",
+      "to": "rt:module:packages/surface-app/src/ui.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/blueprint.ts",
+      "to": "rt:package:surface",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/factory.ts",
+      "to": "rt:symbol:packages/surface-app/src/factory.ts#View",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/factory.ts",
+      "to": "rt:symbol:packages/surface-app/src/factory.ts#definitionFor",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/factory.ts",
+      "to": "rt:symbol:packages/surface-app/src/factory.ts#factoryPage",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/factory.ts",
+      "to": "rt:symbol:packages/surface-app/src/factory.ts#factoryTab",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/factory.ts",
+      "to": "rt:symbol:packages/surface-app/src/factory.ts#linesOf",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/factory.ts",
+      "to": "rt:symbol:packages/surface-app/src/factory.ts#selector",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/factory.ts",
+      "to": "rt:module:packages/surface-app/src/app.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/factory.ts",
+      "to": "rt:module:packages/surface-app/src/blueprint.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/factory.ts",
+      "to": "rt:module:packages/surface-app/src/router.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/factory.ts",
+      "to": "rt:module:packages/surface-app/src/state.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/factory.ts",
+      "to": "rt:module:packages/surface-app/src/ui.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/factory.ts",
+      "to": "rt:package:surface",
+      "kind": "imports"
+    },
+    {
       "from": "rt:module:packages/surface-app/src/live.ts",
       "to": "rt:symbol:packages/surface-app/src/live.ts#BACKOFF_S",
       "kind": "contains"
@@ -16296,6 +16604,11 @@
     {
       "from": "rt:module:packages/surface-app/src/main.ts",
       "to": "rt:module:packages/surface-app/src/app.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/main.ts",
+      "to": "rt:module:packages/surface-app/src/factory.ts",
       "kind": "imports"
     },
     {
@@ -16715,6 +17028,11 @@
     },
     {
       "from": "rt:module:packages/surface-app/src/ui.ts",
+      "to": "rt:symbol:packages/surface-app/src/ui.ts#facts",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/ui.ts",
       "to": "rt:symbol:packages/surface-app/src/ui.ts#human",
       "kind": "contains"
     },
@@ -16836,6 +17154,11 @@
     {
       "from": "rt:module:packages/surface-app/src/ui.ts",
       "to": "rt:symbol:packages/surface-app/src/ui.ts#title",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/ui.ts",
+      "to": "rt:symbol:packages/surface-app/src/ui.ts#titleCase",
       "kind": "contains"
     },
     {
@@ -21191,6 +21514,16 @@
     {
       "from": "rt:package:surface-app",
       "to": "rt:module:packages/surface-app/src/app.ts",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:surface-app",
+      "to": "rt:module:packages/surface-app/src/blueprint.ts",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:surface-app",
+      "to": "rt:module:packages/surface-app/src/factory.ts",
       "kind": "contains"
     },
     {

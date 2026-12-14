@@ -8,9 +8,11 @@ import './trace.css';
 import './compare.css';
 import './guide.css';
 import { boot, screens } from './app.ts';
+import { factoryTab } from './factory.ts';
 import { room } from './room.ts';
 import { runsTab } from './run.ts';
 
 screens.room = room;
 screens.runs = runsTab;
+screens.factory = factoryTab;
 void boot(document.body);

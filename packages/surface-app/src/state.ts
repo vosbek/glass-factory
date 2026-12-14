@@ -16,7 +16,8 @@ export interface FactoryTree {
   commit: string;
   check: { ok: boolean; findings: string[] };
   files: { path: string; kind: string }[];
-  automations: unknown;
+  /** The room commands of the tree by mode (R-5), as the core's automationsByMode lists them. */
+  automations: Record<'supervised' | 'twilight' | 'dark' | 'none', CommandInfo[]>;
   scripts: { key: string; file: string }[];
 }
 
