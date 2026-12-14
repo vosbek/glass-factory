@@ -81,6 +81,7 @@ New runtime-graph nodes:
     - real empty, loading and error states;
     - numbers in Geist Mono.
   - **Never:** emoji, gradients as decoration, hero banners, tracked-caps eyebrows, oversized rounded cards, or illustration filler.
+  - **Never (owner, 2026-12-14):** rows of KPI or stat tiles ("All runs 5 · Waiting 1 …" boxes), big standalone numbers, decorative icon squares on every list row, or the same caption repeated on every row. Counts live where they act: as counts on filter tabs or a segmented control in the table header (GitHub's "Open 5 · Closed 3"), or in one quiet summary line under the page title. Lists of like things are dense tables with aligned columns, not stacks of cards. A label that applies to the whole list (for example "not spec semantics") is said once, above the list. This applies to every tab (R-15).
   - **Copy:** sentence case, buttons are verbs of two words at most, and no marketing voice.
 - **Accessibility.** WCAG 2.1 AA contrast, which the tokens already clear. Everything works from the keyboard, with a visible focus ring. Live updates go through one polite `aria-live` region. Motion respects `prefers-reduced-motion`.
 - **Breakpoints.** Every screen is usable at 1440, 1024, 720 and 390 px wide.
