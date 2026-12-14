@@ -2597,11 +2597,27 @@
       }
     },
     {
+      "id": "rt:module:packages/surface/src/ports.ts",
+      "kind": "module",
+      "label": "packages/surface/src/ports.ts",
+      "source": {
+        "file": "packages/surface/src/ports.ts"
+      }
+    },
+    {
       "id": "rt:module:packages/surface/src/privacy.ts",
       "kind": "module",
       "label": "packages/surface/src/privacy.ts",
       "source": {
         "file": "packages/surface/src/privacy.ts"
+      }
+    },
+    {
+      "id": "rt:module:packages/surface/src/room.ts",
+      "kind": "module",
+      "label": "packages/surface/src/room.ts",
+      "source": {
+        "file": "packages/surface/src/room.ts"
       }
     },
     {
@@ -6909,6 +6925,70 @@
       }
     },
     {
+      "id": "rt:symbol:packages/surface/src/ports.ts#AnswerRequest",
+      "kind": "symbol",
+      "label": "AnswerRequest",
+      "source": {
+        "file": "packages/surface/src/ports.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface/src/ports.ts#AnswerResult",
+      "kind": "symbol",
+      "label": "AnswerResult",
+      "source": {
+        "file": "packages/surface/src/ports.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface/src/ports.ts#CommandInfo",
+      "kind": "symbol",
+      "label": "CommandInfo",
+      "source": {
+        "file": "packages/surface/src/ports.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface/src/ports.ts#ReferenceResolver",
+      "kind": "symbol",
+      "label": "ReferenceResolver",
+      "source": {
+        "file": "packages/surface/src/ports.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface/src/ports.ts#RoomReference",
+      "kind": "symbol",
+      "label": "RoomReference",
+      "source": {
+        "file": "packages/surface/src/ports.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface/src/ports.ts#RunLauncher",
+      "kind": "symbol",
+      "label": "RunLauncher",
+      "source": {
+        "file": "packages/surface/src/ports.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface/src/ports.ts#RunReader",
+      "kind": "symbol",
+      "label": "RunReader",
+      "source": {
+        "file": "packages/surface/src/ports.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface/src/ports.ts#StartRequest",
+      "kind": "symbol",
+      "label": "StartRequest",
+      "source": {
+        "file": "packages/surface/src/ports.ts"
+      }
+    },
+    {
       "id": "rt:symbol:packages/surface/src/privacy.ts#EXCERPT_HEADER",
       "kind": "symbol",
       "label": "EXCERPT_HEADER",
@@ -6954,6 +7034,38 @@
       "label": "toHandles",
       "source": {
         "file": "packages/surface/src/privacy.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface/src/room.ts#ROOM_REFUSALS",
+      "kind": "symbol",
+      "label": "ROOM_REFUSALS",
+      "source": {
+        "file": "packages/surface/src/room.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface/src/room.ts#Room",
+      "kind": "symbol",
+      "label": "Room",
+      "source": {
+        "file": "packages/surface/src/room.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface/src/room.ts#RoomMessage",
+      "kind": "symbol",
+      "label": "RoomMessage",
+      "source": {
+        "file": "packages/surface/src/room.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface/src/room.ts#parseCommand",
+      "kind": "symbol",
+      "label": "parseCommand",
+      "source": {
+        "file": "packages/surface/src/room.ts"
       }
     },
     {
@@ -13923,12 +14035,67 @@
     },
     {
       "from": "rt:module:packages/surface/src/index.ts",
+      "to": "rt:module:packages/surface/src/ports.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/surface/src/index.ts",
       "to": "rt:module:packages/surface/src/privacy.ts",
       "kind": "imports"
     },
     {
       "from": "rt:module:packages/surface/src/index.ts",
+      "to": "rt:module:packages/surface/src/room.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/surface/src/index.ts",
       "to": "rt:module:packages/surface/src/store.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/surface/src/ports.ts",
+      "to": "rt:symbol:packages/surface/src/ports.ts#AnswerRequest",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface/src/ports.ts",
+      "to": "rt:symbol:packages/surface/src/ports.ts#AnswerResult",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface/src/ports.ts",
+      "to": "rt:symbol:packages/surface/src/ports.ts#CommandInfo",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface/src/ports.ts",
+      "to": "rt:symbol:packages/surface/src/ports.ts#ReferenceResolver",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface/src/ports.ts",
+      "to": "rt:symbol:packages/surface/src/ports.ts#RoomReference",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface/src/ports.ts",
+      "to": "rt:symbol:packages/surface/src/ports.ts#RunLauncher",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface/src/ports.ts",
+      "to": "rt:symbol:packages/surface/src/ports.ts#RunReader",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface/src/ports.ts",
+      "to": "rt:symbol:packages/surface/src/ports.ts#StartRequest",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface/src/ports.ts",
+      "to": "rt:package:runtime",
       "kind": "imports"
     },
     {
@@ -13964,6 +14131,46 @@
     {
       "from": "rt:module:packages/surface/src/privacy.ts",
       "to": "rt:module:packages/surface/src/auth.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/surface/src/room.ts",
+      "to": "rt:symbol:packages/surface/src/room.ts#ROOM_REFUSALS",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface/src/room.ts",
+      "to": "rt:symbol:packages/surface/src/room.ts#Room",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface/src/room.ts",
+      "to": "rt:symbol:packages/surface/src/room.ts#RoomMessage",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface/src/room.ts",
+      "to": "rt:symbol:packages/surface/src/room.ts#parseCommand",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface/src/room.ts",
+      "to": "rt:module:packages/surface/src/auth.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/surface/src/room.ts",
+      "to": "rt:module:packages/surface/src/ports.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/surface/src/room.ts",
+      "to": "rt:module:packages/surface/src/privacy.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/surface/src/room.ts",
+      "to": "rt:module:packages/surface/src/store.ts",
       "kind": "imports"
     },
     {
@@ -16863,7 +17070,17 @@
     },
     {
       "from": "rt:package:surface",
+      "to": "rt:module:packages/surface/src/ports.ts",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:surface",
       "to": "rt:module:packages/surface/src/privacy.ts",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:surface",
+      "to": "rt:module:packages/surface/src/room.ts",
       "kind": "contains"
     },
     {

@@ -1,0 +1,191 @@
+// The room (design §5.3): one shared conversation where people talk, start runs with `/command`, and answer gates.
+// A command starts the automation whose chat trigger names it; the words after it and a bounded excerpt of the room
+// travel to the run as requester content, with every name swapped for a handle (privacy.ts), so no display name
+// ever reaches a run. A gate answer goes through the launcher, which lets exactly one answer win per gate opening.
+// A message may point at a spec rule, an event or an architecture node, but only one the resolver can find; the
+// resolver's label and build are stored, so the reference later says which build it was made on.
+// @anchor support: the room's messages, commands, gate answers and resolved references
+import { REFUSALS } from './auth.ts';
+import type { Person } from './auth.ts';
+import type { AnswerRequest, AnswerResult, ReferenceResolver, RoomReference, RunLauncher } from './ports.ts';
+import { excerptFor, toHandles } from './privacy.ts';
+import { Mutex } from './store.ts';
+import type { Collection } from './store.ts';
+
+export interface RoomMessage {
+  /** `msg-<seq>`. */
+  id: string;
+  /** 1, 2, 3 and so on, with no gaps. */
+  seq: number;
+  time: string;
+  author: { kind: 'person'; personId: string } | { kind: 'foreman'; run: string } | { kind: 'system' };
+  text: string;
+  command?: { name: string; rest: string };
+  run?: string;
+  reference?: RoomReference;
+}
+
+/** The plain copy of the room's own refusals. */
+export const ROOM_REFUSALS = {
+  reference: 'This reference is unavailable in the current room.',
+  reason: 'Give a reason for your answer.',
+  blank: 'Write a message first.',
+} as const;
+
+const COMMAND = /^\/([a-z][a-z0-9-]{0,39})(?:\s+([\s\S]*))?$/u;
+
+/** `/name rest` as a command (the name is 1 to 40 lowercase letters, digits or `-`, starting with a letter), else null. */
+export function parseCommand(text: string): { name: string; rest: string } | null {
+  const m = COMMAND.exec(text.trim());
+  return m ? { name: m[1]!, rest: (m[2] ?? '').trim() } : null;
+}
+
+type Draft = Omit<RoomMessage, 'id' | 'seq' | 'time'>;
+
+export class Room {
+  private readonly messages: Collection<RoomMessage>;
+  private readonly people: Collection<Person>;
+  private readonly launcher: RunLauncher;
+  private readonly references: ReferenceResolver | undefined;
+  private readonly now: () => Date;
+  private readonly appending = new Mutex();
+  private readonly listeners = new Set<(m: RoomMessage) => void>();
+
+  constructor(opts: {
+    messages: Collection<RoomMessage>;
+    people: Collection<Person>;
+    launcher: RunLauncher;
+    references?: ReferenceResolver;
+    now?: () => Date;
+  }) {
+    this.messages = opts.messages;
+    this.people = opts.people;
+    this.launcher = opts.launcher;
+    this.references = opts.references;
+    this.now = opts.now ?? (() => new Date());
+  }
+
+  /**
+   * Posts `text` as `person`, and returns every message appended: theirs, then a system reply when it was a command.
+   * A command starts its automation and never carries a reference. A plain message carries `opts.reference` only
+   * when the resolver finds it. A refusal (a person who is not here, a blank message, a reference the resolver
+   * cannot find) stores nothing.
+   */
+  async post(person: Person, text: string, opts: { reference?: unknown } = {}): Promise<RoomMessage[] | { refused: string }> {
+    const who = await this.active(person);
+    if (!who) return { refused: REFUSALS.signIn };
+    if (typeof text !== 'string' || text.trim() === '') return { refused: ROOM_REFUSALS.blank };
+    const author = { kind: 'person' as const, personId: who.id };
+    const command = parseCommand(text);
+    if (command) {
+      const mine = await this.append({ author, text, command });
+      return [mine, await this.start(who, command, mine.seq)];
+    }
+    let reference: RoomReference | null = null;
+    if (opts.reference !== undefined && opts.reference !== null) {
+      reference = this.references ? await this.references.resolve(opts.reference) : null;
+      if (!reference) return { refused: ROOM_REFUSALS.reference };
+    }
+    return [await this.append(reference ? { author, text, reference } : { author, text })];
+  }
+
+  /** The messages after `afterSeq` (all of them by default), in seq order. */
+  async list(afterSeq = 0): Promise<RoomMessage[]> {
+    return (await this.messages.list()).filter((m) => m.seq > afterSeq).sort((a, b) => a.seq - b.seq);
+  }
+
+  /**
+   * Answers a gate as `person`, whose handle (looked up again, never taken from the caller) is the answerer, with the
+   * reason's names swapped for handles. A blank reason is refused before the launcher is asked. When the answer
+   * wins, one system message records it; any other result is returned as the launcher gave it.
+   */
+  async answer(person: Person, req: Omit<AnswerRequest, 'by'>): Promise<AnswerResult> {
+    const who = await this.active(person);
+    if (!who) return { ok: false, reason: 'refused', message: REFUSALS.signIn };
+    if (typeof req.reason !== 'string' || req.reason.trim() === '') return { ok: false, reason: 'refused', message: ROOM_REFUSALS.reason };
+    const reason = toHandles(req.reason.trim(), await this.people.list());
+    const { run, stage, gate, answer, openedAt } = req;
+    const result = await this.launcher.answer({ run, stage, gate, answer, reason, by: who.handle, openedAt });
+    if (result.ok) {
+      await this.append({ author: { kind: 'system' }, text: `${who.handle} answered "${answer}" at gate ${gate} of stage ${stage}. Reason: ${reason}`, run });
+    }
+    return result;
+  }
+
+  /** Posts `text` from the foreman of `run`. */
+  foremanPost(run: string, text: string): Promise<RoomMessage> {
+    return this.append({ author: { kind: 'foreman', run }, text, run });
+  }
+
+  /** Calls `fn` with every message appended from now on, in seq order; the function returned stops it. */
+  onMessage(fn: (m: RoomMessage) => void): () => void {
+    const entry = (m: RoomMessage) => fn(m);
+    this.listeners.add(entry);
+    return () => {
+      this.listeners.delete(entry);
+    };
+  }
+
+  /** The stored record of `person` when they are still here (not revoked), else null. */
+  private async active(person: Person): Promise<Person | null> {
+    const p = typeof person?.id === 'string' ? await this.people.get(person.id) : null;
+    return p && !p.revokedAt ? p : null;
+  }
+
+  /**
+   * Starts the automation `command` names, with the words after it and an excerpt of the messages before `seq`, all
+   * with names swapped for handles (revoked people's included), and posts the outcome as a system message.
+   */
+  private async start(who: Person, command: { name: string; rest: string }, seq: number): Promise<RoomMessage> {
+    const commands = await this.launcher.commands();
+    const match = commands.find((c) => c.command === command.name);
+    if (!match) {
+      const known = commands.length > 0 ? `Commands here: ${commands.map((c) => `/${c.command}`).join(', ')}.` : 'No commands here yet.';
+      return this.system(`No automation answers /${command.name}. ${known}`);
+    }
+    const everyone = await this.people.list();
+    const earlier = (await this.list()).filter((m) => m.seq < seq);
+    const excerpt = excerptFor(earlier.map((m) => ({ author: m.author.kind === 'person' ? m.author.personId : m.author.kind, text: m.text })), everyone);
+    const started = await this.launcher.start({
+      tree: match.tree,
+      automation: match.automation,
+      command: match.command,
+      text: toHandles(command.rest, everyone),
+      excerpt,
+      requester: who.handle,
+      mode: match.mode,
+    });
+    if ('run' in started) return this.append({ author: { kind: 'system' }, text: `Started run ${started.run}: ${match.displayName}`, run: started.run });
+    return this.system(started.refused);
+  }
+
+  private system(text: string): Promise<RoomMessage> {
+    return this.append({ author: { kind: 'system' }, text });
+  }
+
+  /**
+   * Stores `draft` with the next seq, one append at a time. The id is `msg-<seq>`, stored only when absent, so a
+   * seq is never given twice even if another writer shares the collection. Listeners are told in seq order; one
+   * that throws is reported and the others still hear.
+   */
+  private append(draft: Draft): Promise<RoomMessage> {
+    return this.appending.run(async () => {
+      let seq = (await this.messages.list()).reduce((max, m) => Math.max(max, m.seq), 0) + 1;
+      const time = this.now().toISOString();
+      for (;;) {
+        const msg: RoomMessage = { id: `msg-${seq}`, seq, time, ...draft };
+        if (await this.messages.put(msg, { ifAbsent: true })) {
+          for (const fn of this.listeners) {
+            try {
+              fn(structuredClone(msg));
+            } catch (e) {
+              console.warn(`a room listener failed: ${(e as Error).message}`);
+            }
+          }
+          return msg;
+        }
+        seq++;
+      }
+    });
+  }
+}
