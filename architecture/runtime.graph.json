@@ -7429,6 +7429,14 @@
       }
     },
     {
+      "id": "rt:symbol:packages/surface-app/src/blueprint.ts#defaultRun",
+      "kind": "symbol",
+      "label": "defaultRun",
+      "source": {
+        "file": "packages/surface-app/src/blueprint.ts"
+      }
+    },
+    {
       "id": "rt:symbol:packages/surface-app/src/blueprint.ts#drawing",
       "kind": "symbol",
       "label": "drawing",
@@ -7440,6 +7448,14 @@
       "id": "rt:symbol:packages/surface-app/src/blueprint.ts#drawingFrom",
       "kind": "symbol",
       "label": "drawingFrom",
+      "source": {
+        "file": "packages/surface-app/src/blueprint.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/blueprint.ts#relatedBlock",
+      "kind": "symbol",
+      "label": "relatedBlock",
       "source": {
         "file": "packages/surface-app/src/blueprint.ts"
       }
@@ -9261,11 +9277,27 @@
       }
     },
     {
+      "id": "rt:symbol:packages/surface/src/guide.ts#WALKTHROUGH_RULES",
+      "kind": "symbol",
+      "label": "WALKTHROUGH_RULES",
+      "source": {
+        "file": "packages/surface/src/guide.ts"
+      }
+    },
+    {
       "id": "rt:symbol:packages/surface/src/guide.ts#guideFor",
       "kind": "symbol",
       "label": "guideFor",
       "source": {
         "file": "packages/surface/src/guide.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface/src/ports.ts#ANSWER_UNMATCHED",
+      "kind": "symbol",
+      "label": "ANSWER_UNMATCHED",
+      "source": {
+        "file": "packages/surface/src/ports.ts"
       }
     },
     {
@@ -9709,6 +9741,14 @@
       }
     },
     {
+      "id": "rt:symbol:packages/surface/src/views/totals.ts#ANSWER_STEP_MAX",
+      "kind": "symbol",
+      "label": "ANSWER_STEP_MAX",
+      "source": {
+        "file": "packages/surface/src/views/totals.ts"
+      }
+    },
+    {
       "id": "rt:symbol:packages/surface/src/views/totals.ts#DARK_NOTICE",
       "kind": "symbol",
       "label": "DARK_NOTICE",
@@ -9744,6 +9784,14 @@
       "id": "rt:symbol:packages/surface/src/views/totals.ts#TIMELINE_PAGE",
       "kind": "symbol",
       "label": "TIMELINE_PAGE",
+      "source": {
+        "file": "packages/surface/src/views/totals.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface/src/views/totals.ts#answerStep",
+      "kind": "symbol",
+      "label": "answerStep",
       "source": {
         "file": "packages/surface/src/views/totals.ts"
       }
@@ -11789,6 +11837,14 @@
       }
     },
     {
+      "id": "rt:symbol:tools/surface/server.ts#runPushKey",
+      "kind": "symbol",
+      "label": "runPushKey",
+      "source": {
+        "file": "tools/surface/server.ts"
+      }
+    },
+    {
       "id": "rt:symbol:tools/surface/shots.ts#JOIN_SHOT",
       "kind": "symbol",
       "label": "JOIN_SHOT",
@@ -11808,6 +11864,14 @@
       "id": "rt:symbol:tools/surface/shots.ts#joinLeaks",
       "kind": "symbol",
       "label": "joinLeaks",
+      "source": {
+        "file": "tools/surface/shots.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/surface/shots.ts#joinMasks",
+      "kind": "symbol",
+      "label": "joinMasks",
       "source": {
         "file": "tools/surface/shots.ts"
       }
@@ -17497,12 +17561,22 @@
     },
     {
       "from": "rt:module:packages/surface-app/src/blueprint.ts",
+      "to": "rt:symbol:packages/surface-app/src/blueprint.ts#defaultRun",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/blueprint.ts",
       "to": "rt:symbol:packages/surface-app/src/blueprint.ts#drawing",
       "kind": "contains"
     },
     {
       "from": "rt:module:packages/surface-app/src/blueprint.ts",
       "to": "rt:symbol:packages/surface-app/src/blueprint.ts#drawingFrom",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/blueprint.ts",
+      "to": "rt:symbol:packages/surface-app/src/blueprint.ts#relatedBlock",
       "kind": "contains"
     },
     {
@@ -18967,6 +19041,11 @@
     },
     {
       "from": "rt:module:packages/surface/src/guide.ts",
+      "to": "rt:symbol:packages/surface/src/guide.ts#WALKTHROUGH_RULES",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface/src/guide.ts",
       "to": "rt:symbol:packages/surface/src/guide.ts#guideFor",
       "kind": "contains"
     },
@@ -19049,6 +19128,11 @@
       "from": "rt:module:packages/surface/src/index.ts",
       "to": "rt:module:packages/surface/src/views/totals.ts",
       "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/surface/src/ports.ts",
+      "to": "rt:symbol:packages/surface/src/ports.ts#ANSWER_UNMATCHED",
+      "kind": "contains"
     },
     {
       "from": "rt:module:packages/surface/src/ports.ts",
@@ -19427,6 +19511,11 @@
     },
     {
       "from": "rt:module:packages/surface/src/views/totals.ts",
+      "to": "rt:symbol:packages/surface/src/views/totals.ts#ANSWER_STEP_MAX",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface/src/views/totals.ts",
       "to": "rt:symbol:packages/surface/src/views/totals.ts#DARK_NOTICE",
       "kind": "contains"
     },
@@ -19448,6 +19537,11 @@
     {
       "from": "rt:module:packages/surface/src/views/totals.ts",
       "to": "rt:symbol:packages/surface/src/views/totals.ts#TIMELINE_PAGE",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface/src/views/totals.ts",
+      "to": "rt:symbol:packages/surface/src/views/totals.ts#answerStep",
       "kind": "contains"
     },
     {
@@ -21712,6 +21806,11 @@
     },
     {
       "from": "rt:module:tools/surface/server.ts",
+      "to": "rt:symbol:tools/surface/server.ts#runPushKey",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/surface/server.ts",
       "to": "rt:module:tools/surface/architecture.ts",
       "kind": "imports"
     },
@@ -21773,6 +21872,11 @@
     {
       "from": "rt:module:tools/surface/shots.ts",
       "to": "rt:symbol:tools/surface/shots.ts#joinLeaks",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/surface/shots.ts",
+      "to": "rt:symbol:tools/surface/shots.ts#joinMasks",
       "kind": "contains"
     },
     {
