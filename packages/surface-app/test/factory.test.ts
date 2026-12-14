@@ -349,7 +349,33 @@ describe('factory tab', () => {
     await waitFor(() => expect(document.querySelectorAll('.visited')).toHaveLength(0));
     expect(document.querySelectorAll('.drawing .observed')).toHaveLength(0);
     expect(screen.queryByRole('list', { name: 'Recorded path' })).toBeNull();
+    // Definition only is kept in the URL, so the page does not trace the newest run again when opened from it.
+    expect(location.search).toBe('?run=');
+  });
+
+  it('with no run in the URL, the newest current run of the tree is traced, as the reference does', async () => {
+    const older = summary({ id: 'run-0', startedAt: '2026-12-14T08:00:00Z' });
+    const newer = summary({ id: 'run-1', startedAt: '2026-12-14T09:00:00Z' });
+    const old = summary({ id: 'run-old', historical: true, startedAt: '2026-12-14T10:00:00Z' });
+    const runs = [older, old, newer];
+    const api = fakeApi({ ...BASE, '/api/runs?tree=gate-demo': { runs, totals: runTotals(runs) }, '/api/runs/run-1': detail(newer) });
+    at('/factory/gate-demo/blueprint');
+    mount((ctx) => blueprintView(ctx, 'gate-demo'), { api });
+    await waitFor(() => expect(document.querySelector('[data-key="stage:draft"]')?.classList.contains('visited')).toBe(true));
+    expect((screen.getByRole('combobox', { name: 'Trace run' }) as HTMLSelectElement).value).toBe('run-1');
+    // The URL is left as it was: the default is not written into it.
     expect(location.search).toBe('');
+  });
+
+  it('Definition only in the URL draws no run', async () => {
+    const runs = [summary()];
+    const api = fakeApi({ ...BASE, '/api/runs?tree=gate-demo': { runs, totals: runTotals(runs) }, '/api/runs/run-1': detail(summary()) });
+    mount((ctx) => blueprintView(ctx, 'gate-demo', ''), { api });
+    const select = (await screen.findByRole('combobox', { name: 'Trace run' })) as HTMLSelectElement;
+    await waitFor(() => expect(select.disabled).toBe(false));
+    expect(select.value).toBe('');
+    expect(document.querySelectorAll('.visited')).toHaveLength(0);
+    expect(api.calls.some((c) => c.path === '/api/runs/run-1')).toBe(false);
   });
 
   it('a historical run named in the URL is not drawn', async () => {

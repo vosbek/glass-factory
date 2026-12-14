@@ -562,8 +562,9 @@ const NARROW = '(max-width: 760px)';
 const narrowQuery = (): MediaQueryList | null => (typeof window !== 'undefined' && typeof window.matchMedia === 'function' ? window.matchMedia(NARROW) : null);
 
 /**
- * Codex's blueprints: the tree's blueprint with a run traced over it. `run` comes from `?run=`; a run on another tree
- * commit is never offered or drawn. Choosing a run (or Definition only) replaces the URL's query and redraws in place.
+ * Codex's blueprints: the tree's blueprint with a run traced over it. `run` comes from `?run=` (empty for Definition
+ * only); without it, the newest run of the tree is traced, as Codex's page did. A run on another tree commit is never
+ * offered or drawn. Choosing a run (or Definition only) replaces the URL's query and redraws in place.
  */
 export function blueprintView(ctx: AppContext, tree: string, run?: string): HTMLElement {
   const root = it('blueprint-view', loading('Reading the blueprint…'));
@@ -597,7 +598,8 @@ export function blueprintView(ctx: AppContext, tree: string, run?: string): HTML
     const figure = it('blueprint-result');
     const notice = it('blueprint-notice');
     let current: { detail: RunDetail; visits: ReturnType<typeof visitsOf> } | null = null;
-    let chosen = run ?? '';
+    // null until the runs are read: no run in the URL means the newest one.
+    let chosen: string | null = run ?? null;
     let selectedKey: string | null = null;
     let detailReads = 0;
 
@@ -696,12 +698,16 @@ export function blueprintView(ctx: AppContext, tree: string, run?: string): HTML
 
     select.addEventListener('change', () => {
       chosen = select.value;
-      history.replaceState(history.state, '', `/factory/${enc(tree)}/blueprint${chosen ? `?run=${enc(chosen)}` : ''}`);
+      history.replaceState(history.state, '', `/factory/${enc(tree)}/blueprint?run=${enc(chosen)}`);
       showRun(chosen);
     });
     void runsRead.then((runs) => {
       if (!scope.alive()) return;
       select.append(...runs.map((r) => el('option', { value: r.id }, `${r.id} · ${human(ctx.state.people, r.request) || r.automation}`)));
+      if (chosen === null) {
+        chosen = [...runs].sort((a, b) => b.startedAt.localeCompare(a.startedAt) || b.id.localeCompare(a.id))[0]?.id ?? '';
+        if (chosen) showRun(chosen);
+      }
       select.value = runs.some((r) => r.id === chosen) ? chosen : '';
       select.disabled = runs.length === 0;
     });
