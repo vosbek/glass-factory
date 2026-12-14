@@ -1,0 +1,24 @@
+# examples/trees/city-demo, automation `city`: the foreman finds the preset, then sketches it. The sketch is the
+# city_sketch tool call: its arguments are the preset the run used, so the surface draws from that recorded event
+# alone. A script is fixed: it always records the Paris preset, whatever name the command carried.
+workers:
+  foreman:
+    - - say: Sketching the city.
+      - call: enter_scope
+        args: { scope: /, verdicts: [], choice: 0, reason: The only start edge. }
+      - call: dispatch_stage
+        args: { stage: map, reason: Find the preset first. }
+      - call: transition
+        args: { stage: map, verdicts: [], choice: 0, reason: The preset is chosen. }
+      - call: dispatch_stage
+        args: { stage: draw, reason: Sketch the preset. }
+      - call: city_sketch
+        args:
+          skill: city-sketch
+          preset:
+            name: Paris
+            river: Seine
+            accent: "#ad542a"
+            heights: [[3, 4, 0, 4, 3, 5], [4, 0, 11, 0, 3, 3], [2, 3, 4, 3, 0, 3], [3, 0, 2, 3, 2, 4]]
+      - call: transition
+        args: { stage: draw, verdicts: [], choice: 0, reason: The sketch is done. }

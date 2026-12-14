@@ -12,7 +12,9 @@
   "scripts": {
     "test": "vitest run",
     "typecheck": "tsc -b",
-    "gf": "tsx tools/gf.ts"
+    "gf": "tsx tools/gf.ts",
+    "surface": "tsx tools/gf.ts surface serve",
+    "surface:demo": "tsx tools/gf.ts surface serve --demo"
   },
   "devDependencies": {
     "@types/node": "^22.0.0",

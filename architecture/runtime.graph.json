@@ -2981,6 +2981,14 @@
       }
     },
     {
+      "id": "rt:module:tools/run/local.ts",
+      "kind": "module",
+      "label": "tools/run/local.ts",
+      "source": {
+        "file": "tools/run/local.ts"
+      }
+    },
+    {
       "id": "rt:module:tools/run/run-id.ts",
       "kind": "module",
       "label": "tools/run/run-id.ts",
@@ -3053,11 +3061,27 @@
       }
     },
     {
+      "id": "rt:module:tools/surface/commands.ts",
+      "kind": "module",
+      "label": "tools/surface/commands.ts",
+      "source": {
+        "file": "tools/surface/commands.ts"
+      }
+    },
+    {
       "id": "rt:module:tools/surface/file-reader.ts",
       "kind": "module",
       "label": "tools/surface/file-reader.ts",
       "source": {
         "file": "tools/surface/file-reader.ts"
+      }
+    },
+    {
+      "id": "rt:module:tools/surface/local-launcher.ts",
+      "kind": "module",
+      "label": "tools/surface/local-launcher.ts",
+      "source": {
+        "file": "tools/surface/local-launcher.ts"
       }
     },
     {
@@ -3074,6 +3098,14 @@
       "label": "tools/surface/revision.ts",
       "source": {
         "file": "tools/surface/revision.ts"
+      }
+    },
+    {
+      "id": "rt:module:tools/surface/seed.ts",
+      "kind": "module",
+      "label": "tools/surface/seed.ts",
+      "source": {
+        "file": "tools/surface/seed.ts"
       }
     },
     {
@@ -7294,7 +7326,7 @@
     },
     {
       "id": "rt:symbol:packages/surface/src/ports.ts#RunLauncher",
-      "kind": "symbol",
+      "kind": "port",
       "label": "RunLauncher",
       "source": {
         "file": "packages/surface/src/ports.ts"
@@ -9021,6 +9053,38 @@
       }
     },
     {
+      "id": "rt:symbol:tools/run/local.ts#LocalDepsOptions",
+      "kind": "symbol",
+      "label": "LocalDepsOptions",
+      "source": {
+        "file": "tools/run/local.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/run/local.ts#RunMeta",
+      "kind": "symbol",
+      "label": "RunMeta",
+      "source": {
+        "file": "tools/run/local.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/run/local.ts#depsFor",
+      "kind": "symbol",
+      "label": "depsFor",
+      "source": {
+        "file": "tools/run/local.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/run/local.ts#metaPath",
+      "kind": "symbol",
+      "label": "metaPath",
+      "source": {
+        "file": "tools/run/local.ts"
+      }
+    },
+    {
       "id": "rt:symbol:tools/run/run-id.ts#RUN_ID",
       "kind": "symbol",
       "label": "RUN_ID",
@@ -9405,6 +9469,62 @@
       }
     },
     {
+      "id": "rt:symbol:tools/surface/commands.ts#HOST_WARNING",
+      "kind": "symbol",
+      "label": "HOST_WARNING",
+      "source": {
+        "file": "tools/surface/commands.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/surface/commands.ts#SURFACE_COPY",
+      "kind": "symbol",
+      "label": "SURFACE_COPY",
+      "source": {
+        "file": "tools/surface/commands.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/surface/commands.ts#ServeIo",
+      "kind": "symbol",
+      "label": "ServeIo",
+      "source": {
+        "file": "tools/surface/commands.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/surface/commands.ts#Surface",
+      "kind": "symbol",
+      "label": "Surface",
+      "source": {
+        "file": "tools/surface/commands.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/surface/commands.ts#invite",
+      "kind": "symbol",
+      "label": "invite",
+      "source": {
+        "file": "tools/surface/commands.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/surface/commands.ts#seed",
+      "kind": "symbol",
+      "label": "seed",
+      "source": {
+        "file": "tools/surface/commands.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/surface/commands.ts#serve",
+      "kind": "symbol",
+      "label": "serve",
+      "source": {
+        "file": "tools/surface/commands.ts"
+      }
+    },
+    {
       "id": "rt:symbol:tools/surface/file-reader.ts#FileRunReader",
       "kind": "adapter",
       "label": "FileRunReader",
@@ -9437,6 +9557,30 @@
       }
     },
     {
+      "id": "rt:symbol:tools/surface/local-launcher.ts#LAUNCHER_COPY",
+      "kind": "symbol",
+      "label": "LAUNCHER_COPY",
+      "source": {
+        "file": "tools/surface/local-launcher.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/surface/local-launcher.ts#LocalLauncher",
+      "kind": "adapter",
+      "label": "LocalLauncher",
+      "source": {
+        "file": "tools/surface/local-launcher.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/surface/local-launcher.ts#LocalLauncherOptions",
+      "kind": "symbol",
+      "label": "LocalLauncherOptions",
+      "source": {
+        "file": "tools/surface/local-launcher.ts"
+      }
+    },
+    {
       "id": "rt:symbol:tools/surface/references.ts#GraphReferenceResolver",
       "kind": "adapter",
       "label": "GraphReferenceResolver",
@@ -9466,6 +9610,38 @@
       "label": "fingerprint",
       "source": {
         "file": "tools/surface/revision.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/surface/seed.ts#DEMO_PUBLIC_URL",
+      "kind": "symbol",
+      "label": "DEMO_PUBLIC_URL",
+      "source": {
+        "file": "tools/surface/seed.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/surface/seed.ts#DEMO_STATE",
+      "kind": "symbol",
+      "label": "DEMO_STATE",
+      "source": {
+        "file": "tools/surface/seed.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/surface/seed.ts#demoSetup",
+      "kind": "symbol",
+      "label": "demoSetup",
+      "source": {
+        "file": "tools/surface/seed.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/surface/seed.ts#seedDemo",
+      "kind": "symbol",
+      "label": "seedDemo",
+      "source": {
+        "file": "tools/surface/seed.ts"
       }
     },
     {
@@ -16490,6 +16666,11 @@
     },
     {
       "from": "rt:module:tools/commands.ts",
+      "to": "rt:module:tools/surface/commands.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:tools/commands.ts",
       "to": "rt:module:tools/tree/commands.ts",
       "kind": "imports"
     },
@@ -17095,6 +17276,11 @@
     },
     {
       "from": "rt:module:tools/run/commands.ts",
+      "to": "rt:module:tools/run/local.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:tools/run/commands.ts",
       "to": "rt:module:tools/run/run-id.ts",
       "kind": "imports"
     },
@@ -17127,6 +17313,46 @@
       "from": "rt:module:tools/run/commands.ts",
       "to": "spec:deviation:L-9",
       "kind": "realizes"
+    },
+    {
+      "from": "rt:module:tools/run/local.ts",
+      "to": "rt:symbol:tools/run/local.ts#LocalDepsOptions",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/run/local.ts",
+      "to": "rt:symbol:tools/run/local.ts#RunMeta",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/run/local.ts",
+      "to": "rt:symbol:tools/run/local.ts#depsFor",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/run/local.ts",
+      "to": "rt:symbol:tools/run/local.ts#metaPath",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/run/local.ts",
+      "to": "rt:module:tools/run/run-id.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:tools/run/local.ts",
+      "to": "rt:module:tools/run/tree-pin.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:tools/run/local.ts",
+      "to": "rt:package:runtime",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:tools/run/local.ts",
+      "to": "rt:package:tree",
+      "kind": "imports"
     },
     {
       "from": "rt:module:tools/run/run-id.ts",
@@ -17459,6 +17685,121 @@
       "kind": "imports"
     },
     {
+      "from": "rt:module:tools/surface/commands.ts",
+      "to": "rt:symbol:tools/surface/commands.ts#HOST_WARNING",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/surface/commands.ts",
+      "to": "rt:symbol:tools/surface/commands.ts#SURFACE_COPY",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/surface/commands.ts",
+      "to": "rt:symbol:tools/surface/commands.ts#ServeIo",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/surface/commands.ts",
+      "to": "rt:symbol:tools/surface/commands.ts#Surface",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/surface/commands.ts",
+      "to": "rt:symbol:tools/surface/commands.ts#invite",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/surface/commands.ts",
+      "to": "rt:symbol:tools/surface/commands.ts#seed",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/surface/commands.ts",
+      "to": "rt:symbol:tools/surface/commands.ts#serve",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/surface/commands.ts",
+      "to": "rt:module:tools/gf.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:tools/surface/commands.ts",
+      "to": "rt:module:tools/run/tree-pin.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:tools/surface/commands.ts",
+      "to": "rt:module:tools/spec/integrity.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:tools/surface/commands.ts",
+      "to": "rt:module:tools/surface/architecture.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:tools/surface/commands.ts",
+      "to": "rt:module:tools/surface/code-index.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:tools/surface/commands.ts",
+      "to": "rt:module:tools/surface/file-reader.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:tools/surface/commands.ts",
+      "to": "rt:module:tools/surface/local-launcher.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:tools/surface/commands.ts",
+      "to": "rt:module:tools/surface/references.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:tools/surface/commands.ts",
+      "to": "rt:module:tools/surface/revision.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:tools/surface/commands.ts",
+      "to": "rt:module:tools/surface/seed.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:tools/surface/commands.ts",
+      "to": "rt:module:tools/surface/server.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:tools/surface/commands.ts",
+      "to": "rt:module:tools/surface/sources.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:tools/surface/commands.ts",
+      "to": "rt:module:tools/surface/versions.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:tools/surface/commands.ts",
+      "to": "rt:package:runtime",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:tools/surface/commands.ts",
+      "to": "rt:package:surface",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:tools/surface/commands.ts",
+      "to": "rt:package:tree",
+      "kind": "imports"
+    },
+    {
       "from": "rt:module:tools/surface/file-reader.ts",
       "to": "rt:symbol:tools/surface/file-reader.ts#FileRunReader",
       "kind": "contains"
@@ -17486,6 +17827,51 @@
     {
       "from": "rt:module:tools/surface/file-reader.ts",
       "to": "rt:package:surface",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:tools/surface/local-launcher.ts",
+      "to": "rt:symbol:tools/surface/local-launcher.ts#LAUNCHER_COPY",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/surface/local-launcher.ts",
+      "to": "rt:symbol:tools/surface/local-launcher.ts#LocalLauncher",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/surface/local-launcher.ts",
+      "to": "rt:symbol:tools/surface/local-launcher.ts#LocalLauncherOptions",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/surface/local-launcher.ts",
+      "to": "rt:module:tools/run/local.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:tools/surface/local-launcher.ts",
+      "to": "rt:module:tools/run/tree-pin.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:tools/surface/local-launcher.ts",
+      "to": "rt:module:tools/surface/file-reader.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:tools/surface/local-launcher.ts",
+      "to": "rt:package:runtime",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:tools/surface/local-launcher.ts",
+      "to": "rt:package:surface",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:tools/surface/local-launcher.ts",
+      "to": "rt:package:tree",
       "kind": "imports"
     },
     {
@@ -17531,6 +17917,61 @@
     {
       "from": "rt:module:tools/surface/revision.ts",
       "to": "rt:module:tools/surface/versions.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:tools/surface/seed.ts",
+      "to": "rt:symbol:tools/surface/seed.ts#DEMO_PUBLIC_URL",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/surface/seed.ts",
+      "to": "rt:symbol:tools/surface/seed.ts#DEMO_STATE",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/surface/seed.ts",
+      "to": "rt:symbol:tools/surface/seed.ts#demoSetup",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/surface/seed.ts",
+      "to": "rt:symbol:tools/surface/seed.ts#seedDemo",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/surface/seed.ts",
+      "to": "rt:module:tools/surface/architecture.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:tools/surface/seed.ts",
+      "to": "rt:module:tools/surface/code-index.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:tools/surface/seed.ts",
+      "to": "rt:module:tools/surface/file-reader.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:tools/surface/seed.ts",
+      "to": "rt:module:tools/surface/local-launcher.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:tools/surface/seed.ts",
+      "to": "rt:module:tools/surface/references.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:tools/surface/seed.ts",
+      "to": "rt:package:surface",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:tools/surface/seed.ts",
+      "to": "rt:package:tree",
       "kind": "imports"
     },
     {
@@ -19095,6 +19536,11 @@
     },
     {
       "from": "rt:package:tools",
+      "to": "rt:module:tools/run/local.ts",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:tools",
       "to": "rt:module:tools/run/run-id.ts",
       "kind": "contains"
     },
@@ -19140,7 +19586,17 @@
     },
     {
       "from": "rt:package:tools",
+      "to": "rt:module:tools/surface/commands.ts",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:tools",
       "to": "rt:module:tools/surface/file-reader.ts",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:tools",
+      "to": "rt:module:tools/surface/local-launcher.ts",
       "kind": "contains"
     },
     {
@@ -19151,6 +19607,11 @@
     {
       "from": "rt:package:tools",
       "to": "rt:module:tools/surface/revision.ts",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:tools",
+      "to": "rt:module:tools/surface/seed.ts",
       "kind": "contains"
     },
     {
@@ -19601,6 +20062,11 @@
     {
       "from": "rt:symbol:tools/surface/file-reader.ts#FileRunReader",
       "to": "rt:symbol:packages/surface/src/ports.ts#RunReader",
+      "kind": "implements"
+    },
+    {
+      "from": "rt:symbol:tools/surface/local-launcher.ts#LocalLauncher",
+      "to": "rt:symbol:packages/surface/src/ports.ts#RunLauncher",
       "kind": "implements"
     },
     {

@@ -6,4 +6,5 @@ import './infra/commands.ts';
 import './names/commands.ts';
 import './run/commands.ts';
 import './spec/commands.ts';
+import './surface/commands.ts';
 import './tree/commands.ts';

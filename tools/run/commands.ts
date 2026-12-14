@@ -2,30 +2,24 @@
 // event is written to <state-dir>/runs/<id>/events.jsonl and printed as one line. Scripted events carry no spec
 // semantics: the line says so.
 // @anchor deviation L-9 D-7: gf run, answer and resume drive local runs with the scripted harness; answer records --by as the gate approver
-import { randomBytes } from 'node:crypto';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { loadTree } from '@glass-factory/tree';
 import type { Tree } from '@glass-factory/tree';
-import {
-  answerGate, explainMatch, fenceHook, FileLedgerStore, FileRunStore, JsonlSink, Ledger, limitsFor, loadScript, matchEntry, resumeRun,
-  RunRefused, ScriptedHarness, startRun,
-} from '@glass-factory/runtime';
+import { answerGate, explainMatch, fenceHook, FileLedgerStore, FileRunStore, loadScript, matchEntry, resumeRun, RunRefused, startRun } from '@glass-factory/runtime';
 import type { Entry, EngineDeps, EventSink, RunEvent, RunState, Script } from '@glass-factory/runtime';
 import { summarize } from '@glass-factory/surface';
-import { parse } from 'yaml';
 import { register } from '../gf.ts';
+import { depsFor as localDeps, metaPath } from './local.ts';
+import type { RunMeta } from './local.ts';
 import { newRunId } from './run-id.ts';
-import { git, treeCommitOf } from './tree-pin.ts';
 
 export { newRunId, RUN_ID } from './run-id.ts';
 export { treeCommitOf } from './tree-pin.ts';
 // The event phrase lives with the surface's read models, which show it in the run timeline.
 export { summarize } from '@glass-factory/surface';
 
-const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const DEFAULT_STATE = '.glass';
 const NOT_SPEC = ' (not spec semantics)';
 
@@ -42,40 +36,9 @@ export function formatEvent(e: RunEvent): string {
 
 const printSink: EventSink = { write: async (e) => void process.stdout.write(`${formatEvent(e)}\n`) };
 
-// ---------------------------------------------------------------------------------------------------------------
-// Pieces of the engine's dependencies
-
-/** The engine asks for the run id first (startRun), then for session ids. */
-function idSource(first?: string): () => string {
-  let pending = first;
-  return () => {
-    if (pending !== undefined) {
-      const id = pending;
-      pending = undefined;
-      return id;
-    }
-    return `s-${randomBytes(4).toString('hex')}`;
-  };
-}
-
-function gitHead(dir: string): string | null {
-  const out = git(dir, 'rev-parse', 'HEAD')?.trim() ?? '';
-  return /^[0-9a-f]{40}$/.test(out) ? out : null;
-}
-
-function specCommit(): string {
-  const doc: unknown = parse(readFileSync(path.join(ROOT, 'vendor', 'open-factory-spec', 'PINNED.yaml'), 'utf8'));
-  const c = typeof doc === 'object' && doc !== null ? (doc as Record<string, unknown>).commit : undefined;
-  return typeof c === 'string' ? c : 'unknown';
-}
-
-interface RunMeta {
-  /** Absolute tree directory: `gf answer` finds the tree again from it. */
-  tree: string;
-  script: string;
-}
-
-const metaPath = (stateDir: string, id: string): string => path.join(stateDir, 'runs', id, 'meta.json');
+/** The local engine dependencies (local.ts), with every event printed and each limit warning said on stdout. */
+const depsFor = (tree: Tree, treeDir: string, script: Script, stateDir: string, id: string | undefined, runId: string): EngineDeps =>
+  localDeps(tree, treeDir, script, stateDir, id, runId, { sinks: [printSink], warn: (w) => process.stdout.write(`warning: ${w}\n`) });
 
 /** The scripted harness's script, or null after saying why (an operator error: exit 2). */
 function readScript(file: string): Script | null {
@@ -85,24 +48,6 @@ function readScript(file: string): Script | null {
     process.stderr.write(`cannot load script ${file}: ${e instanceof Error ? e.message : String(e)}\n`);
     return null;
   }
-}
-
-function depsFor(tree: Tree, treeDir: string, script: Script, stateDir: string, id: string | undefined, runId: string): EngineDeps {
-  const { limits, warnings } = limitsFor(tree);
-  for (const w of warnings) process.stdout.write(`warning: ${w}\n`);
-  return {
-    tree,
-    treeCommit: treeCommitOf(treeDir),
-    runtimeCommit: gitHead(ROOT) ?? 'local',
-    specCommit: specCommit(),
-    harness: (host) => new ScriptedHarness(script, host),
-    store: new FileRunStore(path.join(stateDir, 'runs')),
-    ledger: new Ledger(new FileLedgerStore(path.join(stateDir, 'ledger.json')), limits, () => new Date()),
-    limits,
-    sinks: [new JsonlSink(path.join(stateDir, 'runs', runId, 'events.jsonl')), printSink],
-    clock: () => new Date(),
-    newId: idSource(id),
-  };
 }
 
 // ---------------------------------------------------------------------------------------------------------------

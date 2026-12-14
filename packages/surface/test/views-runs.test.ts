@@ -14,7 +14,7 @@ const ROOT = path.resolve(here, '..', '..', '..');
 const events: RunEvent[] = readFileSync(path.join(here, 'fixtures', 'gate-demo.events.jsonl'), 'utf8')
   .trim().split('\n').map((l) => JSON.parse(l) as RunEvent);
 const state = JSON.parse(readFileSync(path.join(here, 'fixtures', 'gate-demo.state.json'), 'utf8')) as RunState;
-const HANDLE = 'member-ana001';
+const HANDLE = 'member-ana2bc';
 const NAMES = ['Ana Lima', 'Sam Ortiz'];
 
 /** The gate-demo tree, with a displayName on `draft` only (the example tree itself has none). */
