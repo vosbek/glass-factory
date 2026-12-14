@@ -8,13 +8,14 @@
 // Fixes made in the port: the check badge reads `check` from /api/factory; every tree gets the same walkthrough, built
 // from the read model, with no branch on a tree or command name (F2); history comes from /api/factory/:tree/history.
 // @anchor support: the Factory tab: tree tabs, the walkthrough, automations by mode, history and the annotated source view
-import type { CommandInfo } from '@glass-factory/surface';
+import type { CommandInfo, RunDetail, RunSummary } from '@glass-factory/surface';
 import { WALKTHROUGH_RULES } from '@glass-factory/surface/browser';
 import type { AppContext } from './app.ts';
-import { blueprintView, relatedBlock, runDefinition, stageOf } from './blueprint.ts';
+import { blueprintView, defaultRun, relatedBlock, runDefinition, stageOf } from './blueprint.ts';
 import type { Walk, WalkStage } from './blueprint.ts';
-import { FACTORY_VIEWS, filePath, nodePath } from './router.ts';
+import { FACTORY_VIEWS, filePath, nodePath, runPath } from './router.ts';
 import type { Route } from './router.ts';
+import { runsQuery } from './state.ts';
 import type { FactoryTree } from './state.ts';
 import { el, empty, errorState, facts, it, link, loading, pill, prose, scopeOf, title, txt } from './ui.ts';
 import type { Child, MdNode, Scope } from './ui.ts';
@@ -157,7 +158,7 @@ const lineLink = (tree: string, line: number | null, what: string): HTMLAnchorEl
 const fileLink = (t: FactoryTree, file: string, label?: string): HTMLElement =>
   t.files.some((f) => f.path === file) ? link(label ?? file, filePath(t.name, file), 'text-link', 'file') : txt('small muted', `${label ?? file} is not in this tree`);
 
-function stageArticle(t: FactoryTree, s: WalkStage): HTMLElement {
+function stageArticle(t: FactoryTree, s: WalkStage, eventSlot: HTMLElement): HTMLElement {
   const worker = `workers/${s.worker}/worker.md`;
   return el(
     'article',
@@ -169,6 +170,7 @@ function stageArticle(t: FactoryTree, s: WalkStage): HTMLElement {
       s.label !== s.key && el('code', {}, s.key),
       s.worker ? (t.files.some((f) => f.path === worker) ? link(s.worker, filePath(t.name, worker), 'text-link', 'user') : txt('small', s.worker)) : txt('small muted', 'No worker named'),
       lineLink(t.name, s.line, `stage ${s.key}`),
+      eventSlot,
     ),
     s.description && el('p', { class: 'small muted' }, s.description),
     el('p', {}, s.prompt || 'This stage has no prompt.'),
@@ -237,6 +239,25 @@ function walkthroughView(t: FactoryTree, scope: Scope, read: Reader, walk: Walk)
       relatedBlock(WALKTHROUGH_RULES.trigger),
     );
   });
+  // Codex's reader linked each stage to its event in a recent run, and the run to its trace: the run the Blueprint
+  // traces by default (D3), read once; a stage the run has not reached gets no link.
+  const slots = new Map(stages.map((s) => [s.key, el('span', { class: 'walk-event' })]));
+  const trace = el('span', { class: 'walk-trace' });
+  read<{ runs: RunSummary[] }>(runsQuery({ tree: t.name }))
+    .then((r) => defaultRun(r.runs.filter((s) => s.tree === t.name && !s.historical)))
+    .then((id) => (id ? read<RunDetail>(`/api/runs/${enc(id)}`) : null))
+    .then(
+      (d) => {
+        if (!d || !scope.alive() || d.summary.historical || d.summary.tree !== t.name) return;
+        const id = d.summary.id;
+        trace.replaceChildren(link(`Trace ${id}`, `${viewPath(t.name, 'blueprint')}?run=${enc(id)}`, 'text-link', 'flow'));
+        for (const [key, slot] of slots) {
+          const step = d.path.find((p) => p.kind === 'stage' && p.key === key);
+          if (step) slot.replaceChildren(link(`Event #${step.seq}`, runPath(id, step.seq), 'quiet-link'));
+        }
+      },
+      () => undefined,
+    );
   const stageRules = [...(stages.some((s) => s.prompt) ? WALKTHROUGH_RULES.leafStage : []), ...(stages.some((s) => s.gates.length > 0) ? WALKTHROUGH_RULES.gate : [])];
   return el(
     'section',
@@ -246,9 +267,9 @@ function walkthroughView(t: FactoryTree, scope: Scope, read: Reader, walk: Walk)
       'read-copy',
       triggers,
       workers.map((w) => workerInstructions(t, scope, read, w)),
-      it('flow-entry walk-heading', el('h3', {}, 'Stages in declared order')),
+      it('flow-entry walk-heading', el('h3', {}, 'Stages in declared order'), trace),
       relatedBlock(stageRules),
-      el('div', { class: 'walk-stages' }, stages.map((s) => stageArticle(t, s))),
+      el('div', { class: 'walk-stages' }, stages.map((s) => stageArticle(t, s, slots.get(s.key)!))),
       el('p', { class: 'small muted' }, 'The walkthrough reads the loaded definition. Events show what actually happened.'),
     ),
   );

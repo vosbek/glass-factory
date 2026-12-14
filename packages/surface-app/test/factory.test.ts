@@ -218,6 +218,30 @@ describe('factory tab', () => {
     expect(within(walk).queryByRole('link', { name: /^S-062|^S-079/ })).toBeNull();
   });
 
+  it('the walkthrough links each stage to its event in the Blueprint\'s default run, and traces that run', async () => {
+    const waiting = summary({ id: 'run-0', status: 'waiting', openGates: 1, startedAt: '2026-12-14T08:00:00Z' });
+    const stopped = summary({ id: 'run-1', status: 'stopped', startedAt: '2026-12-14T09:00:00Z' });
+    const runs = [stopped, waiting];
+    const api = fakeApi({ ...BASE, '/api/runs?tree=gate-demo': { runs, totals: runTotals(runs) }, '/api/runs/run-0': detail(waiting) });
+    mount((ctx) => factoryPage(ctx, 'gate-demo'), { api });
+    const walk = await screen.findByRole('region', { name: 'Walkthrough' });
+    const trace = await within(walk).findByRole('link', { name: 'Trace run-0' });
+    expect(trace.getAttribute('href')).toBe('/factory/gate-demo/blueprint?run=run-0');
+    const draft = within(walk).getByRole('article', { name: 'Draft the change' });
+    expect(within(draft).getByRole('link', { name: 'Event #2' }).getAttribute('href')).toBe('/runs/run-0/2');
+    const ship = within(walk).getByRole('article', { name: 'Ship' });
+    expect(within(ship).getByRole('link', { name: 'Event #7' }).getAttribute('href')).toBe('/runs/run-0/7');
+  });
+
+  it('with no run of this tree, the walkthrough shows no event or trace links', async () => {
+    const api = fakeApi({ ...BASE, '/api/runs?tree=gate-demo': { runs: [], totals: runTotals([]) } });
+    mount((ctx) => factoryPage(ctx, 'gate-demo'), { api });
+    const walk = await screen.findByRole('region', { name: 'Walkthrough' });
+    await within(walk).findByRole('region', { name: 'Trigger' });
+    await waitFor(() => expect(api.calls.some((c) => c.path === '/api/runs?tree=gate-demo')).toBe(true));
+    expect(within(walk).queryByRole('link', { name: /^Trace |^Event #/ })).toBeNull();
+  });
+
   it('a tree that failed its check shows its findings', async () => {
     mount((ctx) => factoryPage(ctx, 'broken'), { api: fakeApi(BASE) });
     expect(await screen.findByText('Check failed')).toBeTruthy();
