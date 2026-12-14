@@ -6,7 +6,7 @@ import type { RunEvent, RunState } from '@glass-factory/runtime';
 import { HANDLE, MemoryCollection, Room, ROOM_REFUSALS } from '@glass-factory/surface';
 import type { AnswerRequest, Person, RoomMessage, StartRequest } from '@glass-factory/surface';
 import { loadTree } from '@glass-factory/tree';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, assert, describe, expect, it, vi } from 'vitest';
 import { RUN_ID } from '../run/local.ts';
 import { LAUNCHER_COPY, LocalLauncher } from './local-launcher.ts';
 
@@ -281,6 +281,35 @@ describe('LocalLauncher', () => {
     for (const word of ['Atlantis', 'Paris', 'city', 'review', 'approve', 'reject', 'gate-demo', 'city-demo', GATE_NAME]) {
       expect(src).not.toMatch(new RegExp(`['"\`]${word}['"\`]`));
     }
+  });
+
+  it('runs started and answered at once keep the cost ledger whole', async () => {
+    const { stateDir, launcher } = setup();
+    // Two runs to answer while eight more start: every start and every answer writes the one ledger.json.
+    const waiting = await Promise.all([startReview(launcher), startReview(launcher)]);
+    const starts = Array.from({ length: 8 }, (_, i) => launcher.start(city(`City ${i}`)));
+    const answers = waiting.map((run) => launcher.answer(answerFor(stateDir, run, 'approve')));
+    const started = await Promise.all(starts);
+    expect(await Promise.all(answers)).toEqual([{ ok: true }, { ok: true }]);
+    const runs = [...waiting, ...started.map((r) => ('run' in r ? r.run : assert.fail(r.refused)))];
+    for (const run of runs) expect(stateOf(stateDir, run).status, run).toBe('completed');
+
+    const ledger = JSON.parse(readFileSync(path.join(stateDir, 'ledger.json'), 'utf8')) as {
+      runs: Record<string, number>; total: number; turns: Record<string, number>; open: Record<string, unknown[]>;
+    };
+    const events = runs.flatMap((run) => eventsOf(stateDir, run));
+    const spent = (run: string) => events.filter((e) => e.run === run && e.kind === 'cost.settled').reduce((sum, e) => sum + (e.payload.actualUsd as number), 0);
+    expect(Object.keys(ledger.runs).sort()).toEqual([...runs].sort());
+    for (const run of runs) {
+      expect(spent(run), run).toBeGreaterThan(0);
+      expect(ledger.runs[run], run).toBeCloseTo(spent(run), 9);
+    }
+    expect(ledger.total).toBeCloseTo(runs.reduce((sum, run) => sum + spent(run), 0), 9);
+    expect(ledger.open).toEqual({});
+    // One turn per tool call of each session, none lost.
+    const calls: Record<string, number> = {};
+    for (const e of events) if (e.kind === 'tool.call' && e.session) calls[e.session] = (calls[e.session] ?? 0) + 1;
+    expect(ledger.turns).toEqual(calls);
   });
 
   it('events are written once, as JSONL', async () => {

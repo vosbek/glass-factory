@@ -8,7 +8,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { Tree } from '@glass-factory/tree';
 import { FileLedgerStore, FileRunStore, JsonlSink, Ledger, limitsFor, ScriptedHarness } from '@glass-factory/runtime';
-import type { EngineDeps, EventSink, Script } from '@glass-factory/runtime';
+import type { EngineDeps, EventSink, LedgerPort, LedgerScope, Limits, Script } from '@glass-factory/runtime';
 import { parse } from 'yaml';
 import { treeCommitOf, git } from './tree-pin.ts';
 
@@ -49,6 +49,38 @@ export interface RunMeta {
 
 export const metaPath = (stateDir: string, id: string): string => path.join(stateDir, 'runs', id, 'meta.json');
 
+/** The tail of the operations on each ledger file in this process, by resolved path. */
+const ledgerTails = new Map<string, Promise<unknown>>();
+
+/**
+ * A `Ledger` over `<stateDir>/ledger.json` whose operations wait for every operation on that file in this process that
+ * started before them, whichever run (and so whichever `Ledger`, with its tree's limits) made it. A `Ledger` serialises
+ * only its own operations, and the surface drives several runs at once in one process, each with its own; without
+ * this, two load-modify-saves interleave and one overwrites the other. Across processes the store's compare-and-set
+ * still stands.
+ */
+function sharedLedger(stateDir: string, limits: Limits): LedgerPort {
+  const file = path.resolve(stateDir, 'ledger.json');
+  const ledger = new Ledger(new FileLedgerStore(file), limits, () => new Date());
+  const serial = <T>(fn: () => Promise<T>): Promise<T> => {
+    const next = (ledgerTails.get(file) ?? Promise.resolve()).then(fn);
+    const tail = next.catch(() => undefined);
+    ledgerTails.set(file, tail);
+    // The last operation to finish drops the entry, so the map holds only files with operations in flight.
+    void tail.then(() => {
+      if (ledgerTails.get(file) === tail) ledgerTails.delete(file);
+    });
+    return next;
+  };
+  return {
+    reserve: (run: string, usd: number) => serial(() => ledger.reserve(run, usd)),
+    settle: (run: string, reservedUsd: number, actualUsd: number) => serial(() => ledger.settle(run, reservedUsd, actualUsd)),
+    turn: (session: string, maxTurns?: number) => serial(() => ledger.turn(session, maxTurns)),
+    settleStale: (run: string) => serial(() => ledger.settleStale(run)),
+    snapshot: (scope?: LedgerScope) => serial(() => ledger.snapshot(scope)),
+  };
+}
+
 export interface LocalDepsOptions {
   /** Sinks besides the run's events.jsonl (gf run prints each event). Default: none. */
   sinks?: EventSink[];
@@ -72,7 +104,7 @@ export function depsFor(tree: Tree, treeDir: string, script: Script, stateDir: s
     specCommit: specCommit(),
     harness: (host) => new ScriptedHarness(script, host),
     store: new FileRunStore(path.join(stateDir, 'runs')),
-    ledger: new Ledger(new FileLedgerStore(path.join(stateDir, 'ledger.json')), limits, () => new Date()),
+    ledger: sharedLedger(stateDir, limits),
     limits,
     sinks: [new JsonlSink(path.join(stateDir, 'runs', runId, 'events.jsonl')), ...(opts.sinks ?? [])],
     clock: () => new Date(),

@@ -46,6 +46,11 @@ Other commands:
 - `gf surface scan-artifacts <dir>` fails when any file under `<dir>` holds a join link or a session cookie, or is an
   archive it cannot read through. CI runs it on the end-to-end suite's failure output before uploading it.
 
+The server queues every write to its state directory's cost ledger, so runs started or answered at the same moment
+each book their cost. That queue is per process: `gf run`, `gf answer` and `gf resume` on a state directory a server
+holds are a second writer that neither the queue nor the one-server lock covers, and can lose a ledger update. Stop
+the server first, or use another state directory.
+
 A room with real trees and no owner prints a first-owner link once, when the server starts. After that, owners make
 invites from the Room.
 
