@@ -770,7 +770,11 @@ describe('createSurfaceServer', () => {
       const s = await start({ stateDir, messages });
       const live = await s.live(s.owner.cookie);
       await settled(stateDir, messages, 1);
-      expect(live.messages.filter((m) => m.type === 'event').map((m) => m.event.run)).toEqual([SENTINEL.replace(/0000$/, '0001')]);
+      // The server sends the sentinel's event before its room post, but the socket may not have received it yet when
+      // the post lands: wait for it there. A socket's messages arrive in order, so nothing sent before it is missed.
+      const runs = () => live.messages.filter((m) => m.type === 'event').map((m) => m.event.run);
+      await expect.poll(runs, { timeout: 3000 }).toContain(SENTINEL.replace(/0000$/, '0001'));
+      expect(runs()).toEqual([SENTINEL.replace(/0000$/, '0001')]);
     });
   });
 

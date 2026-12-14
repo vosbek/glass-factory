@@ -5,7 +5,7 @@
 // mid-write leaves the last committed file whole.
 // @anchor support: stores for the surface's people, invites and sessions, in memory or in JSON files
 import { randomUUID } from 'node:crypto';
-import { link, mkdir, open, readFile, rename, rm, stat } from 'node:fs/promises';
+import { mkdir, open, readFile, rename, rm, stat } from 'node:fs/promises';
 import type { FileHandle } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 
@@ -134,17 +134,18 @@ async function takeLockFile(lock: string): Promise<string> {
   }
 }
 
+const isStale = async (path: string) => Date.now() - (await stat(path)).mtimeMs > LOCK_STALE_MS;
+
 /**
- * Removes `lock` when it is older than LOCK_STALE_MS (left by a process that died holding it), by renaming it to a
- * name of our own and checking that what it moved aside is still the stale lock it saw (the same token, still old).
- * Only then has this waiter stolen it, and only then does the caller try the exclusive create again at once; anyone
- * else backs off as usual. If the file moved aside is a live lock (another waiter stole the stale one first and a new
- * holder took its place), it is put back with an exclusive link. Several waiters may each move the same stale file
- * along (a Windows rename follows the handle it opened, not the name), and only the last one to see it holds it.
+ * Removes `lock` when it is older than LOCK_STALE_MS (left by a process that died holding it). Only the waiter that
+ * holds the steal claim `<lock>.steal`, taken by exclusive create, may remove it, and only when it is still the stale
+ * lock that waiter saw (the same token, still old). While the claim is held no other waiter moves or removes `lock`,
+ * and no one can create a new lock while the stale one is there, so a live lock is never touched: a waiter that saw
+ * the stale lock but takes the claim after another waiter stole it finds a different token and backs off. A claim
+ * older than LOCK_STALE_MS was left by a process that died mid-steal, and is removed.
  * → true when the caller should try to create the lock again at once (a steal, or the lock is gone).
  */
 async function stealIfStale(lock: string): Promise<boolean> {
-  const isStale = async (path: string) => Date.now() - (await stat(path)).mtimeMs > LOCK_STALE_MS;
   try {
     if (!(await isStale(lock))) return false;
   } catch (e) {
@@ -154,25 +155,36 @@ async function stealIfStale(lock: string): Promise<boolean> {
   }
   const seen = await lockToken(lock);
   if (seen === null) return false;
-  const aside = `${lock}.${process.pid}.${randomUUID()}.stale`;
+  const claim = `${lock}.steal`;
+  let fh: FileHandle;
   try {
-    await rename(lock, aside);
+    fh = await open(claim, 'wx');
   } catch (e) {
-    if (codeOf(e) === 'ENOENT' || BUSY.has(codeOf(e) ?? '')) return false; // another waiter stole it first
-    throw e;
+    if (!BUSY.has(codeOf(e) ?? '')) throw e;
+    await removeIfStale(claim); // another waiter is stealing, or one died doing it
+    return false;
   }
-  let ours = false;
   try {
-    ours = (await lockToken(aside)) === seen && (await isStale(aside));
-  } catch {
-    // moved on again by another waiter (on Windows a rename follows a handle opened before ours): not ours
-    ours = false;
+    await fh.close();
+    if ((await lockToken(lock)) !== seen || !(await isStale(lock))) return false; // stolen already, maybe retaken
+    await rm(lock);
+    return true;
+  } catch (e) {
+    if (codeOf(e) === 'ENOENT') return true;
+    if (BUSY.has(codeOf(e) ?? '')) return false;
+    throw e;
   } finally {
-    // not the stale lock we saw: a live one, put back unless a newer lock is already there
-    if (!ours) await link(aside, lock).catch(() => undefined);
-    await rm(aside, { force: true }).catch(() => undefined);
+    await rm(claim, { force: true }).catch(() => undefined);
   }
-  return ours;
+}
+
+/** Removes `path` when it is older than LOCK_STALE_MS; a file that is gone or busy just now is left for later. */
+async function removeIfStale(path: string): Promise<void> {
+  try {
+    if (await isStale(path)) await rm(path, { force: true });
+  } catch (e) {
+    if (codeOf(e) !== 'ENOENT' && !BUSY.has(codeOf(e) ?? '')) throw e;
+  }
 }
 
 /**
@@ -194,8 +206,8 @@ async function releaseLockFile(lock: string, token: string): Promise<void> {
  * A change (`put`, `update`, `delete`) runs under two locks: the file's in-process mutex, then the lock file
  * `<file>.lock`, taken by exclusive create, so a second process (a `gf surface` command beside a running server)
  * waits its turn too. The lock file holds a token of its owner's, and is released only by that owner. A lock file
- * older than LOCK_STALE_MS is taken to be left by a crashed process, and one waiter steals it by renaming it aside
- * (stealIfStale). Under both locks a change reads the file, changes the array, and writes it to a temp file of its
+ * older than LOCK_STALE_MS is taken to be left by a crashed process, and one waiter, holding the steal claim
+ * `<file>.lock.steal`, removes it (stealIfStale). Under both locks a change reads the file, changes the array, and writes it to a temp file of its
  * own, `<file>.<pid>.<uuid>.tmp`, synced to disk, then renamed over `file` (the temp file is removed if that fails).
  *
  * Reads take only the in-process mutex: the rename is atomic, so a reader sees the old file or the new one whole.
@@ -203,9 +215,9 @@ async function releaseLockFile(lock: string, token: string): Promise<void> {
  * with EPERM. The rename is retried 10 times (about half a second in all); if it still fails, the change is reported
  * as an error and nothing is half-written: `file` keeps its last committed content and the temp file is removed.
  *
- * Residual gap: if a live holder takes longer than LOCK_STALE_MS, or a steal moves a live lock aside in the instant
- * between another steal and that waiter's create, two processes can hold the lock at once. Changes here take
- * milliseconds, so either needs a process stalled for 10 s or three waiters racing on a stale lock.
+ * Residual gap: if a live holder takes longer than LOCK_STALE_MS, or a process dies holding the steal claim and two
+ * waiters then remove that stale claim at once, two processes can hold the lock at once. Changes and steals take
+ * milliseconds, so either needs a process stalled for 10 s, or a crash mid-steal and then a race.
  *
  * A stale temp file left by a crash is never read and never renamed: the committed file is the truth. A missing
  * file is an empty collection; a file that is not a JSON array throws.
