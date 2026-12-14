@@ -2613,6 +2613,14 @@
       }
     },
     {
+      "id": "rt:module:packages/surface-app/src/room.ts",
+      "kind": "module",
+      "label": "packages/surface-app/src/room.ts",
+      "source": {
+        "file": "packages/surface-app/src/room.ts"
+      }
+    },
+    {
       "id": "rt:module:packages/surface-app/src/router.ts",
       "kind": "module",
       "label": "packages/surface-app/src/router.ts",
@@ -7245,6 +7253,54 @@
       }
     },
     {
+      "id": "rt:symbol:packages/surface-app/src/room.ts#ANSWER_CHOICE",
+      "kind": "symbol",
+      "label": "ANSWER_CHOICE",
+      "source": {
+        "file": "packages/surface-app/src/room.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/room.ts#ANSWER_PUBLIC",
+      "kind": "symbol",
+      "label": "ANSWER_PUBLIC",
+      "source": {
+        "file": "packages/surface-app/src/room.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/room.ts#NOT_SPEC",
+      "kind": "symbol",
+      "label": "NOT_SPEC",
+      "source": {
+        "file": "packages/surface-app/src/room.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/room.ts#REASON_REQUIRED",
+      "kind": "symbol",
+      "label": "REASON_REQUIRED",
+      "source": {
+        "file": "packages/surface-app/src/room.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/room.ts#ROOM_EMPTY",
+      "kind": "symbol",
+      "label": "ROOM_EMPTY",
+      "source": {
+        "file": "packages/surface-app/src/room.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/room.ts#room",
+      "kind": "symbol",
+      "label": "room",
+      "source": {
+        "file": "packages/surface-app/src/room.ts"
+      }
+    },
+    {
       "id": "rt:symbol:packages/surface-app/src/router.ts#ARCHITECTURE_VIEWS",
       "kind": "symbol",
       "label": "ARCHITECTURE_VIEWS",
@@ -7437,6 +7493,22 @@
       }
     },
     {
+      "id": "rt:symbol:packages/surface-app/src/ui.ts#ReferenceDraft",
+      "kind": "symbol",
+      "label": "ReferenceDraft",
+      "source": {
+        "file": "packages/surface-app/src/ui.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/ui.ts#ReferenceInput",
+      "kind": "symbol",
+      "label": "ReferenceInput",
+      "source": {
+        "file": "packages/surface-app/src/ui.ts"
+      }
+    },
+    {
       "id": "rt:symbol:packages/surface-app/src/ui.ts#SPEC_URL",
       "kind": "symbol",
       "label": "SPEC_URL",
@@ -7496,6 +7568,22 @@
       "id": "rt:symbol:packages/surface-app/src/ui.ts#dialog",
       "kind": "symbol",
       "label": "dialog",
+      "source": {
+        "file": "packages/surface-app/src/ui.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/ui.ts#discuss",
+      "kind": "symbol",
+      "label": "discuss",
+      "source": {
+        "file": "packages/surface-app/src/ui.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/ui.ts#discussion",
+      "kind": "symbol",
+      "label": "discussion",
       "source": {
         "file": "packages/surface-app/src/ui.ts"
       }
@@ -7613,6 +7701,14 @@
       }
     },
     {
+      "id": "rt:symbol:packages/surface-app/src/ui.ts#modeBadge",
+      "kind": "symbol",
+      "label": "modeBadge",
+      "source": {
+        "file": "packages/surface-app/src/ui.ts"
+      }
+    },
+    {
       "id": "rt:symbol:packages/surface-app/src/ui.ts#money",
       "kind": "symbol",
       "label": "money",
@@ -7648,6 +7744,22 @@
       "id": "rt:symbol:packages/surface-app/src/ui.ts#readable",
       "kind": "symbol",
       "label": "readable",
+      "source": {
+        "file": "packages/surface-app/src/ui.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/ui.ts#referenceInput",
+      "kind": "symbol",
+      "label": "referenceInput",
+      "source": {
+        "file": "packages/surface-app/src/ui.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/ui.ts#referenceUrl",
+      "kind": "symbol",
+      "label": "referenceUrl",
       "source": {
         "file": "packages/surface-app/src/ui.ts"
       }
@@ -10746,6 +10858,14 @@
       "label": "packages/runtime/test/session-spec.test.ts",
       "source": {
         "file": "packages/runtime/test/session-spec.test.ts"
+      }
+    },
+    {
+      "id": "rt:test:packages/surface-app/test/room.test.ts",
+      "kind": "test",
+      "label": "packages/surface-app/test/room.test.ts",
+      "source": {
+        "file": "packages/surface-app/test/room.test.ts"
       }
     },
     {
@@ -16011,6 +16131,61 @@
       "kind": "imports"
     },
     {
+      "from": "rt:module:packages/surface-app/src/main.ts",
+      "to": "rt:module:packages/surface-app/src/room.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/room.ts",
+      "to": "rt:symbol:packages/surface-app/src/room.ts#ANSWER_CHOICE",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/room.ts",
+      "to": "rt:symbol:packages/surface-app/src/room.ts#ANSWER_PUBLIC",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/room.ts",
+      "to": "rt:symbol:packages/surface-app/src/room.ts#NOT_SPEC",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/room.ts",
+      "to": "rt:symbol:packages/surface-app/src/room.ts#REASON_REQUIRED",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/room.ts",
+      "to": "rt:symbol:packages/surface-app/src/room.ts#ROOM_EMPTY",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/room.ts",
+      "to": "rt:symbol:packages/surface-app/src/room.ts#room",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/room.ts",
+      "to": "rt:module:packages/surface-app/src/app.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/room.ts",
+      "to": "rt:module:packages/surface-app/src/router.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/room.ts",
+      "to": "rt:module:packages/surface-app/src/ui.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/room.ts",
+      "to": "rt:package:surface",
+      "kind": "imports"
+    },
+    {
       "from": "rt:module:packages/surface-app/src/router.ts",
       "to": "rt:symbol:packages/surface-app/src/router.ts#ARCHITECTURE_VIEWS",
       "kind": "contains"
@@ -16147,6 +16322,16 @@
     },
     {
       "from": "rt:module:packages/surface-app/src/ui.ts",
+      "to": "rt:symbol:packages/surface-app/src/ui.ts#ReferenceDraft",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/ui.ts",
+      "to": "rt:symbol:packages/surface-app/src/ui.ts#ReferenceInput",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/ui.ts",
       "to": "rt:symbol:packages/surface-app/src/ui.ts#SPEC_URL",
       "kind": "contains"
     },
@@ -16183,6 +16368,16 @@
     {
       "from": "rt:module:packages/surface-app/src/ui.ts",
       "to": "rt:symbol:packages/surface-app/src/ui.ts#dialog",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/ui.ts",
+      "to": "rt:symbol:packages/surface-app/src/ui.ts#discuss",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/ui.ts",
+      "to": "rt:symbol:packages/surface-app/src/ui.ts#discussion",
       "kind": "contains"
     },
     {
@@ -16257,6 +16452,11 @@
     },
     {
       "from": "rt:module:packages/surface-app/src/ui.ts",
+      "to": "rt:symbol:packages/surface-app/src/ui.ts#modeBadge",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/ui.ts",
       "to": "rt:symbol:packages/surface-app/src/ui.ts#money",
       "kind": "contains"
     },
@@ -16278,6 +16478,16 @@
     {
       "from": "rt:module:packages/surface-app/src/ui.ts",
       "to": "rt:symbol:packages/surface-app/src/ui.ts#readable",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/ui.ts",
+      "to": "rt:symbol:packages/surface-app/src/ui.ts#referenceInput",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/ui.ts",
+      "to": "rt:symbol:packages/surface-app/src/ui.ts#referenceUrl",
       "kind": "contains"
     },
     {
@@ -20672,6 +20882,11 @@
     },
     {
       "from": "rt:package:surface-app",
+      "to": "rt:module:packages/surface-app/src/room.ts",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:surface-app",
       "to": "rt:module:packages/surface-app/src/router.ts",
       "kind": "contains"
     },
@@ -21638,6 +21853,11 @@
     {
       "from": "rt:test:packages/runtime/test/session-spec.test.ts",
       "to": "spec:statement:S-035",
+      "kind": "proves"
+    },
+    {
+      "from": "rt:test:packages/surface-app/test/room.test.ts",
+      "to": "spec:statement:S-081",
       "kind": "proves"
     },
     {

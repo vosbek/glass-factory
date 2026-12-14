@@ -31,7 +31,9 @@ async function request<T>(path: string, init: RequestInit): Promise<T> {
     data = null;
   }
   if (!res.ok) {
-    const error = data !== null && typeof data === 'object' && typeof (data as { error?: unknown }).error === 'string' ? (data as { error: string }).error : UNREACHABLE;
+    // The server's copy is `{ error }`, or `{ message }` on a gate answer it refused (an AnswerResult sent with 409).
+    const body = data !== null && typeof data === 'object' ? (data as { error?: unknown; message?: unknown }) : {};
+    const error = typeof body.error === 'string' ? body.error : typeof body.message === 'string' ? body.message : UNREACHABLE;
     throw new ApiError(res.status, error);
   }
   return data as T;

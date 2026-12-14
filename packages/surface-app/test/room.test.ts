@@ -1,0 +1,400 @@
+// @vitest-environment jsdom
+import type { CommandInfo, RoomMessage, RoomReference, RunDetail, RunSummary } from '@glass-factory/surface';
+import { screen, waitFor, within } from '@testing-library/dom';
+import { userEvent } from '@testing-library/user-event';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { api, ApiError } from '../src/api.ts';
+import { room } from '../src/room.ts';
+import { announce, discuss, discussion, referenceUrl } from '../src/ui.ts';
+import { ana, fakeApi, FakeLive, mount, sam } from './harness.ts';
+
+const BUILD = { runtimeCommit: 'a'.repeat(40), specCommit: 'b'.repeat(40) };
+const OLD_BUILD = { runtimeCommit: `1234567${'c'.repeat(33)}`, specCommit: 'b'.repeat(40) };
+
+const commands: CommandInfo[] = [
+  { command: 'review', tree: 'gate-demo', automation: 'review', displayName: 'Change review · Supervised', mode: 'supervised' },
+  { command: 'city', tree: 'city-demo', automation: 'city', displayName: 'City sketch', mode: null },
+];
+
+const summary = (over: Partial<RunSummary> = {}): RunSummary => ({
+  id: 'run-1', tree: 'gate-demo', automation: 'review', displayName: 'Change review · Supervised', workflow: null, mode: 'supervised', status: 'completed',
+  startedAt: '2026-12-14T09:00:00Z', updatedAt: '2026-12-14T09:05:00Z', costUsd: 0.2, openGates: 0, scripted: true,
+  requester: ana.handle, request: 'Tighten the onboarding copy', events: 12, historical: false, answers: [], ...over,
+});
+
+const waitingRun = summary({
+  id: 'run-2', status: 'waiting', openGates: 1, requester: sam.handle, request: 'Rename the export button',
+  startedAt: '2026-12-14T10:00:00Z', updatedAt: '2026-12-14T10:05:00Z',
+});
+const answeredRun = summary({
+  answers: [{ stage: 'review', gate: 'approval', by: sam.handle, at: '2026-12-14T09:04:00Z', decision: 'approve', reason: 'Reads well for member-aaaaaa.' }],
+});
+
+const detail = (s: RunSummary, over: Partial<RunDetail> = {}): RunDetail => ({
+  summary: s,
+  darkNotice: null,
+  revisions: { spec: 'b', tree: 't', runtime: 'a' },
+  path: [
+    { kind: 'request', key: 'request', label: 'Request', seq: 1 },
+    { kind: 'stage', key: 'review', label: 'Review', seq: 2 },
+    { kind: 'gate', key: 'approval', label: 'approval', seq: 5 },
+  ],
+  refused: [
+    { seq: 3, tool: 'move', rule: 'run.not-running', message: 'Not now' },
+    { seq: 4, tool: 'move', rule: 'run.not-running', message: 'Not now' },
+  ],
+  stages: [{ key: 'review', label: 'Review', items: [{ seq: 5, time: s.updatedAt, kind: 'gate.opened', source: 'scripted', stage: 'review', title: 'Human decision requested', summary: 'The stage paused for a human decision. The draft is ready.', explanation: '', scripted: true, call: null }] }],
+  decisions: [],
+  sessions: [],
+  tools: [],
+  gates: [{ stage: 'review', stageLabel: 'Review', gate: 'approval', prompt: 'Approve this change to the export page?', alternatives: ['approve', 'reject'], status: 'open', openedAt: '2026-12-14T10:05:00Z' }],
+  ...over,
+});
+
+const walk = [{
+  trigger: { automation: 'review', command: 'review', file: 'automations/review/automation.md' },
+  start: 'review',
+  stages: [{
+    key: 'review', label: 'Review', description: '', worker: 'writer', prompt: '', line: 10,
+    gates: [{ name: 'approval', prompt: 'Approve this change to the export page?', alternatives: ['approve', 'reject'], line: 14 }],
+    to: [{ when: 'approved', to: 'ship', line: 16 }, { when: 'rejected', to: 'end', line: 17 }],
+  }],
+}];
+
+const msg = (seq: number, over: Partial<RoomMessage> = {}): RoomMessage => ({
+  id: `msg-${seq}`, seq, time: `2026-12-14T10:${String(seq).padStart(2, '0')}:00Z`, author: { kind: 'person', personId: ana.id }, text: `Message ${seq}`, ...over,
+});
+
+function routes(over: Record<string, unknown> = {}) {
+  const runs = [waitingRun, answeredRun];
+  return {
+    'GET /api/me': { person: ana },
+    'GET /api/people': [ana, sam],
+    'GET /api/commands': commands,
+    'GET /api/room?after=0': [msg(1, { text: 'Welcome to the room.' })],
+    'GET /api/runs': { runs, totals: { runs: 2, costUsd: 0, openGates: 1, byStatus: {}, byTree: [] } },
+    'GET /api/runs/run-2': detail(waitingRun),
+    'GET /api/runs/run-1': detail(answeredRun, { gates: [], refused: [] }),
+    'GET /api/factory/gate-demo/walkthrough': walk,
+    'GET /api/architecture': { commits: { runtime: BUILD.runtimeCommit, spec: BUILD.specCommit } },
+    ...over,
+  };
+}
+
+async function open(over: Record<string, unknown> = {}) {
+  history.replaceState(null, '', '/room');
+  const api = fakeApi(routes(over));
+  const live = new FakeLive();
+  const { root, ctx } = mount((c) => room(c), { api, live, announce });
+  await ctx.state.load('me');
+  ctx.state.connect(live);
+  live.open();
+  const user = userEvent.setup();
+  // Settled: the feed, the commands and the decision card have read what they need.
+  await waitFor(() => expect(root.querySelector('.feed .loading, .room-gates .loading, .work-menu .loading')).toBeNull());
+  return { root, ctx, api, live, user };
+}
+
+const composer = () => screen.getByRole('textbox', { name: 'Message to the shared room' }) as HTMLTextAreaElement;
+const feed = () => screen.getByRole('region', { name: 'Room messages' });
+const toast = () => document.getElementById('toast')?.textContent ?? '';
+
+describe('room', () => {
+  afterEach(() => {
+    discussion.reference = null;
+    discussion.text = '';
+    discussion.focus = false;
+    document.getElementById('dialog')?.remove();
+    document.getElementById('toast')?.remove();
+  });
+
+  it('messages render as text', async () => {
+    const evil = '<img src=x onerror=alert(1)>';
+    await open({ 'GET /api/room?after=0': [msg(1, { text: evil })] });
+    const entry = within(feed()).getByText(evil);
+    expect(entry.textContent).toBe(evil);
+    expect(feed().querySelector('img')).toBeNull();
+  });
+
+  it('handles render as names', async () => {
+    const anaHandle = { ...ana, handle: 'member-abc234' };
+    await open({
+      'GET /api/people': [anaHandle, sam],
+      'GET /api/room?after=0': [msg(1, { author: { kind: 'foreman', run: 'run-2', seq: 5 }, text: 'member-abc234 asked for a review.', run: 'run-2' })],
+    });
+    expect(within(feed()).getByText('Ana Lima asked for a review.')).toBeTruthy();
+    expect(feed().textContent).not.toContain('member-abc234');
+  });
+
+  it('composer suggests commands after /', async () => {
+    const { user } = await open();
+    await user.type(composer(), '/');
+    const options = within(screen.getByRole('listbox', { name: 'Commands' })).getAllByRole('option');
+    expect(options.map((o) => o.querySelector('code')?.textContent)).toEqual(['/review', '/city']);
+    expect(options[0]!.textContent).toContain('Change review · Supervised');
+    expect(options[0]!.querySelector('.pill')?.textContent).toBe('supervised');
+    expect(options[1]!.querySelector('.pill')?.textContent).toBe('no mode');
+    await user.keyboard('{ArrowDown}');
+    expect(options[0]!.getAttribute('aria-selected')).toBe('true');
+    expect(composer().getAttribute('aria-activedescendant')).toBe(options[0]!.id);
+    await user.keyboard('{ArrowDown}');
+    expect(options[1]!.getAttribute('aria-selected')).toBe('true');
+    await user.keyboard('{Enter}');
+    expect(composer().value).toBe('/city ');
+    expect(screen.queryByRole('listbox', { name: 'Commands' })).toBeNull();
+    // the prefix narrows the list
+    await user.clear(composer());
+    await user.type(composer(), '/re');
+    expect(within(screen.getByRole('listbox', { name: 'Commands' })).getAllByRole('option')).toHaveLength(1);
+  });
+
+  it('gate card shows the prompt (S-081), alternatives and a required reason', async () => {
+    const posted: unknown[] = [];
+    const { user } = await open({ 'POST /api/runs/run-2/gates/review/approval': (b: unknown) => (posted.push(b), { ok: true }) });
+    const card = screen.getByRole('article', { name: 'Needs a decision' });
+    expect(within(card).getByText('Approve this change to the export page?')).toBeTruthy();
+    await user.click(within(card).getByRole('button', { name: 'Review decision' }));
+    const dialog = screen.getByRole('dialog');
+    expect(within(dialog).getByText('Approve this change to the export page?')).toBeTruthy();
+    expect(within(dialog).getAllByRole('radio').map((r) => (r as HTMLInputElement).value)).toEqual(['approve', 'reject']);
+    await user.click(within(dialog).getByRole('radio', { name: 'reject' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Record answer' }));
+    expect(within(dialog).getByRole('alert').textContent).toBe('Give a reason for your answer.');
+    expect(posted).toEqual([]);
+    await user.type(within(dialog).getByLabelText('Reason'), 'Out of scope this week.');
+    await user.click(within(dialog).getByRole('button', { name: 'Record answer' }));
+    await waitFor(() => expect(posted).toEqual([{ answer: 'reject', reason: 'Out of scope this week.', openedAt: '2026-12-14T10:05:00Z' }]));
+  });
+
+  it('already-answered shows who and when', async () => {
+    const { user } = await open({
+      'POST /api/runs/run-2/gates/review/approval': { ok: false, reason: 'already-answered', by: ana.handle, at: '2026-12-14T10:42:00Z' },
+    });
+    const card = screen.getByRole('article', { name: 'Needs a decision' });
+    await user.click(within(card).getByRole('button', { name: 'Review decision' }));
+    const dialog = screen.getByRole('dialog');
+    await user.click(within(dialog).getByRole('radio', { name: 'approve' }));
+    await user.type(within(dialog).getByLabelText('Reason'), 'Looks right.');
+    await user.click(within(dialog).getByRole('button', { name: 'Record answer' }));
+    const note = await within(card).findByText('Already answered by Ana Lima at 10:42.');
+    expect(note.closest('.form-error, [role="alert"], .error-state')).toBeNull();
+    expect(card.classList.contains('answered')).toBe(true);
+    expect(within(card).queryByRole('button', { name: 'Review decision' })).toBeNull();
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('a refused answer shows the server copy in the form', async () => {
+    const { user } = await open({
+      'POST /api/runs/run-2/gates/review/approval': new ApiError(409, 'The tree changed since this gate opened.'),
+    });
+    await user.click(within(screen.getByRole('article', { name: 'Needs a decision' })).getByRole('button', { name: 'Review decision' }));
+    const dialog = screen.getByRole('dialog');
+    await user.click(within(dialog).getByRole('radio', { name: 'approve' }));
+    await user.type(within(dialog).getByLabelText('Reason'), 'Fine.');
+    await user.click(within(dialog).getByRole('button', { name: 'Record answer' }));
+    expect((await within(dialog).findByRole('alert')).textContent).toBe('The tree changed since this gate opened.');
+    expect((within(dialog).getByRole('button', { name: 'Record answer' }) as HTMLButtonElement).disabled).toBe(false);
+  });
+
+  it('live room message appends and is announced', async () => {
+    const { live } = await open({ 'GET /api/room?after=0': [msg(1), msg(2, { author: { kind: 'person', personId: sam.id } })] });
+    const before = [...feed().querySelectorAll('.feed-entry')];
+    expect(before).toHaveLength(2);
+    live.emit({ type: 'room', message: msg(3, { author: { kind: 'person', personId: sam.id }, text: 'Ready for review, member-aaaaaa.' }) });
+    const after = [...feed().querySelectorAll('.feed-entry')];
+    expect(after).toHaveLength(3);
+    expect(after[0]).toBe(before[0]);
+    expect(after[1]).toBe(before[1]);
+    expect(after[2]!.textContent).toContain('Ready for review, Ana Lima.');
+    const region = document.getElementById('toast')!;
+    expect(region.getAttribute('aria-live')).toBe('polite');
+    expect(toast()).toBe('Sam Ortiz: Ready for review, Ana Lima.');
+  });
+
+  it('empty room', async () => {
+    await open({ 'GET /api/room?after=0': [] });
+    expect(within(feed()).getByText('No messages yet. Type / to start an automation.')).toBeTruthy();
+  });
+
+  it('open gates come first', async () => {
+    const { root, user } = await open();
+    const primary = root.querySelector('.room-primary')!;
+    const card = within(primary as HTMLElement).getByRole('article', { name: 'Needs a decision' });
+    // the card comes before the conversation
+    expect(card.compareDocumentPosition(feed()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(within(card).getByRole('heading', { name: 'Rename the export button' })).toBeTruthy();
+    expect(card.textContent).toContain('Requested by Sam Ortiz');
+    expect(card.textContent).toContain('review / approval');
+    expect(within(card).getByText('Approve this change to the export page?')).toBeTruthy();
+    const line = await within(card).findByRole('link', { name: 'factory.yaml · line 14' });
+    expect(line.getAttribute('href')).toBe('/factory/gate-demo/source?file=factory.yaml&line=14');
+    expect(within(card).getByRole('button', { name: 'Review decision' })).toBeTruthy();
+    expect(within(card).getByRole('link', { name: 'Inspect run' }).getAttribute('href')).toBe('/runs/run-2/5');
+    await user.click(within(card).getByRole('button', { name: 'Review decision' }));
+    const dialog = screen.getByRole('dialog');
+    expect(within(dialog).getByRole('heading', { name: 'Review decision' })).toBeTruthy();
+    expect(within(dialog).getByText('Everyone in this room can read your answer and reason.')).toBeTruthy();
+  });
+
+  it('start work lists every command', async () => {
+    const { user } = await open();
+    const panel = screen.getByRole('region', { name: 'Start work' });
+    const rows = [...panel.querySelectorAll('.work-choice')];
+    expect(rows).toHaveLength(2);
+    expect(rows[0]!.textContent).toContain('Change review · Supervised');
+    expect(rows[0]!.textContent).toContain('gate-demo');
+    expect(rows[0]!.querySelector('.pill')?.textContent).toBe('supervised');
+    expect(rows[1]!.textContent).toContain('city-demo');
+    expect(rows[1]!.querySelector('.pill')?.textContent).toBe('no mode');
+    await user.click(within(panel).getByRole('button', { name: '/city' }));
+    expect(composer().value).toBe('/city ');
+    expect(document.activeElement).toBe(composer());
+  });
+
+  it('run path shows the newest run\'s route', async () => {
+    await open();
+    const panel = screen.getByRole('region', { name: 'Run path' });
+    await waitFor(() => expect(within(panel).getAllByRole('listitem')).toHaveLength(3));
+    expect(within(panel).getByRole('link', { name: 'run-2' }).getAttribute('href')).toBe('/runs/run-2');
+    const steps = within(panel).getAllByRole('listitem').map((li) => li.querySelector('a')!);
+    expect(steps.map((a) => [a.textContent, a.getAttribute('href')])).toEqual([
+      ['Request', '/runs/run-2/1'],
+      ['Review', '/runs/run-2/2'],
+      ['approval', '/runs/run-2/5'],
+    ]);
+    expect(within(panel).getByRole('link', { name: 'Inspect 2 refused moves' }).getAttribute('href')).toBe('/runs/run-2/3');
+  });
+
+  it('a message shows its reference as a chip', async () => {
+    const rule: RoomReference = { kind: 'rule', key: 'S-080', label: 'S-080 A gate answer picks an edge', build: BUILD };
+    const event: RoomReference = { kind: 'event', run: 'run-1', seq: 7, label: 'Run run-1, event 7: Gate answered', build: OLD_BUILD };
+    const method: RoomReference = { kind: 'architecture', key: 'runtime:module:packages/runtime/src/engine.ts', definition: 'Engine', member: 'answer', label: 'Engine.answer in engine.ts', build: BUILD };
+    await open({ 'GET /api/room?after=0': [msg(1, { reference: rule }), msg(2, { reference: event }), msg(3, { reference: method })] });
+    const chips = [...feed().querySelectorAll('a.reference-chip')];
+    expect(chips.map((a) => [a.textContent, a.getAttribute('href')])).toEqual([
+      ['S-080 A gate answer picks an edge', '/architecture/maps?node=spec%3Astatement%3AS-080'],
+      ['Run run-1, event 7: Gate answered', '/runs/run-1/7'],
+      ['Engine.answer in engine.ts', '/architecture/maps?node=runtime%3Amodule%3Apackages%2Fruntime%2Fsrc%2Fengine.ts&definition=Engine&member=answer'],
+    ]);
+    await waitFor(() => expect(feed().textContent).toContain('earlier build 1234567'));
+    expect(feed().textContent!.match(/earlier build/g)).toHaveLength(1);
+    expect(referenceUrl(rule)).toBe(chips[0]!.getAttribute('href'));
+  });
+
+  it('an attached reference is sent with the message and can be removed before sending', async () => {
+    const posted: unknown[] = [];
+    const { user } = await open({ 'POST /api/room': (b: unknown) => (posted.push(b), []) });
+    discuss({ kind: 'rule', key: 'S-081', label: 'S-081 A gate prompt says what to show' });
+    // discuss routes to the room; the screen built for that route shows the chip
+    expect(location.pathname).toBe('/room');
+    mount((c) => room(c), { api: fakeApi(routes({ 'POST /api/room': (b: unknown) => (posted.push(b), []) })), announce });
+    await waitFor(() => expect(document.activeElement).toBe(composer()));
+    const attached = document.querySelector('.attached') as HTMLElement;
+    expect(within(attached).getByRole('link', { name: 'S-081 A gate prompt says what to show' }).getAttribute('href')).toBe('/architecture/maps?node=spec%3Astatement%3AS-081');
+    await user.type(composer(), 'Is this the rule?');
+    await user.click(screen.getByRole('button', { name: 'Send' }));
+    await waitFor(() => expect(posted).toHaveLength(1));
+    // the label the client showed is not sent: the server labels the reference itself
+    expect(posted[0]).toEqual({ text: 'Is this the rule?', reference: { kind: 'rule', key: 'S-081' } });
+    expect(document.querySelector('.attached')!.childElementCount).toBe(0);
+    // attach again, remove, send: no reference
+    discuss({ kind: 'event', run: 'run-1', seq: 7, label: 'Run run-1, event 7' });
+    mount((c) => room(c), { api: fakeApi(routes({ 'POST /api/room': (b: unknown) => (posted.push(b), []) })), announce });
+    await user.click(within(document.querySelector('.attached') as HTMLElement).getByRole('button', { name: 'Remove' }));
+    expect(document.querySelector('.attached')!.childElementCount).toBe(0);
+    await user.type(composer(), 'Never mind.');
+    await user.click(screen.getByRole('button', { name: 'Send' }));
+    await waitFor(() => expect(posted).toHaveLength(2));
+    expect(posted[1]).toEqual({ text: 'Never mind.' });
+  });
+
+  it('a draft survives a live update', async () => {
+    const { live, user } = await open();
+    discussion.reference = null;
+    await user.type(composer(), 'Half a thought');
+    composer().setSelectionRange(4, 4);
+    const input = composer();
+    live.emit({ type: 'room', message: msg(2, { author: { kind: 'person', personId: sam.id }, text: 'Hello' }) });
+    live.emit({ type: 'people' });
+    expect(composer()).toBe(input);
+    expect(input.value).toBe('Half a thought');
+    expect(input.selectionStart).toBe(4);
+    expect(document.activeElement).toBe(input);
+  });
+
+  it('a draft keeps its attached reference through a live update', async () => {
+    discuss({ kind: 'rule', key: 'S-079', label: 'S-079 Gates pause the run' });
+    const { live, user } = await open();
+    await user.type(composer(), 'About this');
+    live.emit({ type: 'room', message: msg(2, { author: { kind: 'person', personId: sam.id }, text: 'Hello' }) });
+    expect(within(document.querySelector('.attached') as HTMLElement).getByRole('link', { name: 'S-079 Gates pause the run' })).toBeTruthy();
+    expect(composer().value).toBe('About this');
+  });
+
+  it('decisions filter shows only gate answers', async () => {
+    const { user } = await open();
+    const panel = screen.getByRole('region', { name: 'Team conversation' });
+    await user.click(within(panel).getByRole('button', { name: 'Decisions' }));
+    expect(within(panel).getByRole('button', { name: 'Decisions' }).getAttribute('aria-pressed')).toBe('true');
+    const shown = [...panel.querySelectorAll('.feed-entry')].filter((n) => !n.closest('[hidden]'));
+    expect(shown).toHaveLength(1);
+    // the decision exactly as recorded, by name, with the reason's handles as names
+    expect(shown[0]!.querySelector('.decision-record')!.textContent).toContain('approve');
+    expect(shown[0]!.textContent).toContain('Sam Ortiz');
+    expect(shown[0]!.textContent).toContain('Reads well for Ana Lima.');
+    expect(shown[0]!.textContent).not.toContain('Welcome to the room.');
+    await user.click(within(panel).getByRole('button', { name: 'All activity' }));
+    expect(within(feed()).getByText('Welcome to the room.')).toBeTruthy();
+  });
+
+  it('scripted run messages say not spec semantics', async () => {
+    await open({
+      'GET /api/room?after=0': [
+        msg(1, { author: { kind: 'system' }, text: 'Started run run-2: Change review · Supervised', run: 'run-2' }),
+        msg(2, { text: 'A plain message' }),
+      ],
+    });
+    const entries = [...feed().querySelectorAll('.feed-entry')];
+    await waitFor(() => expect(entries[0]!.textContent).toContain('not spec semantics'));
+    expect(entries[1]!.textContent).not.toContain('not spec semantics');
+    expect(screen.getByRole('article', { name: 'Needs a decision' }).textContent).toContain('not spec semantics');
+  });
+
+  it('a command reply is announced, and the composer clears after sending', async () => {
+    const reply = [msg(2, { text: '/review Rename it', command: { name: 'review', rest: 'Rename it' } }), msg(3, { author: { kind: 'system' }, text: 'Started run run-9: Change review · Supervised', run: 'run-9' })];
+    const { user } = await open({ 'POST /api/room': reply });
+    await user.type(composer(), '/review Rename it');
+    await user.click(screen.getByRole('button', { name: 'Send' }));
+    await waitFor(() => expect(composer().value).toBe(''));
+    const entries = [...feed().querySelectorAll('.feed-entry')];
+    expect(entries).toHaveLength(3);
+    expect(entries[1]!.querySelector('code')?.textContent).toBe('/review');
+    expect(toast()).toBe('Factory: Started run run-9: Change review · Supervised');
+  });
+
+  it('trace a review opens the newest waiting run of any tree', async () => {
+    const cityWaiting = summary({ id: 'run-3', tree: 'city-demo', automation: 'city', status: 'waiting', openGates: 1, startedAt: '2026-12-14T11:00:00Z', updatedAt: '2026-12-14T11:00:00Z' });
+    const runs = [cityWaiting, waitingRun, answeredRun];
+    const { user } = await open({
+      'GET /api/runs': { runs, totals: { runs: 3, costUsd: 0, openGates: 2, byStatus: {}, byTree: [] } },
+      'GET /api/runs/run-3': detail(cityWaiting, { gates: [{ ...detail(cityWaiting).gates[0]!, stage: 'sketch', gate: 'look' }] }),
+      'GET /api/factory/city-demo/walkthrough': [],
+    });
+    await user.click(screen.getByRole('button', { name: 'Trace a review' }));
+    const dialog = await screen.findByRole('dialog');
+    await waitFor(() => expect(dialog.textContent).toContain('run-3'));
+    expect(within(dialog).getByRole('link', { name: 'What starts the run?' }).getAttribute('href')).toBe('/factory/city-demo/source?file=automations%2Fcity%2Fautomation.md');
+  });
+});
+
+describe('api', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('a gate refusal (409 with { message }) carries the server copy, not the unreachable copy', async () => {
+    vi.stubGlobal('fetch', async () => new Response(JSON.stringify({ ok: false, reason: 'refused', message: 'The tree changed since this gate opened.' }), { status: 409, headers: { 'content-type': 'application/json' } }));
+    const err = await api.post('/api/runs/run-2/gates/review/approval', {}).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(ApiError);
+    expect((err as ApiError).status).toBe(409);
+    expect((err as ApiError).message).toBe('The tree changed since this gate opened.');
+  });
+});

@@ -5622,7 +5622,8 @@
         "carrier": "surface",
         "tests": [
           "packages/surface/test/presentation.test.ts::shows the exact gate prompt and declared alternatives",
-          "packages/surface/test/views-runs.test.ts::runDetail > gate card shows the tree's gate prompt and alternatives"
+          "packages/surface/test/views-runs.test.ts::runDetail > gate card shows the tree's gate prompt and alternatives",
+          "packages/surface-app/test/room.test.ts::room > gate card shows the prompt (S-081), alternatives and a required reason"
         ]
       }
     },

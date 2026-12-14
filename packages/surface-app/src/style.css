@@ -1966,3 +1966,88 @@ legend,
 .error-state [role='alert'] {
   color: var(--danger);
 }
+
+/* Additions of the port (Task 9): the composer's command picker, the mode badge, the start-work rows, a decision card
+   someone answered, a message's reference with its build, and the open-gate stack. Tokens only. */
+.composer .command-hint[hidden] {
+  display: none;
+}
+.command-options {
+  flex: 1 1 100%;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 2px;
+}
+.command-options[hidden] {
+  display: none;
+}
+.command-options .suggestion {
+  flex-wrap: wrap;
+  padding: 6px 8px;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+.command-options .suggestion:hover,
+.command-options .suggestion[aria-selected='true'] {
+  background: var(--brand-tint);
+  color: var(--brand-hover);
+}
+.suggestion-name {
+  color: var(--ink);
+  font-weight: 500;
+}
+.pill.mode-supervised {
+  color: var(--brand-hover);
+  border-color: var(--viz-1);
+  background: var(--brand-tint);
+}
+.pill.mode-twilight {
+  color: var(--warning);
+  border-color: var(--warning);
+  background: var(--warning-tint);
+}
+.pill.mode-dark {
+  color: var(--on-deep);
+  border-color: var(--deep);
+  background: var(--deep);
+}
+.work-copy {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+.work-choice .work-copy .pill {
+  display: inline-flex;
+}
+.decision.answered {
+  background: var(--surface-100);
+}
+.answered-note {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 550;
+}
+.answered-note > .inline-icon {
+  color: var(--success);
+}
+.reference {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  margin: 4px 0;
+}
+.room-gates {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+}
+.route-note {
+  margin: 10px 0 0;
+}

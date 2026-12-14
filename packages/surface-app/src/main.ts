@@ -1,4 +1,4 @@
-// The app's entry: DevPin's tokens and components, the reference's --gf-* tokens, Codex's four sheets, then boot.
+// The app's entry: DevPin's tokens and components, the reference's --gf-* tokens, Codex's four sheets, the screens, then boot.
 // @anchor support: the surface app's entry: loads the DevPin and brand style sheets and boots the shell
 import './vendor/devpin/tokens.css';
 import './vendor/devpin/components/bundle.css';
@@ -7,6 +7,8 @@ import './style.css';
 import './trace.css';
 import './compare.css';
 import './guide.css';
-import { boot } from './app.ts';
+import { boot, screens } from './app.ts';
+import { room } from './room.ts';
 
+screens.room = room;
 void boot(document.body);

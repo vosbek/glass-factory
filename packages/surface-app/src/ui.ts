@@ -7,7 +7,7 @@ import { ApiError } from './api.ts';
 import type { Api } from './api.ts';
 import { api as defaultApi } from './api.ts';
 import type { AppContext } from './app.ts';
-import { sourcePath } from './router.ts';
+import { go, nodePath, runPath, sourcePath } from './router.ts';
 import type { PublicPerson } from './state.ts';
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -166,6 +166,8 @@ export function link(label: Child, href: string, cls = 'text-link', glyph?: Icon
 }
 
 export const pill = (text: string, cls = ''): HTMLSpanElement => txt(`pill ${cls}`.trim(), text);
+/** An automation's mode (R-5) as a badge: its name, or "no mode" when the displayName names none. */
+export const modeBadge = (mode: 'supervised' | 'twilight' | 'dark' | null): HTMLSpanElement => pill(mode ?? 'no mode', `mode mode-${mode ?? 'none'}`);
 export const title = (name: string, subtitle: Child, action?: Child): HTMLDivElement =>
   it('pagehead', it('', el('h1', {}, name), el('p', {}, subtitle)), action);
 export const initials = (name: string): string =>
@@ -436,4 +438,61 @@ export function invite(ctx: Pick<AppContext, 'api' | 'announce'>): HTMLDialogEle
   );
   body.append(action);
   return modal('Invite a member', body);
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Discussing a reference in the room
+
+/**
+ * What a room message may point at, as the app sends it: a rule (a statement id), an event of a run, or a node of the
+ * architecture graph with an optional definition and member. The server resolves it and writes the label itself.
+ */
+export type ReferenceInput =
+  | { kind: 'rule'; key: string }
+  | { kind: 'event'; run: string; seq: number }
+  | { kind: 'architecture'; key: string; definition?: string; member?: string };
+
+/** A reference attached to the composer: the label is only for the chip shown before sending, and is never sent. */
+export type ReferenceDraft = ReferenceInput & { label: string };
+
+/**
+ * The room's draft, kept across screens as Codex kept it: the composer's text, the attached reference, and whether
+ * the composer should take focus when the room is next built.
+ */
+export const discussion: { reference: ReferenceDraft | null; text: string; focus: boolean } = { reference: null, text: '', focus: false };
+
+/** Opens the room with `reference` attached to the composer, and the composer focused. The Runs, Factory and Architecture tabs call it. */
+export function discuss(reference: ReferenceDraft): void {
+  discussion.reference = reference;
+  discussion.focus = true;
+  go('/room');
+}
+
+/** The fields of a reference the server reads; the label and anything else stay behind. */
+export function referenceInput(ref: ReferenceInput): ReferenceInput {
+  switch (ref.kind) {
+    case 'rule':
+      return { kind: 'rule', key: ref.key };
+    case 'event':
+      return { kind: 'event', run: ref.run, seq: ref.seq };
+    case 'architecture':
+      return {
+        kind: 'architecture',
+        key: ref.key,
+        ...(ref.definition !== undefined ? { definition: ref.definition } : {}),
+        ...(ref.member !== undefined ? { member: ref.member } : {}),
+      };
+  }
+}
+
+/** Where a reference opens: a rule on the paired maps, an event in its run, a node (with its class member) on the maps. */
+export function referenceUrl(ref: ReferenceInput): string {
+  switch (ref.kind) {
+    case 'rule':
+      return nodePath(`spec:statement:${ref.key}`);
+    case 'event':
+      return runPath(ref.run, ref.seq);
+    case 'architecture':
+      return nodePath(ref.key, ref.definition, ref.member);
+  }
 }
