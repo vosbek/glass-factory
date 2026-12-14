@@ -91,7 +91,7 @@ code,
   font-variant-numeric: tabular-nums;
 }
 code {
-  font-size: 0.9em;
+  font-size: max(12px, 0.9em);
   overflow-wrap: anywhere;
 }
 .small,
@@ -1899,6 +1899,12 @@ legend,
 }
 .context-scripted:empty {
   display: none;
+}
+/* When the bar wraps on a narrow screen the scripted label starts its own line, so the divider would lead it. */
+@media (max-width: 560px) {
+  .context-divider {
+    display: none;
+  }
 }
 .member-panel {
   display: grid;

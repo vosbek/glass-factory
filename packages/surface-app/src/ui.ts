@@ -25,10 +25,36 @@ export const SPEC_URL = 'https://github.com/warpdotdev/open-factory-spec/blob/a2
 
 const URL_KEYS = new Set(['href', 'src', 'action', 'formaction', 'xlink:href', 'srcdoc']);
 
-/** An in-app path (`/runs`, never `//host` or `/\host`) or a page of the pinned spec. */
+/** The app's own routes: the only same-origin paths a link may name. */
+export const APP_ROUTES = ['/room', '/runs', '/factory', '/architecture', '/join'] as const;
+
+/**
+ * An in-app route path or a page of the pinned spec, judged after the browser's own normalisation. Backslashes,
+ * whitespace and control characters are refused outright, and so is any `.` or `..` path segment, written plainly or
+ * percent-encoded in any case (`%2e`, `%2E`, `%2f`), because the URL parser would resolve it out of the prefix.
+ */
 export function safeHref(href: string): boolean {
-  if (/^\/(?![/\\])[\w\-./~%?&=:@!$'()*+,;#]*$/.test(href)) return true;
-  return href.startsWith(SPEC_URL) && /^[\w\-./~%#]*$/.test(href.slice(SPEC_URL.length));
+  if (/[\\\s\u0000-\u001f\u007f]/.test(href)) return false;
+  const rawPath = href.split(/[?#]/, 1)[0]!;
+  let decoded: string;
+  try {
+    decoded = decodeURIComponent(rawPath);
+  } catch {
+    return false;
+  }
+  if (/[\\]/.test(decoded) || decoded.split('/').some((segment) => segment === '.' || segment === '..')) return false;
+  const origin = globalThis.location?.origin ?? 'http://localhost';
+  let url: URL;
+  try {
+    url = new URL(href, origin);
+  } catch {
+    return false;
+  }
+  if (href.startsWith('/')) {
+    if (href.startsWith('//') || url.origin !== origin) return false;
+    return APP_ROUTES.some((route) => url.pathname === route || url.pathname.startsWith(`${route}/`));
+  }
+  return href.startsWith(SPEC_URL) && url.href.startsWith(SPEC_URL);
 }
 
 function setAttrs(node: Element, attrs: Record<string, unknown>): void {
@@ -163,7 +189,8 @@ export const human = (people: readonly PublicPerson[], text: unknown): string =>
 // ---------------------------------------------------------------------------------------------------------------
 // States every screen uses
 
-export const loading = (text = 'Loading…'): HTMLParagraphElement => el('p', { class: 'loading', role: 'status' }, text);
+/** Placeholder text while a read is in flight. Not a live region: the one polite region is #toast. */
+export const loading = (text = 'Loading…'): HTMLParagraphElement => el('p', { class: 'loading' }, text);
 export const empty = (heading: string, action?: Child): HTMLDivElement => it('empty', el('h2', {}, heading), action);
 export const errorState = (message: string, retry: () => void): HTMLDivElement =>
   it('empty error-state', el('h2', {}, 'This view is unavailable'), el('p', { role: 'alert' }, message), btn('Try again', () => retry()));
@@ -191,6 +218,21 @@ export function announce(text: string): void {
 }
 
 let onDialogClose: (() => void) | null = null;
+let leaving: { node: Node; fn: () => void }[] = [];
+
+/**
+ * Runs `fn` once `node` has left the dialog: when the dialog closes, or when modal() swaps in other content. A panel
+ * that listens to state while shown registers its unsubscribe here, so moving between dialogs never stacks listeners.
+ */
+export function onDialogLeave(node: Node, fn: () => void): void {
+  leaving.push({ node, fn });
+}
+
+function sweepDialog(d: HTMLDialogElement): void {
+  const gone = leaving.filter((l) => !d.contains(l.node));
+  leaving = leaving.filter((l) => d.contains(l.node));
+  for (const l of gone) l.fn();
+}
 
 /** The one native dialog; created on first use. Closing it empties it, so nothing shown once lingers in the page. */
 export function dialog(): HTMLDialogElement {
@@ -199,6 +241,7 @@ export function dialog(): HTMLDialogElement {
   const d = el('dialog', { id: 'dialog', 'aria-labelledby': 'dialog-title' });
   d.addEventListener('close', () => {
     d.replaceChildren();
+    sweepDialog(d);
     const fn = onDialogClose;
     onDialogClose = null;
     fn?.();
@@ -213,6 +256,7 @@ export function modal(heading: string, content: Child, onClose?: () => void): HT
   onDialogClose = onClose ?? null;
   d.replaceChildren(it('dialoghead', el('h2', { id: 'dialog-title' }, heading), el('button', { class: 'icon-button', type: 'button', 'aria-label': 'Close dialog', onclick: () => d.close() }, icon('close'))));
   append(d, [content]);
+  sweepDialog(d);
   if (!d.open) d.showModal();
   return d;
 }

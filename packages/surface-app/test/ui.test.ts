@@ -6,7 +6,7 @@ import { screen, within } from '@testing-library/dom';
 import { userEvent } from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../src/api.ts';
-import { el, empty, errorState, human, link, loading, modal, money, showSource, SPEC_URL, vec, who } from '../src/ui.ts';
+import { el, empty, errorState, human, link, loading, modal, money, safeHref, showSource, SPEC_URL, vec, who } from '../src/ui.ts';
 import { ana, fakeApi, sam } from './harness.ts';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
@@ -54,6 +54,26 @@ describe('ui', () => {
     expect(() => el('a', { href: 'javascript:alert(1)' })).toThrow();
   });
 
+  it('safeHref normalises first, so dot segments, encoded dots and backslashes cannot leave the app or the pinned spec', () => {
+    const good = [
+      '/runs', '/room', '/factory/main/source?file=a%2F..%2Fb&line=3', '/architecture/maps?node=x#y', '/runs/r-1',
+      `${SPEC_URL}SPEC.md#53-blueprints`, `${SPEC_URL}docs/blueprints.md`,
+    ];
+    for (const href of good) expect(safeHref(href), href).toBe(true);
+    const bad = [
+      `${SPEC_URL}../../../../evil/repo`, `${SPEC_URL}%2e%2e/%2e%2e/%2e%2e/%2e%2e/evil/repo`, `${SPEC_URL}%2E%2e/x`, `${SPEC_URL}.%2E/x`,
+      `${SPEC_URL}./SPEC.md`, `${SPEC_URL}docs%2f..%2f..%2fx`, `${SPEC_URL}docs\\..\\x`,
+      '/runs/../api/signout', '/runs/%2e%2e/api/signout', '/runs/%2E%2e/x', '/runs\\x', '/\\evil.com',
+      '//evil.com', '//evil.com/runs', 'javascript:alert(1)', ' javascript:alert(1)', 'java\tscript:alert(1)',
+      '/api/signout', '/evil', '/', '/runsx', '/runs/%zz', 'https://github.com/warpdotdev/open-factory-spec/blob/main/SPEC.md',
+    ];
+    for (const href of bad) {
+      expect(safeHref(href), href).toBe(false);
+      expect(() => link('x', href), href).toThrow();
+      expect(() => el('a', { href }), href).toThrow();
+    }
+  });
+
   it('the spec URL is the pinned upstream commit', () => {
     const pinned = readFileSync(path.join(ROOT, 'vendor/open-factory-spec/PINNED.yaml'), 'utf8');
     const upstream = /^upstream: "(.+)"$/m.exec(pinned)![1];
@@ -62,7 +82,10 @@ describe('ui', () => {
   });
 
   it('loading, empty and error states', async () => {
-    expect(loading().getAttribute('role')).toBe('status');
+    expect(loading().textContent).toBe('Loading…');
+    // One polite live region only (#toast): the placeholder is not a second one.
+    expect(loading().getAttribute('role')).toBeNull();
+    expect(loading().getAttribute('aria-live')).toBeNull();
     const action = el('button', { type: 'button' }, 'Start run');
     const e = empty('No runs yet', action);
     expect(within(e).getByRole('heading', { name: 'No runs yet' })).toBeTruthy();

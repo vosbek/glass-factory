@@ -1,10 +1,14 @@
 // Vite builds the app into dist/, which the surface server serves (R-14). DevPin's tokens.css names its fonts as
 // fonts/<file>.woff2 beside it; the files are never committed (ledger ruling T1-6), so these aliases point those names
 // at the geist 1.10.0 package, and the build copies them into dist/assets.
+import { createRequire } from 'node:module';
+import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vite';
 
-const font = (dir: string, file: string) => fileURLToPath(new URL(`../../node_modules/geist/dist/fonts/${dir}/${file}`, import.meta.url));
+// Resolved the way Node finds the package, so the aliases hold wherever npm installs geist (hoisted or not).
+const geistDist = path.dirname(createRequire(import.meta.url).resolve('geist/font'));
+const font = (dir: string, file: string) => path.join(geistDist, 'fonts', dir, file);
 
 export default defineConfig({
   root: fileURLToPath(new URL('.', import.meta.url)),

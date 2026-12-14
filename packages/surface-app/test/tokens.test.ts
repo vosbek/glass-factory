@@ -22,6 +22,14 @@ function declarations(css: string): { prop: string; value: string }[] {
 }
 const defined = (css: string) => new Set(declarations(css).filter((d) => d.prop.startsWith('--')).map((d) => d.prop));
 const HEX = /#[0-9a-f]{3,8}\b/i;
+const lum = (hex: string) => {
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+  return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
+};
+const contrast = (a: string, b: string) => {
+  const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p);
+  return (x! + 0.05) / (y! + 0.05);
+};
 
 describe('tokens', () => {
   it('the four sheets hold no hex colour, rgb( or hsl(, and no font family outside var(--…)', () => {
@@ -64,7 +72,8 @@ describe('tokens', () => {
       for (const { prop, value } of declarations(css)) {
         if (prop === 'font-size' || prop === 'font') {
           for (const m of value.matchAll(/(\d+(?:\.\d+)?)px/g)) expect(Number(m[1]), `${sheet} ${prop}: ${value}`).toBeGreaterThanOrEqual(12);
-          for (const m of value.matchAll(/(\d*\.?\d+)r?em\b/g)) expect(Number(m[1]) * 14, `${sheet} ${prop}: ${value}`).toBeGreaterThanOrEqual(12);
+          // A relative size depends on its parent, so it must carry its own floor: max(12px, 0.9em).
+          if (/\d(r?em|%)\b/.test(value)) expect(value, `${sheet} ${prop}`).toMatch(/^max\(12px,\s*[\d.]+r?em\)/);
         }
         if (prop === 'text-transform') expect(value).not.toMatch(/uppercase/i);
       }
@@ -74,14 +83,6 @@ describe('tokens', () => {
 
   it('the second accent clears WCAG 2.1 AA on white and on its pale fill', () => {
     const v = Object.fromEntries(declarations(read('brand.css')).map((d) => [d.prop, d.value]));
-    const lum = (hex: string) => {
-      const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
-      return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
-    };
-    const contrast = (a: string, b: string) => {
-      const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p);
-      return (x! + 0.05) / (y! + 0.05);
-    };
     expect(contrast(v['--gf-accent-2']!, '#ffffff')).toBeGreaterThanOrEqual(4.5);
     expect(contrast(v['--gf-accent-2-ink']!, '#ffffff')).toBeGreaterThanOrEqual(4.5);
     expect(contrast(v['--gf-accent-2-ink']!, v['--gf-accent-2-pale']!)).toBeGreaterThanOrEqual(4.5);
@@ -95,6 +96,27 @@ describe('tokens', () => {
         if (body.includes('var(--gf-accent-2-pale)') && /(^|[;{\s])color:\s*var\(--gf-accent-2\)/.test(body)) expect.fail(`${sheet}: ${body}`);
       }
     }
+  });
+
+  it('on the navy ground the second accent is drawn in its pale tint, which clears 4.5:1 there in both themes', () => {
+    const v = Object.fromEntries(declarations(read('brand.css')).map((d) => [d.prop, d.value]));
+    const deeps = [...read('vendor/devpin/tokens.css').matchAll(/--deep:\s*(#[0-9a-f]{6})/gi)].map((m) => m[1]!);
+    expect(deeps.length).toBeGreaterThanOrEqual(2);
+    for (const deep of deeps) expect(contrast(v['--gf-accent-2-pale']!, deep), deep).toBeGreaterThanOrEqual(4.5);
+    // Every container the sheets paint with var(--deep), and what sits inside it.
+    const NAVY = /\.navy-plate|\.plate-legend|\.drawing\b|\.trace-path|\.call-chain|\.routecard \.panelhead|\.pair-end|\.pair-role/;
+    let seen = 0;
+    for (const sheet of SHEETS) {
+      for (const [, selector, body] of read(sheet).matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+        if (!NAVY.test(selector!)) continue;
+        for (const { prop, value } of declarations(`{${body}}`)) {
+          if (!/var\(--gf-accent-2(-ink)?\)/.test(value) || prop.startsWith('background')) continue;
+          expect.fail(`${sheet} ${selector!.trim()} { ${prop}: ${value} } puts the dark accent on navy`);
+        }
+        if (/var\(--gf-accent-2-pale\)/.test(body!)) seen++;
+      }
+    }
+    expect(seen, 'the recorded path and its legend key').toBeGreaterThanOrEqual(2);
   });
 });
 

@@ -223,14 +223,15 @@
   flex: 1;
   font-size: 13px;
 }
+/* The recorded path and its key sit on the navy plate: the pale tint clears 4.5:1 there, the accent does not. */
 .drawing .observed {
   fill: none;
-  stroke: var(--gf-accent-2);
+  stroke: var(--gf-accent-2-pale);
   stroke-width: 3;
   pointer-events: none;
 }
 .plate-legend .observed-key {
-  color: var(--gf-accent-2);
+  color: var(--gf-accent-2-pale);
 }
 
 .file-context,

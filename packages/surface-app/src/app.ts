@@ -12,7 +12,7 @@ import type { Route } from './router.ts';
 import { SurfaceState } from './state.ts';
 import type { PublicPerson } from './state.ts';
 import {
-  announce as announceLive, avatar, btn, code, dialog, el, empty, errorState, icon, it, link, liveRegion, loading, mark, modal, money, title, txt,
+  announce as announceLive, avatar, btn, code, dialog, el, empty, errorState, icon, it, link, liveRegion, loading, mark, modal, money, onDialogLeave, title, txt,
   invite,
 } from './ui.ts';
 import type { IconName } from './ui.ts';
@@ -173,9 +173,8 @@ export function members(ctx: AppContext): HTMLElement {
     );
   };
   show();
-  // The list follows the people the server sends while the dialog is open; closing it drops the listener.
-  const off = ctx.state.on('people', show);
-  dialog().addEventListener('close', off, { once: true });
+  // The list follows the people the server sends while it is in the dialog; leaving the dialog drops the listener.
+  onDialogLeave(list, ctx.state.on('people', show));
   return el(
     'section',
     { class: 'member-panel', 'aria-label': 'Members of this room' },

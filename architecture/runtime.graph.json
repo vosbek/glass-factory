@@ -7381,6 +7381,14 @@
       }
     },
     {
+      "id": "rt:symbol:packages/surface-app/src/ui.ts#APP_ROUTES",
+      "kind": "symbol",
+      "label": "APP_ROUTES",
+      "source": {
+        "file": "packages/surface-app/src/ui.ts"
+      }
+    },
+    {
       "id": "rt:symbol:packages/surface-app/src/ui.ts#AttrValue",
       "kind": "symbol",
       "label": "AttrValue",
@@ -7608,6 +7616,14 @@
       "id": "rt:symbol:packages/surface-app/src/ui.ts#money",
       "kind": "symbol",
       "label": "money",
+      "source": {
+        "file": "packages/surface-app/src/ui.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/ui.ts#onDialogLeave",
+      "kind": "symbol",
+      "label": "onDialogLeave",
       "source": {
         "file": "packages/surface-app/src/ui.ts"
       }
@@ -16096,6 +16112,11 @@
     },
     {
       "from": "rt:module:packages/surface-app/src/ui.ts",
+      "to": "rt:symbol:packages/surface-app/src/ui.ts#APP_ROUTES",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/ui.ts",
       "to": "rt:symbol:packages/surface-app/src/ui.ts#AttrValue",
       "kind": "contains"
     },
@@ -16237,6 +16258,11 @@
     {
       "from": "rt:module:packages/surface-app/src/ui.ts",
       "to": "rt:symbol:packages/surface-app/src/ui.ts#money",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/ui.ts",
+      "to": "rt:symbol:packages/surface-app/src/ui.ts#onDialogLeave",
       "kind": "contains"
     },
     {

@@ -87,6 +87,8 @@ export class SurfaceState {
   }
 
   private put<K extends Key>(key: K, value: StateData[K]): void {
+    // A plain value that has not changed is not news: a reconnect while stale must not re-announce the stale notice.
+    if ((value === null || typeof value !== 'object') && Object.is(this.data[key], value)) return;
     this.data[key] = value;
     for (const fn of [...(this.listeners.get(key) ?? [])]) fn();
   }

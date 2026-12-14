@@ -169,6 +169,20 @@ describe('shell', () => {
     expect(api.calls.filter((c) => c.method === 'POST')).toEqual([]);
   });
 
+  it('swapping the dialog between the menu and a confirmation leaves one people listener, and none once closed', async () => {
+    const { ctx, user } = await start(ana);
+    const peopleListeners = () => (Reflect.get(ctx.state, 'listeners') as Map<string, Set<unknown>>).get('people')?.size ?? 0;
+    const before = peopleListeners();
+    await openMenu(user);
+    for (let i = 0; i < 3; i++) {
+      await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Remove Sam Ortiz' }));
+      await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancel' }));
+    }
+    expect(peopleListeners()).toBe(before + 1);
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Close dialog' }));
+    expect(peopleListeners()).toBe(before);
+  });
+
   it('the invite link is shown once', async () => {
     const link = 'http://127.0.0.1:4317/join/secret-token';
     const { api, user } = await start(ana, { 'POST /api/invites': { link, expiresAt: '2026-12-21T00:00:00Z' } });
@@ -189,6 +203,12 @@ describe('shell', () => {
     expect(document.body.innerHTML).not.toContain('secret-token');
   });
 
+  it('the booted shell has one polite live region, #toast', async () => {
+    await start();
+    const regions = [...document.querySelectorAll('[role="status"], [role="alert"], [aria-live]')];
+    expect(regions.map((r) => r.id)).toEqual(['toast']);
+  });
+
   it('stale notice appears on a revision message', async () => {
     const { live } = await start();
     expect(screen.queryByText(STALE)).toBeNull();
@@ -197,6 +217,22 @@ describe('shell', () => {
     expect(screen.getByText(STALE)).toBeTruthy();
     live.emit({ type: 'revision', stale: false });
     expect(screen.queryByText(STALE)).toBeNull();
+  });
+
+  it('the stale notice is announced once, not again on a repeat message or a reconnect while still stale', async () => {
+    const { api, ctx, live } = await start(ana, { 'GET /api/revision': { signature: 'sig', stale: true } });
+    const said: string[] = [];
+    ctx.state.on('stale', () => void said.push(String(ctx.state.stale)));
+    live.open();
+    live.emit({ type: 'revision', stale: true });
+    live.drop(1006);
+    api.calls.length = 0;
+    live.open();
+    await waitFor(() => expect(api.calls.map((c) => c.path)).toContain('/api/revision'));
+    await Promise.resolve();
+    expect(said).toEqual([]);
+    live.emit({ type: 'revision', stale: false });
+    expect(said).toEqual(['false']);
   });
 
   it('stale notice shows at start when /api/revision says stale', async () => {
