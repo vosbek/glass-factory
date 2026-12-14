@@ -14,6 +14,7 @@ import { ARCHITECTURE_VIEWS, mapsQuery, nodePath } from './router.ts';
 import type { Route } from './router.ts';
 import type { ArchitectureData, Status } from './state.ts';
 import { packageOf } from './topology.ts';
+import { versions } from './versions.ts';
 import { btn, code, el, errorState, icon, it, link, loading, scopeOf, showSource, title, txt } from './ui.ts';
 import type { Child, IconName, Scope } from './ui.ts';
 
@@ -223,9 +224,8 @@ function lighting(ctx: AppContext, root: HTMLElement, scope: Scope): void {
 const TABS: [ArchitectureView, string, IconName][] = [
   ['maps', 'Spec & app', 'architecture'],
   ['conformance', 'Conformance', 'scale'],
+  ['versions', 'Versions', 'clock'],
 ];
-/** Task 12b's Versions view registers itself here. */
-export const subViews: Partial<Record<ArchitectureView, (ctx: AppContext, data: ArchitectureData) => HTMLElement>> = {};
 
 /**
  * The Architecture tab on one view (Codex's architecture): its title, the sub-navigation, the view and the provenance
@@ -240,10 +240,9 @@ export function architecture(ctx: AppContext, view: ArchitectureView = 'maps'): 
   const scope = scopeOf(root);
   let current = view;
 
-  const tabs = () => [...TABS, ...(subViews.versions ? ([['versions', 'Versions', 'book']] as [ArchitectureView, string, IconName][]) : [])];
   const drawNav = () =>
     nav.replaceChildren(
-      ...tabs().map(([id, name, g]) =>
+      ...TABS.map(([id, name, g]) =>
         el('a', { href: `/architecture/${id}`, 'aria-current': id === current || (id === 'maps' && current === 'outline') ? 'page' : null }, icon(g, 16), name),
       ),
     );
@@ -252,7 +251,7 @@ export function architecture(ctx: AppContext, view: ArchitectureView = 'maps'): 
     const search = new URLSearchParams(location.search);
     let content: Child;
     if (current === 'conformance') content = conformance(ctx, data, search.get('status') ?? undefined);
-    else if (current === 'versions' && subViews.versions) content = subViews.versions(ctx, data);
+    else if (current === 'versions') content = versions(ctx, data);
     else content = comparison(ctx, data, { outline: current === 'outline', query: mapsQuery(search) });
     slot.replaceChildren(it(`architecture-view view-${current}`, content));
     pin.replaceChildren(icon('book', 15), 'Spec ', code(short(data.commits.spec)), ' · App ', code(short(data.commits.runtime)));

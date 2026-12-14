@@ -20,8 +20,11 @@ export type Handler = (event: never) => void;
 export type Attrs<A> = { [K in keyof A]: K extends `on${string}` ? Handler : AttrValue };
 export type Child = Node | string | number | false | null | undefined | readonly Child[];
 
-/** The upstream spec at the pinned commit (vendor/open-factory-spec/PINNED.yaml): the one outside address the app links. */
+/** The upstream spec at the pinned commit (vendor/open-factory-spec/PINNED.yaml): the outside address the app links. */
 export const SPEC_URL = 'https://github.com/warpdotdev/open-factory-spec/blob/a2e08ab586c0c962b19a74cec89781c8bd6f88fa/';
+
+/** A revision's page in the upstream spec repository: this prefix and a 40-hex commit, nothing more (versions.ts). */
+export const SPEC_TREE = SPEC_URL.replace(/blob\/[0-9a-f]{40}\/$/, 'tree/');
 
 const URL_KEYS = new Set(['href', 'src', 'action', 'formaction', 'xlink:href', 'srcdoc']);
 
@@ -29,9 +32,10 @@ const URL_KEYS = new Set(['href', 'src', 'action', 'formaction', 'xlink:href', '
 export const APP_ROUTES = ['/room', '/runs', '/factory', '/architecture', '/join'] as const;
 
 /**
- * An in-app route path or a page of the pinned spec, judged after the browser's own normalisation. Backslashes,
- * whitespace and control characters are refused outright, and so is any `.` or `..` path segment, written plainly or
- * percent-encoded in any case (`%2e`, `%2E`, `%2f`), because the URL parser would resolve it out of the prefix.
+ * An in-app route path, a page of the pinned spec, or an upstream revision's page (SPEC_TREE and a 40-hex commit),
+ * judged after the browser's own normalisation. Backslashes, whitespace and control characters are refused outright,
+ * and so is any `.` or `..` path segment, written plainly or percent-encoded in any case (`%2e`, `%2E`, `%2f`),
+ * because the URL parser would resolve it out of the prefix.
  */
 export function safeHref(href: string): boolean {
   if (/[\\\s\u0000-\u001f\u007f]/.test(href)) return false;
@@ -54,6 +58,7 @@ export function safeHref(href: string): boolean {
     if (href.startsWith('//') || url.origin !== origin) return false;
     return APP_ROUTES.some((route) => url.pathname === route || url.pathname.startsWith(`${route}/`));
   }
+  if (href.startsWith(SPEC_TREE)) return /^[0-9a-f]{40}$/.test(href.slice(SPEC_TREE.length)) && url.href === href;
   return href.startsWith(SPEC_URL) && url.href.startsWith(SPEC_URL);
 }
 

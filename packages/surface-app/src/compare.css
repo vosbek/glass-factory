@@ -1577,3 +1577,87 @@
 .statement-table .statement-status {
   white-space: nowrap;
 }
+
+/* The guided strip's curated label and its copy link sit on one quiet line under the steps (L-23). */
+.compare-guide .guide-note {
+  flex-basis: 100%;
+  font-size: 13px;
+  color: var(--ink-muted);
+}
+.compare-guide .guide-note + .guide-copy {
+  font-size: 13px;
+}
+.compare-guide:has(.guide-copy) {
+  row-gap: 2px;
+}
+/* A step's local interpretation is read in full, under its own heading. */
+.example-panel .local-heading {
+  margin: 6px 0 0;
+  font-size: 13px;
+  font-weight: 650;
+  color: var(--gf-accent-2-ink);
+}
+.example-panel p.local-text {
+  display: block;
+  -webkit-line-clamp: unset;
+  font-size: 14px;
+  color: var(--ink);
+}
+.example-selector {
+  max-width: 280px;
+  min-height: 30px;
+  font-size: 13px;
+}
+
+/* Class detail: each member names its signature beneath. */
+.class-member {
+  flex-wrap: wrap;
+}
+.class-member .member-key {
+  font-weight: 600;
+}
+.class-member code {
+  flex-basis: 100%;
+  padding-left: 18px;
+  font-size: 12px;
+  color: var(--ink-muted);
+  overflow-wrap: anywhere;
+}
+
+/* Versions: the spec-and-pin mismatch is an error, the commits a dense list. */
+.version-mismatch {
+  padding: 10px 14px;
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--danger);
+  border-radius: 6px;
+  background: var(--surface-0);
+}
+.version-mismatch h3 {
+  margin: 0 0 4px;
+  font-size: 14px;
+}
+.version-mismatch p {
+  margin: 0;
+}
+.version-column {
+  display: grid;
+  gap: 16px;
+  align-content: start;
+}
+.commit-row summary {
+  font-size: 13px;
+}
+.commit-row .commit-body {
+  font-size: 13px;
+  color: var(--ink-muted);
+  white-space: pre-wrap;
+}
+.schedule-note {
+  font-weight: 600;
+}
+.logs .panel > .commit-row {
+  padding: 8px 20px;
+}
+.logs .commit-row summary {
+  line-height: 1.4;
+}

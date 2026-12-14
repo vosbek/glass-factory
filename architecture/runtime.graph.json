@@ -2701,6 +2701,14 @@
       }
     },
     {
+      "id": "rt:module:packages/surface-app/src/versions.ts",
+      "kind": "module",
+      "label": "packages/surface-app/src/versions.ts",
+      "source": {
+        "file": "packages/surface-app/src/versions.ts"
+      }
+    },
+    {
       "id": "rt:module:packages/surface/src/auth.ts",
       "kind": "module",
       "label": "packages/surface/src/auth.ts",
@@ -7325,14 +7333,6 @@
       }
     },
     {
-      "id": "rt:symbol:packages/surface-app/src/architecture.ts#subViews",
-      "kind": "symbol",
-      "label": "subViews",
-      "source": {
-        "file": "packages/surface-app/src/architecture.ts"
-      }
-    },
-    {
       "id": "rt:symbol:packages/surface-app/src/blueprint.ts#BLUEPRINT_SECTION",
       "kind": "symbol",
       "label": "BLUEPRINT_SECTION",
@@ -7429,9 +7429,65 @@
       }
     },
     {
-      "id": "rt:symbol:packages/surface-app/src/compare.ts#Extras",
+      "id": "rt:symbol:packages/surface-app/src/compare.ts#ClassOptions",
       "kind": "symbol",
-      "label": "Extras",
+      "label": "ClassOptions",
+      "source": {
+        "file": "packages/surface-app/src/compare.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/compare.ts#CodeDefinition",
+      "kind": "symbol",
+      "label": "CodeDefinition",
+      "source": {
+        "file": "packages/surface-app/src/compare.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/compare.ts#CodeDetail",
+      "kind": "symbol",
+      "label": "CodeDetail",
+      "source": {
+        "file": "packages/surface-app/src/compare.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/compare.ts#CodeMember",
+      "kind": "symbol",
+      "label": "CodeMember",
+      "source": {
+        "file": "packages/surface-app/src/compare.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/compare.ts#CodeRef",
+      "kind": "symbol",
+      "label": "CodeRef",
+      "source": {
+        "file": "packages/surface-app/src/compare.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/compare.ts#Guide",
+      "kind": "symbol",
+      "label": "Guide",
+      "source": {
+        "file": "packages/surface-app/src/compare.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/compare.ts#GuideEntry",
+      "kind": "symbol",
+      "label": "GuideEntry",
+      "source": {
+        "file": "packages/surface-app/src/compare.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/compare.ts#GuideStrip",
+      "kind": "symbol",
+      "label": "GuideStrip",
       "source": {
         "file": "packages/surface-app/src/compare.ts"
       }
@@ -7461,6 +7517,22 @@
       }
     },
     {
+      "id": "rt:symbol:packages/surface-app/src/compare.ts#classDiagram",
+      "kind": "symbol",
+      "label": "classDiagram",
+      "source": {
+        "file": "packages/surface-app/src/compare.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/compare.ts#classPanel",
+      "kind": "symbol",
+      "label": "classPanel",
+      "source": {
+        "file": "packages/surface-app/src/compare.ts"
+      }
+    },
+    {
       "id": "rt:symbol:packages/surface-app/src/compare.ts#clean",
       "kind": "symbol",
       "label": "clean",
@@ -7472,6 +7544,22 @@
       "id": "rt:symbol:packages/surface-app/src/compare.ts#comparison",
       "kind": "symbol",
       "label": "comparison",
+      "source": {
+        "file": "packages/surface-app/src/compare.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/compare.ts#copyView",
+      "kind": "symbol",
+      "label": "copyView",
+      "source": {
+        "file": "packages/surface-app/src/compare.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/compare.ts#describeLink",
+      "kind": "symbol",
+      "label": "describeLink",
       "source": {
         "file": "packages/surface-app/src/compare.ts"
       }
@@ -7493,9 +7581,9 @@
       }
     },
     {
-      "id": "rt:symbol:packages/surface-app/src/compare.ts#extras",
+      "id": "rt:symbol:packages/surface-app/src/compare.ts#examplePanel",
       "kind": "symbol",
-      "label": "extras",
+      "label": "examplePanel",
       "source": {
         "file": "packages/surface-app/src/compare.ts"
       }
@@ -7512,6 +7600,14 @@
       "id": "rt:symbol:packages/surface-app/src/compare.ts#glyph",
       "kind": "symbol",
       "label": "glyph",
+      "source": {
+        "file": "packages/surface-app/src/compare.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/compare.ts#guidedReview",
+      "kind": "symbol",
+      "label": "guidedReview",
       "source": {
         "file": "packages/surface-app/src/compare.ts"
       }
@@ -7557,6 +7653,14 @@
       }
     },
     {
+      "id": "rt:symbol:packages/surface-app/src/compare.ts#newGuide",
+      "kind": "symbol",
+      "label": "newGuide",
+      "source": {
+        "file": "packages/surface-app/src/compare.ts"
+      }
+    },
+    {
       "id": "rt:symbol:packages/surface-app/src/compare.ts#nodeLink",
       "kind": "symbol",
       "label": "nodeLink",
@@ -7584,6 +7688,22 @@
       "id": "rt:symbol:packages/surface-app/src/compare.ts#selectionText",
       "kind": "symbol",
       "label": "selectionText",
+      "source": {
+        "file": "packages/surface-app/src/compare.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/compare.ts#sourceDetail",
+      "kind": "symbol",
+      "label": "sourceDetail",
+      "source": {
+        "file": "packages/surface-app/src/compare.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/compare.ts#sourceLink",
+      "kind": "symbol",
+      "label": "sourceLink",
       "source": {
         "file": "packages/surface-app/src/compare.ts"
       }
@@ -8277,6 +8397,14 @@
       }
     },
     {
+      "id": "rt:symbol:packages/surface-app/src/ui.ts#SPEC_TREE",
+      "kind": "symbol",
+      "label": "SPEC_TREE",
+      "source": {
+        "file": "packages/surface-app/src/ui.ts"
+      }
+    },
+    {
       "id": "rt:symbol:packages/surface-app/src/ui.ts#SPEC_URL",
       "kind": "symbol",
       "label": "SPEC_URL",
@@ -8642,6 +8770,86 @@
       "label": "who",
       "source": {
         "file": "packages/surface-app/src/ui.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/versions.ts#COMMITS_SHOWN",
+      "kind": "symbol",
+      "label": "COMMITS_SHOWN",
+      "source": {
+        "file": "packages/surface-app/src/versions.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/versions.ts#Change",
+      "kind": "symbol",
+      "label": "Change",
+      "source": {
+        "file": "packages/surface-app/src/versions.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/versions.ts#Commit",
+      "kind": "symbol",
+      "label": "Commit",
+      "source": {
+        "file": "packages/surface-app/src/versions.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/versions.ts#PinRow",
+      "kind": "symbol",
+      "label": "PinRow",
+      "source": {
+        "file": "packages/surface-app/src/versions.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/versions.ts#Versions",
+      "kind": "symbol",
+      "label": "Versions",
+      "source": {
+        "file": "packages/surface-app/src/versions.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/versions.ts#changeList",
+      "kind": "symbol",
+      "label": "changeList",
+      "source": {
+        "file": "packages/surface-app/src/versions.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/versions.ts#scheduleText",
+      "kind": "symbol",
+      "label": "scheduleText",
+      "source": {
+        "file": "packages/surface-app/src/versions.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/versions.ts#short",
+      "kind": "symbol",
+      "label": "short",
+      "source": {
+        "file": "packages/surface-app/src/versions.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/versions.ts#specRevisionUrl",
+      "kind": "symbol",
+      "label": "specRevisionUrl",
+      "source": {
+        "file": "packages/surface-app/src/versions.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/versions.ts#versions",
+      "kind": "symbol",
+      "label": "versions",
+      "source": {
+        "file": "packages/surface-app/src/versions.ts"
       }
     },
     {
@@ -16951,11 +17159,6 @@
     },
     {
       "from": "rt:module:packages/surface-app/src/architecture.ts",
-      "to": "rt:symbol:packages/surface-app/src/architecture.ts#subViews",
-      "kind": "contains"
-    },
-    {
-      "from": "rt:module:packages/surface-app/src/architecture.ts",
       "to": "rt:module:packages/surface-app/src/app.ts",
       "kind": "imports"
     },
@@ -16982,6 +17185,11 @@
     {
       "from": "rt:module:packages/surface-app/src/architecture.ts",
       "to": "rt:module:packages/surface-app/src/ui.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/architecture.ts",
+      "to": "rt:module:packages/surface-app/src/versions.ts",
       "kind": "imports"
     },
     {
@@ -17076,7 +17284,42 @@
     },
     {
       "from": "rt:module:packages/surface-app/src/compare.ts",
-      "to": "rt:symbol:packages/surface-app/src/compare.ts#Extras",
+      "to": "rt:symbol:packages/surface-app/src/compare.ts#ClassOptions",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/compare.ts",
+      "to": "rt:symbol:packages/surface-app/src/compare.ts#CodeDefinition",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/compare.ts",
+      "to": "rt:symbol:packages/surface-app/src/compare.ts#CodeDetail",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/compare.ts",
+      "to": "rt:symbol:packages/surface-app/src/compare.ts#CodeMember",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/compare.ts",
+      "to": "rt:symbol:packages/surface-app/src/compare.ts#CodeRef",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/compare.ts",
+      "to": "rt:symbol:packages/surface-app/src/compare.ts#Guide",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/compare.ts",
+      "to": "rt:symbol:packages/surface-app/src/compare.ts#GuideEntry",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/compare.ts",
+      "to": "rt:symbol:packages/surface-app/src/compare.ts#GuideStrip",
       "kind": "contains"
     },
     {
@@ -17096,12 +17339,32 @@
     },
     {
       "from": "rt:module:packages/surface-app/src/compare.ts",
+      "to": "rt:symbol:packages/surface-app/src/compare.ts#classDiagram",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/compare.ts",
+      "to": "rt:symbol:packages/surface-app/src/compare.ts#classPanel",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/compare.ts",
       "to": "rt:symbol:packages/surface-app/src/compare.ts#clean",
       "kind": "contains"
     },
     {
       "from": "rt:module:packages/surface-app/src/compare.ts",
       "to": "rt:symbol:packages/surface-app/src/compare.ts#comparison",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/compare.ts",
+      "to": "rt:symbol:packages/surface-app/src/compare.ts#copyView",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/compare.ts",
+      "to": "rt:symbol:packages/surface-app/src/compare.ts#describeLink",
       "kind": "contains"
     },
     {
@@ -17116,7 +17379,7 @@
     },
     {
       "from": "rt:module:packages/surface-app/src/compare.ts",
-      "to": "rt:symbol:packages/surface-app/src/compare.ts#extras",
+      "to": "rt:symbol:packages/surface-app/src/compare.ts#examplePanel",
       "kind": "contains"
     },
     {
@@ -17127,6 +17390,11 @@
     {
       "from": "rt:module:packages/surface-app/src/compare.ts",
       "to": "rt:symbol:packages/surface-app/src/compare.ts#glyph",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/compare.ts",
+      "to": "rt:symbol:packages/surface-app/src/compare.ts#guidedReview",
       "kind": "contains"
     },
     {
@@ -17156,6 +17424,11 @@
     },
     {
       "from": "rt:module:packages/surface-app/src/compare.ts",
+      "to": "rt:symbol:packages/surface-app/src/compare.ts#newGuide",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/compare.ts",
       "to": "rt:symbol:packages/surface-app/src/compare.ts#nodeLink",
       "kind": "contains"
     },
@@ -17172,6 +17445,16 @@
     {
       "from": "rt:module:packages/surface-app/src/compare.ts",
       "to": "rt:symbol:packages/surface-app/src/compare.ts#selectionText",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/compare.ts",
+      "to": "rt:symbol:packages/surface-app/src/compare.ts#sourceDetail",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/compare.ts",
+      "to": "rt:symbol:packages/surface-app/src/compare.ts#sourceLink",
       "kind": "contains"
     },
     {
@@ -17811,6 +18094,11 @@
     },
     {
       "from": "rt:module:packages/surface-app/src/ui.ts",
+      "to": "rt:symbol:packages/surface-app/src/ui.ts#SPEC_TREE",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/ui.ts",
       "to": "rt:symbol:packages/surface-app/src/ui.ts#SPEC_URL",
       "kind": "contains"
     },
@@ -18057,6 +18345,71 @@
     {
       "from": "rt:module:packages/surface-app/src/ui.ts",
       "to": "rt:module:packages/surface-app/src/state.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/versions.ts",
+      "to": "rt:symbol:packages/surface-app/src/versions.ts#COMMITS_SHOWN",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/versions.ts",
+      "to": "rt:symbol:packages/surface-app/src/versions.ts#Change",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/versions.ts",
+      "to": "rt:symbol:packages/surface-app/src/versions.ts#Commit",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/versions.ts",
+      "to": "rt:symbol:packages/surface-app/src/versions.ts#PinRow",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/versions.ts",
+      "to": "rt:symbol:packages/surface-app/src/versions.ts#Versions",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/versions.ts",
+      "to": "rt:symbol:packages/surface-app/src/versions.ts#changeList",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/versions.ts",
+      "to": "rt:symbol:packages/surface-app/src/versions.ts#scheduleText",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/versions.ts",
+      "to": "rt:symbol:packages/surface-app/src/versions.ts#short",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/versions.ts",
+      "to": "rt:symbol:packages/surface-app/src/versions.ts#specRevisionUrl",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/versions.ts",
+      "to": "rt:symbol:packages/surface-app/src/versions.ts#versions",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/versions.ts",
+      "to": "rt:module:packages/surface-app/src/app.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/versions.ts",
+      "to": "rt:module:packages/surface-app/src/state.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/versions.ts",
+      "to": "rt:module:packages/surface-app/src/ui.ts",
       "kind": "imports"
     },
     {
@@ -22442,6 +22795,11 @@
     {
       "from": "rt:package:surface-app",
       "to": "rt:module:packages/surface-app/src/ui.ts",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:surface-app",
+      "to": "rt:module:packages/surface-app/src/versions.ts",
       "kind": "contains"
     },
     {
