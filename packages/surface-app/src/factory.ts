@@ -422,7 +422,7 @@ function mark(root: HTMLElement, lines: [number, number] | null, scroll: boolean
 export function factoryPage(ctx: AppContext, tree?: string, view: View = 'walkthrough'): HTMLElement {
   const query = new URLSearchParams(location.search);
   const body = it('factory-body', loading('Loading the factory…'));
-  const root = it('factory-page', title('Factory', 'The loaded trees: what each automation, worker and gate says.'), body);
+  const root = it('factory-page', title('Factory definition', 'Choose a type of work, follow its stages and inspect the source that defines them.'), body);
   const scope = scopeOf(root);
   const read = reader(ctx);
 

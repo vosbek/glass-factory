@@ -42,7 +42,7 @@ const nav: readonly [Tab, string, IconName][] = [
 const SUBTITLES: Record<Tab, string> = {
   room: 'Start work, answer gates and talk it through with the room.',
   runs: 'Every run of this room, with its path, events and cost.',
-  factory: 'The loaded trees: what each automation, worker and gate says.',
+  factory: 'Choose a type of work, follow its stages and inspect the source that defines them.',
   architecture: 'The spec and this runtime, side by side, with their conformance.',
 };
 

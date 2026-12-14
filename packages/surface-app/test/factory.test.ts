@@ -153,6 +153,12 @@ afterEach(() => {
 });
 
 describe('factory tab', () => {
+  it('the page carries the reference\'s title and subtitle', async () => {
+    mount((ctx) => factoryPage(ctx, 'gate-demo'), { api: fakeApi(BASE) });
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Factory definition');
+    expect(screen.getByText('Choose a type of work, follow its stages and inspect the source that defines them.')).toBeTruthy();
+  });
+
   it('a tree opens on its walkthrough', async () => {
     const api = fakeApi(BASE);
     mount((ctx) => factoryPage(ctx, 'gate-demo'), { api });
