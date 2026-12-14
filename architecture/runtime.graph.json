@@ -3029,6 +3029,38 @@
       }
     },
     {
+      "id": "rt:module:tools/surface/code-index.ts",
+      "kind": "module",
+      "label": "tools/surface/code-index.ts",
+      "source": {
+        "file": "tools/surface/code-index.ts"
+      }
+    },
+    {
+      "id": "rt:module:tools/surface/revision.ts",
+      "kind": "module",
+      "label": "tools/surface/revision.ts",
+      "source": {
+        "file": "tools/surface/revision.ts"
+      }
+    },
+    {
+      "id": "rt:module:tools/surface/sources.ts",
+      "kind": "module",
+      "label": "tools/surface/sources.ts",
+      "source": {
+        "file": "tools/surface/sources.ts"
+      }
+    },
+    {
+      "id": "rt:module:tools/surface/versions.ts",
+      "kind": "module",
+      "label": "tools/surface/versions.ts",
+      "source": {
+        "file": "tools/surface/versions.ts"
+      }
+    },
+    {
       "id": "rt:module:tools/tree/commands.ts",
       "kind": "module",
       "label": "tools/tree/commands.ts",
@@ -9234,6 +9266,222 @@
       "label": "withPassFixtures",
       "source": {
         "file": "tools/spec/watch.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/surface/code-index.ts#CodeDefinition",
+      "kind": "symbol",
+      "label": "CodeDefinition",
+      "source": {
+        "file": "tools/surface/code-index.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/surface/code-index.ts#CodeDetail",
+      "kind": "symbol",
+      "label": "CodeDetail",
+      "source": {
+        "file": "tools/surface/code-index.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/surface/code-index.ts#CodeIndex",
+      "kind": "symbol",
+      "label": "CodeIndex",
+      "source": {
+        "file": "tools/surface/code-index.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/surface/code-index.ts#CodeMember",
+      "kind": "symbol",
+      "label": "CodeMember",
+      "source": {
+        "file": "tools/surface/code-index.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/surface/code-index.ts#CodeRef",
+      "kind": "symbol",
+      "label": "CodeRef",
+      "source": {
+        "file": "tools/surface/code-index.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/surface/code-index.ts#createCodeIndex",
+      "kind": "symbol",
+      "label": "createCodeIndex",
+      "source": {
+        "file": "tools/surface/code-index.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/surface/revision.ts#MIN_INTERVAL_MS",
+      "kind": "symbol",
+      "label": "MIN_INTERVAL_MS",
+      "source": {
+        "file": "tools/surface/revision.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/surface/revision.ts#RevisionWatch",
+      "kind": "symbol",
+      "label": "RevisionWatch",
+      "source": {
+        "file": "tools/surface/revision.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/surface/revision.ts#fingerprint",
+      "kind": "symbol",
+      "label": "fingerprint",
+      "source": {
+        "file": "tools/surface/revision.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/surface/sources.ts#SourceSnapshot",
+      "kind": "symbol",
+      "label": "SourceSnapshot",
+      "source": {
+        "file": "tools/surface/sources.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/surface/sources.ts#sourceSnapshot",
+      "kind": "symbol",
+      "label": "sourceSnapshot",
+      "source": {
+        "file": "tools/surface/sources.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/surface/versions.ts#APPLICATION",
+      "kind": "symbol",
+      "label": "APPLICATION",
+      "source": {
+        "file": "tools/surface/versions.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/surface/versions.ts#Change",
+      "kind": "symbol",
+      "label": "Change",
+      "source": {
+        "file": "tools/surface/versions.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/surface/versions.ts#Commit",
+      "kind": "symbol",
+      "label": "Commit",
+      "source": {
+        "file": "tools/surface/versions.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/surface/versions.ts#Git",
+      "kind": "symbol",
+      "label": "Git",
+      "source": {
+        "file": "tools/surface/versions.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/surface/versions.ts#MAX_ROWS",
+      "kind": "symbol",
+      "label": "MAX_ROWS",
+      "source": {
+        "file": "tools/surface/versions.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/surface/versions.ts#PIN_PATH",
+      "kind": "symbol",
+      "label": "PIN_PATH",
+      "source": {
+        "file": "tools/surface/versions.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/surface/versions.ts#PinRow",
+      "kind": "symbol",
+      "label": "PinRow",
+      "source": {
+        "file": "tools/surface/versions.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/surface/versions.ts#REPORTS",
+      "kind": "symbol",
+      "label": "REPORTS",
+      "source": {
+        "file": "tools/surface/versions.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/surface/versions.ts#REPORT_NAME",
+      "kind": "symbol",
+      "label": "REPORT_NAME",
+      "source": {
+        "file": "tools/surface/versions.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/surface/versions.ts#RUNTIME_GRAPH",
+      "kind": "symbol",
+      "label": "RUNTIME_GRAPH",
+      "source": {
+        "file": "tools/surface/versions.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/surface/versions.ts#SPEC_GRAPH",
+      "kind": "symbol",
+      "label": "SPEC_GRAPH",
+      "source": {
+        "file": "tools/surface/versions.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/surface/versions.ts#SPEC_WATCH",
+      "kind": "symbol",
+      "label": "SPEC_WATCH",
+      "source": {
+        "file": "tools/surface/versions.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/surface/versions.ts#Versions",
+      "kind": "symbol",
+      "label": "Versions",
+      "source": {
+        "file": "tools/surface/versions.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/surface/versions.ts#changes",
+      "kind": "symbol",
+      "label": "changes",
+      "source": {
+        "file": "tools/surface/versions.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/surface/versions.ts#localGit",
+      "kind": "symbol",
+      "label": "localGit",
+      "source": {
+        "file": "tools/surface/versions.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/surface/versions.ts#versions",
+      "kind": "symbol",
+      "label": "versions",
+      "source": {
+        "file": "tools/surface/versions.ts"
       }
     },
     {
@@ -16897,6 +17145,171 @@
       "kind": "imports"
     },
     {
+      "from": "rt:module:tools/surface/code-index.ts",
+      "to": "rt:symbol:tools/surface/code-index.ts#CodeDefinition",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/surface/code-index.ts",
+      "to": "rt:symbol:tools/surface/code-index.ts#CodeDetail",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/surface/code-index.ts",
+      "to": "rt:symbol:tools/surface/code-index.ts#CodeIndex",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/surface/code-index.ts",
+      "to": "rt:symbol:tools/surface/code-index.ts#CodeMember",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/surface/code-index.ts",
+      "to": "rt:symbol:tools/surface/code-index.ts#CodeRef",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/surface/code-index.ts",
+      "to": "rt:symbol:tools/surface/code-index.ts#createCodeIndex",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/surface/code-index.ts",
+      "to": "rt:module:tools/surface/sources.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:tools/surface/code-index.ts",
+      "to": "rt:package:surface",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:tools/surface/revision.ts",
+      "to": "rt:symbol:tools/surface/revision.ts#MIN_INTERVAL_MS",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/surface/revision.ts",
+      "to": "rt:symbol:tools/surface/revision.ts#RevisionWatch",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/surface/revision.ts",
+      "to": "rt:symbol:tools/surface/revision.ts#fingerprint",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/surface/revision.ts",
+      "to": "rt:module:tools/surface/versions.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:tools/surface/sources.ts",
+      "to": "rt:symbol:tools/surface/sources.ts#SourceSnapshot",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/surface/sources.ts",
+      "to": "rt:symbol:tools/surface/sources.ts#sourceSnapshot",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/surface/sources.ts",
+      "to": "rt:package:surface",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:tools/surface/versions.ts",
+      "to": "rt:symbol:tools/surface/versions.ts#APPLICATION",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/surface/versions.ts",
+      "to": "rt:symbol:tools/surface/versions.ts#Change",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/surface/versions.ts",
+      "to": "rt:symbol:tools/surface/versions.ts#Commit",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/surface/versions.ts",
+      "to": "rt:symbol:tools/surface/versions.ts#Git",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/surface/versions.ts",
+      "to": "rt:symbol:tools/surface/versions.ts#MAX_ROWS",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/surface/versions.ts",
+      "to": "rt:symbol:tools/surface/versions.ts#PIN_PATH",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/surface/versions.ts",
+      "to": "rt:symbol:tools/surface/versions.ts#PinRow",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/surface/versions.ts",
+      "to": "rt:symbol:tools/surface/versions.ts#REPORTS",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/surface/versions.ts",
+      "to": "rt:symbol:tools/surface/versions.ts#REPORT_NAME",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/surface/versions.ts",
+      "to": "rt:symbol:tools/surface/versions.ts#RUNTIME_GRAPH",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/surface/versions.ts",
+      "to": "rt:symbol:tools/surface/versions.ts#SPEC_GRAPH",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/surface/versions.ts",
+      "to": "rt:symbol:tools/surface/versions.ts#SPEC_WATCH",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/surface/versions.ts",
+      "to": "rt:symbol:tools/surface/versions.ts#Versions",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/surface/versions.ts",
+      "to": "rt:symbol:tools/surface/versions.ts#changes",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/surface/versions.ts",
+      "to": "rt:symbol:tools/surface/versions.ts#localGit",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/surface/versions.ts",
+      "to": "rt:symbol:tools/surface/versions.ts#versions",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/surface/versions.ts",
+      "to": "rt:module:tools/spec/integrity.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:tools/surface/versions.ts",
+      "to": "rt:package:surface",
+      "kind": "imports"
+    },
+    {
       "from": "rt:module:tools/tree/commands.ts",
       "to": "rt:symbol:tools/tree/commands.ts#formatFinding",
       "kind": "contains"
@@ -18259,6 +18672,26 @@
     {
       "from": "rt:package:tools",
       "to": "rt:module:tools/spec/watch.ts",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:tools",
+      "to": "rt:module:tools/surface/code-index.ts",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:tools",
+      "to": "rt:module:tools/surface/revision.ts",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:tools",
+      "to": "rt:module:tools/surface/sources.ts",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:tools",
+      "to": "rt:module:tools/surface/versions.ts",
       "kind": "contains"
     },
     {
