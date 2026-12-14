@@ -14,10 +14,12 @@ const clip = (s: string, n = SUMMARY_MAX): string => {
   const one = s.replace(/\s+/g, ' ').trim();
   return one.length <= n ? one : `${one.slice(0, n - 3)}...`;
 };
+/** At most this many characters of a failed tool's message go into its explanation. */
+const RESULT_NOTE_MAX = 500;
 /** The first `n` characters, line breaks kept. */
 const head = (s: string, n: number): string => (s.length <= n ? s : `${s.slice(0, n - 3)}...`);
 
-const str = (v: unknown): string | undefined => (typeof v === 'string' && v !== '' ? v : undefined);
+const nonEmpty = (v: unknown): string | undefined => (typeof v === 'string' && v !== '' ? v : undefined);
 
 /** A short, kind-specific phrase for one event: where it happened, what it was, and the reason given. Max 120 characters. */
 export function summarize(e: Pick<RunEvent, 'kind' | 'stage' | 'worker' | 'payload'>): string {
@@ -25,11 +27,11 @@ export function summarize(e: Pick<RunEvent, 'kind' | 'stage' | 'worker' | 'paylo
   const parts: string[] = [];
   switch (e.kind) {
     case 'entry.received':
-      if (str(p.provider) !== undefined) parts.push(`${str(p.provider)}/${str(p.event) ?? ''}`);
+      if (nonEmpty(p.provider) !== undefined) parts.push(`${nonEmpty(p.provider)}/${nonEmpty(p.event) ?? ''}`);
       break;
     case 'automation.matched':
     case 'run.started':
-      parts.push(`automation ${str(p.automation) ?? ''}`);
+      parts.push(`automation ${nonEmpty(p.automation) ?? ''}`);
       break;
     case 'session.started':
     case 'session.resumed':
@@ -37,24 +39,24 @@ export function summarize(e: Pick<RunEvent, 'kind' | 'stage' | 'worker' | 'paylo
       break;
     case 'turn':
       parts.push(`worker ${e.worker ?? ''}`, `${typeof p.toolCalls === 'number' ? p.toolCalls : 0} tool calls`);
-      if (str(p.text) !== undefined) parts.push(`says: ${str(p.text)}`);
+      if (nonEmpty(p.text) !== undefined) parts.push(`says: ${nonEmpty(p.text)}`);
       break;
     case 'tool.call':
-      parts.push(`${str(p.name) ?? ''}${e.worker ? ` by ${e.worker}` : ''}`);
+      parts.push(`${nonEmpty(p.name) ?? ''}${e.worker ? ` by ${e.worker}` : ''}`);
       break;
     case 'tool.result':
-      parts.push(`${str(p.name) ?? ''} ${p.ok === true ? 'ok' : 'failed'}`);
-      if (p.ok !== true && str(p.content) !== undefined) parts.push(str(p.content)!);
+      parts.push(`${nonEmpty(p.name) ?? ''} ${p.ok === true ? 'ok' : 'failed'}`);
+      if (p.ok !== true && nonEmpty(p.content) !== undefined) parts.push(nonEmpty(p.content)!);
       break;
     default: {
       if (e.worker) parts.push(`worker ${e.worker}`);
       if (e.stage) parts.push(`stage ${e.stage}`);
-      if (str(p.gate) !== undefined) parts.push(`gate ${str(p.gate)}`);
-      if (str(p.tool) !== undefined) parts.push(`tool ${str(p.tool)}`);
-      if (str(p.rule) !== undefined) parts.push(`rule ${str(p.rule)}`);
-      if (str(p.answer) !== undefined) parts.push(`answer "${str(p.answer)}"`);
+      if (nonEmpty(p.gate) !== undefined) parts.push(`gate ${nonEmpty(p.gate)}`);
+      if (nonEmpty(p.tool) !== undefined) parts.push(`tool ${nonEmpty(p.tool)}`);
+      if (nonEmpty(p.rule) !== undefined) parts.push(`rule ${nonEmpty(p.rule)}`);
+      if (nonEmpty(p.answer) !== undefined) parts.push(`answer "${nonEmpty(p.answer)}"`);
       if (typeof p.accepted === 'boolean') parts.push(p.accepted ? 'accepted' : 'refused');
-      const why = str(p.message) ?? str(p.reason) ?? str(p.summary);
+      const why = nonEmpty(p.message) ?? nonEmpty(p.reason) ?? nonEmpty(p.summary);
       if (why !== undefined) parts.push(why);
     }
   }
@@ -96,7 +98,7 @@ const money = (v: unknown): string => `$${(typeof v === 'number' && Number.isFin
 const plural = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`;
 const sentence = (...parts: (string | undefined)[]): string => parts.filter((x): x is string => x !== undefined && x !== '').join(' ');
 const handleOf = (v: unknown): string | undefined =>
-  v !== null && typeof v === 'object' ? str((v as Record<string, unknown>).id) : undefined;
+  v !== null && typeof v === 'object' ? nonEmpty((v as Record<string, unknown>).id) : undefined;
 
 /**
  * The inspector's sentence for one event, ported from the reference client's `explain`. It assumes no tree, and holds
@@ -104,18 +106,18 @@ const handleOf = (v: unknown): string | undefined =>
  */
 export function explain(e: RunEvent): string {
   const p = e.payload;
-  const s = (k: string): string | undefined => str(p[k]);
+  const s = (k: string): string | undefined => nonEmpty(p[k]);
   const list = (k: string): number => (Array.isArray(p[k]) ? (p[k] as unknown[]).length : 0);
   const text = ((): string => {
     switch (e.kind) {
       case 'entry.received': {
         const fields = p.fields !== null && typeof p.fields === 'object' ? (p.fields as Record<string, unknown>) : {};
-        const command = str(fields.command);
-        if (command !== undefined) return `The room sent /${command} as a chat command. The trigger selects an automation.`;
+        const command = nonEmpty(fields.command);
+        if (command !== undefined) return `A ${s('provider') ?? 'chat'} command /${command} arrived. The trigger selects an automation.`;
         return `A ${s('provider') ?? 'trigger'}${s('event') ? ` ${s('event')}` : ''} entry arrived. The trigger selects an automation.`;
       }
       case 'automation.matched':
-        return e.treeRef ? `The command matched the trigger in ${e.treeRef.file}.` : `The entry matched the ${s('automation') ?? ''} automation.`;
+        return e.treeRef ? `The entry matched the trigger in ${e.treeRef.file}.` : `The entry matched the ${s('automation') ?? ''} automation.`;
       case 'run.started':
         return `The engine created a run for the ${s('automation') ?? ''} automation. The recorded revisions identify its inputs.`;
       case 'session.started':
@@ -133,7 +135,7 @@ export function explain(e: RunEvent): string {
           ? 'The scripted harness recorded a worker turn. Open the transcript to compare the input, response and simulated token usage.'
           : 'The harness recorded a worker turn. Open the transcript to compare the input, response and token usage.';
       case 'stage.inline':
-        return s('brief') ?? `Stage ${s('stage') ?? e.stage ?? ''} runs in the current session.`;
+        return s('brief') !== undefined ? head(s('brief')!, CARD_MAX) : `Stage ${s('stage') ?? e.stage ?? ''} runs in the current session.`;
       case 'gate.opened':
         return sentence('The stage paused for a human decision.', s('reason'), s('outputs') && `Allowed answers are ${s('outputs')}.`);
       case 'gate.answered':
@@ -142,8 +144,12 @@ export function explain(e: RunEvent): string {
         return sentence(`Gate ${s('gate') ?? ''} did not open: its condition was judged not to hold.`, s('reason'));
       case 'tool.call':
         return `The worker requested ${s('name') ?? 'a tool'}. Follow the call to see the runtime decision and result.`;
-      case 'tool.result':
-        return s('content') !== undefined ? head(s('content')!, CARD_MAX) : `${s('name') ?? 'The tool'} returned no content.`;
+      case 'tool.result': {
+        // The tool card shows the result itself; a failure's message is short, and is repeated here.
+        const content = s('content');
+        if (p.ok !== true) return sentence(`${s('name') ?? 'The tool'} failed.`, content !== undefined ? head(content, RESULT_NOTE_MAX) : undefined);
+        return content === undefined ? `${s('name') ?? 'The tool'} returned no content.` : `${s('name') ?? 'The tool'} returned ${plural(content.length, 'character', 'characters')}. The tool card shows the result.`;
+      }
       case 'move.rejected':
       case 'spawn.refused':
         return sentence(`${s('tool') ?? 'The move'} was refused.`, s('message'));
@@ -184,7 +190,7 @@ export interface TimelineItem {
 
 /** The tool call an event belongs to: `payload.call`, or a tool request's and result's own `payload.id`. */
 export const callOf = (e: Pick<RunEvent, 'kind' | 'payload'>): string | null =>
-  str(e.payload.call) ?? ((e.kind === 'tool.call' || e.kind === 'tool.result') ? str(e.payload.id) ?? null : null);
+  nonEmpty(e.payload.call) ?? ((e.kind === 'tool.call' || e.kind === 'tool.result') ? nonEmpty(e.payload.id) ?? null : null);
 
 export function timelineItem(e: RunEvent): TimelineItem {
   return {

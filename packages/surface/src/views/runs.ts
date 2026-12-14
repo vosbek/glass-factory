@@ -86,7 +86,8 @@ export interface RunContext {
 
 type Obj = Record<string, unknown>;
 const isObj = (v: unknown): v is Obj => v !== null && typeof v === 'object' && !Array.isArray(v);
-const str = (v: unknown): string | undefined => (typeof v === 'string' ? v : undefined);
+/** Any string, empty included (summary.ts's `nonEmpty` drops empty ones). */
+const asText = (v: unknown): string | undefined => (typeof v === 'string' ? v : undefined);
 
 // ---------------------------------------------------------------------------------------------------------------
 // Gates, as the events met them and the state now holds them
@@ -115,17 +116,17 @@ function gateTracks(events: RunEvent[], state: RunState | null): GateTrack[] {
   for (const e of events) {
     if (e.kind !== 'gate.opened' && e.kind !== 'gate.answered' && e.kind !== 'gate.skipped') continue;
     const p = e.payload;
-    const stage = e.stage ?? str(p.stage) ?? '';
-    const gate = str(p.gate) ?? '';
+    const stage = e.stage ?? asText(p.stage) ?? '';
+    const gate = asText(p.gate) ?? '';
     if (e.kind === 'gate.opened') {
-      out.push({ stage, gate, status: 'open', openedAt: e.time, prompt: str(p.prompt), outputs: str(p.outputs) });
+      out.push({ stage, gate, status: 'open', openedAt: e.time, prompt: asText(p.prompt), outputs: asText(p.outputs) });
     } else if (e.kind === 'gate.skipped') {
       out.push({ stage, gate, status: 'skipped' });
     } else if (p.accepted !== false) {
       const g = latest(stage, gate);
       if (g && g.status === 'open') {
         g.status = 'answered';
-        g.answer = { by: handleOf(p.approver), at: e.time, decision: str(p.answer) ?? '', reason: str(p.reason) ?? '' };
+        g.answer = { by: handleOf(p.approver), at: e.time, decision: asText(p.answer) ?? '', reason: asText(p.reason) ?? '' };
       }
     }
   }
@@ -157,7 +158,7 @@ function requestOf(events: RunEvent[]): { request: string; requester: string | n
     const end = rest.indexOf('\n}');
     try {
       const block = JSON.parse(end < 0 ? rest : rest.slice(0, end + 2)) as Obj;
-      return { request: str(block.text) ?? '', requester: handleOf(block.requester) || null };
+      return { request: asText(block.text) ?? '', requester: handleOf(block.requester) || null };
     } catch {
       return { request: '', requester: null };
     }
@@ -177,7 +178,7 @@ function statusOf(events: RunEvent[], gates: GateTrack[]): RunState['status'] {
 function summaryOf(events: RunEvent[], state: RunState | null, ctx: RunContext, gates: GateTrack[]): RunSummary {
   const first = events[0];
   const started = events.find((e) => e.kind === 'run.started');
-  const automation = state?.automation ?? str(started?.payload.automation) ?? '';
+  const automation = state?.automation ?? asText(started?.payload.automation) ?? '';
   const treeCommit = state?.treeCommit ?? first?.treeCommit;
   const startedAt = state?.startedAt ?? first?.time ?? '';
   let costUsd = 0;
@@ -194,7 +195,7 @@ function summaryOf(events: RunEvent[], state: RunState | null, ctx: RunContext, 
     automation,
     displayName: ctx.displayName ?? automation,
     workflow,
-    mode: state ? state.mode : started && 'mode' in started.payload ? (str(started.payload.mode) ?? null) : (first?.mode ?? null),
+    mode: state ? state.mode : started && 'mode' in started.payload ? (asText(started.payload.mode) ?? null) : (first?.mode ?? null),
     status: state?.status ?? statusOf(events, gates),
     startedAt,
     updatedAt: events.at(-1)?.time ?? startedAt,
@@ -224,14 +225,14 @@ const clipCard = (s: string): string => (s.length <= CARD_MAX ? s : s.slice(0, C
 function verdictsOf(v: unknown): ToolCard['verdicts'] {
   if (!Array.isArray(v)) return [];
   return v.filter(isObj).map((x) => {
-    const reason = str(x.message) ?? str(x.rule);
-    return { hook: str(x.hook) ?? '', verdict: x.allow === false ? 'deny' : 'allow', ...(x.allow === false && reason !== undefined ? { reason } : {}) };
+    const reason = asText(x.message) ?? asText(x.rule);
+    return { hook: asText(x.hook) ?? '', verdict: x.allow === false ? 'deny' : 'allow', ...(x.allow === false && reason !== undefined ? { reason } : {}) };
   });
 }
 
 function toolCard(call: RunEvent | null, result: RunEvent | null): ToolCard {
   const head = (call ?? result)!;
-  const content = result ? (str(result.payload.content) ?? '') : '';
+  const content = result ? (asText(result.payload.content) ?? '') : '';
   let args = '';
   if (call && call.payload.args !== undefined) {
     try {
@@ -242,7 +243,7 @@ function toolCard(call: RunEvent | null, result: RunEvent | null): ToolCard {
   }
   return {
     seq: head.seq,
-    tool: str(head.payload.name) ?? '',
+    tool: asText(head.payload.name) ?? '',
     args,
     result: clipCard(content),
     truncated: content.length > CARD_MAX,
@@ -255,20 +256,20 @@ function toolCard(call: RunEvent | null, result: RunEvent | null): ToolCard {
 
 function decisionOf(e: RunEvent, judged: RunEvent | undefined, graph: Graph | null): DecisionView {
   const p = e.payload;
-  const from = str(p.stage) ?? e.stage ?? '';
+  const from = asText(p.stage) ?? e.stage ?? '';
   const choice = typeof p.choice === 'number' ? p.choice : -1;
   const edge = graph?.stages.get(from)?.to[choice];
   const verdicts = Array.isArray(judged?.payload.verdicts) ? judged.payload.verdicts : Array.isArray(p.verdicts) ? p.verdicts : [];
   const chosen = verdicts.filter(isObj).find((v) => v.edge === choice);
-  const why = str((judged ?? e).payload.reason) ?? '';
+  const why = asText((judged ?? e).payload.reason) ?? '';
   return {
     from,
-    to: str(p.to) ?? edge?.to ?? '',
+    to: asText(p.to) ?? edge?.to ?? '',
     when: edge?.when ?? null,
     verdict: chosen ? (chosen.holds === true ? 'holds' : 'does not hold') : 'not judged',
-    reason: (chosen && str(chosen.reason)) || why,
+    reason: (chosen && asText(chosen.reason)) || why,
     carrier: e.kind === 'transition.validated' ? 'validated' : 'rejected',
-    ...(e.kind === 'transition.rejected' ? { rule: str(p.rule) ?? '' } : {}),
+    ...(e.kind === 'transition.rejected' ? { rule: asText(p.rule) ?? '' } : {}),
   };
 }
 
@@ -282,8 +283,16 @@ function stageMetadata(tree: Tree | null): Map<string, Obj> {
 }
 
 /**
- * One run in full. Events are grouped by stage in order: an event belongs to its own stage, else to the stage another
- * event of the same tool call names (a `dispatch_stage` request belongs to the stage it dispatches), else to the
+ * Events that refuse a move. The engine stamps them with the stage the move named, even one the run is not at or that
+ * does not exist, so they are never evidence that the run entered a stage.
+ */
+const isRefusal = (e: RunEvent): boolean =>
+  e.kind === 'move.rejected' || e.kind === 'transition.rejected' || e.kind === 'spawn.refused' ||
+  (e.kind === 'gate.answered' && e.payload.accepted === false);
+
+/**
+ * One run in full. Events are grouped by stage in order: an event belongs to its own stage (unless it is a refusal), else to the
+ * stage another event of the same tool call names (a `dispatch_stage` request belongs to the stage it dispatches), else to the
  * group before it; events before any stage form the `Start` group, key ''. The tree is used only when the run was made
  * on the loaded commit (`ctx.loadedTreeCommit`, when given).
  */
@@ -298,7 +307,7 @@ export function runDetail(events: RunEvent[], state: RunState | null, tree: Tree
 
   const stageOfCall = new Map<string, string>();
   for (const e of events) {
-    const c = e.stage !== null ? callOf(e) : null;
+    const c = e.stage !== null && !isRefusal(e) ? callOf(e) : null;
     if (c !== null && !stageOfCall.has(c)) stageOfCall.set(c, e.stage!);
   }
 
@@ -316,7 +325,9 @@ export function runDetail(events: RunEvent[], state: RunState | null, tree: Tree
     const item = timelineItem(e);
     const p = e.payload;
     const c = item.call;
-    const stage: string = e.stage ?? (c !== null ? stageOfCall.get(c) : undefined) ?? group?.key ?? '';
+    // A refusal names the stage the worker asked for, which the run may never have entered: it stays where the run is.
+    const own = isRefusal(e) ? null : e.stage;
+    const stage: string = own ?? (c !== null ? stageOfCall.get(c) : undefined) ?? group?.key ?? '';
     if (!group || group.key !== stage) {
       group = { key: stage, label: stage === '' ? 'Start' : label(stage).label, items: [] };
       stages.push(group);
@@ -329,7 +340,7 @@ export function runDetail(events: RunEvent[], state: RunState | null, tree: Tree
       if (!s) sessions.set(e.session, (s = { worker: e.worker, session: e.session, turns: [], skills: [] }));
       if (e.kind === 'session.started' && typeof p.systemPrompt === 'string') s.systemPrompt = p.systemPrompt;
       if (e.kind === 'skills.indexed' && Array.isArray(p.skills))
-        s.skills = p.skills.map((k) => (isObj(k) ? str(k.name) : str(k))).filter((k): k is string => k !== undefined);
+        s.skills = p.skills.map((k) => (isObj(k) ? asText(k.name) : asText(k))).filter((k): k is string => k !== undefined);
       if (e.kind === 'stage.inline' && s.brief === undefined && typeof p.brief === 'string') s.brief = p.brief;
       if (e.kind === 'turn') s.turns.push(item);
     }
@@ -339,7 +350,7 @@ export function runDetail(events: RunEvent[], state: RunState | null, tree: Tree
         path.push({ kind: 'request', key: 'request', label: 'Request', seq: e.seq });
         break;
       case 'gate.opened': {
-        const g = str(p.gate) ?? '';
+        const g = asText(p.gate) ?? '';
         path.push({ kind: 'gate', key: g, label: g, seq: e.seq });
         break;
       }
@@ -351,7 +362,7 @@ export function runDetail(events: RunEvent[], state: RunState | null, tree: Tree
         break;
       case 'move.rejected':
       case 'spawn.refused':
-        refused.push({ seq: e.seq, tool: str(p.tool) ?? '', rule: str(p.rule) ?? '', message: str(p.message) ?? '' });
+        refused.push({ seq: e.seq, tool: asText(p.tool) ?? '', rule: asText(p.rule) ?? '', message: asText(p.message) ?? '' });
         break;
       case 'transition.judged':
         if (c !== null) judged.set(c, e);

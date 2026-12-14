@@ -162,6 +162,39 @@ describe('runDetail', () => {
     ]);
   });
 
+  it('a refused move adds no stage to the path or the groups', () => {
+    // The engine stamps a refusal with the stage the move named: here an unknown one, and a stage the run is not at.
+    const at = events.findIndex((e) => e.seq === 13) + 1;
+    const base = events[at - 1]!;
+    const about = { stage: null, worker: 'foreman', session: base.session, component: 'carrier' } as const;
+    const extra: RunEvent[] = [
+      { ...base, ...about, kind: 'tool.call', component: 'harness', payload: { id: 'c-deploy', name: 'dispatch_stage', args: { stage: 'deploy', reason: 'Ship it now.' } } },
+      { ...base, ...about, stage: 'deploy', kind: 'move.rejected', payload: { tool: 'dispatch_stage', call: 'c-deploy', reason: 'Ship it now.', stage: 'deploy', rule: 'stage.unknown', message: 'Stage "deploy" does not exist in the blueprint.' } },
+      { ...base, ...about, kind: 'tool.result', component: 'harness', payload: { id: 'c-deploy', name: 'dispatch_stage', ok: false, content: 'Stage "deploy" does not exist in the blueprint.', verdicts: [] } },
+      { ...base, ...about, kind: 'tool.call', component: 'harness', payload: { id: 'c-ship', name: 'transition', args: { stage: 'ship', verdicts: [], choice: 0, reason: 'Skip ahead.' } } },
+      { ...base, ...about, stage: 'ship', kind: 'transition.rejected', payload: { tool: 'transition', call: 'c-ship', reason: 'Skip ahead.', stage: 'ship', verdicts: [], choice: 0, rule: 'move.not-current', message: 'Stage "ship" is not the current stage: the root scope is at "draft".' } },
+      { ...base, ...about, kind: 'tool.result', component: 'harness', payload: { id: 'c-ship', name: 'transition', ok: false, content: 'Stage "ship" is not the current stage.', verdicts: [] } },
+    ];
+    const refusedRun = [...events.slice(0, at), ...extra, ...events.slice(at)].map((e, i) => ({ ...e, seq: i + 1 }));
+    const r = runDetail(refusedRun, state, tree);
+    expect(r.path.map((p) => [p.kind, p.key])).toEqual(d.path.map((p) => [p.kind, p.key]));
+    expect(r.stages.map((g) => g.key)).toEqual(['', 'draft', 'ship']);
+    // The refusals and their requests and results stay in the group of the stage the run was at.
+    const draft = r.stages[1]!.items.map((i) => i.seq);
+    for (let seq = at + 1; seq <= at + extra.length; seq++) expect(draft).toContain(seq);
+    expect(r.refused.map((x) => [x.tool, x.rule])).toEqual([['dispatch_stage', 'stage.unknown'], ['transition', 'run.not-running'], ['merge_pr', 'run.not-running']]);
+    expect(r.decisions.find((x) => x.carrier === 'rejected')).toMatchObject({ from: 'ship', rule: 'move.not-current' });
+  });
+
+  it('a historical run shows the gate as the event recorded it', () => {
+    const reworded = structuredClone(tree.factory) as { blueprint: { stages: { draft: { gates: { approval: { prompt: string; outputs: string } } } } } };
+    reworded.blueprint.stages.draft.gates.approval = { prompt: 'A new prompt.', outputs: 'yes or no' };
+    const old = runDetail(events, state, { ...tree, factory: reworded }, { loadedTreeCommit: 'f'.repeat(40) });
+    expect(old.summary.historical).toBe(true);
+    expect(old.gates[0]).toMatchObject({ prompt: 'Show the draft.', alternatives: ['approve', 'reject'], stageLabel: 'draft' });
+    expect(runDetail(events, state, null).gates[0]).toMatchObject({ prompt: 'Show the draft.', alternatives: ['approve', 'reject'] });
+  });
+
   it('refused moves are listed with their rule', () => {
     const message = 'The run is waiting: a gate is open, so no tool runs and no move can be made until a person answers it.';
     expect(d.refused).toEqual([
@@ -198,6 +231,30 @@ describe('runDetail', () => {
       for (const name of NAMES) expect(explanation).not.toContain(name);
     }
     expect(timelineItem(events.find((e) => e.kind === 'gate.answered')!).explanation).toContain(HANDLE);
+  });
+
+  it('a person shows as their handle, never their name', () => {
+    // As if a launcher had wrongly passed the display name beside the handle: the read models must still use the id.
+    const ana = { id: 'member-abcdef', name: 'Ana Lima' };
+    const named = withRequester('r-named', 'make the export button say Download', null, state.startedAt);
+    const first = named.events.findIndex((e) => e.kind === 'turn');
+    const message = String(named.events[first]!.payload.message).replace('"requester": null', `"requester": ${JSON.stringify(ana, null, 2).split('\n').join('\n  ')}`);
+    named.events[first] = { ...named.events[first]!, payload: { ...named.events[first]!.payload, message } };
+    named.events = named.events.map((e) => (e.kind === 'gate.answered' ? { ...e, payload: { ...e.payload, approver: ana } } : e));
+    named.state.gates = named.state.gates.map((g) => ({ ...g, approver: ana }));
+    expect(message).toContain('"name": "Ana Lima"');
+
+    const r = runDetail(named.events, named.state, tree);
+    expect(r.summary.requester).toBe(ana.id);
+    expect(r.summary.answers.map((a) => a.by)).toEqual([ana.id]);
+    expect(r.gates[0]!.answer!.by).toBe(ana.id);
+    const answered = r.stages.flatMap((g) => g.items).find((i) => i.kind === 'gate.answered')!;
+    expect(answered.explanation).toContain(ana.id);
+    const bare = runSummaries([{ events: named.events, state: null }])[0]!;
+    expect([bare.requester, ...bare.answers.map((a) => a.by)]).toEqual([ana.id, ana.id]);
+    // Nothing the read models built names her, except the recorded turn message they do not show.
+    const shown = JSON.stringify({ ...r, sessions: r.sessions.map((x) => ({ ...x, systemPrompt: undefined })), bare });
+    expect(shown).not.toContain('Ana Lima');
   });
 
   it('an unlisted event kind still has a title', () => {
