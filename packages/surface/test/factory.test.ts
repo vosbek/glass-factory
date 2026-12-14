@@ -93,6 +93,18 @@ describe('factory model', () => {
     expect(treeHistory(temp())).toEqual([]);
   });
 
+  it('skips hidden files and folders, which every member could otherwise read', () => {
+    const dir = copyDemo();
+    fs.writeFileSync(path.join(dir, '.env'), 'TOKEN=not-for-members');
+    fs.writeFileSync(path.join(dir, 'workers', 'foreman', '.worker.md.swp'), 'swap');
+    fs.mkdirSync(path.join(dir, '.vscode'));
+    fs.writeFileSync(path.join(dir, '.vscode', 'settings.json'), '{}');
+    const files = treeFiles(dir);
+    expect(files.filter((f) => f.path.split('/').some((part) => part.startsWith('.')))).toEqual([]);
+    expect(files.some((f) => f.text.includes('not-for-members'))).toBe(false);
+    expect(files.find((f) => f.path === 'factory.yaml')?.kind).toBe('factory');
+  });
+
   it('refuses symlinks', () => {
     const dir = copyDemo();
     const outside = temp();

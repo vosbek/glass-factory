@@ -1,8 +1,10 @@
 // Live run events for the surface (Review Focus 3): polls every `<stateDir>/runs/<id>/events.jsonl`, keeps a byte
 // offset per file, and pushes only lines that end in `\n`, so a line the engine is half-way through writing waits for
-// its end. The engine writes an event again after a crash (same run#seq, maybe much later), so each run#seq is pushed
-// once. What is already in the files when the tailer starts is not news: it is read to learn the offsets and the
-// run#seqs seen, and pushed to nobody; a run directory that appears later is read from its first byte.
+// its end. The engine writes an event again after a crash (same run#seq, maybe much later and after higher seqs), and
+// a run's new events always carry a higher seq than any before them, so only an event above the highest seq pushed
+// for its run is pushed: one number per run, however long it runs. What is already in the files when the tailer
+// starts is not news: it is read to learn the offsets and each run's highest seq, and pushed to nobody; a run
+// directory that appears later is read from its first byte.
 // @anchor support: tails the runs' event files, pushing each complete new event once, for the surface's live updates
 import { open, readdir, stat } from 'node:fs/promises';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
@@ -16,7 +18,8 @@ export class EventTailer {
   private readonly runs: string;
   private readonly intervalMs: number;
   private readonly offsets = new Map<string, number>();
-  private readonly seen = new Set<string>();
+  /** The highest seq read for each run. */
+  private readonly last = new Map<string, number>();
   private readonly listeners = new Set<(e: RunEvent) => void>();
   private timer: NodeJS.Timeout | null = null;
   private running: Promise<void> | null = null;
@@ -81,7 +84,7 @@ export class EventTailer {
       }
       const end = bytes.lastIndexOf(NEWLINE) + 1;
       this.offsets.set(run, end);
-      for (const e of eventsIn(bytes.subarray(0, end).toString('utf8'), run)) this.seen.add(`${run}#${e.seq}`);
+      for (const e of eventsIn(bytes.subarray(0, end).toString('utf8'), run)) this.last.set(run, Math.max(this.last.get(run) ?? 0, e.seq));
     }
   }
 
@@ -107,7 +110,7 @@ export class EventTailer {
       return;
     }
     let from = this.offsets.get(run) ?? 0;
-    // A file shorter than what was read is a new file: read it again from the start; run#seq keeps repeats out.
+    // A file shorter than what was read is a new file: read it again from the start; the highest seq keeps repeats out.
     if (size < from) from = 0;
     if (size === from) {
       this.offsets.set(run, from);
@@ -126,9 +129,8 @@ export class EventTailer {
     this.offsets.set(run, from + end);
     if (end === 0) return;
     for (const e of eventsIn(bytes.subarray(0, end).toString('utf8'), run)) {
-      const key = `${run}#${e.seq}`;
-      if (this.seen.has(key)) continue;
-      this.seen.add(key);
+      if (e.seq <= (this.last.get(run) ?? 0)) continue;
+      this.last.set(run, e.seq);
       for (const fn of this.listeners) {
         try {
           fn(e);

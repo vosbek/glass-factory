@@ -22,7 +22,7 @@ import type { MapsQuery } from './router.ts';
 import type { ArchitectureData, FactoryTree, Status } from './state.ts';
 import { columnsFor, drawMap, mapLayout, paintTopology, previewTopology } from './topology.ts';
 import type { Example, Index, Side } from './topology.ts';
-import { announce, architecturePicker, btn, code, discuss, el, errorNote, icon, it, link, modal, pill, scopeOf, showSource, txt } from './ui.ts';
+import { announce, architecturePicker, btn, code, discuss, el, errorNote, human, icon, it, link, modal, pill, scopeOf, showSource, txt } from './ui.ts';
 import { short as shortCommit } from './versions.ts';
 import type { Child, IconName, Picker, PickerChoice, Scope } from './ui.ts';
 
@@ -754,7 +754,7 @@ function runExample(v: View, step: GuideStep): HTMLElement {
         'select',
         { class: 'example-selector', 'aria-label': 'Example run', onchange: (e: Event) => v.navigate({ ...v.q, run: (e.target as HTMLSelectElement).value }) },
         !run && el('option', { value: '', selected: true, disabled: true }, 'Choose a run'),
-        runs.map((r) => el('option', { value: r.id, selected: r.id === run?.id }, `${r.id} · ${r.request}${v.guide.earlier(r) ? ' · earlier build' : ''}`)),
+        runs.map((r) => el('option', { value: r.id, selected: r.id === run?.id }, `${r.id} · ${human(v.ctx.state.people, r.request)}${v.guide.earlier(r) ? ' · earlier build' : ''}`)),
       )
     : null;
   const body: Child = !runs.length

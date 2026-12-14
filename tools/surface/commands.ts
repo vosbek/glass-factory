@@ -347,9 +347,10 @@ export async function serve(args: string[], io: ServeIo = processIo, opts: { app
 
 /**
  * `gf surface invite`: a one-time link for a new member (or owner), made as the room's owner. Prints the link. It may run
- * beside a server on the same state directory: `FileCollection` re-reads the file on every call but serialises writes
- * only within one process, so an invite the app makes at the same instant could be lost. That is accepted for a
- * command a person runs by hand; the lock that keeps a second server out does not cover it.
+ * beside a server on the same state directory: `FileCollection` re-reads the file on every call and takes the lock
+ * file `<file>.lock` for every change, so this process and the server take turns and neither loses the other's
+ * invite (store.ts names the residual gap, a holder stalled past the stale limit). The lock that keeps a second
+ * server out is a different one, and does not cover this command.
  */
 export async function invite(args: string[], io: ServeIo = processIo): Promise<number> {
   let values;

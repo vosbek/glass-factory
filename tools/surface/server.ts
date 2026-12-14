@@ -14,8 +14,8 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import type { LedgerStore, Limits, RunEvent, RunState } from '@glass-factory/runtime';
 import {
-  activePeople, annotate, automationsByMode, costMeter, guideFor, REFUSALS, runDetail, runMatches, runSummaries, runTotals, SESSION_DAYS,
-  teachingFor, timelineItem, treeFiles, treeHistory, walkthrough,
+  activePeople, annotate, automationsByMode, costMeter, guideFor, liveEvent, REFUSALS, runDetail, runMatches, runSummaries, runTotals,
+  SESSION_DAYS, teachingFor, timelineItem, treeFiles, treeHistory, walkthrough,
 } from '@glass-factory/surface';
 import type { Auth, Collection, Person, Role, Room, RoomMessage, RunContext, RunFilter, RunLauncher, RunReader, RunSummary, TreeFile } from '@glass-factory/surface';
 import { parseFrontmatter } from '@glass-factory/tree';
@@ -290,7 +290,7 @@ export function createSurfaceServer(opts: SurfaceServerOptions): { server: http.
     if (FOREMAN_KINDS.has(e.kind)) queue(() => foreman(e), 'a foreman post');
     // Summaries are worked out once per batch of events, after the tailer's listeners have all run.
     queueMicrotask(() => queue(flushRuns, 'a run summary'));
-    broadcast({ type: 'event', event: e, item: timelineItem(e) });
+    broadcast({ type: 'event', event: liveEvent(e), item: timelineItem(e) });
   });
 
   /**

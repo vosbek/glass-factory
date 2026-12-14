@@ -7901,9 +7901,25 @@
       }
     },
     {
+      "id": "rt:symbol:packages/surface-app/src/room.ts#ANSWER_MAX",
+      "kind": "symbol",
+      "label": "ANSWER_MAX",
+      "source": {
+        "file": "packages/surface-app/src/room.ts"
+      }
+    },
+    {
       "id": "rt:symbol:packages/surface-app/src/room.ts#ANSWER_PUBLIC",
       "kind": "symbol",
       "label": "ANSWER_PUBLIC",
+      "source": {
+        "file": "packages/surface-app/src/room.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/room.ts#ANSWER_WRITE",
+      "kind": "symbol",
+      "label": "ANSWER_WRITE",
       "source": {
         "file": "packages/surface-app/src/room.ts"
       }
@@ -9357,6 +9373,14 @@
       }
     },
     {
+      "id": "rt:symbol:packages/surface/src/room.ts#ANSWER_MAX",
+      "kind": "symbol",
+      "label": "ANSWER_MAX",
+      "source": {
+        "file": "packages/surface/src/room.ts"
+      }
+    },
+    {
       "id": "rt:symbol:packages/surface/src/room.ts#ROOM_REFUSALS",
       "kind": "symbol",
       "label": "ROOM_REFUSALS",
@@ -9581,6 +9605,14 @@
       }
     },
     {
+      "id": "rt:symbol:packages/surface/src/views/summary.ts#LiveEvent",
+      "kind": "symbol",
+      "label": "LiveEvent",
+      "source": {
+        "file": "packages/surface/src/views/summary.ts"
+      }
+    },
+    {
       "id": "rt:symbol:packages/surface/src/views/summary.ts#TimelineItem",
       "kind": "symbol",
       "label": "TimelineItem",
@@ -9608,6 +9640,14 @@
       "id": "rt:symbol:packages/surface/src/views/summary.ts#explain",
       "kind": "symbol",
       "label": "explain",
+      "source": {
+        "file": "packages/surface/src/views/summary.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface/src/views/summary.ts#liveEvent",
+      "kind": "symbol",
+      "label": "liveEvent",
       "source": {
         "file": "packages/surface/src/views/summary.ts"
       }
@@ -17760,11 +17800,6 @@
     },
     {
       "from": "rt:module:packages/surface-app/src/live.ts",
-      "to": "rt:package:runtime",
-      "kind": "imports"
-    },
-    {
-      "from": "rt:module:packages/surface-app/src/live.ts",
       "to": "rt:package:surface",
       "kind": "imports"
     },
@@ -17810,7 +17845,17 @@
     },
     {
       "from": "rt:module:packages/surface-app/src/room.ts",
+      "to": "rt:symbol:packages/surface-app/src/room.ts#ANSWER_MAX",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/room.ts",
       "to": "rt:symbol:packages/surface-app/src/room.ts#ANSWER_PUBLIC",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/room.ts",
+      "to": "rt:symbol:packages/surface-app/src/room.ts#ANSWER_WRITE",
       "kind": "contains"
     },
     {
@@ -19020,6 +19065,11 @@
     },
     {
       "from": "rt:module:packages/surface/src/room.ts",
+      "to": "rt:symbol:packages/surface/src/room.ts#ANSWER_MAX",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface/src/room.ts",
       "to": "rt:symbol:packages/surface/src/room.ts#ROOM_REFUSALS",
       "kind": "contains"
     },
@@ -19235,6 +19285,11 @@
     },
     {
       "from": "rt:module:packages/surface/src/views/summary.ts",
+      "to": "rt:symbol:packages/surface/src/views/summary.ts#LiveEvent",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface/src/views/summary.ts",
       "to": "rt:symbol:packages/surface/src/views/summary.ts#TimelineItem",
       "kind": "contains"
     },
@@ -19251,6 +19306,11 @@
     {
       "from": "rt:module:packages/surface/src/views/summary.ts",
       "to": "rt:symbol:packages/surface/src/views/summary.ts#explain",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface/src/views/summary.ts",
+      "to": "rt:symbol:packages/surface/src/views/summary.ts#liveEvent",
       "kind": "contains"
     },
     {

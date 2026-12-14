@@ -79,6 +79,19 @@ describe('EventTailer', () => {
     expect(seen).toEqual(['r-20261212100000-aaaa#2', 'r-20261212100000-aaaa#3']);
   });
 
+  it('remembers one number per run, not one entry per event', async () => {
+    const { t, file, seen } = setup();
+    const runs = ['r-20261212100000-aaaa', 'r-20261212110000-bbbb'];
+    for (const run of runs) writeFileSync(file(run), Array.from({ length: 300 }, (_, i) => line(event(run, i + 1))).join(''));
+    t.start();
+    for (const run of runs) appendFileSync(file(run), Array.from({ length: 300 }, (_, i) => line(event(run, i + 301))).join(''));
+    await t.tick();
+    expect(seen).toHaveLength(600);
+    // Everything the tailer keeps in a Map or Set: the offsets and the last seq per run, and its one listener.
+    const held = Object.values(t).reduce((n: number, v: unknown) => n + (v instanceof Map || v instanceof Set ? v.size : 0), 0);
+    expect(held).toBeLessThanOrEqual(2 * runs.length + 1);
+  });
+
   it('picks up a new run directory', async () => {
     const { t, file, seen } = setup();
     mkdirSync(path.join(dir, 'runs'), { recursive: true });

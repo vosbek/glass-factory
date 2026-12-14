@@ -228,7 +228,8 @@ export class SurfaceState {
         const others = held.runs.filter((r) => r.id !== m.summary.id);
         const runs = !runMatches(m.summary, this.data.runFilter) ? others
           : others.length < held.runs.length ? held.runs.map((r) => (r.id === m.summary.id ? m.summary : r)) : [m.summary, ...held.runs];
-        return this.put('runs', { runs, totals: runTotals(runs) });
+        // `anyScripted` is over every run, whatever the filter: it carries over, and a scripted run makes it true.
+        return this.put('runs', { runs, totals: runTotals(runs), anyScripted: !!held.anyScripted || m.summary.scripted });
       }
       case 'cost':
         // The pushed meter has no run figure; the open run's is read again, by its id.

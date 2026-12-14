@@ -12,6 +12,13 @@ import { ana, fakeApi, sam } from './harness.ts';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
 
 describe('ui', () => {
+  it('SPEC_URL is the upstream spec at the commit PINNED.yaml pins', () => {
+    const pin = readFileSync(path.join(ROOT, 'vendor', 'open-factory-spec', 'PINNED.yaml'), 'utf8');
+    const field = (key: string) => new RegExp(`^${key}:\\s*"?([^"\\s]+)"?\\s*$`, 'm').exec(pin)?.[1];
+    expect(field('commit')).toMatch(/^[0-9a-f]{40}$/);
+    expect(SPEC_URL).toBe(`${field('upstream')}/blob/${field('commit')}/`);
+  });
+
   it('el renders strings as text, never markup', () => {
     const p = el('p', {}, '<b>x</b>');
     expect(p.querySelector('b')).toBeNull();

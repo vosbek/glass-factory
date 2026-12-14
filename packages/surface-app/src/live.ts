@@ -3,13 +3,12 @@
 // after a reconnect each listener of onReconnect catches its own screen up with a typed read. A close with 4401 means
 // the session ended: it does not reconnect, and onSignedOut routes to the sign-in prompt.
 // @anchor support: the surface app's live WebSocket client: typed change messages, backoff reconnects, sign-out on 4401
-import type { RunEvent } from '@glass-factory/runtime';
-import type { CostMeter, RoomMessage, RunSummary, TimelineItem } from '@glass-factory/surface';
+import type { CostMeter, LiveEvent, RoomMessage, RunSummary, TimelineItem } from '@glass-factory/surface';
 
 /** The messages the Task 6 server pushes on /api/live. */
 export type LiveMessage =
   | { type: 'room'; message: RoomMessage }
-  | { type: 'event'; event: RunEvent; item: TimelineItem }
+  | { type: 'event'; event: LiveEvent; item: TimelineItem }
   | { type: 'run'; summary: RunSummary }
   | { type: 'cost'; meter: CostMeter }
   | { type: 'revision'; stale: boolean }

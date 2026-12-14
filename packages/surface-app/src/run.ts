@@ -6,7 +6,7 @@
 // recorded session turns and opens the tree's script files. A live event is appended from its message, with no read.
 // @anchor support: the run page: header, path strip, refused moves, the paged timeline by stage and the event inspector
 import type { RunEvent } from '@glass-factory/runtime';
-import type { GateCardView, RunDetail, RunSummary, Teaching, TimelineItem, ToolCard } from '@glass-factory/surface';
+import type { GateCardView, LiveEvent, RunDetail, RunSummary, Teaching, TimelineItem, ToolCard } from '@glass-factory/surface';
 import { TIMELINE_PAGE } from '@glass-factory/surface/browser';
 import type { AppContext } from './app.ts';
 import { reviewDecision } from './room.ts';
@@ -225,7 +225,7 @@ function inspectorBody(ctx: AppContext, d: RunDetail, rows: readonly Row[], item
 interface RunView {
   node: HTMLElement;
   update(d: RunDetail): void;
-  append(e: RunEvent, item: TimelineItem): void;
+  append(e: LiveEvent, item: TimelineItem): void;
   summary(s: RunSummary): void;
 }
 
@@ -567,7 +567,7 @@ function runView(ctx: AppContext, scope: Scope, first: RunDetail, initial: numbe
       if (selected !== showing || inspectorKey(selected) !== drawnKey) inspect();
       else paintPager();
     },
-    append(e: RunEvent, item: TimelineItem) {
+    append(e: LiveEvent, item: TimelineItem) {
       if (rows.some((r) => r.item.seq === item.seq)) return;
       // The read model's grouping: an event joins its own stage (a refusal never does), else its call's, else the last.
       const refusal = REFUSALS.has(item.kind) || (item.kind === 'gate.answered' && e.payload.accepted === false);
@@ -626,7 +626,7 @@ export function runPage(ctx: AppContext, id: string, seq?: number): HTMLElement 
   const scope = scopeOf(root);
   let view: RunView | null = null;
   /** Live events that arrive before the first read is drawn; those the read did not hold are appended after it. */
-  let early: { event: RunEvent; item: TimelineItem }[] = [];
+  let early: { event: LiveEvent; item: TimelineItem }[] = [];
   const read = (): void => {
     ctx.state.load('run', id).then(
       () => {

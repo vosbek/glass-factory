@@ -6,6 +6,7 @@ import { userEvent } from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../src/api.ts';
 import { boot } from '../src/app.ts';
+import { SurfaceState } from '../src/state.ts';
 import type { PublicPerson } from '../src/state.ts';
 import { ana, fakeApi, FakeLive, makeCtx, sam } from './harness.ts';
 
@@ -101,6 +102,20 @@ describe('shell', () => {
     expect(within(bar).getByText('Scripted workers · simulated costs · not spec semantics')).toBeTruthy();
     live.drop(1006);
     expect(within(bar).getByText('Connecting')).toBeTruthy();
+  });
+
+  it('a live run update keeps the anyScripted the server sent with the list', async () => {
+    const state = new SurfaceState(fakeApi({ 'GET /api/runs': { runs: [], totals: totals([]), anyScripted: true } }));
+    await state.load('runs');
+    expect(state.runs?.anyScripted).toBe(true);
+    state.apply({ type: 'run', summary: summary({ id: 'run-9', scripted: false }) });
+    expect(state.runs?.runs.map((r) => r.id)).toEqual(['run-9']);
+    expect(state.runs?.anyScripted).toBe(true);
+    // A scripted run pushed into a list that had none makes it true.
+    const fresh = new SurfaceState(fakeApi({ 'GET /api/runs': { runs: [], totals: totals([]), anyScripted: false } }));
+    await fresh.load('runs');
+    fresh.apply({ type: 'run', summary: summary({ id: 'run-9', scripted: true }) });
+    expect(fresh.runs?.anyScripted).toBe(true);
   });
 
   it('401 from /api/me shows the join prompt copy', async () => {

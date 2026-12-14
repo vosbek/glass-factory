@@ -37,7 +37,10 @@ const kindOf = (rel: string): TreeFile['kind'] => {
   return 'other';
 };
 
-/** Every regular file of the tree at `root`, sorted. `.git` is skipped and a symlink is never followed. */
+/**
+ * Every regular file of the tree at `root`, sorted. A hidden name (`.git`, `.env`, an editor's swap file) is skipped
+ * with everything under it, since every member can read what is listed, and a symlink is never followed.
+ */
 export function treeFiles(root: string): TreeFile[] {
   const rels: string[] = [];
   (function walk(rel: string): void {
@@ -45,7 +48,7 @@ export function treeFiles(root: string): TreeFile[] {
     entries.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
     for (const e of entries) {
       if (rels.length >= MAX_FILES) return;
-      if (e.name === '.git' || e.isSymbolicLink()) continue;
+      if (e.name.startsWith('.') || e.isSymbolicLink()) continue;
       const r = rel ? `${rel}/${e.name}` : e.name;
       if (e.isDirectory()) walk(r);
       else if (e.isFile()) rels.push(r);

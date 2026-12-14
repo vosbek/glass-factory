@@ -44,6 +44,19 @@ describe('scanArtifacts: the CI failure upload holds no credential', () => {
     ]);
   });
 
+  it('a cookie name in a code frame or a redacted cookie is not a credential; a cookie value is', () => {
+    const root = dir({
+      'frame.txt': "  > 390 |   expect((await memberContext.cookies()).some((c) => c.name === `gf_session_${port}`)).toBe(true);\n",
+      'redacted.txt': 'Cookie: gf_session_5000=<redacted>; Path=/',
+      'value.txt': 'set-cookie: gf_session_5000=Zm9vYmFy; HttpOnly',
+      'plain.txt': 'Cookie: gf_session=Zm9vYmFy',
+    });
+    expect(scanArtifacts(root)).toEqual([
+      { file: 'plain.txt', kind: 'session cookie' },
+      { file: 'value.txt', kind: 'session cookie' },
+    ]);
+  });
+
   it('refuses an archive or compressed file, which it cannot read through', () => {
     const root = dir({ 'trace.zip': Buffer.from('PK\x03\x04'), 'report.gz': Buffer.from([0x1f, 0x8b]) });
     expect(scanArtifacts(root).map((f) => f.kind)).toEqual(['compressed file', 'compressed file']);

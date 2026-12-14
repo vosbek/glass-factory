@@ -177,9 +177,12 @@ jobs:
       - name: Collect the failure screenshots
         if: failure()
         run: |
-          find .glass/e2e/results -name '*.png' -print0 2>/dev/null | while IFS= read -r -d '' f; do
-            cp "$f" ".glass/e2e/upload/$(basename "$(dirname "$f")")-$(basename "$f")"
-          done
+          # A failure before the suite ran leaves no results directory: nothing to collect, and not a second failure.
+          if [ -d .glass/e2e/results ]; then
+            find .glass/e2e/results -name '*.png' -print0 | while IFS= read -r -d '' f; do
+              cp "$f" ".glass/e2e/upload/$(basename "$(dirname "$f")")-$(basename "$f")"
+            done
+          fi
 
       - name: Scan the failure output for credentials
         id: scan

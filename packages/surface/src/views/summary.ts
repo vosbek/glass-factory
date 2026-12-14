@@ -206,3 +206,28 @@ export function timelineItem(e: RunEvent): TimelineItem {
     call: callOf(e),
   };
 }
+
+/**
+ * A run event as a live update carries it: the envelope fields the clients read (the run page appends by run and seq,
+ * the Architecture tab lights `component`), and of the payload only what the run page's path and refusals read, by
+ * kind. A tool's output or a model turn never goes to every socket: the timeline item next to it holds the capped
+ * card text, and the inspector reads the whole event on request.
+ */
+export type LiveEvent = Pick<RunEvent, 'run' | 'seq' | 'kind' | 'component' | 'payload'>;
+
+const LIVE_PAYLOAD: Partial<Record<EventKind, readonly string[]>> = {
+  'gate.opened': ['gate'],
+  'gate.answered': ['gate', 'accepted'],
+  'move.rejected': ['tool', 'rule', 'message'],
+  'spawn.refused': ['tool', 'rule', 'message'],
+};
+
+export function liveEvent(e: RunEvent): LiveEvent {
+  const payload: Record<string, unknown> = {};
+  for (const key of LIVE_PAYLOAD[e.kind] ?? []) {
+    const v = e.payload[key];
+    if (typeof v === 'boolean') payload[key] = v;
+    else if (typeof v === 'string') payload[key] = head(v, CARD_MAX);
+  }
+  return { run: e.run, seq: e.seq, kind: e.kind, component: e.component, payload };
+}

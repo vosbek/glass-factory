@@ -9,10 +9,14 @@ import type { ServeIo } from './commands.ts';
 
 const USAGE = 'usage: gf surface scan-artifacts <dir>\n';
 
-/** What a credential looks like in an artifact: an invite token (32 bytes in base64url) or the session cookie. */
+/**
+ * What a credential looks like in an artifact: an invite token (32 bytes in base64url), or a session cookie with a
+ * value (`gf_session_<port>=` or `gf_session=`, then anything but the `<` of `<redacted>`). The cookie's name alone, as
+ * a test's own source shows it in a code frame, is not a credential.
+ */
 const KINDS: readonly [string, RegExp][] = [
   ['join link', /\/join\/[A-Za-z0-9_-]{8,}|%2Fjoin%2F[A-Za-z0-9_-]{8,}/i],
-  ['session cookie', /gf_session_/],
+  ['session cookie', /gf_session(?:_\d+)?=[^<;\s"']/],
 ];
 const COMPRESSED = /\.(zip|gz|tgz|br|zst|7z|xz|bz2)$/i;
 

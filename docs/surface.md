@@ -124,8 +124,9 @@ The Factory tab shows the loaded trees as their files say, with three views for 
   gates and routes, each with a link to its line in Source. Beside it, the tree's automations by mode and its history.
 - **Blueprint**: the blueprint drawn as a graph. Choose a run to see the path it took. The Architecture tab's §5.3
   node links here, and this view links back to §5.3.
-- **Source**: every file of the tree, with numbered lines and, in the gutter, the spec field of each key. Markdown is
-  drawn from its syntax tree; links, images and raw HTML in it are shown as plain text.
+- **Source**: every file of the tree but hidden ones (a name that starts with `.`, such as `.env`), with numbered
+  lines and, in the gutter, the spec field of each key. Markdown is drawn from its syntax tree; links, images and raw
+  HTML in it are shown as plain text.
 
 A tree that fails its checks is listed with its findings, and its commands are refused.
 

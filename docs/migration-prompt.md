@@ -49,7 +49,9 @@ blocks, put the same `WORK=` line from step 3 first in each block. A block that 
   `GF_FORBIDDEN_NAMES` secret. You may pass the file to a command on standard input, as shown below, and nothing more.
 - Never write the name of any company or employer anywhere: not in files, commits, branch names, pull requests,
   issues or secrets' names. Call it "your work organisation" or `<work-org>`.
-- Do not write personal paths, email addresses or account ids into any file or commit.
+- Do not write personal paths, email addresses or account ids into any file in the repositories, or into a commit.
+  A file outside the repositories may hold them: step 11 writes `$WORK/surface-check.sh`, beside the repositories,
+  with the path of the owner's checkout in it.
 - Do not call AWS in part 1. Part 2 is the AWS half, pasted separately.
 - Commit with the owner's work Git identity. Do not change `git config` without asking.
 

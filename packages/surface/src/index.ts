@@ -8,8 +8,8 @@ export type { AnswerRequest, AnswerResult, CommandInfo, ReferenceResolver, RoomR
 export { ANSWER_MAX, parseCommand, Room, ROOM_REFUSALS } from './room.ts';
 export type { RoomMessage } from './room.ts';
 export { gateCard, stageLabel } from './presentation.ts';
-export { CARD_MAX, callOf, eventTitle, explain, summarize, timelineItem } from './views/summary.ts';
-export type { TimelineItem } from './views/summary.ts';
+export { CARD_MAX, callOf, eventTitle, explain, liveEvent, summarize, timelineItem } from './views/summary.ts';
+export type { LiveEvent, TimelineItem } from './views/summary.ts';
 export { runMatches, runTotals } from './views/totals.ts';
 export type { RunFilter, RunSummary, RunTotals } from './views/totals.ts';
 export { DARK_NOTICE, runDetail, runSummaries, TIMELINE_PAGE } from './views/runs.ts';

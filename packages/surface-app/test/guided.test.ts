@@ -9,7 +9,7 @@ import { ApiError } from '../src/api.ts';
 import { architectureTab } from '../src/architecture.ts';
 import { filePath, mapsPath, route } from '../src/router.ts';
 import type { FactoryTree } from '../src/state.ts';
-import { fakeApi, FakeLive, mount } from './harness.ts';
+import { ana, fakeApi, FakeLive, mount, sam } from './harness.ts';
 import { architecturePayload } from './graphs.ts';
 
 const enc = encodeURIComponent;
@@ -137,6 +137,19 @@ describe('guided review', () => {
   it('the guide is labelled as curated', async () => {
     await open('/architecture/outline');
     await waitFor(() => expect(strip().textContent).toContain('Curated walk-through. The maps and the outline come from the graphs.'));
+  });
+
+  it('the run picker shows names, not handles', async () => {
+    const user = userEvent.setup();
+    const api = routes({
+      '/api/people': [ana, sam],
+      '/api/runs': { runs: [RUN('r-2', 'city-demo', 'Plan the park'), RUN('r-1', 'gate-demo', `Tidy the README for ${sam.handle}`)], totals: runTotals([]) },
+    });
+    const { ctx } = await open(`/architecture/maps?${new URLSearchParams({ node: 'spec:statement:S-079', via: 'spec:statement:S-079', step: 'pause-for-review', run: 'r-2' })}`, api);
+    await ctx.state.load('people');
+    await user.selectOptions(await inExample('combobox', 'Example run'), 'r-1');
+    await waitFor(() => expect(within(example()).getByRole('combobox', { name: 'Example run' }).textContent).toContain('Tidy the README for Sam Ortiz'));
+    expect(within(example()).getByRole('combobox', { name: 'Example run' }).textContent).not.toContain(sam.handle);
   });
 
   it('the run picker changes the example for every step', async () => {

@@ -702,6 +702,12 @@ describe('createSurfaceServer', () => {
     expect(await s.upgrade({ Cookie: s.owner.cookie })).toBe(101);
   });
 
+  it('websocket refuses a foreign Host, even with a good Origin and session', async () => {
+    const s = await start();
+    for (const Host of ['evil.test', `evil.test:${s.port}`, `localhost:${s.port}`]) expect(await s.upgrade({ Cookie: s.owner.cookie, Host }), Host).toBe(403);
+    expect(await s.upgrade({ Cookie: s.owner.cookie, Host: s.host })).toBe(101);
+  });
+
   it('revoked session closes the socket', async () => {
     const s = await start();
     const sam = await s.live(s.member.cookie);
@@ -747,6 +753,27 @@ describe('createSurfaceServer', () => {
     await until(() => a.messages.find((m) => m.type === 'cost'));
     const foreman = await until(() => a.messages.find((m) => m.type === 'room' && m.message.author.kind === 'foreman'));
     expect(foreman.message).toMatchObject({ text: 'Run r-20261212100000-aaaa completed.', run: 'r-20261212100000-aaaa' });
+  });
+
+  it('a live event carries only what the clients read, never a whole payload', async () => {
+    const s = await start();
+    const a = await s.live(s.owner.cookie);
+    const RUN = 'r-20261212100000-aaaa';
+    const big = 'x'.repeat(500_000);
+    s.writeRun(RUN, [
+      event(RUN, 1, 'tool.result', { output: big, tool: 'read_file' }, { component: 'host' }),
+      event(RUN, 2, 'move.rejected', { tool: 'transition', rule: 'run.not-running', message: 'Not now.', args: { note: big } }),
+      event(RUN, 3, 'gate.answered', { gate: 'approval', accepted: false, answer: 'maybe', reason: 'Not sure yet.', approver: { id: 'member-aaaaaa', name: 'member-aaaaaa' } }),
+    ], stateOf(RUN, 'running'));
+    await until(() => (a.messages.filter((m) => m.type === 'event').length === 3 ? true : undefined));
+    const sent = a.messages.filter((m) => m.type === 'event');
+    expect(sent.map((m) => m.event)).toEqual([
+      { run: RUN, seq: 1, kind: 'tool.result', component: 'host', payload: {} },
+      { run: RUN, seq: 2, kind: 'move.rejected', component: 'engine', payload: { tool: 'transition', rule: 'run.not-running', message: 'Not now.' } },
+      { run: RUN, seq: 3, kind: 'gate.answered', component: 'engine', payload: { gate: 'approval', accepted: false } },
+    ]);
+    // The timeline item is the read model's own, capped card text.
+    for (const m of sent) expect(JSON.stringify(m).length).toBeLessThan(8_000);
   });
 
   it('the foreman posts a requester question and a stop', async () => {
