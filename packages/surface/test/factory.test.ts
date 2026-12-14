@@ -51,6 +51,9 @@ describe('factory model', () => {
     expect(byPath.get('blueprint.stages.draft.to[0].when')).toBe('spec:field:factory#/$defs/blueprintEdges/oneOf/1/items/properties/when');
     expect(byPath.get('workerDefaults.model')).toBe('spec:field:factory#/properties/workerDefaults/properties/model');
     expect(byPath.get('repositories[0].owner')).toBe('spec:field:factory#/properties/repositories/items/properties/owner');
+    // A leading byte-order mark is dropped before parsing, so lines and keys still line up.
+    const bom: TreeFile = { path: 'factory.yaml', kind: 'factory', text: '\uFEFFname: case\r\nblueprint:\r\n  worker: foreman\r\n' };
+    expect(annotate(bom, spec).map((n) => [n.line, n.keyPath])).toEqual([[1, 'name'], [2, 'blueprint'], [3, 'blueprint.worker']]);
     // Every node is a field of the committed spec graph.
     const fields = new Set(spec.nodes.filter((n) => n.kind === 'field').map((n) => n.id));
     for (const n of notes) expect(fields.has(n.node)).toBe(true);

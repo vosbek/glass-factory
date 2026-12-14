@@ -65,7 +65,7 @@ interface Located {
   offset: number;
 }
 
-const normalize = (text: string): string => text.replace(/^﻿/, '').replace(/\r\n?/g, '\n');
+const normalize = (text: string): string => text.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n');
 
 /** Parse YAML text for positions, or null when it does not parse. */
 export function locateIn(text: string, offset = 0): Located | null {
