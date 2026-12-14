@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { FileRunStore, MemoryRunStore, RunConflict } from '../src/index.ts';
+import { replaceFile } from '../src/store.ts';
 import type { RunState, RunStore } from '../src/index.ts';
 
 const state = (version: number, status: RunState['status'] = 'running', id = 'r1'): RunState => ({
@@ -61,5 +62,32 @@ describe('FileRunStore and plan 2 records', () => {
     await expect(store.save(state(2))).rejects.toBeInstanceOf(RunConflict);
     await store.save(state(1, 'completed'));
     expect(await store.load('r1')).toMatchObject({ version: 1, status: 'completed' });
+  });
+});
+
+describe('replaceFile', () => {
+  const failing = (codes: string[]) => {
+    const calls: string[] = [];
+    const rename = async (from: string, to: string) => {
+      calls.push(`${from}->${to}`);
+      const code = codes.shift();
+      if (code) throw Object.assign(new Error(code), { code });
+    };
+    return { calls, rename };
+  };
+
+  it('tries again while Windows holds the target for a moment (EPERM, EBUSY, EACCES)', async () => {
+    const { calls, rename } = failing(['EPERM', 'EBUSY', 'EACCES']);
+    await replaceFile('a.tmp', 'a', rename);
+    expect(calls).toHaveLength(4);
+  });
+
+  it('gives up after 10 tries, and at once on any other error', async () => {
+    const busy = failing(Array(10).fill('EPERM'));
+    await expect(replaceFile('a.tmp', 'a', busy.rename)).rejects.toMatchObject({ code: 'EPERM' });
+    expect(busy.calls).toHaveLength(10);
+    const gone = failing(['ENOENT']);
+    await expect(replaceFile('a.tmp', 'a', gone.rename)).rejects.toMatchObject({ code: 'ENOENT' });
+    expect(gone.calls).toHaveLength(1);
   });
 });

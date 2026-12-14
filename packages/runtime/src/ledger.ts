@@ -1,8 +1,9 @@
 // @anchor deviation D-1: cost caps, the reservation per model turn and maxTurns
-import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
+import { mkdir, readFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import type { Tree } from '@glass-factory/tree';
 import type { Decision } from './carrier/carrier.ts';
+import { writeReplacing } from './store.ts';
 
 /** Cost caps and run limits (DEVIATIONS.md D-1). */
 export interface Limits {
@@ -112,7 +113,7 @@ export class MemoryLedgerStore implements LedgerStore {
 }
 
 /**
- * JSON file store, with the version kept in the file. Writes a temp file then renames it over the target; a missing
+ * JSON file store, with the version kept in the file. Writes a temp file then replaces the target with it; a missing
  * file loads as empty, at version 0. The version check and the write are not atomic across processes (local runs have
  * one writer; the AWS store does the compare-and-set in DynamoDB).
  */
@@ -132,9 +133,7 @@ export class FileLedgerStore implements LedgerStore {
   async save(s: LedgerState, version: unknown): Promise<void> {
     if ((await this.load()).version !== version) throw contention();
     await mkdir(dirname(this.path), { recursive: true });
-    const tmp = `${this.path}.${process.pid}.tmp`;
-    await writeFile(tmp, JSON.stringify({ ...s, version: (version as number) + 1 }));
-    await rename(tmp, this.path);
+    await writeReplacing(this.path, JSON.stringify({ ...s, version: (version as number) + 1 }));
   }
 }
 
