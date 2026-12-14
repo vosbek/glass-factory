@@ -7,7 +7,7 @@
 // @anchor support: the run page: header, path strip, refused moves, the paged timeline by stage and the event inspector
 import type { RunEvent } from '@glass-factory/runtime';
 import type { GateCardView, LiveEvent, RunDetail, RunSummary, Teaching, TimelineItem, ToolCard } from '@glass-factory/surface';
-import { TIMELINE_PAGE } from '@glass-factory/surface/browser';
+import { answerStep, TIMELINE_PAGE } from '@glass-factory/surface/browser';
 import type { AppContext } from './app.ts';
 import { reviewDecision } from './room.ts';
 import { filePath, nodePath, parse, runPath } from './router.ts';
@@ -24,7 +24,7 @@ const short = (sha: string): string => (sha ? sha.slice(0, 7) : 'unknown');
 const count = (n: number): string => n.toLocaleString('en-US');
 const present = (...xs: (Node | string | false | null | undefined)[]): (Node | string)[] => xs.filter((x): x is Node | string => x !== false && x !== null && x !== undefined);
 
-const STEP_ICONS: Record<RunDetail['path'][number]['kind'], IconName> = { request: 'terminal', stage: 'stack', gate: 'gate', end: 'check' };
+const STEP_ICONS: Record<RunDetail['path'][number]['kind'], IconName> = { request: 'terminal', stage: 'stack', gate: 'gate', answer: 'user', end: 'check' };
 /** Event kinds that refuse a move: they never put the run into the stage they name, and they read as warnings. */
 const REFUSALS = new Set(['move.rejected', 'transition.rejected', 'spawn.refused']);
 
@@ -590,6 +590,11 @@ function runView(ctx: AppContext, scope: Scope, first: RunDetail, initial: numbe
       const p = e.payload;
       if (item.kind === 'entry.received') d.path.push({ kind: 'request', key: 'request', label: 'Request', seq: item.seq });
       if (item.kind === 'gate.opened') d.path.push({ kind: 'gate', key: text(p.gate) ?? '', label: text(p.gate) ?? '', seq: item.seq });
+      if (item.kind === 'gate.answered' && !refusal) {
+        // pathOf's answer step, from the same label rule.
+        const said = answerStep(p.answer);
+        if (said) d.path.push({ kind: 'answer', key: text(p.gate) ?? '', label: said, seq: item.seq });
+      }
       if (item.kind === 'run.completed') d.path.push({ kind: 'end', key: 'end', label: 'Complete', seq: item.seq });
       if (item.kind === 'run.stopped') d.path.push({ kind: 'end', key: 'stopped', label: 'Stopped', seq: item.seq });
       if (item.kind === 'move.rejected' || item.kind === 'spawn.refused') d.refused.push({ seq: item.seq, tool: text(p.tool) ?? '', rule: text(p.rule) ?? '', message: text(p.message) ?? '' });

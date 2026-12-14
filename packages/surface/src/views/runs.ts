@@ -10,7 +10,7 @@ import type { Tree } from '@glass-factory/tree';
 import { gateCard, stageLabel } from '../presentation.ts';
 import { callOf, CARD_MAX, timelineItem } from './summary.ts';
 import type { TimelineItem } from './summary.ts';
-import { DARK_NOTICE, runMatches } from './totals.ts';
+import { answerStep, DARK_NOTICE, runMatches } from './totals.ts';
 import type { RunFilter, RunSummary } from './totals.ts';
 
 export { DARK_NOTICE, TIMELINE_PAGE } from './totals.ts';
@@ -67,7 +67,8 @@ export interface RunDetail {
   summary: RunSummary;
   darkNotice: string | null;
   revisions: { spec: string; tree: string; runtime: string };
-  path: { kind: 'request' | 'stage' | 'gate' | 'end'; key: string; label: string; seq: number }[];
+  /** `answer` is an accepted gate answer, keyed by its gate, labelled with the answer (answerStep). */
+  path: { kind: 'request' | 'stage' | 'gate' | 'answer' | 'end'; key: string; label: string; seq: number }[];
   refused: { seq: number; tool: string; rule: string; message: string }[];
   stages: { key: string; label: string; items: TimelineItem[] }[];
   decisions: DecisionView[];
@@ -300,7 +301,8 @@ const isRefusal = (e: RunEvent): boolean =>
 
 /**
  * The observed path of a run: the request, each stage it entered (in the timeline's grouping, so a refusal never adds
- * one), each gate opening and its end, each with the event that shows it. `label` names a stage by its key.
+ * one), each gate opening, each accepted answer (Codex's "approve #25") and its end, each with the event that shows it.
+ * `label` names a stage by its key.
  */
 export function pathOf(events: RunEvent[], label: (key: string) => string): RunDetail['path'] {
   const stageOfCall = new Map<string, string>();
@@ -322,6 +324,9 @@ export function pathOf(events: RunEvent[], label: (key: string) => string): RunD
     else if (e.kind === 'gate.opened') {
       const g = asText(e.payload.gate) ?? '';
       path.push({ kind: 'gate', key: g, label: g, seq: e.seq });
+    } else if (e.kind === 'gate.answered' && e.payload.accepted !== false) {
+      const said = answerStep(e.payload.answer);
+      if (said) path.push({ kind: 'answer', key: asText(e.payload.gate) ?? '', label: said, seq: e.seq });
     } else if (e.kind === 'run.completed') path.push({ kind: 'end', key: 'end', label: 'Complete', seq: e.seq });
     else if (e.kind === 'run.stopped') path.push({ kind: 'end', key: 'stopped', label: 'Stopped', seq: e.seq });
   }

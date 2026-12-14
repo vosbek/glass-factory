@@ -8,6 +8,7 @@ import { compileGraph, gateAlternatives, REQUESTER_HEADER } from '@glass-factory
 import type { RunEvent, RunState } from '@glass-factory/runtime';
 import { CARD_MAX, DARK_NOTICE, runDetail, runMatches, runSummaries, runTotals, timelineItem } from '../src/index.ts';
 import type { RunSummary } from '../src/index.ts';
+import { pathOf } from '../src/views/runs.ts';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(here, '..', '..', '..');
@@ -152,14 +153,26 @@ describe('runDetail', () => {
     expect(detail.summary.events).toBe(5000);
   });
 
-  it('path lists the request, stages and gates in event order', () => {
+  it('path lists the request, stages, gates and accepted answers in event order', () => {
     expect(d.path).toEqual([
       { kind: 'request', key: 'request', label: 'Request', seq: 1 },
       { kind: 'stage', key: 'draft', label: 'Draft the change', seq: 10 },
       { kind: 'gate', key: 'approval', label: 'approval', seq: 15 },
+      // The accepted answer is a step of its own (Codex's "approve #25"), keyed by its gate.
+      { kind: 'answer', key: 'approval', label: 'approve', seq: 25 },
       { kind: 'stage', key: 'ship', label: 'ship', seq: 32 },
       { kind: 'end', key: 'end', label: 'Complete', seq: 42 },
     ]);
+  });
+
+  it('a refused answer adds no step; a long answer is cut', () => {
+    const answered = events.find((e) => e.kind === 'gate.answered')!;
+    const refusedAnswer = events.map((e) => (e.seq === answered.seq ? { ...e, payload: { ...e.payload, accepted: false } } : e));
+    expect(pathOf(refusedAnswer, (k) => k).some((p) => p.kind === 'answer')).toBe(false);
+    const long = events.map((e) => (e.seq === answered.seq ? { ...e, payload: { ...e.payload, answer: `approve ${'x'.repeat(200)}` } } : e));
+    const step = pathOf(long, (k) => k).find((p) => p.kind === 'answer')!;
+    expect(step.label.length).toBeLessThanOrEqual(40);
+    expect(step.label.startsWith('approve')).toBe(true);
   });
 
   it('a refused move adds no stage to the path or the groups', () => {

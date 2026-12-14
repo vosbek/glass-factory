@@ -702,7 +702,7 @@ function startWork(ctx: AppContext, scope: Scope, write: Composer): HTMLElement 
   return el('section', { class: 'panel work-menu', 'aria-labelledby': 'start-work-title' }, it('panelhead', el('h2', { id: 'start-work-title' }, 'Start work'), link('Definitions', '/factory')), rows);
 }
 
-const STEP_ICONS: Record<RunDetail['path'][number]['kind'], IconName> = { request: 'terminal', stage: 'stack', gate: 'gate', end: 'check' };
+const STEP_ICONS: Record<RunDetail['path'][number]['kind'], IconName> = { request: 'terminal', stage: 'stack', gate: 'gate', answer: 'user', end: 'check' };
 
 /** Codex's routeCard: the newest run's recorded path, each step a link to its event, and its refused moves. */
 function routeCard(ctx: AppContext, scope: Scope, reads: Readers): { node: HTMLElement; fail(message: string, retry: () => void): void; wait(): void } {

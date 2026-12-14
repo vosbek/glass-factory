@@ -8,6 +8,14 @@ export const DARK_NOTICE = 'This run is dark: no gate on its route can open.';
 /** The run timeline renders this many events at a time (Review Focus 4). */
 export const TIMELINE_PAGE = 200;
 
+/** An answer step's label is cut to this many characters: the run page has the whole answer. */
+export const ANSWER_STEP_MAX = 40;
+/** The path label of an accepted answer: its first line, cut to ANSWER_STEP_MAX; '' when it says nothing. */
+export function answerStep(answer: unknown): string {
+  const said = typeof answer === 'string' ? (answer.split('\n')[0] ?? '').trim() : '';
+  return said.length <= ANSWER_STEP_MAX ? said : `${said.slice(0, ANSWER_STEP_MAX - 1)}…`;
+}
+
 /** One run as the runs list shows it. Every person is a handle; the surface turns handles into names when it renders. */
 export interface RunSummary {
   id: string;

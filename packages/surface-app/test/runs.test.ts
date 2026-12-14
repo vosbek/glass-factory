@@ -694,6 +694,23 @@ describe('runs', () => {
     expect(screen.getByRole('region', { name: 'Observed run path' }).textContent).toContain('Complete');
   });
 
+  it('a live accepted answer is a step on the path strip; a refused one is not', async () => {
+    const { live } = await openRun(6);
+    const answered = (seq: number, accepted: boolean) =>
+      live.emit({
+        type: 'event',
+        event: event(seq, { kind: 'gate.answered', source: 'person', payload: { gate: 'approval', answer: 'approve', accepted } }),
+        item: item(seq, { stage: 'review', title: 'Gate answered', kind: 'gate.answered', source: 'person', scripted: false }),
+      });
+    answered(7, false);
+    answered(8, true);
+    const strip = screen.getByRole('region', { name: 'Observed run path' });
+    await waitFor(() => expect([...strip.querySelectorAll('.trace-path a')].map((a) => a.getAttribute('href')).at(-1)).toBe('/runs/run-1/8'));
+    const steps = [...strip.querySelectorAll<HTMLAnchorElement>('.trace-path a')];
+    expect(steps.at(-1)!.textContent).toContain('approve');
+    expect(steps.some((a) => a.getAttribute('href') === '/runs/run-1/7')).toBe(false);
+  });
+
   it('live events that arrive before the run is read are kept, and the held detail is never changed', async () => {
     let release: () => void = () => undefined;
     const late = new Promise<void>((resolve) => (release = resolve));

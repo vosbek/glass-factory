@@ -5,7 +5,7 @@
 // @anchor support: the browser-safe entry of the surface core: correspondence, run filter and totals, curated tables
 export { correspondence } from './correspondence.ts';
 export type { Trace } from './correspondence.ts';
-export { DARK_NOTICE, runMatches, runTotals, TIMELINE_PAGE } from './views/totals.ts';
+export { answerStep, DARK_NOTICE, runMatches, runTotals, TIMELINE_PAGE } from './views/totals.ts';
 export type { RunFilter, RunSummary, RunTotals } from './views/totals.ts';
 export { EXAMPLE_ORDER, LINK_NOTES, PACKAGE_TITLES, RELATED, RULE_TITLES, WALKTHROUGH_RULES } from './guide.ts';
 export type { GuideStep } from './guide.ts';
