@@ -195,6 +195,19 @@ describe('factory tab', () => {
     expect(screen.getByText(/Start it from the room/)).toBeTruthy();
   });
 
+  it('the walkthrough links each trigger, stage and gate to its rule, as related reading, as the reference does', async () => {
+    mount((ctx) => factoryPage(ctx, 'gate-demo'), { api: fakeApi(BASE) });
+    const walk = await screen.findByRole('region', { name: 'Walkthrough' });
+    const trigger = await within(walk).findByRole('region', { name: 'Trigger' });
+    expect(within(trigger).getByRole('link', { name: /^S-083 · / }).getAttribute('href')).toBe('/architecture/maps?node=spec%3Astatement%3AS-083');
+    const draft = within(walk).getByRole('article', { name: /draft|Draft/ });
+    expect(within(draft).getAllByRole('link', { name: /^S-062 · / })).toHaveLength(1);
+    const gate = within(draft).getByRole('group', { name: 'Gate approval' });
+    expect(within(gate).getByRole('link', { name: /^S-079 · / })).toBeTruthy();
+    // The links are said once to be suggested reading, not part of the definition.
+    expect(within(walk).getByText(/Rule links are suggested reading, not part of the definition\./)).toBeTruthy();
+  });
+
   it('a tree that failed its check shows its findings', async () => {
     mount((ctx) => factoryPage(ctx, 'broken'), { api: fakeApi(BASE) });
     expect(await screen.findByText('Check failed')).toBeTruthy();

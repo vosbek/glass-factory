@@ -45,6 +45,8 @@ export const RULE_TITLES: Record<string, string> = {
   'S-104': 'Webhook authentication',
   'S-114': 'Unique scorer names',
   'S-121': 'Benchmark configurations',
+  'S-062': 'A leaf stage and its prompt',
+  'S-083': 'At least one trigger',
   'S-077': 'Ordered human gates',
   'S-078': 'Opening a gate',
   'S-079': 'A satisfactory human answer',

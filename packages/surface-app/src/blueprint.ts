@@ -27,7 +27,7 @@ export const BLUEPRINT_SECTION = 'spec:section:SPEC.md#53-blueprint-factoryyaml-
 const enc = encodeURIComponent;
 const messageOf = (e: unknown): string => (e instanceof Error ? e.message : String(e));
 /** A curated rule link (RULE_TITLES, checked against the graphs), or nothing when the id is not curated. */
-const ruleLink = (id: string): HTMLAnchorElement | null =>
+export const ruleLink = (id: string): HTMLAnchorElement | null =>
   Object.hasOwn(RULE_TITLES, id) ? link(`${id} · ${RULE_TITLES[id]}`, nodePath(`spec:statement:${id}`), 'text-link', 'book') : null;
 
 /** Codex's stageOf: a stage of the walkthrough by key. */

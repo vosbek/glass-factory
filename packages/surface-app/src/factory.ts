@@ -10,7 +10,7 @@
 // @anchor support: the Factory tab: tree tabs, the walkthrough, automations by mode, history and the annotated source view
 import type { CommandInfo } from '@glass-factory/surface';
 import type { AppContext } from './app.ts';
-import { blueprintView, runDefinition, stageOf } from './blueprint.ts';
+import { blueprintView, ruleLink, runDefinition, stageOf } from './blueprint.ts';
 import type { Walk, WalkStage } from './blueprint.ts';
 import { FACTORY_VIEWS, filePath, nodePath } from './router.ts';
 import type { Route } from './router.ts';
@@ -168,6 +168,7 @@ function stageArticle(t: FactoryTree, s: WalkStage): HTMLElement {
       s.label !== s.key && el('code', {}, s.key),
       s.worker ? (t.files.some((f) => f.path === worker) ? link(s.worker, filePath(t.name, worker), 'text-link', 'user') : txt('small', s.worker)) : txt('small muted', 'No worker named'),
       lineLink(t.name, s.line, `stage ${s.key}`),
+      ruleLink('S-062'),
     ),
     s.description && el('p', { class: 'small muted' }, s.description),
     el('p', {}, s.prompt || 'This stage has no prompt.'),
@@ -175,7 +176,7 @@ function stageArticle(t: FactoryTree, s: WalkStage): HTMLElement {
       el(
         'div',
         { class: 'read-gate', role: 'group', 'aria-label': `Gate ${g.name}` },
-        it('flow-entry', el('strong', {}, `Wait for ${g.name}`), lineLink(t.name, g.line, `gate ${g.name}`)),
+        it('flow-entry', el('strong', {}, `Wait for ${g.name}`), lineLink(t.name, g.line, `gate ${g.name}`), ruleLink('S-079')),
         el('p', {}, g.prompt),
         g.alternatives.length > 0 && el('p', { class: 'small' }, txt('muted', 'Answers '), el('span', { class: 'mono' }, g.alternatives.join(' · '))),
       ),
@@ -228,7 +229,7 @@ function walkthroughView(t: FactoryTree, scope: Scope, read: Reader, walk: Walk)
     return el(
       'section',
       { class: 'trigger', 'aria-label': walk.length === 1 ? 'Trigger' : `Trigger ${w.trigger.automation}` },
-      it('flow-entry', el('h3', {}, walk.length === 1 ? 'Trigger' : `Trigger · ${w.trigger.automation}`), fileLink(t, w.trigger.file)),
+      it('flow-entry', el('h3', {}, walk.length === 1 ? 'Trigger' : `Trigger · ${w.trigger.automation}`), fileLink(t, w.trigger.file), ruleLink('S-083')),
       w.trigger.command
         ? el('p', {}, el('code', {}, `/${w.trigger.command}`), ` in the room starts the ${c?.displayName ?? w.trigger.automation} automation at `, el('code', {}, w.start), '.', c?.mode ? ` Mode: ${c.mode}.` : '')
         : el('p', {}, `No room command starts the ${w.trigger.automation} automation; it starts at `, el('code', {}, w.start), '.'),
@@ -245,7 +246,7 @@ function walkthroughView(t: FactoryTree, scope: Scope, read: Reader, walk: Walk)
       workers.map((w) => workerInstructions(t, scope, read, w)),
       el('h3', { class: 'walk-heading' }, 'Stages in declared order'),
       el('div', { class: 'walk-stages' }, stages.map((s) => stageArticle(t, s))),
-      el('p', { class: 'small muted' }, 'The walkthrough reads the loaded definition. Events show what actually happened.'),
+      el('p', { class: 'small muted' }, 'The walkthrough reads the loaded definition. Rule links are suggested reading, not part of the definition. Events show what actually happened.'),
     ),
   );
 }
