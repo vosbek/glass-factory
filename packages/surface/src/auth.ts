@@ -104,21 +104,32 @@ const NAME = /^[\p{L}\p{N} ]{1,40}$/u;
 /** 32 bytes in base64url without padding: the shape of every token and session id. */
 const SECRET = /^[A-Za-z0-9_-]{43}$/;
 
-// Scripts that may share one name: Japanese mixes Han with kana, Korean Han with Hangul, Chinese Han with Bopomofo.
+// The scripts a name's letters are checked against, by Script_Extensions, so a letter shared by several scripts
+// (the katakana long-vowel mark ー belongs to Hiragana and Katakana) counts for each of them.
 const SCRIPTS = ['Latin', 'Greek', 'Cyrillic', 'Armenian', 'Georgian', 'Hebrew', 'Arabic', 'Syriac', 'Thaana', 'Devanagari',
   'Bengali', 'Gurmukhi', 'Gujarati', 'Oriya', 'Tamil', 'Telugu', 'Kannada', 'Malayalam', 'Sinhala', 'Thai', 'Lao',
   'Tibetan', 'Myanmar', 'Khmer', 'Ethiopic', 'Cherokee', 'Mongolian', 'Han', 'Hiragana', 'Katakana', 'Hangul', 'Bopomofo']
-  .map((sc) => ({ sc, re: new RegExp(`^\\p{Script=${sc}}$`, 'u') }));
+  .map((sc) => ({ sc, re: new RegExp(`^\\p{Script_Extensions=${sc}}$`, 'u') }));
+// Letters of no particular script (the Hawaiian ʻokina, µ): they go with any script, so they are not counted.
+const NEUTRAL = /^[\p{Script=Common}\p{Script=Inherited}]$/u;
+// Scripts that may share one name: Japanese mixes Han with kana, Korean Han with Hangul, Chinese Han with Bopomofo.
 const MIXES = [new Set(['Han', 'Hiragana', 'Katakana']), new Set(['Han', 'Hangul']), new Set(['Han', 'Bopomofo'])];
+/** What a name's letters may come from: any one script (a script not in SCRIPTS is "Other"), or one of MIXES. */
+const ALLOWED = [...SCRIPTS.map((s) => new Set([s.sc])), new Set(['Other']), ...MIXES];
 
-/** True when the letters of `name` come from scripts that do not belong together (Latin with Greek, and so on). */
+/**
+ * True when no single script, and no allowed mix, covers every letter of `name` (Latin with Greek, and so on). Each
+ * letter counts for every script its Script_Extensions name; a letter of no particular script is skipped.
+ */
 function mixesScripts(name: string): boolean {
-  const seen = new Set<string>();
+  const letters: string[][] = [];
   for (const ch of name) {
     if (!/\p{L}/u.test(ch)) continue;
-    seen.add(SCRIPTS.find((s) => s.re.test(ch))?.sc ?? 'Other');
+    const scx = SCRIPTS.filter((s) => s.re.test(ch)).map((s) => s.sc);
+    if (scx.length > 0) letters.push(scx);
+    else if (!NEUTRAL.test(ch)) letters.push(['Other']);
   }
-  return seen.size > 1 && !MIXES.some((mix) => [...seen].every((sc) => mix.has(sc)));
+  return !ALLOWED.some((group) => letters.every((scx) => scx.some((sc) => group.has(sc))));
 }
 
 /**
@@ -151,6 +162,8 @@ export function makeAuth({ stores, now = () => Date.now(), publicUrl }: { stores
   // Everything that changes who is here runs one at a time in this process: redeems (so two can never take one
   // name, one handle, or the first owner's place), invites and revokes (so a revoked owner leaves no live invite).
   const serial = new Mutex();
+  // An invite from an owner who has since been revoked is dead, even if a revoke failed before deleting it.
+  const issuerRevoked = async (inv: InviteRecord) => inv.createdBy !== null && !!(await people.get(inv.createdBy))?.revokedAt;
   const hasOwner = async () => activePeople(await people.list()).some((p) => p.role === 'owner');
 
   async function issue(role: Role, createdBy: string | null) {
@@ -199,7 +212,7 @@ export function makeAuth({ stores, now = () => Date.now(), publicUrl }: { stores
    * Uses an invite: checks the link, then the name, then (one at a time) that the name is free among active people,
    * marks the invite used in one update, and makes the person and a session. A refusal changes nothing, and a failed
    * write after the invite is marked used rolls it back. A first-owner link redeemed after an owner exists is refused
-   * as used, so a stale one can never make a second owner.
+   * as used, so a stale one can never make a second owner; an invite whose owner has been revoked is refused as invalid.
    */
   async function redeemInvite(token: string, rawName: string): Promise<{ person: Person; sessionId: string } | Refusal> {
     if (typeof token !== 'string' || !SECRET.test(token)) return refuse(400, REFUSALS.invalid);
@@ -209,6 +222,7 @@ export function makeAuth({ stores, now = () => Date.now(), publicUrl }: { stores
     if (inv.usedAt) return refuse(410, REFUSALS.used);
     const t = now();
     if (Date.parse(inv.expiresAt) <= t) return refuse(410, REFUSALS.expired);
+    if (await issuerRevoked(inv)) return refuse(400, REFUSALS.invalid);
     const name = checkName(rawName);
     if (!name) return refuse(400, REFUSALS.name);
 
@@ -216,6 +230,7 @@ export function makeAuth({ stores, now = () => Date.now(), publicUrl }: { stores
       const everyone = await people.list();
       const here = activePeople(everyone);
       if (inv.createdBy === null && here.some((p) => p.role === 'owner')) return refuse(410, REFUSALS.used);
+      if (await issuerRevoked(inv)) return refuse(400, REFUSALS.invalid);
       if (here.some((p) => nameKey(p.name) === nameKey(name))) return refuse(409, REFUSALS.taken);
 
       const person: Person = {
@@ -284,7 +299,9 @@ export function makeAuth({ stores, now = () => Date.now(), publicUrl }: { stores
     if (!(t - Date.parse(s.lastSeenAt) <= SEEN_EVERY)) {
       const seen = iso(t);
       await sessions.update(sid, (cur) => ({ ...cur, lastSeenAt: seen }));
-      return (await people.update(p.id, (cur) => ({ ...cur, lastSeenAt: seen }))) ?? null;
+      // revoked between the read above and this update: still nobody
+      const q = await people.update(p.id, (cur) => ({ ...cur, lastSeenAt: seen }));
+      return q && !q.revokedAt ? q : null;
     }
     return p;
   }
@@ -301,13 +318,15 @@ export function makeAuth({ stores, now = () => Date.now(), publicUrl }: { stores
   /**
    * Revokes a person: marks them `revokedAt` (the record stays, so their name is still swapped for their handle in
    * old messages), and deletes every session of theirs and every invite of theirs not yet used. Their name is free
-   * for someone new; their handle is never reused. → true when there was an active person with that id.
+   * for someone new; their handle is never reused. It can be run again: on a person already revoked it deletes any
+   * session or unused invite left by a revoke that failed part-way. → true when there is a person with that id.
    */
   function revokePerson(id: string): Promise<boolean> {
     return serial.run(async () => {
       const p = typeof id === 'string' ? await people.get(id) : null;
-      if (!p || p.revokedAt) return false;
-      await people.update(id, (cur) => ({ ...cur, revokedAt: iso(now()) }));
+      if (!p) return false;
+      // a second call finishes the clean-up of a revoke that failed part-way, and keeps the first revokedAt
+      if (!p.revokedAt) await people.update(id, (cur) => ({ ...cur, revokedAt: cur.revokedAt ?? iso(now()) }));
       for (const s of await sessions.list()) if (s.personId === id) await sessions.delete(s.id);
       for (const i of await invites.list()) if (i.createdBy === id && !i.usedAt) await invites.delete(i.id);
       return true;

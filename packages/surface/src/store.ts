@@ -5,7 +5,8 @@
 // mid-write leaves the last committed file whole.
 // @anchor support: stores for the surface's people, invites and sessions, in memory or in JSON files
 import { randomUUID } from 'node:crypto';
-import { mkdir, open, readFile, rename, rm, stat } from 'node:fs/promises';
+import { link, mkdir, open, readFile, rename, rm, stat } from 'node:fs/promises';
+import type { FileHandle } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 
 /**
@@ -89,36 +90,101 @@ export const LOCK_STALE_MS = 10_000;
 /** How long to wait for a lock file before giving up with an error. */
 const LOCK_WAIT_MS = 60_000;
 
+const BUSY = new Set(['EEXIST', 'EPERM', 'EACCES', 'EBUSY']);
+
+/** The owner token in a lock file, or null when there is no lock file (or it cannot be read just now). */
+async function lockToken(lock: string): Promise<string | null> {
+  try {
+    return await readFile(lock, 'utf8');
+  } catch (e) {
+    if (codeOf(e) === 'ENOENT' || BUSY.has(codeOf(e) ?? '')) return null;
+    throw e;
+  }
+}
+
 /**
- * Takes the cross-process lock `lock` by creating it exclusively, retrying with a small growing backoff. A lock file
- * older than LOCK_STALE_MS is removed as stale. Windows reports a file being deleted as EPERM, so that counts as busy.
+ * Takes the cross-process lock `lock` by creating it exclusively with a token of our own in it, retrying with a
+ * small growing backoff, and returns the token. Windows reports a file being deleted as EPERM, so that counts as
+ * busy. If writing the token fails, the half-made lock file is removed before the error is thrown.
  */
-async function takeLockFile(lock: string): Promise<void> {
+async function takeLockFile(lock: string): Promise<string> {
+  const token = `${process.pid}.${randomUUID()}\n`;
   const start = Date.now();
   for (let i = 0; ; i++) {
+    let fh: FileHandle | null = null;
     try {
-      const fh = await open(lock, 'wx');
+      fh = await open(lock, 'wx');
+    } catch (e) {
+      if (!BUSY.has(codeOf(e) ?? '')) throw e;
+    }
+    if (fh) {
       try {
-        await fh.writeFile(`${process.pid}\n`);
-      } finally {
+        await fh.writeFile(token);
         await fh.close();
+      } catch (e) {
+        await fh.close().catch(() => undefined);
+        await rm(lock, { force: true }).catch(() => undefined);
+        throw e;
       }
-      return;
-    } catch (e) {
-      const code = codeOf(e);
-      if (code !== 'EEXIST' && code !== 'EPERM' && code !== 'EACCES' && code !== 'EBUSY') throw e;
+      return token;
     }
-    try {
-      if (Date.now() - (await stat(lock)).mtimeMs > LOCK_STALE_MS) {
-        await rm(lock, { force: true });
-        continue;
-      }
-    } catch (e) {
-      if (codeOf(e) === 'ENOENT') continue; // released between the create and the stat
-      throw e;
-    }
+    if (await stealIfStale(lock)) continue;
     if (Date.now() - start > LOCK_WAIT_MS) throw new Error(`could not take the lock ${lock} within ${LOCK_WAIT_MS / 1000} s`);
     await sleep(Math.min(5 * (i + 1), 50) + Math.random() * 5);
+  }
+}
+
+/**
+ * Removes `lock` when it is older than LOCK_STALE_MS (left by a process that died holding it), by renaming it to a
+ * name of our own and checking that what it moved aside is still the stale lock it saw (the same token, still old).
+ * Only then has this waiter stolen it, and only then does the caller try the exclusive create again at once; anyone
+ * else backs off as usual. If the file moved aside is a live lock (another waiter stole the stale one first and a new
+ * holder took its place), it is put back with an exclusive link. Several waiters may each move the same stale file
+ * along (a Windows rename follows the handle it opened, not the name), and only the last one to see it holds it.
+ * → true when the caller should try to create the lock again at once (a steal, or the lock is gone).
+ */
+async function stealIfStale(lock: string): Promise<boolean> {
+  const isStale = async (path: string) => Date.now() - (await stat(path)).mtimeMs > LOCK_STALE_MS;
+  try {
+    if (!(await isStale(lock))) return false;
+  } catch (e) {
+    if (codeOf(e) === 'ENOENT') return true; // released between the create and the stat
+    if (BUSY.has(codeOf(e) ?? '')) return false;
+    throw e;
+  }
+  const seen = await lockToken(lock);
+  if (seen === null) return false;
+  const aside = `${lock}.${process.pid}.${randomUUID()}.stale`;
+  try {
+    await rename(lock, aside);
+  } catch (e) {
+    if (codeOf(e) === 'ENOENT' || BUSY.has(codeOf(e) ?? '')) return false; // another waiter stole it first
+    throw e;
+  }
+  let ours = false;
+  try {
+    ours = (await lockToken(aside)) === seen && (await isStale(aside));
+  } catch {
+    // moved on again by another waiter (on Windows a rename follows a handle opened before ours): not ours
+    ours = false;
+  } finally {
+    // not the stale lock we saw: a live one, put back unless a newer lock is already there
+    if (!ours) await link(aside, lock).catch(() => undefined);
+    await rm(aside, { force: true }).catch(() => undefined);
+  }
+  return ours;
+}
+
+/**
+ * Releases `lock` when it still holds `token` (a lock stolen as stale after LOCK_STALE_MS belongs to someone else
+ * now). Never throws: an error is logged, and the stale timeout frees a lock file left behind, so a failed release
+ * can never turn a committed write into a reported failure.
+ */
+async function releaseLockFile(lock: string, token: string): Promise<void> {
+  try {
+    if ((await lockToken(lock)) === token) await rm(lock, { force: true });
+  } catch (e) {
+    console.warn(`could not release the lock ${lock}: ${(e as Error).message}`);
   }
 }
 
@@ -127,10 +193,19 @@ async function takeLockFile(lock: string): Promise<void> {
  *
  * A change (`put`, `update`, `delete`) runs under two locks: the file's in-process mutex, then the lock file
  * `<file>.lock`, taken by exclusive create, so a second process (a `gf surface` command beside a running server)
- * waits its turn too. A lock file older than LOCK_STALE_MS is taken to be left by a crashed process and removed.
- * Under both locks it reads the file, changes the array, and writes it to a temp file of its own,
- * `<file>.<pid>.<uuid>.tmp`, synced to disk, then renamed over `file` (the temp file is removed if that fails).
+ * waits its turn too. The lock file holds a token of its owner's, and is released only by that owner. A lock file
+ * older than LOCK_STALE_MS is taken to be left by a crashed process, and one waiter steals it by renaming it aside
+ * (stealIfStale). Under both locks a change reads the file, changes the array, and writes it to a temp file of its
+ * own, `<file>.<pid>.<uuid>.tmp`, synced to disk, then renamed over `file` (the temp file is removed if that fails).
+ *
  * Reads take only the in-process mutex: the rename is atomic, so a reader sees the old file or the new one whole.
+ * On Windows, though, a reader in another process that has the file open at the moment of the rename makes it fail
+ * with EPERM. The rename is retried 10 times (about half a second in all); if it still fails, the change is reported
+ * as an error and nothing is half-written: `file` keeps its last committed content and the temp file is removed.
+ *
+ * Residual gap: if a live holder takes longer than LOCK_STALE_MS, or a steal moves a live lock aside in the instant
+ * between another steal and that waiter's create, two processes can hold the lock at once. Changes here take
+ * milliseconds, so either needs a process stalled for 10 s or three waiters racing on a stale lock.
  *
  * A stale temp file left by a crash is never read and never renamed: the committed file is the truth. A missing
  * file is an empty collection; a file that is not a JSON array throws.
@@ -189,14 +264,14 @@ export class FileCollection<T extends { id: string }> implements Collection<T> {
     return this.lock.run(async () => {
       await mkdir(dirname(this.file), { recursive: true });
       const lockFile = `${this.file}.lock`;
-      await takeLockFile(lockFile);
+      const token = await takeLockFile(lockFile);
       try {
         const recs = await this.read();
         const { changed, result } = fn(recs);
         if (changed) await this.write(recs);
         return result;
       } finally {
-        await rm(lockFile, { force: true });
+        await releaseLockFile(lockFile, token);
       }
     });
   }

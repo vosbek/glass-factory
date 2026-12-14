@@ -202,7 +202,9 @@ describe('invite sign-in', () => {
     expect(await auth.sessionFrom(other)).toBeNull();
     expect((await stores.sessions.list()).filter((s) => s.personId === ana.person.id)).toEqual([]);
     expect((await stores.people.get(ana.person.id))?.revokedAt).toBe(new Date(START).toISOString());
-    expect(await auth.revokePerson(ana.person.id)).toBe(false);
+    // a second revoke is allowed (it finishes any clean-up left over) and keeps the first revokedAt
+    expect(await auth.revokePerson(ana.person.id)).toBe(true);
+    expect(await auth.revokePerson('p-nobody')).toBe(false);
     expect((await auth.sessionFrom(ownerSession))?.name).toBe('Demo owner');
   });
 
@@ -265,6 +267,50 @@ describe('invite sign-in', () => {
     }
   });
 
+  it('sessionFrom gives nobody when the person is revoked while their lastSeenAt is stored', async () => {
+    const { auth, join, stores, clock } = await setup();
+    const ana = await join('Ana Lima');
+    clock.t += 10 * 60 * 1000; // past the 5 minute mark, so sessionFrom stores lastSeenAt
+    const get = stores.people.get.bind(stores.people);
+    stores.people.get = async (id) => {
+      const p = await get(id);
+      // the revoke lands between sessionFrom's read and its lastSeenAt update
+      if (p?.id === ana.person.id) await stores.people.update(id, (cur) => ({ ...cur, revokedAt: new Date(clock.t).toISOString() }));
+      return p;
+    };
+    expect(await auth.sessionFrom(ana.sessionId)).toBeNull();
+  });
+
+  it('revokePerson can be run again to finish a revoke that failed part-way', async () => {
+    const { auth, owner, stores, clock } = await setup();
+    const second = ok(await auth.redeemInvite(tokenOf(ok(await auth.createInvite(owner, 'owner')).link), 'Ana Lima')).person;
+    const pending = tokenOf(ok(await auth.createInvite(second, 'member')).link);
+    const list = stores.invites.list.bind(stores.invites);
+    stores.invites.list = async () => {
+      throw new Error('disk busy');
+    };
+    await expect(auth.revokePerson(second.id)).rejects.toThrow('disk busy');
+    stores.invites.list = list;
+    const revokedAt = (await stores.people.get(second.id))!.revokedAt;
+    expect(revokedAt).toBe(new Date(START).toISOString());
+    expect((await stores.invites.list()).filter((i) => i.createdBy === second.id)).toHaveLength(1);
+    clock.t += 1000;
+    expect(await auth.revokePerson(second.id)).toBe(true);
+    expect((await stores.invites.list()).filter((i) => i.createdBy === second.id)).toEqual([]);
+    expect((await stores.people.get(second.id))!.revokedAt).toBe(revokedAt);
+    expect(await auth.redeemInvite(pending, 'Pat One')).toEqual({ status: 400, message: REFUSALS.invalid });
+  });
+
+  it('an invite from a revoked owner is refused as invalid, even if the revoke left it behind', async () => {
+    const { auth, owner, stores } = await setup();
+    const second = ok(await auth.redeemInvite(tokenOf(ok(await auth.createInvite(owner, 'owner')).link), 'Ana Lima')).person;
+    const pending = tokenOf(ok(await auth.createInvite(second, 'member')).link);
+    // a revoke that marked the person and stopped before deleting their invites
+    await stores.people.update(second.id, (cur) => ({ ...cur, revokedAt: new Date(START).toISOString() }));
+    expect(await auth.redeemInvite(pending, 'Pat One')).toEqual({ status: 400, message: REFUSALS.invalid });
+    expect((await stores.people.list()).map((p) => p.name).sort()).toEqual(['Ana Lima', 'Demo owner']);
+  });
+
   it('createFirstOwnerInvite works only while no active owner exists', async () => {
     const stores = memoryStores();
     const auth = makeAuth({ stores, now: () => START, publicUrl: 'http://127.0.0.1:4317' });
@@ -286,6 +332,18 @@ describe('invite sign-in', () => {
     expect(await auth.redeemInvite(await fresh(), 'ANA L\u0130MA')).toEqual(taken); // Turkish dotted capital I
     expect(await auth.redeemInvite(await fresh(), '\u00c1na Lima')).toEqual(taken); // an accent
     expect(await auth.redeemInvite(await fresh(), 'Sam \u041ertiz')).toEqual(name); // Cyrillic O in a Latin name
+  });
+
+  it('letters of no particular script do not count as a mix', async () => {
+    const { join, auth, owner } = await setup();
+    // katakana with the long-vowel mark (Common, used by Hiragana and Katakana), and a Latin name with an okina
+    for (const n of ['\u30e6\u30fc\u30ea', '\u5c71\u7530 \u30e6\u30fc\u30ea', 'Ka\u02bbiulani', '\u30e9\u30fc\u30e1\u30f3', 'Ana \u00b5']) {
+      expect((await join(n)).person.name).toBe(n);
+    }
+    const fresh = async () => tokenOf(ok(await auth.createInvite(owner, 'member')).link);
+    for (const n of ['\u0391na Lima', 'Sam \u041ertiz', '\u0405\u0430m', '\u039flga Ortiz']) {
+      expect(await auth.redeemInvite(await fresh(), n)).toEqual({ status: 400, message: REFUSALS.name });
+    }
   });
 
   it('a name may use one script, or the scripts Japanese, Korean and Chinese mix', async () => {
