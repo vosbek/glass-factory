@@ -59,8 +59,10 @@ invites from the Room.
 
 There are no passwords. An owner makes an invite in the Room (Invite member) or from the person menu. The link works
 once, for 7 days, in the browser that opens it first. The person picks a display name of 1 to 40 letters, numbers or
-spaces, with at least 3 letters, that nobody in the room already uses. A name equal to a gate answer of a loaded tree
-(such as "Approve"), or to a word of one, is refused: the room would swap that answer for the person's handle. The session lasts 30 days in that browser.
+spaces, with at least 3 letters, that nobody in the room already uses. A name the room would swap into a gate answer
+of a loaded tree is refused: the whole answer (such as "Approve") or a word of one ("Request", against
+`request-changes`), since that answer would reach the run as the person's handle. The session lasts 30 days in that
+browser.
 
 A used, expired or mistyped link shows a plain refusal that says what to do instead. An owner can remove a member
 from the person menu. The member's open tabs sign out within 30 seconds, and every request they make after that is

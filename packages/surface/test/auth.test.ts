@@ -64,7 +64,7 @@ describe('invite sign-in', () => {
   });
 
   it('refusals', async () => {
-    const { auth, owner, clock, join } = await setup(memoryStores(), () => ['approve', 'reject', 'send back']);
+    const { auth, owner, clock, join } = await setup(memoryStores(), () => ['approve', 'reject', 'send back', 'request-changes']);
     const fresh = async () => tokenOf(ok(await auth.createInvite(owner, 'member')).link);
     const seen = new Set<string>();
     const expectRefusal = (got: unknown, status: Refusal['status'], key: keyof typeof REFUSALS) => {
@@ -97,9 +97,12 @@ describe('invite sign-in', () => {
     }
     // a name of fewer than 3 letters (digits and spaces do not count)
     for (const short of ['Al', 'A 1', 'Bo 12', 'x']) expectRefusal(await auth.redeemInvite(await fresh(), short), 400, 'short');
-    // a name that is a gate answer, or a word of one, in a loaded tree, ignoring case and accents
-    for (const word of ['Approve', 'REJECT', 'Send', 'back', 'send  back', 'Appróve']) expectRefusal(await auth.redeemInvite(await fresh(), word), 400, 'reserved');
+    // a name that the room's scrubber would swap into a gate answer: the whole answer or a word of one, ignoring case and
+    // accents, where a hyphen splits words as it does for the scrubber ("Request" would turn request-changes into a handle)
+    for (const word of ['Approve', 'REJECT', 'Send', 'back', 'send  back', 'Appróve', 'Request', 'changes']) expectRefusal(await auth.redeemInvite(await fresh(), word), 400, 'reserved');
     expect(ok(await auth.redeemInvite(await fresh(), 'Approver Lee')).person.name).toBe('Approver Lee');
+    // the scrubber would leave request-changes alone for this name (a hyphen is not a space), so it may join
+    expect(ok(await auth.redeemInvite(await fresh(), 'Request Changes')).person.name).toBe('Request Changes');
     // a member creating an invite
     const sam = await join('Sam Ortiz');
     expectRefusal(await auth.createInvite(sam.person, 'member'), 403, 'ownerOnly');

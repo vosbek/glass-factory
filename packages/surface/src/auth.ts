@@ -14,7 +14,7 @@
 // @anchor support: invite links, display names, handles and revocable sessions for the surface
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { join } from 'node:path';
-import { newHandle } from './privacy.ts';
+import { newHandle, toHandles } from './privacy.ts';
 import { FileCollection, MemoryCollection, Mutex } from './store.ts';
 import type { Collection } from './store.ts';
 
@@ -161,8 +161,8 @@ const refuse = (status: Refusal['status'], message: string): Refusal => ({ statu
 export const NAME_MIN_LETTERS = 3;
 
 /**
- * `reserved` gives the gate answers of the loaded trees: no name may equal one, or any word of one (compared by
- * `nameKey`). A member named "Approve" would have every "approve" answer swapped for their handle (privacy.ts).
+ * `reserved` gives the gate answers of the loaded trees: a name is refused when `toHandles` would change any of them
+ * (privacy.ts), so a member named "Approve" or "Request" (against `request-changes`) cannot turn an answer into a handle.
  */
 export function makeAuth({
   stores,
@@ -228,7 +228,7 @@ export function makeAuth({
   }
 
   /**
-   * Uses an invite: checks the link, then the name (its form, at least NAME_MIN_LETTERS letters, and no reserved word),
+   * Uses an invite: checks the link, then the name (its form, at least NAME_MIN_LETTERS letters, and not swapped into a gate answer),
    * then (one at a time) that the name is free among active people,
    * marks the invite used in one update, and makes the person and a session. A refusal changes nothing, and a failed
    * write after the invite is marked used rolls it back. A first-owner link redeemed after an owner exists is refused
@@ -246,11 +246,9 @@ export function makeAuth({
     const name = checkName(rawName);
     if (!name) return refuse(400, REFUSALS.name);
     if ((name.match(/\p{L}/gu) ?? []).length < NAME_MIN_LETTERS) return refuse(400, REFUSALS.short);
-    const key = nameKey(name);
-    for (const answer of reserved()) {
-      const whole = nameKey(answer);
-      if (whole === key || whole.split(' ').includes(key)) return refuse(400, REFUSALS.reserved);
-    }
+    // The scrubber itself is the test: one notion of a word, of case and of accents, so the two cannot drift.
+    const probe: Person[] = [{ id: '', handle: 'member-aaaaaa', name, role: 'member', joinedAt: '', lastSeenAt: '' }];
+    for (const answer of reserved()) if (toHandles(answer, probe) !== answer) return refuse(400, REFUSALS.reserved);
 
     return serial.run(async () => {
       const everyone = await people.list();
