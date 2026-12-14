@@ -2605,6 +2605,14 @@
       }
     },
     {
+      "id": "rt:module:packages/surface/src/presentation.ts",
+      "kind": "module",
+      "label": "packages/surface/src/presentation.ts",
+      "source": {
+        "file": "packages/surface/src/presentation.ts"
+      }
+    },
+    {
       "id": "rt:module:packages/surface/src/privacy.ts",
       "kind": "module",
       "label": "packages/surface/src/privacy.ts",
@@ -2626,6 +2634,38 @@
       "label": "packages/surface/src/store.ts",
       "source": {
         "file": "packages/surface/src/store.ts"
+      }
+    },
+    {
+      "id": "rt:module:packages/surface/src/views/cost.ts",
+      "kind": "module",
+      "label": "packages/surface/src/views/cost.ts",
+      "source": {
+        "file": "packages/surface/src/views/cost.ts"
+      }
+    },
+    {
+      "id": "rt:module:packages/surface/src/views/runs.ts",
+      "kind": "module",
+      "label": "packages/surface/src/views/runs.ts",
+      "source": {
+        "file": "packages/surface/src/views/runs.ts"
+      }
+    },
+    {
+      "id": "rt:module:packages/surface/src/views/summary.ts",
+      "kind": "module",
+      "label": "packages/surface/src/views/summary.ts",
+      "source": {
+        "file": "packages/surface/src/views/summary.ts"
+      }
+    },
+    {
+      "id": "rt:module:packages/surface/src/views/totals.ts",
+      "kind": "module",
+      "label": "packages/surface/src/views/totals.ts",
+      "source": {
+        "file": "packages/surface/src/views/totals.ts"
       }
     },
     {
@@ -6989,6 +7029,22 @@
       }
     },
     {
+      "id": "rt:symbol:packages/surface/src/presentation.ts#gateCard",
+      "kind": "symbol",
+      "label": "gateCard",
+      "source": {
+        "file": "packages/surface/src/presentation.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface/src/presentation.ts#stageLabel",
+      "kind": "symbol",
+      "label": "stageLabel",
+      "source": {
+        "file": "packages/surface/src/presentation.ts"
+      }
+    },
+    {
       "id": "rt:symbol:packages/surface/src/privacy.ts#EXCERPT_HEADER",
       "kind": "symbol",
       "label": "EXCERPT_HEADER",
@@ -7106,6 +7162,198 @@
       "label": "Mutex",
       "source": {
         "file": "packages/surface/src/store.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface/src/views/cost.ts#CostMeter",
+      "kind": "symbol",
+      "label": "CostMeter",
+      "source": {
+        "file": "packages/surface/src/views/cost.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface/src/views/cost.ts#costMeter",
+      "kind": "symbol",
+      "label": "costMeter",
+      "source": {
+        "file": "packages/surface/src/views/cost.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface/src/views/runs.ts#DARK_NOTICE",
+      "kind": "symbol",
+      "label": "DARK_NOTICE",
+      "source": {
+        "file": "packages/surface/src/views/runs.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface/src/views/runs.ts#DecisionView",
+      "kind": "symbol",
+      "label": "DecisionView",
+      "source": {
+        "file": "packages/surface/src/views/runs.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface/src/views/runs.ts#GateCardView",
+      "kind": "symbol",
+      "label": "GateCardView",
+      "source": {
+        "file": "packages/surface/src/views/runs.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface/src/views/runs.ts#RunContext",
+      "kind": "symbol",
+      "label": "RunContext",
+      "source": {
+        "file": "packages/surface/src/views/runs.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface/src/views/runs.ts#RunDetail",
+      "kind": "symbol",
+      "label": "RunDetail",
+      "source": {
+        "file": "packages/surface/src/views/runs.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface/src/views/runs.ts#SessionView",
+      "kind": "symbol",
+      "label": "SessionView",
+      "source": {
+        "file": "packages/surface/src/views/runs.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface/src/views/runs.ts#TIMELINE_PAGE",
+      "kind": "symbol",
+      "label": "TIMELINE_PAGE",
+      "source": {
+        "file": "packages/surface/src/views/runs.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface/src/views/runs.ts#ToolCard",
+      "kind": "symbol",
+      "label": "ToolCard",
+      "source": {
+        "file": "packages/surface/src/views/runs.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface/src/views/runs.ts#runDetail",
+      "kind": "symbol",
+      "label": "runDetail",
+      "source": {
+        "file": "packages/surface/src/views/runs.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface/src/views/runs.ts#runSummaries",
+      "kind": "symbol",
+      "label": "runSummaries",
+      "source": {
+        "file": "packages/surface/src/views/runs.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface/src/views/summary.ts#CARD_MAX",
+      "kind": "symbol",
+      "label": "CARD_MAX",
+      "source": {
+        "file": "packages/surface/src/views/summary.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface/src/views/summary.ts#TimelineItem",
+      "kind": "symbol",
+      "label": "TimelineItem",
+      "source": {
+        "file": "packages/surface/src/views/summary.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface/src/views/summary.ts#callOf",
+      "kind": "symbol",
+      "label": "callOf",
+      "source": {
+        "file": "packages/surface/src/views/summary.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface/src/views/summary.ts#eventTitle",
+      "kind": "symbol",
+      "label": "eventTitle",
+      "source": {
+        "file": "packages/surface/src/views/summary.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface/src/views/summary.ts#explain",
+      "kind": "symbol",
+      "label": "explain",
+      "source": {
+        "file": "packages/surface/src/views/summary.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface/src/views/summary.ts#summarize",
+      "kind": "symbol",
+      "label": "summarize",
+      "source": {
+        "file": "packages/surface/src/views/summary.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface/src/views/summary.ts#timelineItem",
+      "kind": "symbol",
+      "label": "timelineItem",
+      "source": {
+        "file": "packages/surface/src/views/summary.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface/src/views/totals.ts#RunFilter",
+      "kind": "symbol",
+      "label": "RunFilter",
+      "source": {
+        "file": "packages/surface/src/views/totals.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface/src/views/totals.ts#RunSummary",
+      "kind": "symbol",
+      "label": "RunSummary",
+      "source": {
+        "file": "packages/surface/src/views/totals.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface/src/views/totals.ts#RunTotals",
+      "kind": "symbol",
+      "label": "RunTotals",
+      "source": {
+        "file": "packages/surface/src/views/totals.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface/src/views/totals.ts#runMatches",
+      "kind": "symbol",
+      "label": "runMatches",
+      "source": {
+        "file": "packages/surface/src/views/totals.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface/src/views/totals.ts#runTotals",
+      "kind": "symbol",
+      "label": "runTotals",
+      "source": {
+        "file": "packages/surface/src/views/totals.ts"
       }
     },
     {
@@ -8429,14 +8677,6 @@
       }
     },
     {
-      "id": "rt:symbol:tools/run/commands.ts#summarize",
-      "kind": "symbol",
-      "label": "summarize",
-      "source": {
-        "file": "tools/run/commands.ts"
-      }
-    },
-    {
       "id": "rt:symbol:tools/run/tree-pin.ts#LAYOUT",
       "kind": "symbol",
       "label": "LAYOUT",
@@ -8850,6 +9090,22 @@
       "label": "packages/runtime/test/session-spec.test.ts",
       "source": {
         "file": "packages/runtime/test/session-spec.test.ts"
+      }
+    },
+    {
+      "id": "rt:test:packages/surface/test/presentation.test.ts",
+      "kind": "test",
+      "label": "packages/surface/test/presentation.test.ts",
+      "source": {
+        "file": "packages/surface/test/presentation.test.ts"
+      }
+    },
+    {
+      "id": "rt:test:packages/surface/test/views-runs.test.ts",
+      "kind": "test",
+      "label": "packages/surface/test/views-runs.test.ts",
+      "source": {
+        "file": "packages/surface/test/views-runs.test.ts"
       }
     },
     {
@@ -14040,6 +14296,11 @@
     },
     {
       "from": "rt:module:packages/surface/src/index.ts",
+      "to": "rt:module:packages/surface/src/presentation.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/surface/src/index.ts",
       "to": "rt:module:packages/surface/src/privacy.ts",
       "kind": "imports"
     },
@@ -14051,6 +14312,26 @@
     {
       "from": "rt:module:packages/surface/src/index.ts",
       "to": "rt:module:packages/surface/src/store.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/surface/src/index.ts",
+      "to": "rt:module:packages/surface/src/views/cost.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/surface/src/index.ts",
+      "to": "rt:module:packages/surface/src/views/runs.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/surface/src/index.ts",
+      "to": "rt:module:packages/surface/src/views/summary.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/surface/src/index.ts",
+      "to": "rt:module:packages/surface/src/views/totals.ts",
       "kind": "imports"
     },
     {
@@ -14095,6 +14376,21 @@
     },
     {
       "from": "rt:module:packages/surface/src/ports.ts",
+      "to": "rt:package:runtime",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/surface/src/presentation.ts",
+      "to": "rt:symbol:packages/surface/src/presentation.ts#gateCard",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface/src/presentation.ts",
+      "to": "rt:symbol:packages/surface/src/presentation.ts#stageLabel",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface/src/presentation.ts",
       "to": "rt:package:runtime",
       "kind": "imports"
     },
@@ -14197,6 +14493,171 @@
       "from": "rt:module:packages/surface/src/store.ts",
       "to": "rt:symbol:packages/surface/src/store.ts#Mutex",
       "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface/src/views/cost.ts",
+      "to": "rt:symbol:packages/surface/src/views/cost.ts#CostMeter",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface/src/views/cost.ts",
+      "to": "rt:symbol:packages/surface/src/views/cost.ts#costMeter",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface/src/views/cost.ts",
+      "to": "rt:package:runtime",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/surface/src/views/cost.ts",
+      "to": "spec:deviation:D-1",
+      "kind": "realizes"
+    },
+    {
+      "from": "rt:module:packages/surface/src/views/runs.ts",
+      "to": "rt:symbol:packages/surface/src/views/runs.ts#DARK_NOTICE",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface/src/views/runs.ts",
+      "to": "rt:symbol:packages/surface/src/views/runs.ts#DecisionView",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface/src/views/runs.ts",
+      "to": "rt:symbol:packages/surface/src/views/runs.ts#GateCardView",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface/src/views/runs.ts",
+      "to": "rt:symbol:packages/surface/src/views/runs.ts#RunContext",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface/src/views/runs.ts",
+      "to": "rt:symbol:packages/surface/src/views/runs.ts#RunDetail",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface/src/views/runs.ts",
+      "to": "rt:symbol:packages/surface/src/views/runs.ts#SessionView",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface/src/views/runs.ts",
+      "to": "rt:symbol:packages/surface/src/views/runs.ts#TIMELINE_PAGE",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface/src/views/runs.ts",
+      "to": "rt:symbol:packages/surface/src/views/runs.ts#ToolCard",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface/src/views/runs.ts",
+      "to": "rt:symbol:packages/surface/src/views/runs.ts#runDetail",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface/src/views/runs.ts",
+      "to": "rt:symbol:packages/surface/src/views/runs.ts#runSummaries",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface/src/views/runs.ts",
+      "to": "rt:module:packages/surface/src/presentation.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/surface/src/views/runs.ts",
+      "to": "rt:module:packages/surface/src/views/summary.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/surface/src/views/runs.ts",
+      "to": "rt:module:packages/surface/src/views/totals.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/surface/src/views/runs.ts",
+      "to": "rt:package:runtime",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/surface/src/views/runs.ts",
+      "to": "rt:package:tree",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/surface/src/views/summary.ts",
+      "to": "rt:symbol:packages/surface/src/views/summary.ts#CARD_MAX",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface/src/views/summary.ts",
+      "to": "rt:symbol:packages/surface/src/views/summary.ts#TimelineItem",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface/src/views/summary.ts",
+      "to": "rt:symbol:packages/surface/src/views/summary.ts#callOf",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface/src/views/summary.ts",
+      "to": "rt:symbol:packages/surface/src/views/summary.ts#eventTitle",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface/src/views/summary.ts",
+      "to": "rt:symbol:packages/surface/src/views/summary.ts#explain",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface/src/views/summary.ts",
+      "to": "rt:symbol:packages/surface/src/views/summary.ts#summarize",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface/src/views/summary.ts",
+      "to": "rt:symbol:packages/surface/src/views/summary.ts#timelineItem",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface/src/views/summary.ts",
+      "to": "rt:package:runtime",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/surface/src/views/totals.ts",
+      "to": "rt:symbol:packages/surface/src/views/totals.ts#RunFilter",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface/src/views/totals.ts",
+      "to": "rt:symbol:packages/surface/src/views/totals.ts#RunSummary",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface/src/views/totals.ts",
+      "to": "rt:symbol:packages/surface/src/views/totals.ts#RunTotals",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface/src/views/totals.ts",
+      "to": "rt:symbol:packages/surface/src/views/totals.ts#runMatches",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface/src/views/totals.ts",
+      "to": "rt:symbol:packages/surface/src/views/totals.ts#runTotals",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface/src/views/totals.ts",
+      "to": "rt:package:runtime",
+      "kind": "imports"
     },
     {
       "from": "rt:module:packages/tree/src/blueprint.ts",
@@ -15655,11 +16116,6 @@
     },
     {
       "from": "rt:module:tools/run/commands.ts",
-      "to": "rt:symbol:tools/run/commands.ts#summarize",
-      "kind": "contains"
-    },
-    {
-      "from": "rt:module:tools/run/commands.ts",
       "to": "rt:module:tools/gf.ts",
       "kind": "imports"
     },
@@ -15671,6 +16127,11 @@
     {
       "from": "rt:module:tools/run/commands.ts",
       "to": "rt:package:runtime",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:tools/run/commands.ts",
+      "to": "rt:package:surface",
       "kind": "imports"
     },
     {
@@ -17060,6 +17521,16 @@
     },
     {
       "from": "rt:package:surface",
+      "to": "spec:statement:S-081",
+      "kind": "carries"
+    },
+    {
+      "from": "rt:package:surface",
+      "to": "spec:statement:S-082",
+      "kind": "carries"
+    },
+    {
+      "from": "rt:package:surface",
       "to": "rt:module:packages/surface/src/auth.ts",
       "kind": "contains"
     },
@@ -17075,6 +17546,11 @@
     },
     {
       "from": "rt:package:surface",
+      "to": "rt:module:packages/surface/src/presentation.ts",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:surface",
       "to": "rt:module:packages/surface/src/privacy.ts",
       "kind": "contains"
     },
@@ -17086,6 +17562,26 @@
     {
       "from": "rt:package:surface",
       "to": "rt:module:packages/surface/src/store.ts",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:surface",
+      "to": "rt:module:packages/surface/src/views/cost.ts",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:surface",
+      "to": "rt:module:packages/surface/src/views/runs.ts",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:surface",
+      "to": "rt:module:packages/surface/src/views/summary.ts",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:surface",
+      "to": "rt:module:packages/surface/src/views/totals.ts",
       "kind": "contains"
     },
     {
@@ -17951,6 +18447,26 @@
     {
       "from": "rt:test:packages/runtime/test/session-spec.test.ts",
       "to": "spec:statement:S-035",
+      "kind": "proves"
+    },
+    {
+      "from": "rt:test:packages/surface/test/presentation.test.ts",
+      "to": "spec:statement:S-081",
+      "kind": "proves"
+    },
+    {
+      "from": "rt:test:packages/surface/test/presentation.test.ts",
+      "to": "spec:statement:S-082",
+      "kind": "proves"
+    },
+    {
+      "from": "rt:test:packages/surface/test/views-runs.test.ts",
+      "to": "spec:statement:S-081",
+      "kind": "proves"
+    },
+    {
+      "from": "rt:test:packages/surface/test/views-runs.test.ts",
+      "to": "spec:statement:S-082",
       "kind": "proves"
     },
     {

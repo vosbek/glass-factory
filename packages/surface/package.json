@@ -9,6 +9,7 @@
     ".": "./src/index.ts"
   },
   "dependencies": {
-    "@glass-factory/runtime": "*"
+    "@glass-factory/runtime": "*",
+    "@glass-factory/tree": "*"
   }
 }

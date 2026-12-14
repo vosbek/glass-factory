@@ -5617,9 +5617,13 @@
       "kind": "statement",
       "label": "A gate's `prompt` says what to show the reviewer.",
       "data": {
-        "status": "planned",
+        "status": "carried",
         "kind": "execution",
-        "milestone": 3
+        "carrier": "surface",
+        "tests": [
+          "packages/surface/test/presentation.test.ts::shows the exact gate prompt and declared alternatives",
+          "packages/surface/test/views-runs.test.ts::runDetail > gate card shows the tree's gate prompt and alternatives"
+        ]
       }
     },
     {
@@ -5627,9 +5631,13 @@
       "kind": "statement",
       "label": "`displayName` and `description` label a stage; identity is its key.",
       "data": {
-        "status": "planned",
+        "status": "carried",
         "kind": "format",
-        "milestone": 3
+        "carrier": "surface",
+        "tests": [
+          "packages/surface/test/presentation.test.ts::keeps the stage key independent of the display label and description",
+          "packages/surface/test/views-runs.test.ts::runDetail > stages group events in order and use displayName labels"
+        ]
       }
     },
     {

@@ -14,70 +14,23 @@ import {
   RunRefused, ScriptedHarness, startRun,
 } from '@glass-factory/runtime';
 import type { Entry, EngineDeps, EventSink, RunEvent, RunState, Script } from '@glass-factory/runtime';
+import { summarize } from '@glass-factory/surface';
 import { parse } from 'yaml';
 import { register } from '../gf.ts';
 import { git, treeCommitOf } from './tree-pin.ts';
 
 export { treeCommitOf } from './tree-pin.ts';
+// The event phrase lives with the surface's read models, which show it in the run timeline.
+export { summarize } from '@glass-factory/surface';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const DEFAULT_STATE = '.glass';
-const SUMMARY_MAX = 120;
 const NOT_SPEC = ' (not spec semantics)';
 
 export const EXIT_WAITING = 10;
 
 // ---------------------------------------------------------------------------------------------------------------
 // Printing
-
-const clip = (s: string, n = SUMMARY_MAX): string => {
-  const one = s.replace(/\s+/g, ' ').trim();
-  return one.length <= n ? one : `${one.slice(0, n - 3)}...`;
-};
-
-const str = (v: unknown): string | undefined => (typeof v === 'string' && v !== '' ? v : undefined);
-
-/** A short, kind-specific phrase for one event: where it happened, what it was, and the reason given. Max 120 characters. */
-export function summarize(e: Pick<RunEvent, 'kind' | 'stage' | 'worker' | 'payload'>): string {
-  const p = e.payload;
-  const parts: string[] = [];
-  switch (e.kind) {
-    case 'entry.received':
-      if (str(p.provider) !== undefined) parts.push(`${str(p.provider)}/${str(p.event) ?? ''}`);
-      break;
-    case 'automation.matched':
-    case 'run.started':
-      parts.push(`automation ${str(p.automation) ?? ''}`);
-      break;
-    case 'session.started':
-    case 'session.resumed':
-      parts.push(`worker ${e.worker ?? ''}`);
-      break;
-    case 'turn':
-      parts.push(`worker ${e.worker ?? ''}`, `${typeof p.toolCalls === 'number' ? p.toolCalls : 0} tool calls`);
-      if (str(p.text) !== undefined) parts.push(`says: ${str(p.text)}`);
-      break;
-    case 'tool.call':
-      parts.push(`${str(p.name) ?? ''}${e.worker ? ` by ${e.worker}` : ''}`);
-      break;
-    case 'tool.result':
-      parts.push(`${str(p.name) ?? ''} ${p.ok === true ? 'ok' : 'failed'}`);
-      if (p.ok !== true && str(p.content) !== undefined) parts.push(str(p.content)!);
-      break;
-    default: {
-      if (e.worker) parts.push(`worker ${e.worker}`);
-      if (e.stage) parts.push(`stage ${e.stage}`);
-      if (str(p.gate) !== undefined) parts.push(`gate ${str(p.gate)}`);
-      if (str(p.tool) !== undefined) parts.push(`tool ${str(p.tool)}`);
-      if (str(p.rule) !== undefined) parts.push(`rule ${str(p.rule)}`);
-      if (str(p.answer) !== undefined) parts.push(`answer "${str(p.answer)}"`);
-      if (typeof p.accepted === 'boolean') parts.push(p.accepted ? 'accepted' : 'refused');
-      const why = str(p.message) ?? str(p.reason) ?? str(p.summary);
-      if (why !== undefined) parts.push(why);
-    }
-  }
-  return clip(parts.join(', '));
-}
 
 /** `<seq> <kind> [<source>] <summary>`, with the scripted mark after scripted events. */
 export function formatEvent(e: RunEvent): string {

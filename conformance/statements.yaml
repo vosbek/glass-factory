@@ -1038,8 +1038,11 @@
   quote: Instructions for what to present to the human reviewer and what decision is needed.
   summary: A gate's `prompt` says what to show the reviewer.
   kind: execution
-  status: planned
-  milestone: 3
+  status: carried
+  carrier: surface
+  tests:
+    - "packages/surface/test/presentation.test.ts::shows the exact gate prompt and declared alternatives"
+    - "packages/surface/test/views-runs.test.ts::runDetail > gate card shows the tree's gate prompt and alternatives"
 - id: S-082
   section: "5.3"
   sources:
@@ -1050,8 +1053,11 @@
     Optional human-readable summary of the stage.
   summary: "`displayName` and `description` label a stage; identity is its key."
   kind: format
-  status: planned
-  milestone: 3
+  status: carried
+  carrier: surface
+  tests:
+    - "packages/surface/test/presentation.test.ts::keeps the stage key independent of the display label and description"
+    - "packages/surface/test/views-runs.test.ts::runDetail > stages group events in order and use displayName labels"
 - id: S-083
   section: "5.4"
   sources:
