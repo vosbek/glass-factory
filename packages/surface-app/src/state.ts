@@ -19,7 +19,8 @@ export interface FactoryTree {
   files: { path: string; kind: string }[];
   /** The room commands of the tree by mode (R-5), as the core's automationsByMode lists them. */
   automations: Record<'supervised' | 'twilight' | 'dark' | 'none', CommandInfo[]>;
-  scripts: { key: string; file: string }[];
+  /** `file` is the repo path, or, with `outside`, only the file name of a script outside the repository. */
+  scripts: { key: string; file: string; outside?: boolean }[];
 }
 
 /** A statement's status in the register, as the conformance scorecard counts it. */

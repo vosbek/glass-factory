@@ -52,13 +52,22 @@ export function runsTab(ctx: AppContext, r: Route): HTMLElement {
 // Transcript and scripts
 
 /** Codex's scriptSteps: the scripts the local harness plays for this automation, each opened through the source viewer. */
-export function scriptSteps(ctx: AppContext, scripts: readonly { key: string; file: string }[]): HTMLElement {
+export function scriptSteps(ctx: AppContext, scripts: readonly { key: string; file: string; outside?: boolean }[]): HTMLElement {
   return it(
     'read-copy script-steps',
     el('h3', {}, 'Local scripts'),
     el('p', { class: 'small muted' }, 'The scripted harness plays these files in place of a model: ', scriptLabel(), '.'),
     scripts.length
-      ? el('ul', { class: 'read-list' }, scripts.map((x) => el('li', {}, sourceButton(x.file, x.key, { api: ctx.api }), txt('micro mono', x.file))))
+      ? el(
+          'ul',
+          { class: 'read-list' },
+          scripts.map((x) =>
+            // A script outside the repository is not in the source snapshot: its name and a note, never a directory.
+            x.outside
+              ? el('li', {}, txt('', x.key), txt('micro mono', x.file), txt('small muted', 'outside the repo'))
+              : el('li', {}, sourceButton(x.file, x.key, { api: ctx.api }), txt('micro mono', x.file)),
+          ),
+        )
       : el('p', { class: 'small muted' }, 'No script file is registered for this automation.'),
   );
 }

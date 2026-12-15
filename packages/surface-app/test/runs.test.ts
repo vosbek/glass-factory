@@ -9,7 +9,7 @@ import { ApiError } from '../src/api.ts';
 import { boot, screens } from '../src/app.ts';
 import { room } from '../src/room.ts';
 import { parse } from '../src/router.ts';
-import { runPage, runsTab } from '../src/run.ts';
+import { runPage, runsTab, scriptSteps } from '../src/run.ts';
 import { runsPage } from '../src/runs.ts';
 import { announce, discussion } from '../src/ui.ts';
 import { ana, fakeApi, FakeLive, makeCtx, mount, sam } from './harness.ts';
@@ -771,6 +771,15 @@ describe('runs', () => {
     expect(head.querySelector('h1')?.textContent).toBe('Tighten the onboarding copy');
     expect(head.querySelector('.pill.waiting')?.textContent).toBe('Waiting for review');
     expect(head.querySelector('.pill.mode')?.textContent).toBe('supervised');
+  });
+
+  it('a script outside the repo is listed by its file name with a note, never a directory or a source button', () => {
+    const ctx = makeCtx({ api: fakeApi({}) });
+    document.body.replaceChildren(scriptSteps(ctx, [{ key: 'gate-demo/review@later', file: 'later-review.yaml', outside: true }]));
+    const item = screen.getByRole('listitem');
+    expect(item.textContent).toContain('later-review.yaml');
+    expect(within(item).getByText('outside the repo')).toBeTruthy();
+    expect(within(item).queryByRole('button')).toBeNull();
   });
 
   it('the transcript shows the session turns and opens the tree scripts', async () => {

@@ -573,10 +573,16 @@ export function createSurfaceServer(opts: SurfaceServerOptions): { server: http.
               check: { ok: t.check.ok, findings: [...t.check.findings] },
               files: treeData.get(name)!.files.map((f) => ({ path: f.path, kind: f.kind })),
               automations: automationsByMode(t.tree),
+              // A script in the snapshot is named by its repo path; one outside the repository by its file name alone,
+              // marked outside, so no absolute path or directory of this machine reaches the browser (Q8).
               scripts: Object.keys(opts.scripts)
                 .sort()
-                .filter((key) => key.startsWith(`${name}/`) && sources.has(opts.scripts[key]!))
-                .map((key) => ({ key, file: opts.scripts[key]! })),
+                .filter((key) => key.startsWith(`${name}/`))
+                .flatMap((key) => {
+                  const file = opts.scripts[key]!;
+                  if (sources.has(file)) return [{ key, file }];
+                  return path.isAbsolute(file) ? [{ key, file: path.basename(file), outside: true }] : [];
+                }),
             };
           }));
         }

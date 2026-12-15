@@ -25,6 +25,9 @@ vi.setConfig({ testTimeout: 20_000 });
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const architecture = architectureData(ROOT);
 const SCRIPT = 'examples/scripts/gate-approve.yaml';
+/** A script outside the repository, as `--script` may name one: an absolute path the browser must never see. */
+const OUTSIDE_DIR = 'gf-outside-scripts-dir';
+const OUTSIDE = path.join(tmpdir(), OUTSIDE_DIR, 'later-review.yaml');
 const sources = sourceSnapshot(ROOT, { spec: architecture.spec, runtime: architecture.runtime }, [], [SCRIPT]);
 const gateDemo = checkTree(path.join(ROOT, 'examples', 'trees', 'gate-demo'));
 const CARRIER = 'packages/runtime/src/carrier/carrier.ts';
@@ -117,7 +120,7 @@ async function start(opts: { publicUrl?: (port: number) => string; join?: boolea
       'gate-demo': { dir: gateDemo.tree.root, tree: gateDemo.tree, commit: 'tree-1', check: { ok: true, findings: [] } },
       broken: { dir: opts.brokenDir ?? gateDemo.tree.root, tree: broken, commit: 'tree-2', check: { ok: false, findings: ['factory.yaml: schemaVersion must be "0.1"'] } },
     },
-    scripts: { 'gate-demo/review': SCRIPT, 'gate-demo/review@reject': 'examples/scripts/not-in-snapshot.yaml' },
+    scripts: { 'gate-demo/review': SCRIPT, 'gate-demo/review@later': OUTSIDE, 'gate-demo/review@reject': 'examples/scripts/not-in-snapshot.yaml' },
     ledger: new MemoryLedgerStore(), limits: DEFAULT_LIMITS, architecture, versions: VERSIONS, refreshVersions: () => VERSIONS, sources, codeIndex, revision,
     timing: { revalidateMs: 50, tailMs: 25, revisionMs: 25 },
   });
@@ -629,17 +632,20 @@ describe('createSurfaceServer', () => {
 
   it('factory lists each tree\'s check, commit and scripts', async () => {
     const s = await start();
-    const trees = (await s.request('GET', '/api/factory', { cookie: s.owner.cookie })).json();
+    const read = await s.request('GET', '/api/factory', { cookie: s.owner.cookie });
+    // A script outside the repository is named by its file name alone: no directory of it reaches the browser.
+    for (const leak of [OUTSIDE, path.dirname(OUTSIDE), JSON.stringify(OUTSIDE).slice(1, -1), OUTSIDE_DIR, tmpdir(), JSON.stringify(tmpdir()).slice(1, -1)]) expect(read.text).not.toContain(leak);
+    const trees = read.json();
     expect(trees.map((t: { name: string }) => t.name)).toEqual(['broken', 'gate-demo']);
     const [broken, demo] = trees;
     expect(broken).toMatchObject({ name: 'broken', commit: 'tree-2', check: { ok: false, findings: ['factory.yaml: schemaVersion must be "0.1"'] } });
     expect(demo).toMatchObject({ name: 'gate-demo', commit: 'tree-1', check: { ok: true, findings: [] } });
     expect(demo.files).toContainEqual({ path: 'factory.yaml', kind: 'factory' });
     expect(demo.automations.none.map((c: CommandInfo) => c.command)).toEqual(['review']);
-    expect(demo.scripts).toEqual([{ key: 'gate-demo/review', file: SCRIPT }]);
+    expect(demo.scripts).toEqual([{ key: 'gate-demo/review', file: SCRIPT }, { key: 'gate-demo/review@later', file: 'later-review.yaml', outside: true }]);
     expect(broken.scripts).toEqual([]);
     for (const t of trees) {
-      for (const sc of t.scripts) expect((await s.request('GET', `/api/source?file=${encodeURIComponent(sc.file)}`, { cookie: s.owner.cookie })).status).toBe(200);
+      for (const sc of t.scripts.filter((x: { outside?: boolean }) => !x.outside)) expect((await s.request('GET', `/api/source?file=${encodeURIComponent(sc.file)}`, { cookie: s.owner.cookie })).status).toBe(200);
     }
     const file = (await s.request('GET', '/api/factory/gate-demo/file?path=factory.yaml', { cookie: s.owner.cookie })).json();
     expect(file.file.path).toBe('factory.yaml');
