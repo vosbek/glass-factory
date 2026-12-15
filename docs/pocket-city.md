@@ -110,7 +110,7 @@ two:
   room reads them through the deployment for its members.
 - Locally a script's `file` step writes them to `<state-dir>/runs/<run>/files/<name>`.
 
-## The kit and its licence
+## The kit
 
 The drawing is made with **Pocket City** by April Zhu (https://april-zhu.com/pocketcity), under the **PolyForm
 Noncommercial License 1.0.0** (https://polyformproject.org/licenses/noncommercial/1.0.0): free for non-commercial
@@ -121,9 +121,6 @@ use only. Map data is © OpenStreetMap contributors, under the ODbL; every page 
   `/opt/pocket-city`. A failed download fails the build with `pocket-city kit download failed`; a changed archive
   fails it with
   `pocket-city kit changed upstream: update the pin in runners/kit.yaml after reviewing it`.
-- **Cleared for the sandbox only.** The owner cleared the kit for the work sandbox as a temporary visual stand-in,
-  to show what the factory does. It is not for any commercial use, and it is to be replaced soon (below). Do not copy
-  the kit, its pictures or its pages anywhere else.
 - **Chromium without its own sandbox.** The kit renders the picture with headless Chromium. The kit runner writes
   `/etc/chromium.d/gf-sandbox`, which adds `--no-sandbox --disable-dev-shm-usage` (ruling T4-5): Chromium's sandbox
   needs kernel features the runtime's container may not give, and `/dev/shm` there is small. Chromium loads only the
@@ -132,7 +129,7 @@ use only. Map data is © OpenStreetMap contributors, under the ODbL; every page 
 
 ## Swapping the kit
 
-A swap is planned soon. The kit sits behind one runner (`runners/kit.yaml`) and one skill (`draw-the-city`, the one
+If you ever want a different drawing kit: it sits behind one runner (`runners/kit.yaml`) and one skill (`draw-the-city`, the one
 place that names the install folder), so a swap touches those first. In the trees repo:
 
 1. Download the new archive and read what changed: its licence and its scripts above all.

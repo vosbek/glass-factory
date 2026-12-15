@@ -1008,11 +1008,6 @@ Have ready:
 - time: the redeploy builds the kit image under arm64 emulation on an x86 machine, which can take much longer than
   part 2's images.
 
-**The kit's licence.** The drawings are made with the Pocket City kit by April Zhu, under the PolyForm
-Noncommercial License 1.0.0. You cleared it for this work sandbox as a temporary visual stand-in, to be swapped soon.
-It is downloaded while the image is built and is never committed to either repo. Do not use it, its pictures or its
-pages for anything commercial.
-
 What only you do:
 
 1. Merge the two update pull requests of step 2, the trees first (or tell Claude Code to merge them for you).
