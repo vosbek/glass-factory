@@ -58,7 +58,7 @@ export const ROOM_REFUSALS = {
    * A command whose text spans lines (N-1, ruling FW-3): a line of its own could end the heredoc a tree's skill writes
    * the text with (pocket-city's find), so the text must be one line.
    */
-  multiline: 'Put the place on one line.',
+  multiline: 'Put the command on one line.',
 } as const;
 
 /** A handle at the very start of a text, as a whole word. */

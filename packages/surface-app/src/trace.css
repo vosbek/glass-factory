@@ -732,7 +732,8 @@
   }
   .runs-table .run-row {
     display: grid;
-    grid-template-columns: auto auto minmax(0, 1fr) auto auto;
+    /* Automation and requester may shrink: a requester with no name shows a random handle, whose width varies. */
+    grid-template-columns: minmax(0, auto) minmax(0, auto) minmax(0, 1fr) auto auto;
     grid-template-areas:
       'req req req status cost'
       'auto who time time time';
@@ -781,6 +782,12 @@
     color: var(--ink-muted);
     font-size: 12px;
     white-space: nowrap;
+  }
+  .runs-table .cell-automation,
+  .runs-table .cell-requester {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
   .runs-table .cell-requester::before,
   .runs-table .cell-started::before {
