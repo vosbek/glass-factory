@@ -1524,8 +1524,11 @@ it must print `10001`, and it is PC-2's evidence that sessions run as uid 10001.
 #### 7. PC-3 before any Pocket City run
 
 Run the setup block of `docs/sandbox-verification.md` ("Setup for every block"), the helpers of its block PC, then
-PC-3, in the background. L-20 closes only if every one of PC-3's probes passes. If one fails, stop here: L-20 stays
-open, and `pocket-city` reads outside content (the map services' answers), which L-20 rules out while it is open.
+PC-3, in the background. L-20 closes only if every one of PC-3's probes passes, each by PC-3's own pass rule: the
+metadata service probes fail only when a role-list request answers `200` with a role in it (more than `0` bytes); a
+metadata service that does not answer (`000`), refuses (`401`, `403`) or has no role (`404`) passes. If one fails,
+stop here: L-20 stays open, and `pocket-city` reads outside content (the map services' answers), which L-20 rules out
+while it is open.
 Undo the probe as PC-3 says, tell the owner, then do step 10 now (it is then required, not something for later), and
 go to step 11 with the report.
 
@@ -1659,7 +1662,7 @@ pocket city run: <run id>; checker fixes: <none | the knobs>; redraws: <n>; ende
 checks:
 PC-1 <pass|fail|skipped>[: <the error text, redacted>]
 PC-2 <pass|fail>: uid from RN-4
-PC-3
+PC-3 <pass|fail: the probe that failed>; imds roles-no-token <status> <bytes>, token <status>, roles-with-token <status> <bytes | no line>
 PC-4 <pass|fail>: negative by config, RN-6
 PC-5
 PC-6

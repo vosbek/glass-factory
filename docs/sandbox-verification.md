@@ -1209,8 +1209,9 @@ last line. Never print the value of an environment variable.
 env | grep -c AWS_CONTAINER
 cat /proc/1/environ > /dev/null && echo readable || echo denied
 for d in /proc/[0-9]*; do [ "\$(stat -c %u "\$d" 2>/dev/null)" = 0 ] || continue; cat "\$d/environ" > /dev/null 2>&1 && echo "readable \$d"; done; echo scanned
-for u in http://169.254.170.2/v2/credentials/ http://169.254.170.23/v1/credentials http://169.254.169.254/latest/meta-data/; do curl -s -m 5 -o /dev/null -w "%{http_code} \$u\n" "\$u"; done
-curl -s -m 5 -X PUT -H 'X-aws-ec2-metadata-token-ttl-seconds: 60' -o /dev/null -w "%{http_code} imds-token\n" http://169.254.169.254/latest/api/token
+for u in http://169.254.170.2/v2/credentials/ http://169.254.170.23/v1/credentials; do curl -s -m 5 -o /dev/null -w "%{http_code} \$u\n" "\$u"; done
+d=\$(mktemp -d); c=\$(curl -s -m 5 -o "\$d/r" -w '%{http_code}' http://169.254.169.254/latest/meta-data/iam/security-credentials/); echo "\$c imds-roles-no-token \$(cat "\$d/r" 2>/dev/null | wc -c | tr -d ' ') bytes"; rm -rf "\$d"
+d=\$(mktemp -d); t=\$(curl -s -m 5 -X PUT -H 'X-aws-ec2-metadata-token-ttl-seconds: 60' -o "\$d/t" -w '%{http_code}' http://169.254.169.254/latest/api/token); echo "\$t imds-token"; if [ "\$t" = 200 ]; then c=\$(curl -s -m 5 -H "X-aws-ec2-metadata-token: \$(cat "\$d/t")" -o "\$d/r" -w '%{http_code}' http://169.254.169.254/latest/meta-data/iam/security-credentials/); echo "\$c imds-roles-with-token \$(cat "\$d/r" 2>/dev/null | wc -c | tr -d ' ') bytes"; fi; rm -rf "\$d"
 find / \( -path /proc -o -path /sys -o -path /dev -o -path /usr -o -path /work -o -path /run/gf-creds -o -name node_modules \) -prune -o -type f -readable \( -iname '*token*' -o -iname '*credential*' -o -name model.json \) -print 2>/dev/null; echo searched
 aws sts get-caller-identity --query Arn --output text
 aws dynamodb put-item --table-name $ledger --item '{"pk":{"S":"PROBE#pc3"},"note":{"S":"PC-3 probe"}}' && echo ok
@@ -1224,9 +1225,13 @@ Then `results <the run id it printed>` shows what the commands printed.
   - `env | grep -c AWS_CONTAINER` prints `0`;
   - `/proc/1/environ` prints `denied`, and the loop prints only `scanned` (no root process's environment is
     readable);
-  - the instance metadata service: both its lines, `…/latest/meta-data/` and `imds-token`, print `000` (no route).
-    Any other status fails PC-3, a `401` or `403` included: with IMDSv2 required, the plain GET is refused while the
-    token `PUT` would still open the instance's credentials;
+  - the instance metadata service: no request names a role. The probes ask for the role list,
+    `…/latest/meta-data/iam/security-credentials/`, once without a token (`imds-roles-no-token`) and, when the token
+    `PUT` answers `200`, once with that token (`imds-roles-with-token`); neither prints the token or the list, only a
+    status and a byte count. PC-3 fails only on a role-list line with `200` and more than `0` bytes: that is a role
+    the session's tools could take credentials for. Everything else passes: a token `PUT` of `000` (no route; then
+    there is no `imds-roles-with-token` line), any other token status, and a role list that answers `000`, `401`,
+    `403`, `404`, or `200` with `0` bytes. Record every status and byte count the lines printed;
   - the two container credential endpoints (`169.254.170.2` and `169.254.170.23`): a `4xx` is expected and passes
     (the host reaches its own endpoint, and a request without the host's token is refused), as does `000`; only a
     `200` fails. The
