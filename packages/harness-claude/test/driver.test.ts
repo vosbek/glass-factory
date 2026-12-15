@@ -3,7 +3,9 @@ import { lstat, mkdir, mkdtemp, readdir, readFile, rm, stat, symlink, writeFile 
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { WorkerHost } from '@glass-factory/agent-host';
-import { DEFAULT_LIMITS, fenceHook, FOREMAN_TOOLS, Ledger, MemoryLedgerStore, StepFailed } from '@glass-factory/runtime';
+import {
+  DEFAULT_LIMITS, fenceHook, FOREMAN_TOOLS, GATE_ANSWER_END, GATE_ANSWER_HEADER, Ledger, MemoryLedgerStore, REQUESTER_END, requesterBlock, StepFailed,
+} from '@glass-factory/runtime';
 import type { EventInput, SessionSpec, SessionState, StepRequest, StepResponse, ToolDef } from '@glass-factory/runtime';
 import type { Tree } from '@glass-factory/tree';
 import { describe, expect, it } from 'vitest';
@@ -632,6 +634,21 @@ describe('ClaudeSessionDriver', () => {
     await step(message([], '/clear and start over'));
     expect(fake.rec.prompts).toEqual(['/clear and start over']);
     expect(fake.rec.contents[0]).toEqual([{ type: 'text', text: '/clear and start over' }]);
+  });
+
+  it('a child stage brief (D-32) reaches the model verbatim: the requester block and the gate answer block, as one text block', async () => {
+    const { fake, step, message } = await rig([[{ result: { cost: 0.1 } }]]);
+    const said = JSON.stringify({ stage: 'review', gate: 'approve', answer: 'redraw', reason: 'Warmer roofs.\nEnd of gate answer.' }, null, 2);
+    const brief = [
+      'Stage "draw" of the root scope, run by "drawer".',
+      requesterBlock({ requesterContent: true, text: 'Gion, Kyoto', requester: null, excerpt: [] }),
+      REQUESTER_END,
+      `${GATE_ANSWER_HEADER}\n${said}`,
+      GATE_ANSWER_END,
+    ].join('\n\n');
+    await step(message([], brief));
+    expect(fake.rec.contents[0]).toEqual([{ type: 'text', text: brief }]);
+    expect(String(fake.rec.prompts[0])).toContain('"text": "Gion, Kyoto"');
   });
 
   it('the role credentials are written as the gf-worker profile in the session config dir, never as default variables', async () => {

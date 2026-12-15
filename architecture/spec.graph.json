@@ -806,6 +806,21 @@
       }
     },
     {
+      "id": "spec:deviation:D-32",
+      "kind": "deviation",
+      "label": "A child stage's brief carries the request and the latest gate answer",
+      "source": {
+        "file": "DEVIATIONS.md",
+        "line": 311
+      },
+      "data": {
+        "class": [
+          "gap-fill"
+        ],
+        "status": "approved"
+      }
+    },
+    {
       "id": "spec:deviation:D-4",
       "kind": "deviation",
       "label": "In twilight mode the factory merges its own tree change",
@@ -917,7 +932,7 @@
       "label": "No reply to `ask_requester` in local runs",
       "source": {
         "file": "DEVIATIONS.md",
-        "line": 319
+        "line": 327
       },
       "data": {
         "class": [
@@ -932,7 +947,7 @@
       "label": "No lock on a run",
       "source": {
         "file": "DEVIATIONS.md",
-        "line": 327
+        "line": 335
       },
       "data": {
         "class": [
@@ -947,7 +962,7 @@
       "label": "Egress policies are enforced at DNS, not by address",
       "source": {
         "file": "DEVIATIONS.md",
-        "line": 335
+        "line": 343
       },
       "data": {
         "class": [
@@ -962,7 +977,7 @@
       "label": "Runner sizes AgentCore cannot give",
       "source": {
         "file": "DEVIATIONS.md",
-        "line": 343
+        "line": 351
       },
       "data": {
         "class": [
@@ -977,7 +992,7 @@
       "label": "Private registry images for runners",
       "source": {
         "file": "DEVIATIONS.md",
-        "line": 351
+        "line": 359
       },
       "data": {
         "class": [
@@ -992,7 +1007,7 @@
       "label": "Signed webhooks",
       "source": {
         "file": "DEVIATIONS.md",
-        "line": 359
+        "line": 367
       },
       "data": {
         "class": [
@@ -1007,7 +1022,7 @@
       "label": "Claude Fable 5.2 is not provisioned",
       "source": {
         "file": "DEVIATIONS.md",
-        "line": 367
+        "line": 375
       },
       "data": {
         "class": [
@@ -1022,7 +1037,7 @@
       "label": "A failed tool's error text reaches the model unredacted",
       "source": {
         "file": "DEVIATIONS.md",
-        "line": 375
+        "line": 383
       },
       "data": {
         "class": [
@@ -1037,7 +1052,7 @@
       "label": "A driver or runner session lives at most 8 hours",
       "source": {
         "file": "DEVIATIONS.md",
-        "line": 383
+        "line": 391
       },
       "data": {
         "class": [
@@ -1067,7 +1082,7 @@
       "label": "A session's own tools hold model-only credentials, pending sandbox check PC-3",
       "source": {
         "file": "DEVIATIONS.md",
-        "line": 391
+        "line": 399
       },
       "data": {
         "class": [
@@ -1082,7 +1097,7 @@
       "label": "The surface runs on the operator's machine; hosting it on AWS waits for a later plan",
       "source": {
         "file": "DEVIATIONS.md",
-        "line": 399
+        "line": 407
       },
       "data": {
         "class": [
@@ -1097,7 +1112,7 @@
       "label": "A first name alone is not replaced by a handle",
       "source": {
         "file": "DEVIATIONS.md",
-        "line": 407
+        "line": 415
       },
       "data": {
         "class": [
@@ -1112,7 +1127,7 @@
       "label": "The guided review and the related-rule links are curated by hand and checked against the graphs, not derived from them",
       "source": {
         "file": "DEVIATIONS.md",
-        "line": 415
+        "line": 423
       },
       "data": {
         "class": [
@@ -1217,7 +1232,7 @@
       "label": "Local runs use a scripted harness, not a model",
       "source": {
         "file": "DEVIATIONS.md",
-        "line": 311
+        "line": 319
       },
       "data": {
         "class": [
@@ -5462,14 +5477,16 @@
     {
       "id": "spec:statement:S-067",
       "kind": "statement",
-      "label": "Any other stage is a child run, given `inputs` from context, with `outputs` read from its result.",
+      "label": "Any other stage is a child run, given `inputs` from context (its brief carries the request and the latest gate answer, D-32), with `outputs` read from its result.",
       "data": {
         "status": "carried",
         "kind": "execution",
         "carrier": "runtime.engine",
         "tests": [
           "packages/runtime/test/engine.test.ts::inline stages, child runs and nested scopes > blueprint-nested: the doer drives scope build, the checker runs verify as a child, and control returns to the foreman",
-          "packages/runtime/test/engine.test.ts::inline stages, child runs and nested scopes > the same worker staffing two stages resumes one session; a file prompt and inputs reach the brief"
+          "packages/runtime/test/engine.test.ts::inline stages, child runs and nested scopes > the same worker staffing two stages resumes one session; a file prompt and inputs reach the brief",
+          "packages/runtime/test/engine.test.ts::child stage briefs carry the run's context (S-067, D-32) > a child stage brief holds the run's request in the labelled requester block; the foreman's messages are unchanged",
+          "packages/runtime/test/engine.test.ts::child stage briefs carry the run's context (S-067, D-32) > a child brief after a redraw answer holds the gate, the answer and the reason as content, never the approver"
         ]
       }
     },

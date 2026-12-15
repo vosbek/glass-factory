@@ -7025,6 +7025,22 @@
       }
     },
     {
+      "id": "rt:symbol:packages/runtime/src/engine.ts#GATE_ANSWER_END",
+      "kind": "symbol",
+      "label": "GATE_ANSWER_END",
+      "source": {
+        "file": "packages/runtime/src/engine.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/runtime/src/engine.ts#GATE_ANSWER_HEADER",
+      "kind": "symbol",
+      "label": "GATE_ANSWER_HEADER",
+      "source": {
+        "file": "packages/runtime/src/engine.ts"
+      }
+    },
+    {
       "id": "rt:symbol:packages/runtime/src/engine.ts#MOVES_NOTE",
       "kind": "symbol",
       "label": "MOVES_NOTE",
@@ -7076,6 +7092,14 @@
       "id": "rt:symbol:packages/runtime/src/engine.ts#expireRun",
       "kind": "symbol",
       "label": "expireRun",
+      "source": {
+        "file": "packages/runtime/src/engine.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/runtime/src/engine.ts#requesterBlock",
+      "kind": "symbol",
+      "label": "requesterBlock",
       "source": {
         "file": "packages/runtime/src/engine.ts"
       }
@@ -18149,6 +18173,16 @@
     },
     {
       "from": "rt:module:packages/runtime/src/engine.ts",
+      "to": "rt:symbol:packages/runtime/src/engine.ts#GATE_ANSWER_END",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/engine.ts",
+      "to": "rt:symbol:packages/runtime/src/engine.ts#GATE_ANSWER_HEADER",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/engine.ts",
       "to": "rt:symbol:packages/runtime/src/engine.ts#MOVES_NOTE",
       "kind": "contains"
     },
@@ -18180,6 +18214,11 @@
     {
       "from": "rt:module:packages/runtime/src/engine.ts",
       "to": "rt:symbol:packages/runtime/src/engine.ts#expireRun",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/engine.ts",
+      "to": "rt:symbol:packages/runtime/src/engine.ts#requesterBlock",
       "kind": "contains"
     },
     {
@@ -18310,6 +18349,11 @@
     {
       "from": "rt:module:packages/runtime/src/engine.ts",
       "to": "spec:deviation:D-31",
+      "kind": "realizes"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/engine.ts",
+      "to": "spec:deviation:D-32",
       "kind": "realizes"
     },
     {

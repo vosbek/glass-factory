@@ -1,0 +1,30 @@
+schemaVersion: "0.1"
+name: acmecorp
+repositories:
+  - owner: acmecorp
+    name: web
+workerDefaults:
+  model: claude-haiku-5-5
+blueprint:
+  worker: foreman
+  start:
+    to: draw
+  stages:
+    draw:
+      worker: drawer
+      prompt: Draw the place this run was started with.
+      inputs: The place text, and on a redraw the change the person asked for.
+      outputs: A picture.
+      to: review
+    review:
+      worker: foreman
+      prompt: Summarise the picture.
+      gates:
+        approve:
+          prompt: Show the picture.
+          outputs: publish or redraw
+      to:
+        - stage: end
+          when: the approve gate answered publish
+        - stage: draw
+          when: the approve gate answered redraw

@@ -36,5 +36,8 @@ export { FOREMAN_TOOLS, interpret, toolsFor } from './foreman-tools.ts';
 export type { ForemanAction, Interpretation } from './foreman-tools.ts';
 export { FileRunStore, MemoryRunStore, RunConflict } from './store.ts';
 export type { RunStore } from './store.ts';
-export { answerGate, ASK_RESULT, expireRun, MOVES_NOTE, NUDGE, REQUESTER_END, REQUESTER_HEADER, resumeRun, RunRefused, startRun, stopRun } from './engine.ts';
+export {
+  answerGate, ASK_RESULT, expireRun, GATE_ANSWER_END, GATE_ANSWER_HEADER, MOVES_NOTE, NUDGE, REQUESTER_END, REQUESTER_HEADER, requesterBlock, resumeRun, RunRefused, startRun,
+  stopRun,
+} from './engine.ts';
 export type { EngineDeps } from './engine.ts';

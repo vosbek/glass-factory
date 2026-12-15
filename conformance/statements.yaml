@@ -850,13 +850,15 @@
   sources:
     - SPEC.md:123
   quote: "- When a stage's `worker` differs, the scope's worker dispatches it as a **child run**, passing `inputs` from context and reading `outputs` from the child's result."
-  summary: Any other stage is a child run, given `inputs` from context, with `outputs` read from its result.
+  summary: Any other stage is a child run, given `inputs` from context (its brief carries the request and the latest gate answer, D-32), with `outputs` read from its result.
   kind: execution
   status: carried
   carrier: runtime.engine
   tests:
     - "packages/runtime/test/engine.test.ts::inline stages, child runs and nested scopes > blueprint-nested: the doer drives scope build, the checker runs verify as a child, and control returns to the foreman"
     - "packages/runtime/test/engine.test.ts::inline stages, child runs and nested scopes > the same worker staffing two stages resumes one session; a file prompt and inputs reach the brief"
+    - "packages/runtime/test/engine.test.ts::child stage briefs carry the run's context (S-067, D-32) > a child stage brief holds the run's request in the labelled requester block; the foreman's messages are unchanged"
+    - "packages/runtime/test/engine.test.ts::child stage briefs carry the run's context (S-067, D-32) > a child brief after a redraw answer holds the gate, the answer and the reason as content, never the approver"
 - id: S-068
   section: "5.3"
   sources:
