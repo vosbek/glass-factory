@@ -25,8 +25,14 @@ const FIND = FIND_AT.find((p) => existsSync(p));
 const SKIP_TREE = POCKET_CITY === undefined && !LOOKUP.required;
 const SKIP_FIND = FIND === undefined && !LOOKUP.required;
 
-if (SKIP_TREE) console.warn(`pocket-city drift: skipped, ${missing('pocket-city', LOOKUP)}.`);
-else if (SKIP_FIND) console.warn(`pocket-city drift: the address detector check is skipped, ${POCKET_CITY} has no find.mjs.`);
+// The skip notices are given by a test, never at load: `vitest list` crashes on console output while it collects.
+describe('the trees checkout', () => {
+  it('says whether pocket-city and its find.mjs are there to compare', () => {
+    if (SKIP_TREE) console.warn(`pocket-city drift: skipped, ${missing('pocket-city', LOOKUP)}.`);
+    else if (SKIP_FIND) console.warn(`pocket-city drift: the address detector check is skipped, ${POCKET_CITY} has no find.mjs.`);
+    expect(LOOKUP.looked.length).toBeGreaterThan(0);
+  });
+});
 
 type Edge = string | { stage: string; when?: string };
 interface RawGate { when?: string; outputs?: string }
