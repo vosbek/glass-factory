@@ -1,6 +1,6 @@
 // The worker host: the runner side of the step protocol. It holds live sessions in memory, steps them on each request,
 // and runs their own tools behind the hooks; the events of those hooks go back to the driver in the step's response.
-// @anchor deviation D-2 D-1 L-19: a session's own tool calls on its worker host pass the leak, fence and egress hooks (D-2) and the ledger's per-session turn count (D-1); a newer engine's step takes a session over by its epoch (L-19)
+// @anchor deviation D-2 D-1 L-19 L-20: a session's own tool calls on its worker host pass the leak, fence and egress hooks (D-2) and the ledger's per-session turn count (D-1); a newer engine's step takes a session over by its epoch (L-19); each session gets model-only credentials, renewed before each step (L-20)
 import { leakHook, ledgerHook, redact, STEP_TIMEOUT_MS, StepFailed, tapHook, wrapHost } from '@glass-factory/runtime';
 import type { EventInput, Hook, HookContext, LedgerPort, SessionSpec, StepRequest, StepResponse, ToolCall, ToolHost, ToolResult } from '@glass-factory/runtime';
 import type { LiveSession, SessionDriver } from './session-driver.ts';
@@ -21,6 +21,14 @@ export const PAUSED_SESSION_MS = 4 * STEP_TIMEOUT_MS;
  */
 export const TURN_STEP_CAP = 64;
 
+/** A session's model-only credentials (`ModelCredentials`): asked when the session opens and before each step. */
+export interface ModelCredentialsLike {
+  env(): Promise<Record<string, string>>;
+}
+
+/** The variables of model credentials that are secret: the region is not. */
+const MODEL_SECRET_KEYS = ['AWS_ACCESS_KEY_ID', 'AWS_SECRET_ACCESS_KEY', 'AWS_SESSION_TOKEN'];
+
 export interface WorkerHostOptions {
   driver: SessionDriver;
   /** The tree's policy hooks for a session (fences, egress): they run after the host's leak, tap and ledger hooks. */
@@ -36,6 +44,11 @@ export interface WorkerHostOptions {
   idleMs?: number;
   /** A session paused this long on a runtime tool call is dropped. Default: `PAUSED_SESSION_MS`. */
   pausedMs?: number;
+  /**
+   * The model-only credentials of a session, by its id (L-20): its agent signs model calls with them, and they are
+   * redacted like secrets. Default: none (the agent uses the ambient credentials).
+   */
+  modelCredentials?: (session: string) => ModelCredentialsLike;
 }
 
 interface Slot {
@@ -61,6 +74,8 @@ interface Slot {
    * session like any call (D-1) and its events are the usual ones, then a refusal in place of the tool.
    */
   refuse: ToolHost | null;
+  /** The session's model-only credentials; null when the host has none. */
+  model: ModelCredentialsLike | null;
 }
 
 const messageOf = (err: unknown): string => (err instanceof Error ? err.message : String(err));
@@ -76,6 +91,14 @@ const stale = (session: string, epoch: number, current: number): StepFailed =>
 /** Adds the values the session injected that the slot's redaction list lacks, in place: the hooks read this same array. */
 function syncSecrets(slot: Slot): void {
   for (const v of slot.live?.secretValues?.() ?? []) if (!slot.secrets.includes(v)) slot.secrets.push(v);
+}
+
+/** Adds model credentials to a redaction list, in place: the key id, the secret and the token, never the region. */
+function addModelSecrets(secrets: string[], model: Record<string, string>): void {
+  for (const k of MODEL_SECRET_KEYS) {
+    const v = model[k];
+    if (v !== undefined && v !== '' && !secrets.includes(v)) secrets.push(v);
+  }
 }
 
 export class WorkerHost {
@@ -176,9 +199,12 @@ export class WorkerHost {
     // parallel tool calls): they go out with this step.
     let res: StepResponse;
     try {
-      // What expires is renewed first (role credentials), and its new values are redacted before any tool runs.
+      // What expires is renewed first (the model credentials, role credentials), and its new values are redacted before
+      // any tool runs.
+      const model = slot.model === null ? undefined : await slot.model.env();
+      if (model !== undefined) addModelSecrets(slot.secrets, model);
       if (slot.live!.renew !== undefined) {
-        await slot.live!.renew();
+        await slot.live!.renew(model);
         syncSecrets(slot);
       }
       res = await slot.live!.step(req.input);
@@ -235,9 +261,13 @@ export class WorkerHost {
    */
   private async open(req: StepRequest, lock: Lock): Promise<Slot> {
     const secrets = [...(await this.o.secrets())];
+    // The session's model credentials (L-20), redacted from its first tool call on.
+    const modelCreds = this.o.modelCredentials?.(req.session) ?? null;
+    const model = modelCreds === null ? undefined : await modelCreds.env();
+    if (model !== undefined) addModelSecrets(secrets, model);
     const slot: Slot = {
       live: null, epoch: lock.epoch, run: req.run, worker: req.worker, spec: req.spec, secrets, events: [], paused: false, hold: null,
-      lastUsed: this.o.clock().getTime(), steps: 0, refuse: null,
+      lastUsed: this.o.clock().getTime(), steps: 0, refuse: null, model: modelCreds,
     };
     const bus = { emit: (e: EventInput) => void slot.events.push(e) };
     const ctx = (session: string): HookContext => ({ run: slot.run, session, worker: slot.worker, spec: slot.spec, bus });
@@ -247,7 +277,7 @@ export class WorkerHost {
     const host = wrapHost(inner, hooks, ctx);
     const refusal: ToolHost = { call: async (_s, c) => ({ id: c.id, ok: false, content: SECRET_IN_INPUT }) };
     slot.refuse = wrapHost(refusal, [leakHook(secrets), tapHook(), ledgerHook(this.o.ledger, Number.POSITIVE_INFINITY)], ctx);
-    const sc = { run: req.run };
+    const sc = model === undefined ? { run: req.run } : { run: req.run, model };
     slot.live = req.state ? await this.o.driver.resume(req.spec, req.state, host, sc) : await this.o.driver.start(req.spec, req.session, host, sc);
     // The same array the leak hook and the event redaction read: the session's own injected values join the host's.
     syncSecrets(slot);

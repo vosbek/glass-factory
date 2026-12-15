@@ -5,9 +5,14 @@ import type { Hook, SessionSpec, SessionState, StepRequest, StepResponse, ToolHo
 
 export type StepInput = StepRequest['input'];
 
-/** What the worker host knows of a session beyond its spec: the run it is in. */
+/** What the worker host knows of a session beyond its spec: the run it is in, and its model credentials. */
 export interface SessionContext {
   run: string;
+  /**
+   * The model-only credentials the session's agent signs its model calls with (L-20), as environment variables; none:
+   * the agent uses the ambient credentials (a local run).
+   */
+  model?: Record<string, string>;
 }
 
 /** A session held in memory on the worker host. One step runs until the next runtime tool call or the end of the turn. */
@@ -25,10 +30,11 @@ export interface LiveSession {
    */
   secretValues?(): string[];
   /**
-   * Renews what the session holds that expires (role credentials). The host calls it before each step, then reads
-   * `secretValues()` again, so renewed values are redacted from that step on. A failure fails the step.
+   * Renews what the session holds that expires (role credentials). The host calls it before each step, with the
+   * session's model credentials as they are now when it has them (`SessionContext.model`), then reads `secretValues()`
+   * again, so renewed values are redacted from that step on. A failure fails the step.
    */
-  renew?(): Promise<void>;
+  renew?(model?: Record<string, string>): Promise<void>;
   /** Policy hooks the session brings (a fence on its own config): the host runs them after the tree's hooks. */
   policyHooks?(): Hook[];
   /** Frees what the session holds (an agent process). The host calls it when it drops the session. */

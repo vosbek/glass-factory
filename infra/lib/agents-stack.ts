@@ -2,15 +2,16 @@
 // with its image, network mode, execution role and the environment `loadConfig` reads; the driver gets the runtime map
 // (`GF_RUNTIME_MAP`), keyed by the plan's runtime keys, and the same map is the SSM parameter `/<prefix>/runtime-map` the
 // entry Lambdas read (no cross-stack export: a runner a tree change replaces blocks no deploy).
-// @anchor deviation D-22 D-25 L-13: the AgentCore runtimes of the driver and the runners, their images, networks, roles (models directly or through the gateway) and environment; a shape sets memory only
+// @anchor deviation D-22 D-25 L-13 L-20: the AgentCore runtimes of the driver and the runners, their images, networks, roles (models directly or through the gateway) and environment; a shape sets memory only; the model-only role the runners' sessions sign model calls with
 import { createHash } from 'node:crypto';
-import { ArnFormat, Aws, CfnElement, CfnOutput, Duration, Size, Stack, Stage, Validations } from 'aws-cdk-lib';
+import { ArnFormat, Aws, CfnElement, CfnOutput, Duration, Lazy, Size, Stack, Stage, Validations } from 'aws-cdk-lib';
 import type { StackProps } from 'aws-cdk-lib';
 import { AgentRuntimeArtifact, PlatformVersion, ProtocolType, Runtime, RuntimeNetworkConfiguration } from 'aws-cdk-lib/aws-bedrockagentcore';
 import { Platform } from 'aws-cdk-lib/aws-ecr-assets';
-import { PolicyStatement } from 'aws-cdk-lib/aws-iam';
+import { CompositePrincipal, PolicyDocument, PolicyStatement, Role } from 'aws-cdk-lib/aws-iam';
 import { ParameterTier, StringParameter } from 'aws-cdk-lib/aws-ssm';
 import type { Construct } from 'constructs';
+import { MODEL_GATEWAY_ACTIONS } from '@glass-factory/agent-host';
 import { deployedParameter, scheduleKey, sessionTagValue, SPILL_PREFIX, TRANSCRIPTS_PREFIX, webhookKey } from '@glass-factory/aws';
 import type { Deployed } from '@glass-factory/aws';
 import type { InfraPlan, PlannedRuntime } from '../../tools/infra/plan.ts';
@@ -98,6 +99,11 @@ export class AgentsStack extends Stack {
   readonly driverArnExport: string;
   /** One VPC per egress policy that needs enforcing, by policy key. */
   readonly networks: Record<string, EgressVpc> = {};
+  /**
+   * The model-only role (L-20): trusted by the runner roles only; its policy allows model calls and nothing else. Each
+   * runner's sessions sign their model calls with a role session of it (`GF_MODEL_ROLE_ARN`), never with the runner's.
+   */
+  readonly modelRole: Role;
 
   constructor(scope: Construct, id: string, props: AgentsStackProps) {
     super(scope, id, props);
@@ -129,7 +135,8 @@ export class AgentsStack extends Stack {
         // AgentCore sizes a session by memory only (S-097, L-13): instanceShape.vcpus has no setting here.
         ...(rt.shape !== null ? { minimumMemory: Size.gibibytes(rt.shape.memoryGb) } : {}),
         lifecycleConfiguration: { idleRuntimeSessionTimeout: IDLE_TIMEOUT, maxLifetime: MAX_LIFETIME },
-        environmentVariables: { ...common, GF_ROLE: 'runner' },
+        // The model-only role is made once every runner role exists (it trusts them all): its ARN is resolved at synth.
+        environmentVariables: { ...common, GF_ROLE: 'runner', GF_MODEL_ROLE_ARN: Lazy.string({ produce: () => this.modelRole.roleArn }) },
       });
       anchor(runner, ['S-069', 'S-092', 'S-093', 'S-096', 'S-098', 'D-22', 'L-13']);
       anchor(runner.role, ['S-041', 'S-046']);
@@ -137,6 +144,8 @@ export class AgentsStack extends Stack {
       this.runners[rt.key] = runner;
       this.runtimeMap[rt.key] = runner.agentRuntimeArn;
     }
+
+    this.modelRole = this.modelOnlyRole(config, models);
 
     // One ARN is at most ~80 characters plus the runtime name: refuse a map AgentCore would refuse at deploy.
     const estimate = runtimeMapSize(config.prefix, plan);
@@ -183,6 +192,35 @@ export class AgentsStack extends Stack {
     this.driverArnExport = `${config.prefix}-driver-runtime-arn`;
     new CfnOutput(this, 'DriverRuntimeArn', { value: this.driver.agentRuntimeArn, exportName: this.driverArnExport, description: 'GF_DRIVER_RUNTIME_ARN of the invoke-driver Lambda' });
     new CfnOutput(this, 'RuntimeMap', { value: this.runtimeMapJson, description: 'GF_RUNTIME_MAP: runtime key to runner runtime ARN' });
+  }
+
+  /**
+   * The model-only role (L-20), one per deployment: trusted by the runner roles alone, and its inline policy allows
+   * exactly `MODEL_ONLY_ACTIONS` on the deployment's profiles and the models behind them, plus `InvokeGateway` on the
+   * deployment's gateway on the gateway route. Each runner role may assume it (`ModelOnlyRole`), and nothing else is
+   * granted for it. A runner assumes it per session (chained, so for an hour at most) and puts the credentials in
+   * Claude Code's environment; the runner's own role stays with the host, which a session's tools cannot read.
+   */
+  private modelOnlyRole(config: DeployConfig, models: ModelsStack): Role {
+    const runners = Object.values(this.runners);
+    if (runners.length === 0) throw new Error('agents: the model-only role needs at least one runner to trust');
+    const statements = models.modelOnlyStatements();
+    if (config.modelRoute === 'gateway') {
+      // The same grant as the runner role's ModelGateway (D-25): by the gateway's ARN pattern, never its export.
+      statements.push(new PolicyStatement({
+        sid: 'ModelGateway', actions: [...MODEL_GATEWAY_ACTIONS], resources: [gatewayArnPattern(config.prefix, config.region, Aws.PARTITION, Aws.ACCOUNT_ID)],
+      }));
+    }
+    const role = new Role(this, 'ModelOnlyRole', {
+      assumedBy: new CompositePrincipal(...runners.map((r) => r.role)),
+      description: `${config.prefix}: the model-only role a runner's sessions sign model calls with (L-20); model calls only`,
+      maxSessionDuration: Duration.hours(1),
+      inlinePolicies: { ModelsOnly: new PolicyDocument({ statements }) },
+    });
+    anchor(role, ['L-20']);
+    for (const r of runners) r.role.addToPrincipalPolicy(new PolicyStatement({ sid: 'ModelOnlyRole', actions: ['sts:AssumeRole'], resources: [role.roleArn] }));
+    Validations.of(role).acknowledge(...models.profileAcks().map(([id, reason]) => ({ id, reason })));
+    return role;
   }
 
   /** Public mode for an open policy; otherwise the VPC of the runtime's policy (made once per policy key). */

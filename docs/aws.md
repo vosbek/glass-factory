@@ -43,7 +43,8 @@ The main ones:
 | Resource | Carries |
 |---|---|
 | Runner runtimes | S-069, S-092, S-093, S-096, S-098; one runtime per runner and policy (D-22); memory only, up to 8 vCPU and 32 GB (L-13) |
-| Runner roles | S-041 (secrets by name); S-046 (assume the tree's tagged worker role, D-27: [worker roles](aws-worker-roles.md)); spilled states and transcripts of the runner's own tree only; held by the session's own tools too (L-20) |
+| Runner roles | S-041 (secrets by name); S-046 (assume the tree's tagged worker role, D-27: [worker roles](aws-worker-roles.md)); spilled states and transcripts of the runner's own tree only; held by the host only, never the session's tools (L-20, pending sandbox check PC-3) |
+| Model-only role | L-20: assumed per session by the runners; model calls only, the session's only AWS credentials |
 | Egress VPC, DNS Firewall | S-042, S-044; names, not addresses (L-12) |
 | Model gateway, its target and token limit | D-25 (every model call through one gateway, no cross-model fallback) |
 | Driver runtime | D-1 (caps and limits), D-22 (the step protocol) |
@@ -103,7 +104,7 @@ The main ones:
 of `gf-models`, and every model variable of a session is a profile ARN (Claude Code rewrites a short name to a system
 profile, which would bypass ours).
 
-- **`gateway`** (the default, D-25). Every Claude Code model call made with the runtime role goes through the
+- **`gateway`** (the default, D-25). Every Claude Code model call goes through the
   deployment's AgentCore Gateway, `gf-models`, with
   IAM (SigV4) inbound auth. `/gf/models/route` holds its URL, and the harness sets
   `ANTHROPIC_BEDROCK_BASE_URL=<url>/inference`; calls are signed as usual (never `CLAUDE_CODE_SKIP_BEDROCK_AUTH`, which
@@ -135,6 +136,18 @@ profile, which would bypass ours).
   is unverified until sandbox checks 13 and 14. If CloudFormation refuses its streaming settings
   (`ResponseInterceptionMode`, `ResponseStreamingConfiguration`, which the CDK's bundled schema does not know yet), set
   it back to false and deploy again.
+- **The model-only role (L-20).** Claude Code never signs model calls with the runner's role. Each session assumes
+  `ModelOnlyRole` (one per deployment, trusted by the runner roles only, its ARN in each runner's `GF_MODEL_ROLE_ARN`)
+  as a role session of its own, `gf-model-<session>`, for an hour; the worker host asks for it before each step and
+  assumes it again once it is 55 minutes old, and the harness restarts Claude Code on its transcript at the next turn
+  with the new credentials. The role's inline policy allows `bedrock:InvokeModel`, `bedrock:InvokeModelWithResponseStream`
+  and `bedrock:GetInferenceProfile` on this deployment's profiles (their models only through them), plus
+  `bedrock-agentcore:InvokeGateway` on the gateway on the gateway route, and nothing else. They are the session's only
+  AWS credentials: its environment keeps only `PATH`, `HOME`, `LANG` and `TZ` of the host, so no `AWS_CONTAINER_*`
+  variable reaches it, and Claude Code and its tools run as `agent` (uid 10001) through the `setpriv` wrapper
+  `/usr/local/bin/gf-claude` while the host runs as root. A session's tools can still make model calls with them,
+  outside the ledger, and on the gateway route reach Bedrock directly too. Sandbox check PC-3 confirms that no tool
+  reaches the runner's role.
 - **Switching routes** is one `cdk deploy --all` either way: `gf-agents` imports only the profiles' ARNs from
   `gf-models`, which both routes keep, never the gateway's.
 - **`direct`**. Sessions call Bedrock runtime themselves; runner roles invoke the profiles (and their source models,
@@ -160,10 +173,10 @@ does not stop anything. The cost caps above do stop runs.
   need, and refuses what this deployment cannot give, in plain words (L-1, L-3, L-6 to L-8, L-13, L-14, L-16).
 - `npm run synth -w @glass-factory/infra` builds the templates without AWS credentials, into `infra/cdk.out`.
 - `DEVIATIONS.md` lists every limit and gap-fill above.
-- **Untrusted input waits for L-20.** A session's own tools sign with the runner's role, which can write the ledger
-  (and so reset the D-1 caps) and read every run's item. Keep every tree on the owner's own input: no webhook from a
-  sender you do not control, and no allow-list egress that lets a session read outside content, until the
-  down-scoped model credentials of L-20 exist.
+- **Untrusted input waits for sandbox check PC-3 (L-20).** A session's own tools now hold model-only credentials, not
+  the runner's role, which can write the ledger (and so reset the D-1 caps) and read every run's item. Until PC-3
+  shows on a deployed runner that no tool reaches that role, keep every tree on the owner's and teammates' own input:
+  no webhook from a sender you do not control, and no allow-list egress that lets a session read outside content.
 
 ## After a deploy
 

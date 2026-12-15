@@ -1,6 +1,8 @@
 // The image of one runner on AgentCore Runtime: the runner's own image and platform (S-092, S-098), its setup commands
-// (S-096), a pinned Node 22 binary and the agent-host bundle, Claude Code's managed settings, and a non-root user.
-// @anchor deviation D-28: renders the Dockerfile of a runner's AgentCore runtime from the runner's image, arch and setup commands, with Claude Code's managed settings
+// (S-096), a pinned Node 22 binary and the agent-host bundle, Claude Code's managed settings, and the agent's user, which
+// Claude Code and its tools run as through the gf-claude wrapper while the host stays root (L-20).
+// @anchor deviation D-28 L-20: renders the Dockerfile of a runner's AgentCore runtime from the runner's image, arch and setup commands, with Claude Code's managed settings and the setpriv wrapper that runs Claude Code as the agent's user
+import { createRequire } from 'node:module';
 
 /** The Node 22 release the runner images carry, and the sha256 of its Linux tarball per arch (nodejs.org SHASUMS256.txt). */
 export const NODE_VERSION = '22.24.0';
@@ -20,6 +22,51 @@ export const BUNDLE_EXTERNALS: readonly string[] = ['@anthropic-ai/claude-agent-
 /** The agent's user: Claude Code refuses `bypassPermissions` as root. */
 export const AGENT_USER = 'agent';
 export const AGENT_UID = 10001;
+
+/**
+ * The wrapper the Agent SDK launches in place of its bundled Claude Code (`pathToClaudeCodeExecutable`): it runs the
+ * binary `GF_CLAUDE_BIN` names as the agent's user and group, with no supplementary groups and no way to gain
+ * privileges back (`--no-new-privs`), so Claude Code and every tool it starts are uid 10001 while the host is root.
+ * The SDK spawns a path without a JavaScript extension directly, with the session's environment.
+ */
+export const GF_CLAUDE_PATH = '/usr/local/bin/gf-claude';
+export const GF_CLAUDE_SCRIPT = `exec setpriv --reuid=${AGENT_UID} --regid=${AGENT_UID} --clear-groups --no-new-privs -- "$GF_CLAUDE_BIN" "$@"`;
+
+/**
+ * Installs util-linux, which has `setpriv`, with whichever package manager the runner's image has, and fails the build
+ * when `setpriv` is still missing. On Alpine, `setpriv` is a package of its own.
+ */
+export const UTIL_LINUX = [
+  'if command -v apt-get >/dev/null 2>&1; then apt-get update && apt-get install -y --no-install-recommends util-linux && rm -rf /var/lib/apt/lists/*;',
+  'elif command -v apk >/dev/null 2>&1; then apk add --no-cache util-linux && (command -v setpriv >/dev/null 2>&1 || apk add --no-cache setpriv);',
+  'elif command -v dnf >/dev/null 2>&1; then dnf install -y util-linux;',
+  'elif command -v microdnf >/dev/null 2>&1; then microdnf install -y util-linux;',
+  'elif command -v yum >/dev/null 2>&1; then yum install -y util-linux; fi',
+  '&& command -v setpriv >/dev/null',
+].join(' ');
+
+/**
+ * The Claude Code binary the Agent SDK bundles for this platform (its optional package
+ * `@anthropic-ai/claude-agent-sdk-linux-<arch>[-musl]`), found as the SDK finds it: the musl build first on a host without
+ * glibc. The wrapper runs it (`GF_CLAUDE_BIN`). Refused (`runner.claude-binary`) when none is installed.
+ */
+export function bundledClaudeBin(o: { resolve?: (id: string) => string; platform?: string; arch?: string; musl?: boolean } = {}): string {
+  const platform = o.platform ?? process.platform;
+  const arch = o.arch ?? process.arch;
+  const resolve = o.resolve ?? createRequire(import.meta.url).resolve;
+  const musl = o.musl ?? (platform === 'linux' && (process.report?.getReport() as { header?: { glibcVersionRuntime?: string } } | undefined)?.header?.glibcVersionRuntime === undefined);
+  if (platform !== 'linux') throw new Error(`runner.claude-binary: a runner is Linux; this host is ${platform}`);
+  const pkg = '@anthropic-ai/claude-agent-sdk';
+  const names = musl ? [`${pkg}-linux-${arch}-musl`, `${pkg}-linux-${arch}`] : [`${pkg}-linux-${arch}`, `${pkg}-linux-${arch}-musl`];
+  for (const name of names) {
+    try {
+      return resolve(`${name}/claude`);
+    } catch {
+      // The next candidate.
+    }
+  }
+  throw new Error(`runner.claude-binary: no Claude Code binary of the Agent SDK is installed for linux-${arch} (${names.join(', ')})`);
+}
 
 /**
  * Claude Code's managed settings on Linux (the managed-settings docs: "Linux and WSL: /etc/claude-code/managed-settings.json").
@@ -57,8 +104,10 @@ const PLATFORM = { aarch64: { docker: 'linux/arm64', node: 'arm64' }, x86_64: { 
  * bundle keeps external (the Claude Agent SDK, which runs its own Claude Code binary, and its peers), installed with
  * `npm ci` in the builder stage for the runner's platform. Each setup command is one `RUN`, in order, in exec form
  * through `/bin/sh -c`, so any character in a command (a quote, a newline) reaches the shell as written. Setup commands
- * run as root (whatever user the runner's image ends on), before the agent's user exists; the image runs as that user,
- * with the image's own entrypoint cleared. Nothing secret is written into the image.
+ * run as root (whatever user the runner's image ends on), before the agent's user exists. The image runs the host as
+ * root, with the image's own entrypoint cleared; Claude Code and its tools run as the agent's user through the
+ * gf-claude wrapper, so they cannot read the host's environment (`/proc/<pid>/environ` is its owner's, mode 0400) or
+ * files, or signal it (L-20). Nothing secret is written into the image.
  */
 export function renderRunnerDockerfile(runner: RunnerImage): string {
   const p = (PLATFORM as Record<string, (typeof PLATFORM)[keyof typeof PLATFORM]>)[runner.arch];
@@ -93,8 +142,13 @@ export function renderRunnerDockerfile(runner: RunnerImage): string {
     `RUN if command -v useradd >/dev/null 2>&1; then useradd --uid ${AGENT_UID} --user-group --create-home --home-dir /home/${AGENT_USER} --shell /bin/sh ${AGENT_USER}; ` +
       `else addgroup -g ${AGENT_UID} ${AGENT_USER} && adduser -D -u ${AGENT_UID} -G ${AGENT_USER} -h /home/${AGENT_USER} -s /bin/sh ${AGENT_USER}; fi ` +
       `&& mkdir -p /work && chown ${AGENT_USER}:${AGENT_USER} /work`,
+    '# util-linux for setpriv, which drops Claude Code and its tools to the agent\'s user (L-20).',
+    `RUN ${UTIL_LINUX}`,
+    '# Claude Code, and every tool it starts, runs as the agent\'s user through this wrapper (the SDK\'s pathToClaudeCodeExecutable), never as root.',
+    `RUN mkdir -p /usr/local/bin && printf '%s\\n' '#!/bin/sh' '${GF_CLAUDE_SCRIPT}' > ${GF_CLAUDE_PATH} && chown root:root ${GF_CLAUDE_PATH} && chmod 0755 ${GF_CLAUDE_PATH}`,
     `ENV PATH=/opt/node/bin:$PATH NODE_ENV=production HOME=/home/${AGENT_USER} GF_WORKDIR=/work`,
-    `USER ${AGENT_USER}`,
+    '# The host stays root: a session\'s tools, as the agent\'s user, cannot read its environment (/proc/<pid>/environ) or signal it.',
+    'USER root',
     'WORKDIR /work',
     'EXPOSE 8080',
     'ENTRYPOINT []',

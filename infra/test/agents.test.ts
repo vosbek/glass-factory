@@ -2,8 +2,8 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { SSMClient } from '@aws-sdk/client-ssm';
 import { assumeWorkerRole, parseDeployed, parseRuntimeMap, runtimeKey, SsmModelResolver } from '@glass-factory/aws';
-import { loadConfig, MANAGED_SETTINGS, MANAGED_SETTINGS_PATH, parseModels, renderRunnerDockerfile } from '@glass-factory/agent-host';
-import { sessionEnv, tierRoutes } from '@glass-factory/harness-claude';
+import { loadConfig, MANAGED_SETTINGS, MANAGED_SETTINGS_PATH, MODEL_GATEWAY_ACTIONS, MODEL_ONLY_ACTIONS, parseModels, renderRunnerDockerfile } from '@glass-factory/agent-host';
+import { claudeSessionEnv, tierRoutes } from '@glass-factory/harness-claude';
 import type { SessionSpec } from '@glass-factory/runtime';
 import { describe, expect, it } from 'vitest';
 import { RUNTIME_NAME, runtimeName } from '../lib/agents-stack.ts';
@@ -88,7 +88,7 @@ describe('the runner\'s model parameters against its tiers (I-3 seam)', () => {
     expect(asked.filter((n) => !granted.has(n))).toEqual([]);
     expect(Object.keys(tiers).sort()).toEqual(['haiku', 'sonnet']);
     const spec = { harness: { type: 'claude-code', model: 'claude-haiku-5-5', reasoningLevel: null, auth: null }, secrets: [] } as unknown as SessionSpec;
-    const vars = sessionEnv(spec, own, {}, undefined, { workdir: '/work', region: 'us-east-1', session: 's'.repeat(33), tiers, base: {} });
+    const vars = claudeSessionEnv(spec, own, {}, undefined, { workdir: '/work', region: 'us-east-1', session: 's'.repeat(33), tiers, base: {} });
     for (const k of Object.keys(vars).filter((x) => /^ANTHROPIC_.*MODEL$|^CLAUDE_CODE_SUBAGENT_MODEL$/.test(x))) expect(vars[k], k).toMatch(/^arn:aws:bedrock:/);
     expect(vars.ANTHROPIC_DEFAULT_OPUS_MODEL).toBe(vars.ANTHROPIC_MODEL);
   });
@@ -262,7 +262,8 @@ describe('agents stack', () => {
   it('runner role may assume only tagged worker roles, in any account, and only as its own tree with the three session tags', () => {
     const b = build(minimalPlan());
     const runner = runtimeNamed(b, runtimeName('gf', 'minimal-light-44136fa3'));
-    const sts = statementsOf(b, runner).filter((s) => actionsOf(s).some((a) => a.startsWith('sts:')));
+    // The model-only role (L-20) is the one other role a runner assumes: see 'the model-only role' below.
+    const sts = statementsOf(b, runner).filter((s) => actionsOf(s).some((a) => a.startsWith('sts:')) && s.Sid !== 'ModelOnlyRole');
     expect(sts.map(actionsOf)).toEqual([['sts:AssumeRole'], ['sts:TagSession']]);
     const [assume, tag] = sts as [Props, Props];
     // AssumeRole: a tagged role, and the session's gf-tree tag is this runner's tree (minimal), so no tree reaches another's role.
@@ -287,7 +288,7 @@ describe('agents stack', () => {
     expect(tree).toHaveLength(300);
     const b = build(planOf([runtime({ tree })]));
     const rt = runtimeNamed(b, runtimeName('gf', runtimeKey(tree, 'big-box', {})));
-    const sts = statementsOf(b, rt).filter((s) => actionsOf(s).some((a) => a.startsWith('sts:')));
+    const sts = statementsOf(b, rt).filter((s) => actionsOf(s).some((a) => a.startsWith('sts:')) && s.Sid !== 'ModelOnlyRole');
     const values = sts.map((s) => ((s.Condition as Record<string, Record<string, string>>).StringEquals!)['aws:RequestTag/gf-tree']);
     // What the runner sends, as STS gets it.
     let sent: string | undefined;
@@ -404,5 +405,80 @@ describe('agents stack', () => {
   it('a runtime map too large for one AgentCore variable is refused at synth', () => {
     const many = Array.from({ length: 20 }, (_, i) => runtime({ runner: `runner-number-${i}`, policy: null }));
     expect(() => build(planOf(many))).toThrow(/GF_RUNTIME_MAP/);
+  });
+});
+
+describe('the model-only role (L-20)', () => {
+  type Role = { id: string; trust: Props[]; statements: Props[] };
+  const modelRoles = (b: Built): Role[] => ofType(b.agents, 'AWS::IAM::Role').filter(([id]) => id.startsWith('ModelOnlyRole')).map(([id, r]) => {
+    const p = r.Properties as { AssumeRolePolicyDocument: { Statement: Props[] }; Policies?: Array<{ PolicyDocument: { Statement: Props[] } }> };
+    return { id, trust: p.AssumeRolePolicyDocument.Statement, statements: (p.Policies ?? []).flatMap((x) => x.PolicyDocument.Statement) };
+  });
+  const roleIdOf = (rt: Props): string => (rt.RoleArn as { 'Fn::GetAtt': string[] })['Fn::GetAtt'][0]!;
+  const two = () => planOf([runtime({ runner: 'one', policy: null }), runtime({ runner: 'two', policy: null })]);
+
+  it('one ModelOnlyRole per deployment, trusted only by the runner roles, for sts:AssumeRole alone', () => {
+    const plan = two();
+    const b = build(plan);
+    const roles = modelRoles(b);
+    expect(roles).toHaveLength(1);
+    const runners = plan.runtimes.map((r) => runtimeNamed(b, runtimeName('gf', r.key)));
+    // One statement per runner role: sts:AssumeRole, and that role as the principal. No account root, no service, no condition to widen it.
+    expect(roles[0]!.trust).toEqual(runners.map((rt) => ({ Effect: 'Allow', Action: 'sts:AssumeRole', Principal: { AWS: { 'Fn::GetAtt': [roleIdOf(rt), 'Arn'] } } })));
+    // No policy is attached to it but its own inline one: nothing else adds a grant.
+    expect(policies(b).filter((p) => p.Roles.some((r) => r.Ref === roles[0]!.id))).toEqual([]);
+    expect(ofType(b.agents, 'AWS::IAM::ManagedPolicy')).toEqual([]);
+  });
+
+  it('on the direct route its inline policy allows exactly MODEL_ONLY_ACTIONS, on the deployment\'s profiles and the foundation models behind them', () => {
+    const b = build(minimalPlan(), { modelRoute: 'direct' });
+    const [role] = modelRoles(b);
+    const actions = [...new Set(role!.statements.flatMap(actionsOf))].sort();
+    expect(actions).toEqual([...MODEL_ONLY_ACTIONS].sort());
+    expect(role!.statements.every((s) => s.Effect === 'Allow')).toBe(true);
+    const profiles = role!.statements.find((s) => s.Sid === 'ModelProfiles')!;
+    expect(actionsOf(profiles).sort()).toEqual([...MODEL_ONLY_ACTIONS].sort());
+    // The profiles: the models stack's exports, the same the runner role names.
+    for (const r of [profiles.Resource].flat()) expect(JSON.stringify(r)).toMatch(/Fn::ImportValue.*Profile.*InferenceProfileArn/);
+    const through = role!.statements.find((s) => s.Sid === 'ModelsThroughProfiles')!;
+    expect([through.Resource].flat().map(text)).toContain('arn:<AWS::Partition>:bedrock:*::foundation-model/*');
+    expect(through.Condition).toEqual({ StringEquals: { 'bedrock:InferenceProfileArn': profiles.Resource } });
+    expect(role!.statements.map((s) => s.Sid).sort()).toEqual(['ModelProfiles', 'ModelsThroughProfiles']);
+  });
+
+  it('on the gateway route it also allows bedrock-agentcore:InvokeGateway, on the deployment\'s gateway only', () => {
+    const b = build(minimalPlan());
+    const [role] = modelRoles(b);
+    const actions = [...new Set(role!.statements.flatMap(actionsOf))].sort();
+    expect(actions).toEqual([...MODEL_ONLY_ACTIONS, ...MODEL_GATEWAY_ACTIONS].sort());
+    expect(MODEL_GATEWAY_ACTIONS).toEqual(['bedrock-agentcore:InvokeGateway']);
+    const gw = role!.statements.find((s) => s.Sid === 'ModelGateway')!;
+    expect(actionsOf(gw)).toEqual(['bedrock-agentcore:InvokeGateway']);
+    // The same grant the runner role holds (D-25): by the gateway's ARN pattern.
+    const runner = runtimeNamed(b, runtimeName('gf', 'minimal-light-44136fa3'));
+    expect(gw.Resource).toEqual(statementsOf(b, runner).find((s) => s.Sid === 'ModelGateway')!.Resource);
+  });
+
+  it('each runner role may sts:AssumeRole on it, and nothing else is new; the runner gets its ARN as GF_MODEL_ROLE_ARN; the driver neither', () => {
+    const plan = two();
+    const b = build(plan);
+    const [role] = modelRoles(b);
+    const arn = { 'Fn::GetAtt': [role!.id, 'Arn'] };
+    for (const r of plan.runtimes) {
+      const rt = runtimeNamed(b, runtimeName('gf', r.key));
+      const st = statementsOf(b, rt);
+      const grant = st.filter((s) => JSON.stringify(s.Resource).includes(role!.id));
+      expect(grant).toEqual([{ Sid: 'ModelOnlyRole', Effect: 'Allow', Action: 'sts:AssumeRole', Resource: arn }]);
+      // The runner's statements are those it had before (the AgentCore construct's, the image pull's, ours), and this one.
+      expect(st.map((s) => s.Sid ?? `(${actionsOf(s).join(' ')})`).sort()).toEqual([
+        '(ecr:BatchCheckLayerAvailability ecr:GetDownloadUrlForLayer ecr:BatchGetImage)', '(ecr:GetAuthorizationToken)', 'CloudWatchMetrics', 'DataKey', 'DescribeLogGroups', 'GetAgentAccessToken', 'LedgerItems', 'LogGroupAccess', 'LogStreamAccess', 'ModelGateway',
+        'ModelOnlyRole', 'ModelParameters', 'ModelProfiles', 'RunItems', 'SpillListing', 'SpillObjects', 'Transcripts', 'TreeSecrets', 'TreeSecretsBatch',
+        'TreeSnapshots', 'WorkerRoleTags', 'WorkerRoles', 'XRayAccess',
+      ].sort());
+      expect((rt.EnvironmentVariables as Props).GF_MODEL_ROLE_ARN).toEqual(arn);
+    }
+    const driver = runtimeNamed(b, runtimeName('gf', 'driver'));
+    expect(JSON.stringify(statementsOf(b, driver))).not.toContain(role!.id);
+    expect((driver.EnvironmentVariables as Props).GF_MODEL_ROLE_ARN).toBeUndefined();
   });
 });

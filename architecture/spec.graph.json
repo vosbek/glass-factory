@@ -1049,7 +1049,7 @@
     {
       "id": "spec:deviation:L-20",
       "kind": "deviation",
-      "label": "A session's own tools hold the runner's role",
+      "label": "A session's own tools hold model-only credentials, pending sandbox check PC-3",
       "source": {
         "file": "DEVIATIONS.md",
         "line": 383

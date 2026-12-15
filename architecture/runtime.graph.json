@@ -435,6 +435,18 @@
       }
     },
     {
+      "id": "rt:aws:gf-agents/ModelOnlyRoleDB862DC9",
+      "kind": "aws",
+      "label": "gf-agents/ModelOnlyRoleDB862DC9",
+      "source": {
+        "file": ".glass/anchors-cdk.out/gf-agents.template.json"
+      },
+      "data": {
+        "type": "AWS::IAM::Role",
+        "anchor": "L-20"
+      }
+    },
+    {
       "id": "rt:aws:gf-agents/Runnergfminimallight44136fa3503c44474AA058FF",
       "kind": "aws",
       "label": "gf-agents/Runnergfminimallight44136fa3503c44474AA058FF",
@@ -2066,6 +2078,14 @@
       "label": "packages/agent-host/src/main.ts",
       "source": {
         "file": "packages/agent-host/src/main.ts"
+      }
+    },
+    {
+      "id": "rt:module:packages/agent-host/src/model-credentials.ts",
+      "kind": "module",
+      "label": "packages/agent-host/src/model-credentials.ts",
+      "source": {
+        "file": "packages/agent-host/src/model-credentials.ts"
       }
     },
     {
@@ -4149,6 +4169,70 @@
       }
     },
     {
+      "id": "rt:symbol:packages/agent-host/src/model-credentials.ts#MODEL_CREDENTIALS_MS",
+      "kind": "symbol",
+      "label": "MODEL_CREDENTIALS_MS",
+      "source": {
+        "file": "packages/agent-host/src/model-credentials.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/agent-host/src/model-credentials.ts#MODEL_GATEWAY_ACTIONS",
+      "kind": "symbol",
+      "label": "MODEL_GATEWAY_ACTIONS",
+      "source": {
+        "file": "packages/agent-host/src/model-credentials.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/agent-host/src/model-credentials.ts#MODEL_ONLY_ACTIONS",
+      "kind": "symbol",
+      "label": "MODEL_ONLY_ACTIONS",
+      "source": {
+        "file": "packages/agent-host/src/model-credentials.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/agent-host/src/model-credentials.ts#MODEL_ROLE_SECONDS",
+      "kind": "symbol",
+      "label": "MODEL_ROLE_SECONDS",
+      "source": {
+        "file": "packages/agent-host/src/model-credentials.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/agent-host/src/model-credentials.ts#ModelCredentials",
+      "kind": "symbol",
+      "label": "ModelCredentials",
+      "source": {
+        "file": "packages/agent-host/src/model-credentials.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/agent-host/src/model-credentials.ts#ModelEnv",
+      "kind": "symbol",
+      "label": "ModelEnv",
+      "source": {
+        "file": "packages/agent-host/src/model-credentials.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/agent-host/src/model-credentials.ts#StsLike",
+      "kind": "symbol",
+      "label": "StsLike",
+      "source": {
+        "file": "packages/agent-host/src/model-credentials.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/agent-host/src/model-credentials.ts#modelSessionName",
+      "kind": "symbol",
+      "label": "modelSessionName",
+      "source": {
+        "file": "packages/agent-host/src/model-credentials.ts"
+      }
+    },
+    {
       "id": "rt:symbol:packages/agent-host/src/runner-dockerfile.ts#AGENT_UID",
       "kind": "symbol",
       "label": "AGENT_UID",
@@ -4176,6 +4260,22 @@
       "id": "rt:symbol:packages/agent-host/src/runner-dockerfile.ts#BUNDLE_EXTERNALS",
       "kind": "symbol",
       "label": "BUNDLE_EXTERNALS",
+      "source": {
+        "file": "packages/agent-host/src/runner-dockerfile.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/agent-host/src/runner-dockerfile.ts#GF_CLAUDE_PATH",
+      "kind": "symbol",
+      "label": "GF_CLAUDE_PATH",
+      "source": {
+        "file": "packages/agent-host/src/runner-dockerfile.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/agent-host/src/runner-dockerfile.ts#GF_CLAUDE_SCRIPT",
+      "kind": "symbol",
+      "label": "GF_CLAUDE_SCRIPT",
       "source": {
         "file": "packages/agent-host/src/runner-dockerfile.ts"
       }
@@ -4216,6 +4316,22 @@
       "id": "rt:symbol:packages/agent-host/src/runner-dockerfile.ts#RunnerImage",
       "kind": "symbol",
       "label": "RunnerImage",
+      "source": {
+        "file": "packages/agent-host/src/runner-dockerfile.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/agent-host/src/runner-dockerfile.ts#UTIL_LINUX",
+      "kind": "symbol",
+      "label": "UTIL_LINUX",
+      "source": {
+        "file": "packages/agent-host/src/runner-dockerfile.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/agent-host/src/runner-dockerfile.ts#bundledClaudeBin",
+      "kind": "symbol",
+      "label": "bundledClaudeBin",
       "source": {
         "file": "packages/agent-host/src/runner-dockerfile.ts"
       }
@@ -4346,6 +4462,14 @@
       "label": "StepInput",
       "source": {
         "file": "packages/agent-host/src/session-driver.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/agent-host/src/worker.ts#ModelCredentialsLike",
+      "kind": "symbol",
+      "label": "ModelCredentialsLike",
+      "source": {
+        "file": "packages/agent-host/src/worker.ts"
       }
     },
     {
@@ -5941,6 +6065,14 @@
       }
     },
     {
+      "id": "rt:symbol:packages/harness-claude/src/env.ts#HOST_KEEP",
+      "kind": "symbol",
+      "label": "HOST_KEEP",
+      "source": {
+        "file": "packages/harness-claude/src/env.ts"
+      }
+    },
+    {
       "id": "rt:symbol:packages/harness-claude/src/env.ts#ModelResolver",
       "kind": "port",
       "label": "ModelResolver",
@@ -6016,6 +6148,14 @@
       "id": "rt:symbol:packages/harness-claude/src/env.ts#awsFiles",
       "kind": "symbol",
       "label": "awsFiles",
+      "source": {
+        "file": "packages/harness-claude/src/env.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/harness-claude/src/env.ts#claudeSessionEnv",
+      "kind": "symbol",
+      "label": "claudeSessionEnv",
       "source": {
         "file": "packages/harness-claude/src/env.ts"
       }
@@ -12813,6 +12953,11 @@
       "kind": "realizes"
     },
     {
+      "from": "rt:aws:gf-agents/ModelOnlyRoleDB862DC9",
+      "to": "spec:deviation:L-20",
+      "kind": "realizes"
+    },
+    {
       "from": "rt:aws:gf-agents/Runnergfminimallight44136fa3503c44474AA058FF",
       "to": "spec:statement:S-069",
       "kind": "carries"
@@ -13384,6 +13529,11 @@
     },
     {
       "from": "rt:module:infra/lib/agents-stack.ts",
+      "to": "rt:package:agent-host",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:infra/lib/agents-stack.ts",
       "to": "rt:package:aws",
       "kind": "imports"
     },
@@ -13400,6 +13550,11 @@
     {
       "from": "rt:module:infra/lib/agents-stack.ts",
       "to": "spec:deviation:L-13",
+      "kind": "realizes"
+    },
+    {
+      "from": "rt:module:infra/lib/agents-stack.ts",
+      "to": "spec:deviation:L-20",
       "kind": "realizes"
     },
     {
@@ -13888,6 +14043,11 @@
       "kind": "imports"
     },
     {
+      "from": "rt:module:infra/lib/models-stack.ts",
+      "to": "rt:package:agent-host",
+      "kind": "imports"
+    },
+    {
       "from": "rt:module:infra/lib/network.ts",
       "to": "rt:symbol:infra/lib/network.ts#EgressVpc",
       "kind": "contains"
@@ -14094,6 +14254,11 @@
     },
     {
       "from": "rt:module:packages/agent-host/src/index.ts",
+      "to": "rt:module:packages/agent-host/src/model-credentials.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/agent-host/src/index.ts",
       "to": "rt:module:packages/agent-host/src/runner-dockerfile.ts",
       "kind": "imports"
     },
@@ -14144,6 +14309,16 @@
     },
     {
       "from": "rt:module:packages/agent-host/src/main.ts",
+      "to": "rt:module:packages/agent-host/src/model-credentials.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/agent-host/src/main.ts",
+      "to": "rt:module:packages/agent-host/src/runner-dockerfile.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/agent-host/src/main.ts",
       "to": "rt:module:packages/agent-host/src/runner-hosts.ts",
       "kind": "imports"
     },
@@ -14176,6 +14351,51 @@
       "from": "rt:module:packages/agent-host/src/main.ts",
       "to": "rt:package:tree",
       "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/agent-host/src/model-credentials.ts",
+      "to": "rt:symbol:packages/agent-host/src/model-credentials.ts#MODEL_CREDENTIALS_MS",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/agent-host/src/model-credentials.ts",
+      "to": "rt:symbol:packages/agent-host/src/model-credentials.ts#MODEL_GATEWAY_ACTIONS",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/agent-host/src/model-credentials.ts",
+      "to": "rt:symbol:packages/agent-host/src/model-credentials.ts#MODEL_ONLY_ACTIONS",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/agent-host/src/model-credentials.ts",
+      "to": "rt:symbol:packages/agent-host/src/model-credentials.ts#MODEL_ROLE_SECONDS",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/agent-host/src/model-credentials.ts",
+      "to": "rt:symbol:packages/agent-host/src/model-credentials.ts#ModelCredentials",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/agent-host/src/model-credentials.ts",
+      "to": "rt:symbol:packages/agent-host/src/model-credentials.ts#ModelEnv",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/agent-host/src/model-credentials.ts",
+      "to": "rt:symbol:packages/agent-host/src/model-credentials.ts#StsLike",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/agent-host/src/model-credentials.ts",
+      "to": "rt:symbol:packages/agent-host/src/model-credentials.ts#modelSessionName",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/agent-host/src/model-credentials.ts",
+      "to": "spec:deviation:L-20",
+      "kind": "realizes"
     },
     {
       "from": "rt:module:packages/agent-host/src/runner-dockerfile.ts",
@@ -14214,6 +14434,16 @@
     },
     {
       "from": "rt:module:packages/agent-host/src/runner-dockerfile.ts",
+      "to": "rt:symbol:packages/agent-host/src/runner-dockerfile.ts#GF_CLAUDE_PATH",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/agent-host/src/runner-dockerfile.ts",
+      "to": "rt:symbol:packages/agent-host/src/runner-dockerfile.ts#GF_CLAUDE_SCRIPT",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/agent-host/src/runner-dockerfile.ts",
       "to": "rt:symbol:packages/agent-host/src/runner-dockerfile.ts#MANAGED_SETTINGS",
       "kind": "contains"
     },
@@ -14239,12 +14469,27 @@
     },
     {
       "from": "rt:module:packages/agent-host/src/runner-dockerfile.ts",
+      "to": "rt:symbol:packages/agent-host/src/runner-dockerfile.ts#UTIL_LINUX",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/agent-host/src/runner-dockerfile.ts",
+      "to": "rt:symbol:packages/agent-host/src/runner-dockerfile.ts#bundledClaudeBin",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/agent-host/src/runner-dockerfile.ts",
       "to": "rt:symbol:packages/agent-host/src/runner-dockerfile.ts#renderRunnerDockerfile",
       "kind": "contains"
     },
     {
       "from": "rt:module:packages/agent-host/src/runner-dockerfile.ts",
       "to": "spec:deviation:D-28",
+      "kind": "realizes"
+    },
+    {
+      "from": "rt:module:packages/agent-host/src/runner-dockerfile.ts",
+      "to": "spec:deviation:L-20",
       "kind": "realizes"
     },
     {
@@ -14369,6 +14614,11 @@
     },
     {
       "from": "rt:module:packages/agent-host/src/worker.ts",
+      "to": "rt:symbol:packages/agent-host/src/worker.ts#ModelCredentialsLike",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/agent-host/src/worker.ts",
       "to": "rt:symbol:packages/agent-host/src/worker.ts#PAUSED_SESSION_MS",
       "kind": "contains"
     },
@@ -14415,6 +14665,11 @@
     {
       "from": "rt:module:packages/agent-host/src/worker.ts",
       "to": "spec:deviation:L-19",
+      "kind": "realizes"
+    },
+    {
+      "from": "rt:module:packages/agent-host/src/worker.ts",
+      "to": "spec:deviation:L-20",
       "kind": "realizes"
     },
     {
@@ -15863,6 +16118,11 @@
       "kind": "realizes"
     },
     {
+      "from": "rt:module:packages/harness-claude/src/driver.ts",
+      "to": "spec:deviation:L-20",
+      "kind": "realizes"
+    },
+    {
       "from": "rt:module:packages/harness-claude/src/env.ts",
       "to": "spec:statement:S-029",
       "kind": "carries"
@@ -15880,6 +16140,11 @@
     {
       "from": "rt:module:packages/harness-claude/src/env.ts",
       "to": "rt:symbol:packages/harness-claude/src/env.ts#GATEWAY_URL",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/harness-claude/src/env.ts",
+      "to": "rt:symbol:packages/harness-claude/src/env.ts#HOST_KEEP",
       "kind": "contains"
     },
     {
@@ -15930,6 +16195,11 @@
     {
       "from": "rt:module:packages/harness-claude/src/env.ts",
       "to": "rt:symbol:packages/harness-claude/src/env.ts#awsFiles",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/harness-claude/src/env.ts",
+      "to": "rt:symbol:packages/harness-claude/src/env.ts#claudeSessionEnv",
       "kind": "contains"
     },
     {
@@ -15990,6 +16260,11 @@
     {
       "from": "rt:module:packages/harness-claude/src/env.ts",
       "to": "spec:deviation:L-16",
+      "kind": "realizes"
+    },
+    {
+      "from": "rt:module:packages/harness-claude/src/env.ts",
+      "to": "spec:deviation:L-20",
       "kind": "realizes"
     },
     {
@@ -22089,6 +22364,11 @@
     },
     {
       "from": "rt:package:agent-host",
+      "to": "rt:module:packages/agent-host/src/model-credentials.ts",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:agent-host",
       "to": "rt:module:packages/agent-host/src/runner-dockerfile.ts",
       "kind": "contains"
     },
@@ -22480,6 +22760,11 @@
     {
       "from": "rt:package:infra",
       "to": "rt:aws:gf-agents/Egress44136fa3VpcruntimesSubnet2Subnet6C46DBFE",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:infra",
+      "to": "rt:aws:gf-agents/ModelOnlyRoleDB862DC9",
       "kind": "contains"
     },
     {

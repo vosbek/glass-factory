@@ -2,7 +2,10 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { AGENT_UID, BUILDER_IMAGE, BUNDLE_EXTERNALS, MANAGED_SETTINGS, MANAGED_SETTINGS_PATH, NODE_SHA256, NODE_VERSION, renderRunnerDockerfile } from '../src/index.ts';
+import {
+  AGENT_UID, BUILDER_IMAGE, bundledClaudeBin, BUNDLE_EXTERNALS, GF_CLAUDE_PATH, GF_CLAUDE_SCRIPT, MANAGED_SETTINGS, MANAGED_SETTINGS_PATH, NODE_SHA256, NODE_VERSION,
+  renderRunnerDockerfile, UTIL_LINUX,
+} from '../src/index.ts';
 
 const here = fileURLToPath(new URL('.', import.meta.url));
 
@@ -36,8 +39,13 @@ COPY --from=gf /opt/gf /opt/gf
 RUN mkdir -p /etc/claude-code && printf '%s\\n' '{"allowManagedHooksOnly":true,"enableAllProjectMcpServers":false,"strictPluginOnlyCustomization":["skills","agents"]}' > /etc/claude-code/managed-settings.json && chown -R root:root /etc/claude-code && chmod 0755 /etc/claude-code && chmod 0644 /etc/claude-code/managed-settings.json
 # The agent runs as a user of its own: Claude Code refuses bypassPermissions as root.
 RUN if command -v useradd >/dev/null 2>&1; then useradd --uid 10001 --user-group --create-home --home-dir /home/agent --shell /bin/sh agent; else addgroup -g 10001 agent && adduser -D -u 10001 -G agent -h /home/agent -s /bin/sh agent; fi && mkdir -p /work && chown agent:agent /work
+# util-linux for setpriv, which drops Claude Code and its tools to the agent's user (L-20).
+RUN ${UTIL_LINUX}
+# Claude Code, and every tool it starts, runs as the agent's user through this wrapper (the SDK's pathToClaudeCodeExecutable), never as root.
+RUN mkdir -p /usr/local/bin && printf '%s\\n' '#!/bin/sh' '${GF_CLAUDE_SCRIPT}' > /usr/local/bin/gf-claude && chown root:root /usr/local/bin/gf-claude && chmod 0755 /usr/local/bin/gf-claude
 ENV PATH=/opt/node/bin:$PATH NODE_ENV=production HOME=/home/agent GF_WORKDIR=/work
-USER agent
+# The host stays root: a session's tools, as the agent's user, cannot read its environment (/proc/<pid>/environ) or signal it.
+USER root
 WORKDIR /work
 EXPOSE 8080
 ENTRYPOINT []
@@ -67,15 +75,40 @@ CMD ["node","/opt/gf/main.js"]
     for (const k of ['disableAllHooks', 'allowedMcpServers', 'allowManagedMcpServersOnly', 'deniedMcpServers']) expect(MANAGED_SETTINGS).not.toHaveProperty(k);
   });
 
-  it('runs the agent as uid 10001, never root, and bakes in no credential', () => {
+  it('the host runs as root and the agent as uid 10001 through the gf-claude wrapper, and no credential is baked in', () => {
     expect(AGENT_UID).toBe(10001);
     const out = renderRunnerDockerfile({ dockerImage: 'node:22-bookworm-slim', arch: 'aarch64', setupCommands: ['true'] });
     const users = out.match(/^USER .*$/gm)!;
-    // Root for the setup commands whatever user the runner's image ends on, then the agent's user for good.
-    expect(users).toEqual(['USER root', 'USER agent']);
-    expect(out.indexOf('USER agent')).toBeGreaterThan(out.lastIndexOf('RUN '));
+    // The image's final user is root: the host's /proc/<pid>/environ (mode 0400, its owner's) is unreadable to uid 10001,
+    // and uid 10001 cannot ptrace or signal it (L-20).
+    expect(users.at(-1)).toBe('USER root');
+    expect(users).not.toContain('USER agent');
+    // The wrapper: root-owned, mode 0755, and its body drops to uid and gid 10001 with no supplementary groups and no new privileges.
+    expect(GF_CLAUDE_PATH).toBe('/usr/local/bin/gf-claude');
+    expect(GF_CLAUDE_SCRIPT).toBe('exec setpriv --reuid=10001 --regid=10001 --clear-groups --no-new-privs -- "$GF_CLAUDE_BIN" "$@"');
+    const wrapper = out.split('\n').find((l) => l.includes(`> ${GF_CLAUDE_PATH}`))!;
+    expect(wrapper).toBe(`RUN mkdir -p /usr/local/bin && printf '%s\\n' '#!/bin/sh' '${GF_CLAUDE_SCRIPT}' > /usr/local/bin/gf-claude && chown root:root /usr/local/bin/gf-claude && chmod 0755 /usr/local/bin/gf-claude`);
+    // setpriv comes from util-linux, installed after the setup commands and before the wrapper, and the build fails without it.
+    const install = out.split('\n').findIndex((l) => l === `RUN ${UTIL_LINUX}`);
+    expect(install).toBeGreaterThan(out.split('\n').findLastIndex((l) => l.startsWith('RUN ["/bin/sh"')));
+    expect(install).toBeLessThan(out.split('\n').indexOf(wrapper));
+    expect(UTIL_LINUX).toContain('apt-get install -y --no-install-recommends util-linux');
+    expect(UTIL_LINUX).toContain('apk add --no-cache util-linux');
+    expect(UTIL_LINUX).toMatch(/command -v setpriv >\/dev\/null$/);
     const instructions = out.split('\n').filter((l) => !l.startsWith('#')).join('\n');
     expect(instructions).not.toMatch(/AWS_|SECRET|TOKEN|PASSWORD|API_KEY|CREDENTIAL/i);
+  });
+
+  it('bundledClaudeBin finds the SDK\'s own Claude Code binary for the platform, musl when the host has no glibc', () => {
+    const have = new Set(['@anthropic-ai/claude-agent-sdk-linux-arm64/claude', '@anthropic-ai/claude-agent-sdk-linux-arm64-musl/claude']);
+    const resolve = (id: string): string => {
+      if (!have.has(id)) throw new Error(`Cannot find module '${id}'`);
+      return `/opt/gf/node_modules/${id}`;
+    };
+    expect(bundledClaudeBin({ resolve, platform: 'linux', arch: 'arm64', musl: false })).toBe('/opt/gf/node_modules/@anthropic-ai/claude-agent-sdk-linux-arm64/claude');
+    expect(bundledClaudeBin({ resolve, platform: 'linux', arch: 'arm64', musl: true })).toBe('/opt/gf/node_modules/@anthropic-ai/claude-agent-sdk-linux-arm64-musl/claude');
+    expect(() => bundledClaudeBin({ resolve, platform: 'linux', arch: 'x64', musl: false })).toThrow(/^runner\.claude-binary: /);
+    expect(() => bundledClaudeBin({ resolve, platform: 'darwin', arch: 'arm64', musl: false })).toThrow(/^runner\.claude-binary: /);
   });
 
   it('installs the external packages from the committed lockfile with npm ci, on a builder pinned by digest', () => {

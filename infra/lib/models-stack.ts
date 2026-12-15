@@ -17,6 +17,7 @@ import { PolicyStatement, Role, ServicePrincipal } from 'aws-cdk-lib/aws-iam';
 import type { NodejsFunction } from 'aws-cdk-lib/aws-lambda-nodejs';
 import { ParameterTier, StringParameter } from 'aws-cdk-lib/aws-ssm';
 import type { Construct } from 'constructs';
+import { MODEL_ONLY_ACTIONS } from '@glass-factory/agent-host';
 import { anchor } from './anchors.ts';
 import type { DeployConfig } from './config.ts';
 import { acknowledgeFunction, repoFunction } from './data-stack.ts';
@@ -129,6 +130,16 @@ export class ModelsStack extends Stack {
         conditions: { StringEquals: { 'bedrock:InferenceProfileArn': profiles } },
       }),
     ];
+  }
+
+  /**
+   * The model-only role's statements (L-20): `MODEL_ONLY_ACTIONS` on the deployment's profiles, and the invoke actions
+   * on the models and source profiles behind them only through those profiles, as `profileStatements` grants them.
+   * Nothing else: a session signs its model calls with this role, and its tools hold the same credentials.
+   */
+  modelOnlyStatements(): PolicyStatement[] {
+    const [, through] = this.profileStatements();
+    return [new PolicyStatement({ sid: 'ModelProfiles', actions: [...MODEL_ONLY_ACTIONS], resources: this.profileArns }), through!];
   }
 
   /** cdk-nag's findings on `profileStatements`, each with its reason. */

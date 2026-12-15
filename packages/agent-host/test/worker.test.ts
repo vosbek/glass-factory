@@ -522,6 +522,61 @@ describe('WorkerHost', () => {
     expect(res.events.find((e) => e.kind === 'tool.result')!.payload).toMatchObject({ content: 'TOKEN=[redacted] HOST=[redacted]' });
   });
 
+  it('asks the session\'s model credentials when it opens and before each step, hands them to the session, and redacts them (L-20)', async () => {
+    const scripted = new ScriptedSessionDriver({ workers: { foreman: [[{ call: 'bash', args: { command: 'env' } }], [{ say: 'two' }]] } });
+    const opened: unknown[] = [];
+    const renewed: unknown[] = [];
+    const driver: SessionDriver = {
+      start: async (spec, id, h, ctx) => {
+        opened.push(ctx);
+        return Object.assign(await scripted.start(spec, id, h), { renew: async (model?: Record<string, string>) => void renewed.push(model) });
+      },
+      resume: async () => { throw new Error('not used'); },
+    };
+    let n = 0;
+    const asked: string[] = [];
+    const modelCredentials = (session: string) => ({
+      env: async () => {
+        asked.push(session);
+        n += 1;
+        return { AWS_ACCESS_KEY_ID: `ASIAMODEL000${n}`, AWS_SECRET_ACCESS_KEY: `model-secret-000${n}`, AWS_SESSION_TOKEN: `model-token-000${n}`, AWS_REGION: 'us-east-1' };
+      },
+    });
+    const ledger = new Ledger(new MemoryLedgerStore(), DEFAULT_LIMITS, clock);
+    const h = new WorkerHost({
+      driver, hooks: () => [], ledger, secrets: async () => [], clock, modelCredentials,
+      sandbox: { call: async (_s, c) => ({ id: c.id, ok: true, content: 'AWS_SECRET_ACCESS_KEY=model-secret-0001 AWS_SESSION_TOKEN=model-token-0002 AWS_REGION=us-east-1' }) },
+    });
+    const res = await h.handle(step('s-1', message('go')));
+    // The open gets the first; the step's renewal the next, before any tool runs.
+    expect(opened).toEqual([{ run: 'run-1', model: { AWS_ACCESS_KEY_ID: 'ASIAMODEL0001', AWS_SECRET_ACCESS_KEY: 'model-secret-0001', AWS_SESSION_TOKEN: 'model-token-0001', AWS_REGION: 'us-east-1' } }]);
+    expect(renewed).toEqual([{ AWS_ACCESS_KEY_ID: 'ASIAMODEL0002', AWS_SECRET_ACCESS_KEY: 'model-secret-0002', AWS_SESSION_TOKEN: 'model-token-0002', AWS_REGION: 'us-east-1' }]);
+    expect(asked).toEqual(['s-1', 's-1']);
+    // Both sets are redacted; the region is not a secret.
+    expect(res.events.find((e) => e.kind === 'tool.result')!.payload).toMatchObject({ content: 'AWS_SECRET_ACCESS_KEY=[redacted] AWS_SESSION_TOKEN=[redacted] AWS_REGION=us-east-1' });
+    await h.handle(step('s-1', message('again')));
+    expect(asked).toHaveLength(3);
+    expect(renewed).toHaveLength(2);
+  });
+
+  it('a step whose model credentials are unavailable fails, and the session is dropped', async () => {
+    let fail = false;
+    const ledger = new Ledger(new MemoryLedgerStore(), DEFAULT_LIMITS, clock);
+    const h = new WorkerHost({
+      driver: new ScriptedSessionDriver(twoTurns), hooks: () => [], ledger, secrets: async () => [], clock,
+      modelCredentials: () => ({
+        env: async () => {
+          if (fail) throw new Error('model credentials unavailable: the model-only role could not be assumed (AccessDenied)');
+          return { AWS_ACCESS_KEY_ID: 'ASIAMODEL0001', AWS_SECRET_ACCESS_KEY: 'model-secret-0001', AWS_SESSION_TOKEN: 'model-token-0001', AWS_REGION: 'us-east-1' };
+        },
+      }),
+    });
+    await h.handle(step('s-1', message('go')));
+    fail = true;
+    await expect(h.handle(step('s-1', message('again')))).rejects.toThrow(/^model credentials unavailable/);
+    expect(h.size).toBe(0);
+  });
+
   it('runs the policy hooks a session brings after the tree hooks', async () => {
     const scripted = new ScriptedSessionDriver({ workers: { foreman: [[{ call: 'bash', args: { command: 'touch guarded' } }, { call: 'bash', args: { command: 'ls' } }]] } });
     const guard: Hook = { name: 'session-guard', pre: async (_ctx, c) => (String(c.args.command).includes('guarded') ? { allow: false, rule: 'fence.config-dir', message: 'Not there.' } : { allow: true }) };

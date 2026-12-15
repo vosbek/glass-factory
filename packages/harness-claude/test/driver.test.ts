@@ -59,6 +59,10 @@ interface RigOpts {
   /** The worker host's own secret values (default: SECRET). */
   hostSecrets?: string[];
   stepTimeoutMs?: number;
+  /** The worker host's model credentials (L-20): the variables each call gives. */
+  model?: () => Record<string, string>;
+  /** More driver options. */
+  driver?: Partial<ClaudeSessionDriverOptions>;
 }
 
 async function rig(turns: Action[][], o: RigOpts = {}) {
@@ -70,9 +74,12 @@ async function rig(turns: Action[][], o: RigOpts = {}) {
     secrets: async (names) => Object.fromEntries(names.map((n) => [n, SECRET])),
     ...(o.roleCreds === undefined ? {} : { roleCreds: typeof o.roleCreds === 'function' ? o.roleCreds : async () => o.roleCreds as RoleCreds }),
     ...(o.stepTimeoutMs === undefined ? {} : { stepTimeoutMs: o.stepTimeoutMs }), ...(o.driverClock === undefined ? {} : { clock: o.driverClock }),
+    ...o.driver,
   });
+  const model = o.model;
   const host = new WorkerHost({
     driver, hooks: () => [fenceHook(tree)], ledger: new Ledger(new MemoryLedgerStore(), DEFAULT_LIMITS, clock), secrets: async () => o.hostSecrets ?? [SECRET], clock,
+    ...(model === undefined ? {} : { modelCredentials: () => ({ env: async () => model() }) }),
   });
   const step = (input: StepRequest['input'], extra: { spec?: SessionSpec; state?: SessionState } = {}): Promise<StepResponse> =>
     host.handle({ op: 'session.step', run: 'run-1', worker: 'foreman', session: SESSION, epoch: 0, spec: extra.spec ?? spec(), ...(extra.state ? { state: extra.state } : {}), input });
@@ -752,5 +759,64 @@ describe('ClaudeSessionDriver', () => {
     const plugin = join(workdir, '.gf-plugins', SESSION);
     expect((await readdir(plugin)).sort()).toEqual(['.claude-plugin', 'skills']);
     expect(await readFile(join(config, 'projects', SESSION, 'kept.jsonl'), 'utf8')).toBe('{}\n');
+  });
+  it('model-only credentials sign the session: its env holds them and no host or container credential, and Claude Code starts through the gf-claude wrapper (L-20)', async () => {
+    const model = { AWS_ACCESS_KEY_ID: 'ASIAMODEL0001', AWS_SECRET_ACCESS_KEY: 'model-secret-0001', AWS_SESSION_TOKEN: 'model-token-0001', AWS_REGION: 'us-east-1' };
+    const baseEnv = {
+      PATH: '/opt/node/bin:/usr/bin', HOME: '/home/agent', AWS_CONTAINER_CREDENTIALS_FULL_URI: 'http://169.254.170.23/v1/credentials',
+      AWS_CONTAINER_AUTHORIZATION_TOKEN_FILE: '/var/run/token', AWS_ACCESS_KEY_ID: 'host', GF_LEDGER_TABLE: 'gf-ledger',
+    };
+    const { fake, step, message } = await rig([[{ result: { cost: 0.1 } }]], {
+      model: () => model, driver: { baseEnv, executable: { path: '/usr/local/bin/gf-claude', bin: '/opt/gf/node_modules/sdk-linux-arm64/claude' } },
+    });
+    await step(message([]));
+    const o = fake.rec.options[0]!;
+    expect(o.pathToClaudeCodeExecutable).toBe('/usr/local/bin/gf-claude');
+    expect(o.env).toMatchObject({ ...model, GF_CLAUDE_BIN: '/opt/gf/node_modules/sdk-linux-arm64/claude', PATH: baseEnv.PATH, HOME: '/home/agent' });
+    expect(Object.keys(o.env!).filter((k) => k.startsWith('AWS_CONTAINER_'))).toEqual([]);
+    expect(o.env).not.toHaveProperty('GF_LEDGER_TABLE');
+    expect(Object.values(o.env!)).not.toContain('host');
+  });
+
+  it('renewed model credentials reach Claude Code at the next turn: it is restarted on its transcript with them, never in the middle of a turn', async () => {
+    let n = 1;
+    const model = () => ({ AWS_ACCESS_KEY_ID: `ASIAMODEL000${n}`, AWS_SECRET_ACCESS_KEY: `model-secret-000${n}`, AWS_SESSION_TOKEN: `model-token-000${n}`, AWS_REGION: 'us-east-1' });
+    const { fake, step, message } = await rig([
+      [{ result: { cost: 0.1 } }],
+      [{ rt: 'dispatch_stage', input: { stage: 'build', reason: 'r' } }, { result: { cost: 0.2 } }],
+      [{ result: { cost: 0.3 } }],
+    ], { model, hostSecrets: [] });
+    await step(message([]));
+    expect(fake.rec.options).toHaveLength(1);
+    expect(fake.rec.options[0]!.env!.AWS_ACCESS_KEY_ID).toBe('ASIAMODEL0001');
+    // The same credentials: the same process.
+    await step(message());
+    expect(fake.rec.options).toHaveLength(1);
+    // Renewed while the turn is paused on a runtime call: the turn finishes on the process it started on.
+    n = 2;
+    turnEnd(await step({ kind: 'tool-result', result: { id: 'toolu_1', ok: true, content: 'dispatched' } }));
+    expect(fake.rec.options).toHaveLength(1);
+    // The next turn: Claude Code is restarted on its transcript, with the new credentials.
+    const end = turnEnd(await step(message([])));
+    expect(fake.rec.options).toHaveLength(2);
+    expect(fake.rec.closed).toBe(1);
+    expect(fake.rec.options[1]!.resume).toBe(FAKE_SESSION);
+    expect(fake.rec.options[1]!.env).toMatchObject(model());
+    expect(end.outcome.usage.usd).toBeCloseTo(0.1);
+  });
+
+  it('with an agent user, the session\'s working and config dirs and its gf-worker profile belong to that user; its plugin dir stays the host\'s', async () => {
+    const owned: Array<[string, number, number]> = [];
+    const chown = async (path: string, uid: number, gid: number) => void owned.push([path, uid, gid]);
+    const creds: RoleCreds = { accessKeyId: 'ASIAEXAMPLE0007', secretAccessKey: 'role-secret-key-0007', sessionToken: 'role-session-token-0007' };
+    const { step, message, workdir } = await rig([[{ result: { cost: 0.1 } }]], { roleCreds: creds, driver: { agentUser: { uid: 10001, gid: 10001 }, chown } });
+    await step(message([]));
+    const config = join(workdir, '.claude-config', SESSION);
+    const paths = owned.map(([p]) => p);
+    for (const p of [join(workdir, SESSION), config, join(config, 'aws'), join(config, 'aws', 'credentials'), join(config, 'aws', 'config')]) expect(paths, p).toContain(p);
+    expect(owned.every(([, uid, gid]) => uid === 10001 && gid === 10001)).toBe(true);
+    expect(paths.some((p) => p.startsWith(join(workdir, '.gf-plugins')))).toBe(false);
+    // The profile files are chowned before they take their place: no temporary name stays behind.
+    expect((await readdir(join(config, 'aws'))).sort()).toEqual(['config', 'credentials']);
   });
 });

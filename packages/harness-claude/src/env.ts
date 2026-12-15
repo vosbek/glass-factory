@@ -1,7 +1,8 @@
 // What a Claude Code session is given: its effort level (S-029), and its environment. Bedrock only, through
-// application inference profiles; credentials come from the ambient environment (S-030) or the worker's assumed role
-// (S-046), and declared secrets are set as variables of the same name (S-041), never written to a file.
-// @anchor deviation D-24 D-25 D-27 L-16: the Claude session's effort level and environment: Bedrock profile ARNs directly or through the model gateway, timeouts, secrets, and role credentials as the gf-worker profile
+// application inference profiles; credentials come from the ambient environment (S-030) or, in a deployment, the
+// model-only role (L-20), with the worker's assumed role (S-046) as a profile, and declared secrets are set as variables
+// of the same name (S-041), never written to a file.
+// @anchor deviation D-24 D-25 D-27 L-16 L-20: the Claude session's effort level and environment: Bedrock profile ARNs directly or through the model gateway, timeouts, secrets, role credentials as the gf-worker profile, and in a deployment an allow-list with the model-only credentials
 import { join } from 'node:path';
 import type { EffortLevel } from '@anthropic-ai/claude-agent-sdk';
 import type { SessionSpec } from '@glass-factory/runtime';
@@ -49,6 +50,13 @@ export interface EnvHost {
   extraEnv?: Record<string, string>;
   /** The ambient environment. Default: `process.env`. */
   base?: Record<string, string | undefined>;
+  /**
+   * The model-only credentials (L-20): when set, the ambient environment passes through `sessionEnv`'s allow-list, and
+   * these are the only AWS credentials of the session. Unset: the ambient environment is kept (a local run).
+   */
+  model?: Record<string, string>;
+  /** The Claude Code binary the gf-claude wrapper runs as the agent's user (`GF_CLAUDE_BIN`); unset when there is no wrapper. */
+  claudeBin?: string;
 }
 
 /** How long one own MCP tool call may run: below the driver's step timeout (14 minutes), so a hung server cannot pin a step. */
@@ -86,11 +94,32 @@ const ROLE_KEYS = ['AWS_ACCESS_KEY_ID', 'AWS_SECRET_ACCESS_KEY', 'AWS_SESSION_TO
 /** Variables that pick AWS credentials files or profiles: the harness owns them. */
 const PROFILE_KEYS = ['AWS_PROFILE', 'AWS_DEFAULT_PROFILE', 'AWS_SHARED_CREDENTIALS_FILE', 'AWS_CONFIG_FILE', 'GF_WORKER_AWS_PROFILE'];
 
-/** The variables `sessionEnv` sets itself. */
+/** The variables `claudeSessionEnv` sets itself. */
 const OWN_KEYS = [
   'CLAUDE_CODE_USE_BEDROCK', 'AWS_REGION', 'ANTHROPIC_MODEL', 'ANTHROPIC_DEFAULT_HAIKU_MODEL', 'ANTHROPIC_DEFAULT_SONNET_MODEL',
   'ANTHROPIC_DEFAULT_OPUS_MODEL', 'ANTHROPIC_DEFAULT_FABLE_MODEL', 'CLAUDE_CODE_SUBAGENT_MODEL', 'CLAUDE_CONFIG_DIR', 'CLAUDE_CODE_PROJECT_DIR_NAME',
+  'GF_CLAUDE_BIN',
 ];
+
+/** What a model-only session keeps of the host's environment (L-20): nothing else of it reaches the session. */
+export const HOST_KEEP: readonly string[] = ['PATH', 'HOME', 'LANG', 'TZ'];
+
+/**
+ * The environment of a model-only session (L-20), an allow-list: `PATH`, `HOME`, `LANG` and `TZ` of `base` (each only
+ * when set), then `extra`, then the model credentials `model`. No `AWS_CONTAINER_*` variable and no AWS credential
+ * variable comes from `base` or `extra`: the session's only AWS credentials are the model-only role's, so neither the
+ * host's container credentials nor its own keys reach the session's tools.
+ */
+export function sessionEnv(base: NodeJS.ProcessEnv, model: Record<string, string>, extra: Record<string, string>): Record<string, string> {
+  const env: Record<string, string> = {};
+  for (const k of HOST_KEEP) {
+    const v = base[k];
+    if (v !== undefined && v !== '') env[k] = v;
+  }
+  for (const [k, v] of Object.entries(extra)) if (!k.startsWith('AWS_CONTAINER_') && !ROLE_KEYS.includes(k)) env[k] = v;
+  for (const [k, v] of Object.entries(model)) env[k] = v;
+  return env;
+}
 
 /**
  * True for a name a declared secret may not have: a variable the harness sets itself, owns, or never lets into a
@@ -167,9 +196,11 @@ export const pluginDir = (workdir: string, session: string): string => join(work
 /**
  * The session's environment (`options.env` replaces the subprocess environment, so this is all of it): the ambient
  * environment, then the request defaults, then `extraEnv`, then the declared secrets, then what the harness sets
- * itself (Bedrock, profile ARNs, config dir, role credentials). Keys in `NEVER` are removed whatever their source.
+ * itself (Bedrock, profile ARNs, config dir, role credentials). With model credentials (`host.model`, L-20), the
+ * ambient environment passes through `sessionEnv`'s allow-list and the model credentials come last. Keys in `NEVER` are
+ * removed whatever their source.
  */
-export function sessionEnv(
+export function claudeSessionEnv(
   spec: SessionSpec,
   route: ModelRoute,
   secrets: Record<string, string>,
@@ -203,6 +234,7 @@ export function sessionEnv(
     CLAUDE_CODE_SUBAGENT_MODEL: model,
     CLAUDE_CONFIG_DIR: configDir(host.workdir, host.session),
     CLAUDE_CODE_PROJECT_DIR_NAME: projectDirName(host.session),
+    ...(host.claudeBin === undefined ? {} : { GF_CLAUDE_BIN: host.claudeBin }),
   };
   if (roleCreds !== undefined) {
     // Never the default variables: those would sign Claude Code's own model calls as the worker role. The role is a
@@ -223,9 +255,16 @@ export function sessionEnv(
     declared[name] = value;
   }
 
-  const env: Record<string, string> = {};
-  for (const layer of [host.base ?? process.env, REQUEST_DEFAULTS, host.extraEnv ?? {}, declared, own]) {
+  let env: Record<string, string> = {};
+  for (const layer of [REQUEST_DEFAULTS, host.extraEnv ?? {}, declared, own]) {
     for (const [k, v] of Object.entries(layer)) if (v !== undefined) env[k] = v;
+  }
+  const base = host.base ?? process.env;
+  if (host.model !== undefined) env = sessionEnv(base, host.model, env);
+  else {
+    const ambient: Record<string, string> = {};
+    for (const [k, v] of Object.entries(base)) if (v !== undefined) ambient[k] = v;
+    env = { ...ambient, ...env };
   }
   for (const k of NEVER) delete env[k];
   if (session.gateway !== null) Object.assign(env, gatewayEnv(session.gateway));

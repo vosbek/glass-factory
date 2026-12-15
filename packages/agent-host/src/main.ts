@@ -24,6 +24,8 @@ import type { Tree } from '@glass-factory/tree';
 import { capLimits, loadConfig } from './config.ts';
 import type { HostConfig } from './config.ts';
 import { DriverOps, guardProcess } from './driver-ops.ts';
+import { ModelCredentials, modelSessionName } from './model-credentials.ts';
+import { AGENT_UID, bundledClaudeBin, GF_CLAUDE_PATH } from './runner-dockerfile.ts';
 import { runnerHosts } from './runner-hosts.ts';
 import { runnerOps } from './runner-ops.ts';
 import { createServer, HOST, PORT } from './server.ts';
@@ -127,6 +129,9 @@ async function runner(cfg: HostConfig, aws: Aws): Promise<HostHandlers> {
   const models = new SsmModelResolver(cfg.prefix, new SSMClient({ region: cfg.region }), { provisioned: cfg.models });
   // One try per call, each bounded (M-5): assumeWorkerRole retries throttling, network errors and timeouts itself.
   const sts = stsClient(cfg.region);
+  // Claude Code runs as the agent's user through the gf-claude wrapper, which runs the SDK's own binary (L-20).
+  const executable = { path: GF_CLAUDE_PATH, bin: bundledClaudeBin() };
+  const modelRoleArn = cfg.modelRoleArn!;
   const hostFor = runnerHosts<WorkerHost>({
     runOf: (run) => store.load(run),
     load: trees,
@@ -140,11 +145,13 @@ async function runner(cfg: HostConfig, aws: Aws): Promise<HostHandlers> {
       // Each worker session of a tree with cloudProviders.aws.roleArn assumes that role, as its gf-worker profile (S-046, D-27).
       const driver = new ClaudeSessionDriver({
         query, models, provisioned: cfg.models, archive, workdir: cfg.workdir, region: cfg.region, treeDir: dir, secrets: (names) => secrets.values(names),
-        roleCreds: workerRoleCreds(sts, tree), clock,
+        roleCreds: workerRoleCreds(sts, tree), clock, executable, agentUser: { uid: AGENT_UID, gid: AGENT_UID },
       });
       return new WorkerHost({
         driver, hooks: () => [fenceHook(tree), egressHook()], ledger: new Ledger(ledgerStore, capLimits(limitsFor(tree).limits, cfg.caps), clock),
         secrets: () => secrets.all(), clock,
+        // Each session's model calls are signed by a role session of the model-only role, its own, renewed before each step (L-20).
+        modelCredentials: (session) => new ModelCredentials({ sts, roleArn: modelRoleArn, sessionName: modelSessionName(session) }),
       });
     },
   });
