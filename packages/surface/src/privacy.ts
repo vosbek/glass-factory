@@ -202,12 +202,15 @@ const HOUSE_NUMBER = /^\d{1,5}[a-z]?(?:[/-]\d{1,5}[a-z]?)?$/;
 const NEAR = 4;
 /** A decimal degree with at least 3 places (about 100 m); a coarser one cannot point at a home. */
 const DEGREE = /(?<![\d.])-?\d{1,3}\.\d{3,}(?![\d.])/g;
+/** What may stand between two degrees of one pair: a degree sign, a hemisphere letter, a comma or semicolon (folded). */
+const BETWEEN_DEGREES = /^\s*°?\s*[nsew]?\s*[,;]?\s*[nsew]?\s*$/;
 
 /**
  * Does `text` look like a home: a street address or coordinates? True for any of:
  * - a house number and a street word (STREET_WORDS, STREET_ENDINGS) with at most NEAR words between, in either order
  *   ("12 Rua das Flores", "Rua das Flores 12", "Hauptstraße 12");
- * - two decimal degrees side by side, each of 3 places or more, in range as latitude and longitude in either order;
+ * - two decimal degrees side by side, each of 3 places or more, in range as latitude and longitude in either order,
+ *   with or without degree signs and hemisphere letters ("41.1496° N, 8.6110° W");
  * - `apt`, `flat`, `unit` or `suite` followed by a number.
  * Case and accents are ignored. Pure, with no state, so the trees repo can carry a copy (plan 5 ruling PF-1).
  */
@@ -218,7 +221,7 @@ export function looksLikeAddress(text: string): boolean {
   for (let k = 0; k + 1 < degrees.length; k++) {
     const a = degrees[k]!;
     const b = degrees[k + 1]!;
-    if (!/^\s*[,;]?\s*$/.test(folded.slice(a.index + a[0].length, b.index))) continue;
+    if (!BETWEEN_DEGREES.test(folded.slice(a.index + a[0].length, b.index))) continue;
     const x = Math.abs(Number(a[0]));
     const y = Math.abs(Number(b[0]));
     if ((x <= 90 && y <= 180) || (x <= 180 && y <= 90)) return true;

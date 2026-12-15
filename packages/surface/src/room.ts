@@ -4,7 +4,8 @@
 // ever reaches a run. A gate answer goes through the launcher, which lets exactly one answer win per gate opening.
 // A message may point at a spec rule, an event or an architecture node, but only one the resolver can find; the
 // resolver's label and build are stored, so the reference later says which build it was made on.
-// A command whose text looks like a home (a street address or coordinates) is refused before anything is stored.
+// A command whose text looks like a home (a street address or coordinates) is refused before anything is stored, and
+// a chat message that looks like one is left out of every run's excerpt.
 // @anchor support: the room's messages, commands, gate answers and resolved references
 import { REFUSALS } from './auth.ts';
 import type { Person } from './auth.ts';
@@ -176,7 +177,8 @@ export class Room {
 
   /**
    * Starts the automation `command` names, with the words after it and an excerpt of the messages before `seq`, all
-   * with names swapped for handles (revoked people's included), and posts the outcome as a system message. A launcher
+   * with names swapped for handles (revoked people's included) and with every message that looks like an address
+   * left out, and posts the outcome as a system message. A launcher
    * that throws gets the plain reply `Could not start /<name>. Try again.`
    */
   private async start(who: Person, command: { name: string; rest: string }, seq: number): Promise<RoomMessage> {
@@ -198,7 +200,8 @@ export class Room {
       return this.system(`No automation answers /${command.name}. ${known}`);
     }
     const everyone = await this.people.list();
-    const earlier = (await this.list()).filter((m) => m.seq < seq);
+    // Plain chat is stored as said, but an address said in it never crosses into a run (ruling T3-3).
+    const earlier = (await this.list()).filter((m) => m.seq < seq && !looksLikeAddress(m.text));
     const excerpt = excerptFor(earlier.map((m) => ({ author: m.author.kind === 'person' ? m.author.personId : m.author.kind, text: m.text })), everyone);
     const started = await this.launcher.start({
       tree: match.tree,

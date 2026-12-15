@@ -243,6 +243,20 @@ describe('looksLikeAddress', () => {
     for (const t of ['91.1234, 100.1234', '41.1496, -181.0000', '41, -8', '1.5 2.5', '41.15, -8.61', 'version 41.1496']) expect([t, looksLikeAddress(t)]).toEqual([t, false]);
   });
 
+  it('finds coordinates written with degree signs or hemisphere letters, still 3 places or more', () => {
+    for (const t of ['41.1496° N, 8.6110° W', '41.1496N 8.6110W', '41.1496 N 8.6110 W', '41.1496°, -8.6110°', 'N 41.1496, W 8.6110']) {
+      expect([t, looksLikeAddress(t)]).toEqual([t, true]);
+    }
+    for (const t of ['41.15° N, 8.61° W', '41.1N 8.6W', '91.1234° N, 100.1234° W']) expect([t, looksLikeAddress(t)]).toEqual([t, false]);
+  });
+
+  it('pins the false refusals it accepts: a 4-digit number near a street word reads as a house number', () => {
+    // Refusing is the safe side (ruling T3-4): the sender is asked for a neighbourhood, a landmark or a town, and
+    // nothing is stored. A narrower rule would let some real addresses through.
+    for (const t of ['Times Square in 1999', 'St Ives 3 days']) expect([t, looksLikeAddress(t)]).toEqual([t, true]);
+    for (const t of ['Gion, Kyoto', 'Times Square', 'Porto Ribeira']) expect([t, looksLikeAddress(t)]).toEqual([t, false]);
+  });
+
   it('finds a flat, unit or suite number', () => {
     for (const t of ['flat 2B', 'Unit 7', 'suite #12', 'apt. 4']) expect([t, looksLikeAddress(t)]).toEqual([t, true]);
     for (const t of ['a flat white', 'unit tests']) expect([t, looksLikeAddress(t)]).toEqual([t, false]);

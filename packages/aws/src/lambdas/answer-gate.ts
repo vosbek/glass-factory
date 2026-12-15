@@ -22,8 +22,8 @@ const GONE = new Set(['TaskTimedOut', 'InvalidToken', 'TaskDoesNotExist']);
 
 /**
  * The approver of an IAM principal ARN: the ARN as its id, and as its name the last part of the resource (an assumed
- * role's session name, a user's name, a role's name; `root` for the account root). Null without an ARN. Plan 3 brings
- * member identities in its place.
+ * role's session name, a user's name, a role's name; `root` for the account root). Null without an ARN. The principal
+ * stays the approver when the room answers for a member: `for` only adds the member's handle to the name (P5-5).
  */
 export function approverOf(arn: string | undefined): { id: string; name: string } | null {
   if (arn === undefined || arn.trim() === '') return null;

@@ -303,6 +303,20 @@ describe('Room', () => {
     expect(heard).toHaveLength(2);
   });
 
+  it('keeps an address said in plain chat out of the excerpt a run receives (T3-3)', async () => {
+    const { room, launcher } = await seeded();
+    posted(await room.post(sam, 'Porto is lovely in spring'));
+    posted(await room.post(ana, 'I live at 12 Rua das Flores, Porto'));
+    posted(await room.post(sam, 'mine is 41.1496, -8.6110'));
+    // Plain chat is the members' own speech in the room: it is stored and shown.
+    expect((await room.list()).map((m) => m.text)).toContain('I live at 12 Rua das Flores, Porto');
+    posted(await room.post(ana, '/draw Porto'));
+    const { excerpt } = launcher.started[0]!;
+    expect(excerpt).toContain('Porto is lovely in spring');
+    expect(excerpt).not.toContain('Rua das Flores');
+    expect(excerpt).not.toContain('41.1496');
+  });
+
   it('a blank message is refused', async () => {
     const { room } = await seeded();
     expect(await room.post(ana, '  \n ')).toEqual({ refused: 'Write a message first.' });
