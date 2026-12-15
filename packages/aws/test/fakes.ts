@@ -1,7 +1,7 @@
 // In-process stand-ins for a DynamoDB table and an S3 bucket behind aws-sdk-client-mock: no AWS call is made.
 // They understand only the condition expressions the adapters write.
 import { ConditionalCheckFailedException, DynamoDBClient, TransactionCanceledException } from '@aws-sdk/client-dynamodb';
-import { DeleteObjectCommand, GetObjectCommand, NoSuchKey, PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
+import { DeleteObjectCommand, GetObjectCommand, ListObjectsV2Command, NoSuchKey, PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
 import { BatchGetCommand, DeleteCommand, DynamoDBDocumentClient, GetCommand, PutCommand, QueryCommand, ScanCommand, TransactWriteCommand } from '@aws-sdk/lib-dynamodb';
 import { marshall } from '@aws-sdk/util-dynamodb';
 import { mockClient } from 'aws-sdk-client-mock';
@@ -145,19 +145,33 @@ export function fakeTable(name: string, pageSize = 2) {
 /** A bucket held in memory, served through a mocked S3 client. */
 export function fakeBucket() {
   const objects = new Map<string, Uint8Array>();
+  /** The ContentType each object was put with, by the same `<bucket>/<key>`. */
+  const types = new Map<string, string>();
   const client = new S3Client(OFFLINE);
   const mock = mockClient(client);
   /** Runs before a GetObject is answered: a test can delete or replace the object there. */
   let beforeGet: (key: string) => void = () => {};
   mock.on(PutObjectCommand).callsFake(async (i) => {
     objects.set(`${i.Bucket}/${i.Key}`, new Uint8Array(i.Body as Uint8Array));
+    if (i.ContentType !== undefined) types.set(`${i.Bucket}/${i.Key}`, i.ContentType);
+    else types.delete(`${i.Bucket}/${i.Key}`);
     return {};
+  });
+  // One page of at most 1000 keys under the prefix, in key order, like S3's (no continuation needed by the tests).
+  mock.on(ListObjectsV2Command).callsFake(async (i) => {
+    const at = `${i.Bucket}/`;
+    const Contents = [...objects.entries()].filter(([k]) => k.startsWith(at + (i.Prefix ?? ''))).sort(([a], [b]) => (a < b ? -1 : 1))
+      .map(([k, v]) => ({ Key: k.slice(at.length), Size: v.length }));
+    return { Contents, KeyCount: Contents.length, IsTruncated: false };
   });
   mock.on(GetObjectCommand).callsFake(async (i) => {
     beforeGet(`${i.Bucket}/${i.Key}`);
     const body = objects.get(`${i.Bucket}/${i.Key}`);
     if (body === undefined) throw new NoSuchKey({ message: 'The specified key does not exist.', ...meta });
-    return { Body: { transformToByteArray: async () => new Uint8Array(body), transformToString: async () => Buffer.from(body).toString('utf8') } };
+    return {
+      Body: { transformToByteArray: async () => new Uint8Array(body), transformToString: async () => Buffer.from(body).toString('utf8') },
+      ContentType: types.get(`${i.Bucket}/${i.Key}`), ContentLength: body.length,
+    };
   });
   mock.on(DeleteObjectCommand).callsFake(async (i) => {
     objects.delete(`${i.Bucket}/${i.Key}`);
@@ -165,6 +179,7 @@ export function fakeBucket() {
   });
   return {
     objects,
+    types,
     client,
     mock,
     onGet(fn: (key: string) => void) {

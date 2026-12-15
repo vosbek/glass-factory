@@ -1,4 +1,5 @@
 import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { appendFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -124,6 +125,31 @@ describe('gf run', () => {
     // the same session carries on after the answer
     expect(es.filter((e) => e.kind === 'session.started')).toHaveLength(1);
     expect(es.filter((e) => e.kind === 'session.resumed')).toHaveLength(1);
+  });
+
+  it('a script\'s file step publishes a run file: file.published in the run\'s events, the file at <state-dir>/runs/<id>/files/<name> (D-31)', async () => {
+    const state = stateDir();
+    const dir = stateDir();
+    const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 7, 7, 7]);
+    mkdirSync(path.join(dir, 'fixtures'));
+    writeFileSync(path.join(dir, 'fixtures', 'city.png'), png);
+    const script = path.join(dir, 'city.yaml');
+    // gate-approve's first turn, with a file step once the draft stage is dispatched.
+    writeFileSync(script, readFileSync(GATE_SCRIPT, 'utf8').replace(
+      '      - call: open_gate\n',
+      '      - file: { name: city.png, from: fixtures/city.png }\n      - call: open_gate\n',
+    ));
+    const run = await gf('run', '--tree', gateCopy(), '--entry', 'chat/command', '--field', 'command=review', '--script', script, '--state-dir', state);
+    expect(run.code).toBe(10);
+    const [id] = runIds(state);
+    const published = events(state, id!).filter((e) => e.kind === 'file.published');
+    expect(published).toHaveLength(1);
+    expect(published[0]).toMatchObject({
+      source: 'scripted', worker: 'foreman', stage: 'draft',
+      payload: { name: 'city.png', contentType: 'image/png', bytes: png.length, sha256: createHash('sha256').update(png).digest('hex'), stage: 'draft', worker: 'foreman' },
+    });
+    expect(readFileSync(path.join(state, 'runs', id!, 'files', 'city.png'))).toEqual(png);
+    expect(run.out).toMatch(/^\d+ file\.published \[scripted\] .*\(not spec semantics\)$/m);
   });
 
   it('gf answer returns 2 for operator errors: unknown run, wrong gate, answered gate', async () => {

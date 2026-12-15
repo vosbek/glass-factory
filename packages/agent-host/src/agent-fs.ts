@@ -9,14 +9,15 @@
 //   the agent's user (`readAgentFile`), so a link, a host file or a FIFO is never read;
 // - the host makes only the leaves the agent writes, in parents the agent cannot write, and gives each, alone, to the
 //   agent by `lchown` once `lstat` shows the real directory it made (`agentLeaf`): never a tree, never through a link.
-// Without an agent user (a local run: Claude Code is the host's own user) the same calls run in-process.
+// Without an agent user (a local run: Claude Code is the host's own user) the same calls run in-process. The harness
+// (the session's dirs, its transcript) and the run files (D-31: `gf-out/` read, `gf-in/` written) both go through it.
 // @anchor deviation L-20: the host's reads, writes and deletes in a session's agent-writable dirs: as the agent's user through setpriv, by O_NOFOLLOW and fstat, never through a link
 import { spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { constants } from 'node:fs';
-import { lchown, lstat, mkdir, open, readdir, rename, rm, unlink, writeFile } from 'node:fs/promises';
+import { lchown, lstat, mkdir, open, readdir, rename, rm, unlink } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
-import { SETPRIV_PATH } from '@glass-factory/agent-host';
+import { SETPRIV_PATH } from './runner-dockerfile.ts';
 
 /**
  * The writes and deletes the host makes inside a directory the agent can write, `root` (one `agentLeaf` made). `rel`
@@ -26,10 +27,11 @@ export interface AgentFs {
   /** Removes everything inside `root` (never `root` itself); a link in it is removed, never followed. */
   clear(root: string): Promise<void>;
   /**
-   * Replaces `root/rel` whole (a temporary file beside it, mode 0600, renamed over it), making its missing parent dirs.
-   * A `rel` that is a directory now is refused (`session.unsafe-file`): nothing is written into it.
+   * Replaces `root/rel` whole (a temporary file beside it, mode `mode`, default 0600, renamed over it), making its
+   * missing parent dirs (0700). A `rel` that is a directory now is refused (`session.unsafe-file`): nothing is written
+   * into it.
    */
-  write(root: string, rel: string, bytes: Uint8Array): Promise<void>;
+  write(root: string, rel: string, bytes: Uint8Array, mode?: number): Promise<void>;
   /** Removes `root/rel`, and all under it when it is a directory; a link is removed, never followed. */
   remove(root: string, rel: string): Promise<void>;
 }
@@ -82,14 +84,21 @@ export const localAgentFs: AgentFs = {
     await noLinks(root, null);
     for (const name of await readdir(root)) await rm(join(root, name), { recursive: true, force: true });
   },
-  async write(root, rel, bytes) {
+  async write(root, rel, bytes, mode = 0o600) {
     await noLinks(root, rel);
     const file = join(root, ...partsOf(rel));
     await notADir(file);
     await mkdir(dirname(file), { recursive: true, mode: 0o700 });
     const tmp = `${file}.${randomUUID()}.tmp`;
     try {
-      await writeFile(tmp, bytes, { mode: 0o600, flag: 'wx' });
+      // The mode is set through the handle of the file just made, never by a path that may hold a link by now.
+      const fh = await open(tmp, 'wx', 0o600);
+      try {
+        await fh.writeFile(bytes);
+        if (mode !== 0o600) await fh.chmod(mode);
+      } finally {
+        await fh.close();
+      }
       await rename(tmp, file);
     } catch (err) {
       await rm(tmp, { force: true });
@@ -105,7 +114,7 @@ export const localAgentFs: AgentFs = {
 /** The shell scripts the agent's user runs: `$1` and on are their arguments. */
 const SCRIPTS = {
   clear: 'cd -- "$1" && rm -rf -- ./* ./.[!.]* ./..?*',
-  write: 'umask 077 && mkdir -p -- "$1" && if [ -d "$2" ]; then echo "$2 is a directory" >&2; exit 3; fi && t="$2.gf-$$.tmp" && cat > "$t" && mv -f -- "$t" "$2"',
+  write: 'umask 077 && mkdir -p -- "$1" && if [ -d "$2" ]; then echo "$2 is a directory" >&2; exit 3; fi && t="$2.gf-$$.tmp" && cat > "$t" && chmod "$3" "$t" && mv -f -- "$t" "$2"',
   remove: 'rm -rf -- "$1"',
 } as const;
 
@@ -139,11 +148,11 @@ export function setprivAgentFs(user: { uid: number; gid: number }, setpriv = SET
       await noLinks(root, null);
       await asAgent(setpriv, user, SCRIPTS.clear, [root]);
     },
-    async write(root, rel, bytes) {
+    async write(root, rel, bytes, mode = 0o600) {
       await noLinks(root, rel);
       const file = join(root, ...partsOf(rel));
       await notADir(file);
-      await asAgent(setpriv, user, SCRIPTS.write, [dirname(file), file], bytes);
+      await asAgent(setpriv, user, SCRIPTS.write, [dirname(file), file, (mode & 0o777).toString(8).padStart(4, '0')], bytes);
     },
     async remove(root, rel) {
       await noLinks(root, rel, true);
@@ -155,13 +164,17 @@ export function setprivAgentFs(user: { uid: number; gid: number }, setpriv = SET
 const NOFOLLOW = constants.O_NOFOLLOW ?? 0;
 const NONBLOCK = constants.O_NONBLOCK ?? 0;
 
+/** What `readAgentFile` throws for a file over its `maxBytes`: nothing past the bound is read. */
+export const TOO_LARGE = 'session.file-too-large';
+
 /**
  * Reads a file in an agent-writable dir: opened with O_NOFOLLOW (a link as its last part is refused) and O_NONBLOCK
  * (a FIFO never blocks the host), and read only when `fstat` shows a regular file owned by `uid` (when given). A link
  * in a directory part of the path can only lead to a file the agent owns, which it could read anyway. Refused with
- * `session.unsafe-file`.
+ * `session.unsafe-file`. With `maxBytes`, a file larger than that (by `fstat`, or by what a read finds, should it grow)
+ * is refused with `session.file-too-large`, having read at most one byte past the bound.
  */
-export async function readAgentFile(file: string, uid: number | null): Promise<Buffer> {
+export async function readAgentFile(file: string, uid: number | null, maxBytes?: number): Promise<Buffer> {
   let fh;
   try {
     fh = await open(file, constants.O_RDONLY | NOFOLLOW | NONBLOCK);
@@ -174,7 +187,18 @@ export async function readAgentFile(file: string, uid: number | null): Promise<B
     const st = await fh.stat();
     if (!st.isFile()) throw unsafe(`"${file}" is not a regular file; it is not read`);
     if (uid !== null && st.uid !== uid) throw unsafe(`"${file}" is not the agent's own file; it is not read`);
-    return await fh.readFile();
+    if (maxBytes === undefined) return await fh.readFile();
+    const tooLarge = () => new Error(`${TOO_LARGE}: "${file}" holds more than ${maxBytes} bytes; it is not read`);
+    if (st.size > maxBytes) throw tooLarge();
+    const buf = Buffer.alloc(maxBytes + 1);
+    let n = 0;
+    for (;;) {
+      const { bytesRead } = await fh.read(buf, n, buf.length - n, n);
+      if (bytesRead === 0) break;
+      n += bytesRead;
+      if (n > maxBytes) throw tooLarge();
+    }
+    return buf.subarray(0, n);
   } finally {
     await fh.close();
   }

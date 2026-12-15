@@ -22,3 +22,7 @@ export type { RunnerImage } from './runner-dockerfile.ts';
 export { MODEL_ASSUME_BACKOFF_MS, MODEL_CREDENTIALS_MS, MODEL_GATEWAY_ACTIONS, MODEL_ONLY_ACTIONS, MODEL_ROLE_SECONDS, ModelCredentials, modelSessionName } from './model-credentials.ts';
 export type { ModelEnv, StsLike } from './model-credentials.ts';
 export { placeTree, treeDir } from './tree-cache.ts';
+export { agentLeaf, localAgentFs, noLinks, readAgentFile, SETPRIV, setprivAgentFs, setprivArgs, TOO_LARGE } from './agent-fs.ts';
+export type { AgentFs, AgentOwner } from './agent-fs.ts';
+export { collectRunFile, collectRunFiles, GF_IN, GF_OUT, placeRunFiles } from './run-files.ts';
+export type { CollectAs, SessionFiles } from './run-files.ts';

@@ -7,8 +7,9 @@ export {
   workerProfileFiles,
 } from './env.ts';
 export type { EnvHost, ModelResolver, ModelRoute, RoleCreds, Tier } from './env.ts';
-export { agentLeaf, localAgentFs, readAgentFile, SETPRIV, setprivAgentFs, setprivArgs } from './agent-fs.ts';
-export type { AgentFs, AgentOwner } from './agent-fs.ts';
+// The host's file handling in the agent's dirs lives in the agent host (the run files use it too); kept here for callers.
+export { agentLeaf, localAgentFs, readAgentFile, SETPRIV, setprivAgentFs, setprivArgs } from '@glass-factory/agent-host';
+export type { AgentFs, AgentOwner } from '@glass-factory/agent-host';
 export { findTranscript, readTranscript, restoreTranscript } from './archive.ts';
 export type { SessionArchive } from './archive.ts';
 export { configDirFence, OwnToolBridge, POST_FAILED, sessionHooks } from './hooks.ts';

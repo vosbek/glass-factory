@@ -61,6 +61,7 @@ export interface StepErrorBody {
  */
 export const WORKER_EVENT_KINDS: readonly EventKind[] = [
   'tool.call', 'tool.result', 'egress.allowed', 'egress.denied', 'move.rejected', 'skill.loaded', 'mcp.call', 'model.call',
+  'file.published', 'file.refused',
 ];
 
 /**

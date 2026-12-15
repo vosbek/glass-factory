@@ -63,6 +63,8 @@ export const TABLES = {
 export const SPILL_PREFIX = 'runs';
 /** Where the Claude session driver keeps session transcripts, in the sessions bucket: `transcripts/<tree>/…`. */
 export const TRANSCRIPTS_PREFIX = 'transcripts';
+/** Where sessions' run files are kept, in the sessions bucket: `files/<tree>/<run>/<name>` (D-31). */
+export const FILES_PREFIX = 'files';
 
 /** A tree name as one key segment: what a tree's name may be (lower-case words joined by `-`, or `_` and `.` inside). */
 const TREE_SEGMENT = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;

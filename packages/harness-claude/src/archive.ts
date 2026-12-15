@@ -5,8 +5,8 @@
 // @anchor support: archives Claude Code session transcripts so a session resumes on another worker host
 import { lstat, readdir } from 'node:fs/promises';
 import { join, relative, sep } from 'node:path';
-import type { AgentFs } from './agent-fs.ts';
-import { noLinks, readAgentFile } from './agent-fs.ts';
+import { noLinks, readAgentFile } from '@glass-factory/agent-host';
+import type { AgentFs } from '@glass-factory/agent-host';
 
 /**
  * Where transcripts are kept between hosts (S3 in AWS). `put` stores a transcript's bytes under the session, by its file

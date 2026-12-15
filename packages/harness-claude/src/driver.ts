@@ -3,18 +3,18 @@
 // `result` message). Own tools run inside Claude Code behind the worker host's hooks (hooks.ts); models are Bedrock
 // application inference profiles (env.ts); transcripts outlive the host through the archive (archive.ts). Each model
 // call Claude Code answers is reported as a `model.call` event with the step that saw it (D-25).
-// @anchor deviation D-22 D-25 D-27 D-28 L-20: the Claude Agent SDK session driver behind the step protocol, with no settings sources, the skills in a root-owned plugin per session, the worker role renewed into the gf-worker profile, model-only credentials in a host-kept credential_process file, the agent's dirs handled never through a link, each model call as a model.call event, and a gateway's unknown operation as a harness error
+// @anchor deviation D-22 D-25 D-27 D-28 D-31 L-20: the Claude Agent SDK session driver behind the step protocol, with no settings sources, the skills in a root-owned plugin per session, the worker role renewed into the gf-worker profile, model-only credentials in a host-kept credential_process file, the agent's dirs handled never through a link, each model call as a model.call event, a gateway's unknown operation as a harness error, and the working dir whose gf-out/ and gf-in/ carry the run files
 import { randomUUID } from 'node:crypto';
 import { mkdir, rename, rm, writeFile } from 'node:fs/promises';
 import { basename, join } from 'node:path';
 import type { Options, Query, query as sdkQuery, SDKMessage, SDKResultMessage, SDKUserMessage } from '@anthropic-ai/claude-agent-sdk';
 import { PAUSED_SESSION_MS } from '@glass-factory/agent-host';
-import type { LiveSession, SessionContext, SessionDriver, StepInput } from '@glass-factory/agent-host';
+import type { LiveSession, SessionContext, SessionDriver, SessionFiles, StepInput } from '@glass-factory/agent-host';
 import type { Hook } from '@glass-factory/runtime';
 import { STEP_TIMEOUT_MS, StepFailed } from '@glass-factory/runtime';
 import type { EventInput, SessionSpec, SessionState, StepResponse, ToolCall, ToolDef, ToolHost, ToolResult, TurnOutcome } from '@glass-factory/runtime';
-import { agentLeaf, localAgentFs, setprivAgentFs } from './agent-fs.ts';
-import type { AgentFs, AgentOwner } from './agent-fs.ts';
+import { agentLeaf, localAgentFs, setprivAgentFs } from '@glass-factory/agent-host';
+import type { AgentFs, AgentOwner } from '@glass-factory/agent-host';
 import { findTranscript, readTranscript, restoreTranscript } from './archive.ts';
 import type { SessionArchive } from './archive.ts';
 import {
@@ -518,6 +518,14 @@ class ClaudeLiveSession implements LiveSession {
 
   policyHooks(): Hook[] {
     return [this.d.fence];
+  }
+
+  /**
+   * The session's working dir, the agent's (D-31): the host publishes what Claude Code's tools write to its `gf-out/`
+   * and places the run's files in its `gf-in/`, never through a link (reads by O_NOFOLLOW, writes as the agent's user).
+   */
+  files(): SessionFiles {
+    return { workdir: this.d.options.cwd!, uid: this.d.uid, fs: this.d.fs };
   }
 
   async close(): Promise<void> {

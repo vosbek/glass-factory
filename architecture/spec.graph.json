@@ -791,6 +791,21 @@
       }
     },
     {
+      "id": "spec:deviation:D-31",
+      "kind": "deviation",
+      "label": "A session's files reach later sessions and the API as run files",
+      "source": {
+        "file": "DEVIATIONS.md",
+        "line": 303
+      },
+      "data": {
+        "class": [
+          "gap-fill"
+        ],
+        "status": "approved"
+      }
+    },
+    {
       "id": "spec:deviation:D-4",
       "kind": "deviation",
       "label": "In twilight mode the factory merges its own tree change",
@@ -902,7 +917,7 @@
       "label": "No reply to `ask_requester` in local runs",
       "source": {
         "file": "DEVIATIONS.md",
-        "line": 311
+        "line": 319
       },
       "data": {
         "class": [
@@ -917,7 +932,7 @@
       "label": "No lock on a run",
       "source": {
         "file": "DEVIATIONS.md",
-        "line": 319
+        "line": 327
       },
       "data": {
         "class": [
@@ -932,7 +947,7 @@
       "label": "Egress policies are enforced at DNS, not by address",
       "source": {
         "file": "DEVIATIONS.md",
-        "line": 327
+        "line": 335
       },
       "data": {
         "class": [
@@ -947,7 +962,7 @@
       "label": "Runner sizes AgentCore cannot give",
       "source": {
         "file": "DEVIATIONS.md",
-        "line": 335
+        "line": 343
       },
       "data": {
         "class": [
@@ -962,7 +977,7 @@
       "label": "Private registry images for runners",
       "source": {
         "file": "DEVIATIONS.md",
-        "line": 343
+        "line": 351
       },
       "data": {
         "class": [
@@ -977,7 +992,7 @@
       "label": "Signed webhooks",
       "source": {
         "file": "DEVIATIONS.md",
-        "line": 351
+        "line": 359
       },
       "data": {
         "class": [
@@ -992,7 +1007,7 @@
       "label": "Claude Fable 5.2 is not provisioned",
       "source": {
         "file": "DEVIATIONS.md",
-        "line": 359
+        "line": 367
       },
       "data": {
         "class": [
@@ -1007,7 +1022,7 @@
       "label": "A failed tool's error text reaches the model unredacted",
       "source": {
         "file": "DEVIATIONS.md",
-        "line": 367
+        "line": 375
       },
       "data": {
         "class": [
@@ -1022,7 +1037,7 @@
       "label": "A driver or runner session lives at most 8 hours",
       "source": {
         "file": "DEVIATIONS.md",
-        "line": 375
+        "line": 383
       },
       "data": {
         "class": [
@@ -1052,7 +1067,7 @@
       "label": "A session's own tools hold model-only credentials, pending sandbox check PC-3",
       "source": {
         "file": "DEVIATIONS.md",
-        "line": 383
+        "line": 391
       },
       "data": {
         "class": [
@@ -1067,7 +1082,7 @@
       "label": "The surface is served locally until plan 5 puts it on AWS",
       "source": {
         "file": "DEVIATIONS.md",
-        "line": 391
+        "line": 399
       },
       "data": {
         "class": [
@@ -1082,7 +1097,7 @@
       "label": "A first name alone is not replaced by a handle",
       "source": {
         "file": "DEVIATIONS.md",
-        "line": 399
+        "line": 407
       },
       "data": {
         "class": [
@@ -1097,7 +1112,7 @@
       "label": "The guided review and the related-rule links are curated by hand and checked against the graphs, not derived from them",
       "source": {
         "file": "DEVIATIONS.md",
-        "line": 407
+        "line": 415
       },
       "data": {
         "class": [
@@ -1202,7 +1217,7 @@
       "label": "Local runs use a scripted harness, not a model",
       "source": {
         "file": "DEVIATIONS.md",
-        "line": 303
+        "line": 311
       },
       "data": {
         "class": [

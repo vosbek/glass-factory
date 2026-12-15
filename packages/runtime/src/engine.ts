@@ -1,7 +1,7 @@
 // The run engine: a matched trigger starts a run; the session driving it moves it only through the foreman tools; the
 // carrier checks every move; stages run inline or as child runs; gates pause the run until a person answers; a run
 // resumes from its saved state after a restart; every step is an event. The engine chooses no move itself.
-// @anchor deviation D-1 D-5 D-6 D-7 D-18 D-19 D-20 D-21 D-22 L-10: the engine stops runs on caps, idleness and gate waits (and when the carrier stops one), adds the moves note, labels requester content, records gate approvers, runs worker- and stage-targeted entries, runs a revisited stage afresh, keeps one session per worker, and records ask_requester without a reply
+// @anchor deviation D-1 D-5 D-6 D-7 D-18 D-19 D-20 D-21 D-22 D-31 L-10: the engine stops runs on caps, idleness and gate waits (and when the carrier stops one), adds the moves note, labels requester content, records gate approvers, runs worker- and stage-targeted entries, runs a revisited stage afresh, keeps one session per worker, records ask_requester without a reply, and gives a run file event the stage its worker is running
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Tree } from '@glass-factory/tree';
@@ -226,6 +226,11 @@ class Run {
    * refused by the worker's turn cap stops the run, as a refusal by the engine's own ledger hook does (D-1).
    */
   harnessEvent(e: EventInput): void {
+    // A run file's stage is the engine's to say, never the session's (D-31): the stage its worker is running now.
+    if (e.kind === 'file.published' || e.kind === 'file.refused') {
+      const stage = e.worker ? this.stageOf(e.worker) : null;
+      e = { ...e, ...(stage === null ? { stage: null, scope: null } : this.where(stage)), payload: { ...e.payload, ...(e.kind === 'file.published' ? { stage } : {}) } };
+    }
     this.emit(e);
     if (e.kind !== 'tool.result' || this.capped !== null) return;
     const verdicts: unknown[] = Array.isArray(e.payload?.verdicts) ? e.payload.verdicts : [];
@@ -249,6 +254,17 @@ class Run {
 
   note(kind: EventKind, worker: string | null, payload: Record<string, unknown>, extra: Partial<EventInput> = {}): void {
     this.emit({ kind, source: 'runtime', component: 'engine', ...(worker === null ? {} : this.about(worker)), payload, ...extra });
+  }
+
+  /**
+   * The stage `worker` is running now: the one dispatched stage of a scope whose worker it is, or null when there is
+   * none, or more than one (a worker run without a blueprint, or one that runs two stages at once).
+   */
+  stageOf(worker: string): string | null {
+    const graph = this.graph;
+    if (graph === null) return null;
+    const at = Object.values(this.state.scopes).filter((s) => s.dispatched && !s.done && s.current !== null && graph.stages.get(s.current)?.worker === worker);
+    return at.length === 1 ? at[0]!.current : null;
   }
 
   /** Stage and scope fields for an event about `stage`. */

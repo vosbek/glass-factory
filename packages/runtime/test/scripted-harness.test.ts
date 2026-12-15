@@ -1,9 +1,10 @@
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { ScriptedHarness, ScriptedSession, loadScript } from '../src/index.ts';
-import type { Script, SessionSpec, ToolCall, ToolHost, ToolResult } from '../src/index.ts';
+import type { EventInput, RunFileStore, Script, SessionSpec, ToolCall, ToolHost, ToolResult } from '../src/index.ts';
 
 const spec = (worker: string): SessionSpec =>
   ({ worker, systemPrompt: '', harness: { type: 'x', model: '', reasoningLevel: null, auth: null }, runner: null, networkPolicy: null, secrets: [], mcpServers: {}, skills: [], requiredRepos: [], sources: {} }) as SessionSpec;
@@ -139,5 +140,81 @@ describe('loadScript', () => {
     expect(Object.getPrototypeOf(step.args)).toBe(Object.prototype);
     expect(({} as Record<string, unknown>).polluted).toBeUndefined();
     expect(step.args.k).toBe(2);
+  });
+});
+
+describe('the scripted file step (D-31)', () => {
+  const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 4, 2]);
+  const scriptDir = () => {
+    const d = mkdtempSync(join(tmpdir(), 'gf-script-'));
+    mkdirSync(join(d, 'fixtures'));
+    writeFileSync(join(d, 'fixtures', 'city.png'), PNG);
+    return d;
+  };
+  const write = (d: string, text: string) => {
+    writeFileSync(join(d, 's.yaml'), text);
+    return join(d, 's.yaml');
+  };
+
+  it('loadScript resolves `from` against the script\'s own directory', () => {
+    const d = scriptDir();
+    expect(loadScript(write(d, 'workers:\n  a:\n    - - file: { name: city.png, from: fixtures/city.png }\n'))).toEqual({
+      workers: { a: [[{ file: { name: 'city.png', from: resolve(d, 'fixtures', 'city.png') } }]] },
+    });
+  });
+
+  it.each([
+    ['a from that escapes the script dir', 'file: { name: x.png, from: ../x.png }'],
+    ['an absolute from', `file: { name: x.png, from: ${JSON.stringify(resolve(tmpdir(), 'x.png'))} }`],
+    ['a from that climbs out and back', 'file: { name: x.png, from: fixtures/../../x.png }'],
+    ['no name', 'file: { from: fixtures/city.png }'],
+    ['no from', 'file: { name: city.png }'],
+    ['an extra key', 'file: { name: city.png, from: fixtures/city.png, mode: 777 }'],
+    ['a file that is not a map', 'file: city.png'],
+  ])('loadScript refuses %s', (_n, step) => {
+    expect(() => loadScript(write(scriptDir(), `workers:\n  a:\n    - - ${step}\n`))).toThrow(/^invalid script: /);
+  });
+
+  function files() {
+    const held = new Map<string, Buffer>();
+    const store: RunFileStore = {
+      async put(tree, run, name, bytes) {
+        held.set(`${tree}/${run}/${name}`, Buffer.from(bytes));
+      },
+      async get(tree, run, name) {
+        const b = held.get(`${tree}/${run}/${name}`);
+        return b === undefined ? null : { bytes: b, contentType: 'image/png' };
+      },
+      async list(tree, run) {
+        return [...held.keys()].filter((k) => k.startsWith(`${tree}/${run}/`)).map((k) => k.split('/').pop()!);
+      },
+    };
+    return { store, held };
+  }
+
+  it('a file step puts the file in the run\'s files and emits file.published; a bad name emits file.refused and puts nothing', async () => {
+    const d = scriptDir();
+    writeFileSync(join(d, 'fixtures', 'note.txt'), 'x');
+    const sc = loadScript(write(d, 'workers:\n  a:\n    - - file: { name: city.png, from: fixtures/city.png }\n      - file: { name: City.PNG, from: fixtures/city.png }\n      - file: { name: notes.png, from: fixtures/note.txt }\n'));
+    const { store, held } = files();
+    const emitted: EventInput[] = [];
+    const h = new ScriptedHarness(sc, recorder().host, { tree: 'case', run: 'r-1', store, emit: (e) => emitted.push(e) });
+    const o = await (await h.start(spec('a'), 's1')).send('m', []);
+    expect(o.toolCalls).toBe(0);
+    expect([...held.keys()]).toEqual(['case/r-1/city.png']);
+    expect(emitted).toEqual([
+      {
+        kind: 'file.published', source: 'scripted', component: 'harness', spec: ['DEVIATIONS.md D-31'], worker: 'a', session: 's1',
+        payload: { name: 'city.png', contentType: 'image/png', bytes: PNG.length, sha256: createHash('sha256').update(PNG).digest('hex'), stage: null, worker: 'a' },
+      },
+      { kind: 'file.refused', source: 'scripted', component: 'harness', spec: ['DEVIATIONS.md D-31'], worker: 'a', session: 's1', payload: { name: 'City.PNG', reason: 'name', worker: 'a' } },
+      { kind: 'file.refused', source: 'scripted', component: 'harness', spec: ['DEVIATIONS.md D-31'], worker: 'a', session: 's1', payload: { name: 'notes.png', reason: 'type', worker: 'a' } },
+    ]);
+  });
+
+  it('without a run file store (a harness made with none), a file step fails the turn', async () => {
+    const d = scriptDir();
+    const sc = loadScript(write(d, 'workers:\n  a:\n    - - file: { name: city.png, from: fixtures/city.png }\n'));
+    await expect((await new ScriptedHarness(sc, recorder().host).start(spec('a'), 's1')).send('m', [])).rejects.toThrow(/^files\.unavailable: /);
   });
 });

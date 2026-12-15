@@ -1,4 +1,4 @@
-// The API stack: the HTTP API of the runs (IAM auth: start, list, read, events, gate answers, conformance) and of the
+// The API stack: the HTTP API of the runs (IAM auth: start, list, read, events, files, gate answers, conformance) and of the
 // webhooks (no gateway auth: the Lambda authenticates each delivery, throttled at the stage), the Lambdas behind it,
 // and one EventBridge Scheduler schedule per cron trigger of the planned trees, which starts runs through the schedule
 // Lambda.
@@ -18,7 +18,7 @@ import { LogGroup, RetentionDays } from 'aws-cdk-lib/aws-logs';
 import { CfnSchedule } from 'aws-cdk-lib/aws-scheduler';
 import { Queue, QueueEncryption } from 'aws-cdk-lib/aws-sqs';
 import type { Construct } from 'constructs';
-import { BY_START_SUMMARY_INDEX, deployedParameter } from '@glass-factory/aws';
+import { BY_START_SUMMARY_INDEX, deployedParameter, FILES_PREFIX } from '@glass-factory/aws';
 import type { InfraPlan } from '../../tools/infra/plan.ts';
 import { runtimeMapParameter } from './agents-stack.ts';
 import type { AgentsStack } from './agents-stack.ts';
@@ -141,8 +141,18 @@ export class ApiStack extends Stack {
       sid: 'Listings', actions: ['dynamodb:Query'], resources: [`${data.runsTable.tableArn}/index/${BY_START_SUMMARY_INDEX}`, data.eventsTable.tableArn],
     }));
     add(this.runsApi, new PolicyStatement({ sid: 'SpilledStates', actions: ['s3:GetObject'], resources: [spillObjects(config)] }));
+    // Run files (D-31): every tree's, read only, and listed only under files/.
+    const sessionsBucket = `arn:${Aws.PARTITION}:s3:::${dataBucketName(config.prefix, 'sessions', config.region)}`;
+    add(this.runsApi, new PolicyStatement({ sid: 'RunFiles', actions: ['s3:GetObject'], resources: [`${sessionsBucket}/${FILES_PREFIX}/*`] }));
+    add(this.runsApi, new PolicyStatement({
+      sid: 'RunFilesListing', actions: ['s3:ListBucket'], resources: [sessionsBucket], conditions: { StringLike: { 's3:prefix': [`${FILES_PREFIX}/*`] } },
+    }));
     add(this.runsApi, new PolicyStatement({ sid: 'DataKey', actions: ['kms:Decrypt'], resources: [data.key.keyArn] }));
-    acknowledgeFunction(this.runsApi, [[`AwsSolutions-IAM5[Resource::${nagSpillObjects(config)}]`, SPILL_ACK_REASON]]);
+    acknowledgeFunction(this.runsApi, [
+      [`AwsSolutions-IAM5[Resource::${nagSpillObjects(config)}]`, SPILL_ACK_REASON],
+      [`AwsSolutions-IAM5[Resource::arn:<AWS::Partition>:s3:::${config.prefix}-sessions-<AWS::AccountId>-${config.region}/${FILES_PREFIX}/*]`,
+        `Run files (D-31) are read at ${FILES_PREFIX}/<tree>/<run>/<name> of the sessions bucket, one prefix per run, made at run time; the API serves any run's (GetObject only).`],
+    ]);
 
     this.answerGate = anchor(fn('AnswerGate', 'answer-gate.ts', {
       GF_RUNS_TABLE: data.runsTable.tableName, GF_SESSIONS_BUCKET: data.sessionsBucket.bucketName, GF_TREES_BUCKET: data.treesBucket.bucketName,
@@ -173,6 +183,7 @@ export class ApiStack extends Stack {
     routes('/runs', HttpMethod.GET, this.runsApi);
     routes('/runs/{run}', HttpMethod.GET, this.runsApi);
     routes('/runs/{run}/events', HttpMethod.GET, this.runsApi);
+    for (const r of [...routes('/runs/{run}/files', HttpMethod.GET, this.runsApi), ...routes('/runs/{run}/files/{name}', HttpMethod.GET, this.runsApi)]) anchor(r, ['D-31']);
     routes('/conformance', HttpMethod.GET, this.runsApi);
     routes('/runs/{run}/gates/{stage}/{gate}', HttpMethod.POST, this.answerGate);
     const [hooks] = routes('/hooks/{tree}/{webhook}', HttpMethod.POST, this.webhook, { open: true });

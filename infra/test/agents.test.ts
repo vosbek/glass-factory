@@ -140,6 +140,7 @@ describe('agents stack', () => {
     expect(sorted(policyResources(s3))).toEqual(sorted([
       'arn:<AWS::Partition>:s3:::gf-sessions-<AWS::AccountId>-us-east-1',
       'arn:<AWS::Partition>:s3:::gf-sessions-<AWS::AccountId>-us-east-1/runs/*', 'arn:<AWS::Partition>:s3:::gf-sessions-<AWS::AccountId>-us-east-1/transcripts/*',
+      'arn:<AWS::Partition>:s3:::gf-sessions-<AWS::AccountId>-us-east-1/files/*',
       'arn:<AWS::Partition>:s3:::gf-trees-<AWS::AccountId>-us-east-1/*', 'arn:<AWS::Partition>:s3:::prod-us-east-1-starport-layer-bucket/*',
     ]));
     const ddb = endpointOf(b, 'dynamodb');
@@ -368,6 +369,15 @@ describe('agents stack', () => {
     const transcripts = rst.find((s) => s.Sid === 'Transcripts')!;
     expect([transcripts.Resource].flat().map(text)).toEqual(['arn:<AWS::Partition>:s3:::gf-sessions-<AWS::AccountId>-us-east-1/transcripts/minimal/*']);
     expect(statementsOf(b, driver).find((s) => s.Sid === 'Transcripts')).toBeUndefined();
+    // Run files (D-31): a runner puts and gets only its own tree's, files/<tree>/*, and lists only under that prefix.
+    const files = rst.find((s) => s.Sid === 'RunFiles')!;
+    expect(actionsOf(files).sort()).toEqual(['s3:GetObject', 's3:PutObject']);
+    expect([files.Resource].flat().map(text)).toEqual(['arn:<AWS::Partition>:s3:::gf-sessions-<AWS::AccountId>-us-east-1/files/minimal/*']);
+    const filesListing = rst.find((s) => s.Sid === 'RunFilesListing')!;
+    expect(actionsOf(filesListing)).toEqual(['s3:ListBucket']);
+    expect(filesListing.Condition).toEqual({ StringLike: { 's3:prefix': ['files/minimal/*'] } });
+    expect(rst.filter((s) => JSON.stringify(s.Resource ?? '').includes('/files/')).map((s) => s.Sid)).toEqual(['RunFiles']);
+    expect(JSON.stringify(statementsOf(b, driver))).not.toMatch(/files\//);
     // No model grant on the runner (T1-3): the model-only role holds them, by profile (its own test below).
     expect(rst.flatMap(actionsOf).filter((a) => a.startsWith('bedrock:') || a === 'bedrock-agentcore:InvokeGateway')).toEqual([]);
     const mst = modelRoles(b)[0]!.statements;
@@ -482,7 +492,7 @@ describe('the model-only role (L-20)', () => {
       // no ModelGateway, ModelProfiles or ModelsThroughProfiles.
       expect(st.map((s) => s.Sid ?? `(${actionsOf(s).join(' ')})`).sort()).toEqual([
         '(ecr:BatchCheckLayerAvailability ecr:GetDownloadUrlForLayer ecr:BatchGetImage)', '(ecr:GetAuthorizationToken)', 'CloudWatchMetrics', 'DataKey', 'DescribeLogGroups', 'GetAgentAccessToken', 'LedgerItems', 'LogGroupAccess', 'LogStreamAccess',
-        'ModelOnlyRole', 'ModelParameters', 'RunItems', 'SpillListing', 'SpillObjects', 'Transcripts', 'TreeSecrets', 'TreeSecretsBatch',
+        'ModelOnlyRole', 'ModelParameters', 'RunFiles', 'RunFilesListing', 'RunItems', 'SpillListing', 'SpillObjects', 'Transcripts', 'TreeSecrets', 'TreeSecretsBatch',
         'TreeSnapshots', 'WorkerRoleTags', 'WorkerRoles', 'XRayAccess',
       ].sort());
       expect((rt.EnvironmentVariables as Props).GF_MODEL_ROLE_ARN).toEqual(arn);

@@ -97,6 +97,18 @@ The main ones:
    (`gate.answer-stale`, D-30).
 6. **Events.** Every event goes through the SQS queue to the events table and the events bucket; `GET /runs/{run}/events`
    reads them back.
+7. **Run files (D-31).** A session publishes a file by writing it to `gf-out/` in its working dir. After each step the
+   runner checks each entry and puts the ones that pass in the sessions bucket at `files/<tree>/<run>/<name>`, with a
+   `file.published` event (name, content type, bytes, sha256, stage, worker); anything else gets one `file.refused`
+   (`name`, `type`, `size`, `count` or `not-regular`) and is never uploaded. A run file is named like `city.png` or
+   `city.html` (`^[a-z0-9][a-z0-9-]{0,40}\.(png|html)$`), is at most 6 MiB, and a run holds at most 8. Before each turn
+   the runner places the run's files in the session's `gf-in/`, read-only, so a later session of the run (another
+   worker, on another runner of the same tree) reads them there. The runner reads `gf-out/` and writes `gf-in/` never
+   through a link (L-20). A runner role may put, get and list only its own tree's files. The runs API serves them:
+   `GET /runs/{run}/files` lists `{ name, contentType, bytes }`, and `GET /runs/{run}/files/{name}` answers the bytes.
+   HTML (the kit's page runs script) goes only as a download: `Content-Disposition: attachment`,
+   `Content-Security-Policy: sandbox` and `X-Content-Type-Options: nosniff`. A PNG goes with `nosniff` and
+   `Cache-Control: private, max-age=300`. A bad name is 400 `files.bad-name`; a missing file is 404 `files.not-found`.
 
 ## The model route
 

@@ -47,7 +47,8 @@ describe('api stack', () => {
   it('declares exactly the runs, gates, conformance and hooks routes, each a Lambda proxy with payload format 2.0', () => {
     const routes = ofType(api, 'AWS::ApiGatewayV2::Route').map(([, r]) => r.Properties!.RouteKey).sort();
     expect(routes).toEqual([
-      'GET /conformance', 'GET /runs', 'GET /runs/{run}', 'GET /runs/{run}/events', 'POST /hooks/{tree}/{webhook}', 'POST /runs', 'POST /runs/{run}/gates/{stage}/{gate}',
+      'GET /conformance', 'GET /runs', 'GET /runs/{run}', 'GET /runs/{run}/events', 'GET /runs/{run}/files', 'GET /runs/{run}/files/{name}', 'POST /hooks/{tree}/{webhook}',
+      'POST /runs', 'POST /runs/{run}/gates/{stage}/{gate}',
     ]);
     for (const [, r] of ofType(api, 'AWS::ApiGatewayV2::Integration')) {
       expect(r.Properties).toMatchObject({ IntegrationType: 'AWS_PROXY', PayloadFormatVersion: '2.0' });
@@ -175,6 +176,19 @@ describe('api stack', () => {
     expect(policyOf('RunsApiRole')).toContain('dynamodb:Query');
     expect(policyOf('RunsApiRole')).toContain('/index/byStartSummary');
     expect(policyOf('RunsApiRole')).not.toMatch(/PutItem|DeleteItem|states:/);
+  });
+
+  it('the runs API reads run files (D-31): GetObject on files/* and a listing under files/ only, never a write', () => {
+    const doc = JSON.parse(`[${policyOf('RunsApiRole').split('\n').join(',')}]`) as Array<{ Statement: Props[] }>;
+    const st = doc.flatMap((d) => d.Statement);
+    const files = st.find((s) => s.Sid === 'RunFiles')!;
+    expect(files.Action).toBe('s3:GetObject');
+    expect(JSON.stringify(files.Resource)).toMatch(/gf-sessions-.*\/files\/\*"/);
+    const listing = st.find((s) => s.Sid === 'RunFilesListing')!;
+    expect(listing.Action).toBe('s3:ListBucket');
+    expect(listing.Condition).toEqual({ StringLike: { 's3:prefix': ['files/*'] } });
+    expect(policyOf('RunsApiRole')).not.toMatch(/s3:PutObject|s3:DeleteObject/);
+    for (const name of ['AnswerGateRole', 'EntryRole', 'WebhookRole', 'ScheduleRole']) expect(policyOf(name), name).not.toMatch(/\/files\//);
   });
 
   it('GF_CONFORMANCE reads back with every approved deviation, and every function\'s environment fits Lambda\'s 4 KB', () => {

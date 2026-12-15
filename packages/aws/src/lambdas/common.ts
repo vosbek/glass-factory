@@ -28,6 +28,8 @@ export interface HttpResult {
   statusCode: number;
   headers: Record<string, string>;
   body: string;
+  /** The body is base64 of the bytes to send (a binary file); the HTTP API decodes it. */
+  isBase64Encoded?: boolean;
 }
 
 /** One structured log line: ids, statuses and rules, never a request body or a task token. */

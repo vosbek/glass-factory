@@ -2,6 +2,7 @@
 // a scripted replay) and pauses it on every runtime tool call until the driver's result comes back.
 // @anchor support: the worker-side session driver port behind the step protocol
 import type { Hook, SessionSpec, SessionState, StepRequest, StepResponse, ToolHost } from '@glass-factory/runtime';
+import type { SessionFiles } from './run-files.ts';
 
 export type StepInput = StepRequest['input'];
 
@@ -40,6 +41,12 @@ export interface LiveSession {
   renew?(model?: Record<string, string>): Promise<void>;
   /** Policy hooks the session brings (a fence on its own config): the host runs them after the tree's hooks. */
   policyHooks?(): Hook[];
+  /**
+   * The session's working dir, and how the host reads and writes in it (D-31): a host with run files publishes what the
+   * session wrote to its `gf-out/` after each step, and places the run's files in its `gf-in/` before each turn. None:
+   * the session has no files of its own (a scripted replay).
+   */
+  files?(): SessionFiles;
   /** Frees what the session holds (an agent process). The host calls it when it drops the session. */
   close?(): Promise<void>;
 }

@@ -1,7 +1,7 @@
 // The container entry of both agent hosts (`GF_ROLE`): the driver runs the engine for the carrier and steps sessions on
 // runner runtimes; a runner hosts Claude Agent SDK sessions behind the worker host. It wires the AWS adapters and is
 // proved by the sandbox smoke run (Task 12), not by unit tests. The Claude Agent SDK is loaded only by a runner.
-// @anchor support: wires the driver and runner containers to the AWS adapters, the engine and the Claude session driver
+// @anchor support: wires the driver and runner containers to the AWS adapters, the engine and the Claude session driver, and a runner's run files
 import { randomUUID } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -15,9 +15,9 @@ import { SSMClient } from '@aws-sdk/client-ssm';
 import { DynamoDBDocumentClient } from '@aws-sdk/lib-dynamodb';
 import {
   AgentCoreInvoker, DynamoLedgerStore, DynamoRunStore, parseRuntimeMap, runtimeArnFor, S3SessionArchive, S3TreeSource,
-  refuseUnserved, SecretsManagerSecrets, SfnTaskCallback, SqsFifoSink, SsmModelResolver, stsClient, transcriptsPrefix, workerRoleCreds,
+  refuseUnserved, S3RunFileStore, SecretsManagerSecrets, SfnTaskCallback, SqsFifoSink, SsmModelResolver, stsClient, transcriptsPrefix, workerRoleCreds,
 } from '@glass-factory/aws';
-import { egressHook, fenceHook, Ledger, limitsFor, RemoteHarness } from '@glass-factory/runtime';
+import { egressHook, fenceHook, Ledger, limitsFor, RemoteHarness, runFilesOf } from '@glass-factory/runtime';
 import type { EngineDeps, StepRequest } from '@glass-factory/runtime';
 import { loadTree } from '@glass-factory/tree';
 import type { Tree } from '@glass-factory/tree';
@@ -137,6 +137,8 @@ async function runner(cfg: HostConfig, aws: Aws): Promise<HostHandlers> {
   // Claude Code runs as the agent's user through the gf-claude wrapper, which runs the SDK's own binary (L-20).
   const executable = { path: GF_CLAUDE_PATH, bin: bundledClaudeBin() };
   const modelRoleArn = cfg.modelRoleArn!;
+  // Run files (D-31) in the sessions bucket, under the tree's own prefix (files/<tree>/…): the only ones its role reaches.
+  const runFiles = new S3RunFileStore(cfg.sessionsBucket, aws.s3);
   const hostFor = runnerHosts<WorkerHost>({
     runOf: (run) => store.load(run),
     load: trees,
@@ -160,6 +162,8 @@ async function runner(cfg: HostConfig, aws: Aws): Promise<HostHandlers> {
         // Each session's model calls are signed by a role session of the model-only role, its own, renewed before each step
         // and during a long one, and read by Claude Code through its gf-model profile's credential_process (L-20).
         modelCredentials: (session) => new ModelCredentials({ sts, roleArn: modelRoleArn, sessionName: modelSessionName(session) }),
+        // What a session writes to gf-out/ is published to its run's files; earlier ones wait in its gf-in/ (D-31).
+        runFiles: (run) => runFilesOf(runFiles, tree.name, run),
       });
     },
   });

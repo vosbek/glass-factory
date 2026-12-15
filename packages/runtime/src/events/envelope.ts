@@ -11,6 +11,8 @@ export const EVENT_KINDS = [
   'move.rejected', 'scope.entered', 'gate.skipped', 'requester.asked',
   // A session's model call, as its harness reports it (D-25): model, profile and tokens.
   'model.call',
+  // A file a session published for its run, or one it was refused (D-31).
+  'file.published', 'file.refused',
 ] as const;
 
 export type EventKind = (typeof EVENT_KINDS)[number];

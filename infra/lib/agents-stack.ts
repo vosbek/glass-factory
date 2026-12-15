@@ -2,7 +2,7 @@
 // with its image, network mode, execution role and the environment `loadConfig` reads; the driver gets the runtime map
 // (`GF_RUNTIME_MAP`), keyed by the plan's runtime keys, and the same map is the SSM parameter `/<prefix>/runtime-map` the
 // entry Lambdas read (no cross-stack export: a runner a tree change replaces blocks no deploy).
-// @anchor deviation D-22 D-25 L-13 L-20: the AgentCore runtimes of the driver and the runners, their images, networks, roles (no model grant on the runners) and environment; a shape sets memory only; the model-only role the runners' sessions sign model calls with, directly or through the gateway
+// @anchor deviation D-22 D-25 D-31 L-13 L-20: the AgentCore runtimes of the driver and the runners, their images, networks, roles (no model grant on the runners) and environment; a shape sets memory only; the model-only role the runners' sessions sign model calls with, directly or through the gateway; each runner's run files (D-31) under its own tree's prefix
 import { createHash } from 'node:crypto';
 import { ArnFormat, Aws, CfnElement, CfnOutput, Duration, Lazy, Size, Stack, Stage, Validations } from 'aws-cdk-lib';
 import type { StackProps } from 'aws-cdk-lib';
@@ -12,7 +12,7 @@ import { CompositePrincipal, PolicyDocument, PolicyStatement, Role } from 'aws-c
 import { ParameterTier, StringParameter } from 'aws-cdk-lib/aws-ssm';
 import type { Construct } from 'constructs';
 import { MODEL_GATEWAY_ACTIONS } from '@glass-factory/agent-host';
-import { deployedParameter, scheduleKey, sessionTagValue, SPILL_PREFIX, TRANSCRIPTS_PREFIX, webhookKey } from '@glass-factory/aws';
+import { deployedParameter, FILES_PREFIX, scheduleKey, sessionTagValue, SPILL_PREFIX, TRANSCRIPTS_PREFIX, webhookKey } from '@glass-factory/aws';
 import type { Deployed } from '@glass-factory/aws';
 import type { InfraPlan, PlannedRuntime } from '../../tools/infra/plan.ts';
 import { anchor } from './anchors.ts';
@@ -244,7 +244,7 @@ export class AgentsStack extends Stack {
         // What a runner reads and writes (runnerPolicy): the runner role still limits each runner to its own tree.
         buckets: [
           { name: dataBucketName(config.prefix, 'trees', config.region), keys: ['*'] },
-          { name: dataBucketName(config.prefix, 'sessions', config.region), keys: [`${SPILL_PREFIX}/*`, `${TRANSCRIPTS_PREFIX}/*`] },
+          { name: dataBucketName(config.prefix, 'sessions', config.region), keys: [`${SPILL_PREFIX}/*`, `${TRANSCRIPTS_PREFIX}/*`, `${FILES_PREFIX}/*`] },
         ],
         tables: [data.runsTable.tableArn, data.ledgerTable.tableArn],
       }), ['S-042', 'S-044', 'L-12']);
@@ -319,6 +319,13 @@ export class AgentsStack extends Stack {
     // Transcripts are keyed by tree (transcripts/<tree>/…): a runner reaches only its own tree's sessions' (I-2). The runs
     // table's GetItem cannot be narrowed the same way: its key is RUN#<run>, which names no tree (L-20).
     add(new PolicyStatement({ sid: 'Transcripts', actions: ['s3:GetObject', 's3:PutObject'], resources: [this.objects(config, 'sessions', `${TRANSCRIPTS_PREFIX}/${tree}*`)] }));
+    // Run files (D-31) are keyed by tree too (files/<tree>/<run>/<name>): a runner publishes and reads only its own
+    // tree's, and lists them (a run's count, what goes into gf-in/) only under that prefix.
+    add(new PolicyStatement({ sid: 'RunFiles', actions: ['s3:GetObject', 's3:PutObject'], resources: [this.objects(config, 'sessions', `${FILES_PREFIX}/${tree}*`)] }));
+    add(new PolicyStatement({
+      sid: 'RunFilesListing', actions: ['s3:ListBucket'], resources: [data.sessionsBucket.bucketArn],
+      conditions: { StringLike: { 's3:prefix': [`${FILES_PREFIX}/${tree}*`] } },
+    }));
     // No model grant (L-20): the host makes no model call. Its sessions sign theirs with the model-only role
     // (`ModelOnlyRole` below), on either route.
     add(this.modelParameters(config));
@@ -345,6 +352,8 @@ export class AgentsStack extends Stack {
       ...AgentsStack.sharedAcks(config, '', tree),
       [`AwsSolutions-IAM5[Resource::${AgentsStack.nagObjects(config, 'sessions', `${TRANSCRIPTS_PREFIX}/${tree}*`)}]`,
         `Session transcripts are written and read at content-addressed keys ${TRANSCRIPTS_PREFIX}/<tree>/<session>/<hash>/<file> of the sessions bucket; only tree ${planned.tree}'s are granted.`],
+      [`AwsSolutions-IAM5[Resource::${AgentsStack.nagObjects(config, 'sessions', `${FILES_PREFIX}/${tree}*`)}]`,
+        `Run files (D-31) are published and read at ${FILES_PREFIX}/<tree>/<run>/<name> of the sessions bucket, one prefix per run, made at run time; only tree ${planned.tree}'s are granted.`],
       ['AwsSolutions-IAM5[Resource::arn:<AWS::Partition>:iam::*:role/*]',
         `S-046: a runner may assume only roles tagged ${WORKER_ROLE_TAG}=true (condition iam:ResourceTag), in this account or another, and tag the session only with its own tree (aws:RequestTag/gf-tree) and the runtime's three keys (aws:TagKeys); which roles carry the tag, and which trust the runner, is the role owner's choice, so they cannot be listed at synth.`],
     ]);

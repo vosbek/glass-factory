@@ -22,7 +22,12 @@ export type { Harness, Session, SessionState, ToolCall, ToolDef, ToolHost, ToolR
 export { ScriptedHarness, ScriptedSession, loadScript } from './harness/scripted.ts';
 export { LocalInvoker, RemoteHarness, STEP_TIMEOUT_MS, StepFailed, WORKER_EVENT_KINDS } from './harness/remote.ts';
 export type { AgentInvoker, HarnessContext, RemoteHarnessOptions, StepErrorBody, StepHandler, StepRequest, StepResponse } from './harness/remote.ts';
-export type { Script, ScriptStep } from './harness/scripted.ts';
+export type { Script, ScriptFiles, ScriptStep } from './harness/scripted.ts';
+export {
+  countRefuses, fileRefused, isRunFileName, LocalRunFileStore, publishRunFile, RUN_FILE_MAX_BYTES, RUN_FILE_MAX_COUNT, RUN_FILE_NAME, RUN_FILE_SPEC, RUN_FILE_TYPES,
+  runFileProblem, runFilesOf, runFileType, sha256Hex,
+} from './run-files.ts';
+export type { RunFileAuthor, RunFileRefusal, RunFiles, RunFileStore } from './run-files.ts';
 export { wrapHost, ledgerHook, fenceHook, egressHook, leakHook, normHost, runHooks, tapHook, verdictsFor } from './hooks.ts';
 export type { Hook, HookBus, HookContext, HookVerdict, RecordedVerdict } from './hooks.ts';
 export type { GateRecord, RunState, ScopeRunState } from './run-state.ts';
