@@ -1,7 +1,8 @@
 // The surface's RunReader over a deployment's runs API: `GET /runs` (page by page with its `next` cursor), `GET
 // /runs/{run}` and `GET /runs/{run}/events?after=<seq>`, held in memory. What the surface asks of a run is answered from
-// what was read last; a run never read is read once, on demand. The tailer (aws-tailer.ts) reads again what can still
-// change. A read that fails keeps everything held as it was (Review Focus 5): a run is never shown as ended, or as
+// what was read last; a run never read is read once, on demand, a few at a time (the Runs list does not wait for it:
+// `peek` answers with the run's list line and reads it in the background). The tailer (aws-tailer.ts) reads again
+// what can still change. A read that fails keeps everything held as it was (Review Focus 5): a run is never shown as ended, or as
 // gone, because the deployment did not answer. A run file is read through on every request, never held.
 // @anchor support: the surface's AWS RunReader: a deployment's runs, events and run files over its signed API
 import { runFileType } from '@glass-factory/runtime';
@@ -10,7 +11,7 @@ import type { RunReader } from '@glass-factory/surface';
 import { isObj, Unreachable } from './aws-api.ts';
 import type { DeploymentApi } from './aws-api.ts';
 import { eventOf, RUN_DIR } from './file-reader.ts';
-import type { RunFileSource } from './server.ts';
+import type { QuickRunReader, RunFileSource } from './server.ts';
 
 /** How many pages of `GET /runs` (100 runs each, newest first) the list holds. */
 export const LIST_PAGES = 3;
@@ -48,7 +49,7 @@ interface Held {
   endedReads: number;
 }
 
-export class AwsReader implements RunReader, RunFileSource {
+export class AwsReader implements QuickRunReader, RunFileSource {
   private readonly api: DeploymentApi;
   private readonly pages: number;
   private readonly ids = new Set<string>();
@@ -59,6 +60,8 @@ export class AwsReader implements RunReader, RunFileSource {
   private listedOnce = false;
   private loading = 0;
   private readonly loadQueue: (() => void)[] = [];
+  private readonly firstReads = new Map<string, Promise<void>>();
+  private readonly loadListeners = new Set<(run: string) => void>();
 
   constructor(api: DeploymentApi, opts: { listPages?: number } = {}) {
     this.api = api;
@@ -86,6 +89,24 @@ export class AwsReader implements RunReader, RunFileSource {
   async state(run: string): Promise<RunState | null> {
     const h = await this.ensure(run);
     return h ? h.state : this.fromList(run);
+  }
+
+  /**
+   * The run as held, at once: a run never read gives no events and the state its list line says, and is read in the
+   * background (M-1), so the Runs list never waits on first reads.
+   */
+  peek(run: string): { events: RunEvent[]; state: RunState | null } {
+    const h = typeof run === 'string' ? this.held.get(run) : undefined;
+    if (h) return { events: [...h.events.values()].sort((a, b) => a.seq - b.seq), state: h.state };
+    if (typeof run === 'string' && RUN_DIR.test(run)) void this.load(run).catch(() => undefined);
+    return { events: [], state: this.fromList(run) };
+  }
+
+  /** Calls `fn` with each run whose first read lands; the function returned stops it. */
+  onLoaded(fn: (run: string) => void): () => void {
+    const entry = (run: string) => fn(run);
+    this.loadListeners.add(entry);
+    return () => void this.loadListeners.delete(entry);
   }
 
   /** A run started from here: known at once, before the list is read again. */
@@ -172,15 +193,37 @@ export class AwsReader implements RunReader, RunFileSource {
 
   private async ensure(run: string): Promise<Held | null> {
     if (typeof run !== 'string' || !RUN_DIR.test(run)) return null;
-    if (!this.held.has(run)) {
-      await this.firstLoad();
-      try {
-        if (!this.held.has(run)) await this.refreshRun(run).catch(quiet);
-      } finally {
-        this.loaded();
-      }
-    }
+    if (!this.held.has(run)) await this.load(run);
     return this.held.get(run) ?? null;
+  }
+
+  /**
+   * The first read of a run, once however many ask for it (its events and its state share it): it waits for a
+   * first-load slot only when it is new, and tells `onLoaded` when it lands.
+   */
+  private load(run: string): Promise<void> {
+    let p = this.firstReads.get(run);
+    if (!p) {
+      p = (async () => {
+        await this.firstLoad();
+        try {
+          if (!this.held.has(run)) await this.refreshRun(run).catch(quiet);
+        } finally {
+          this.loaded();
+        }
+        if (this.held.has(run)) {
+          for (const fn of this.loadListeners) {
+            try {
+              fn(run);
+            } catch (e) {
+              console.warn(`a load listener failed (${(e as Error)?.name ?? typeof e})`);
+            }
+          }
+        }
+      })().finally(() => this.firstReads.delete(run));
+      this.firstReads.set(run, p);
+    }
+    return p;
   }
 
   private firstLoad(): Promise<void> {

@@ -3,6 +3,9 @@
 // @anchor deviation L-22: member handles, full names swapped for handles, and the bounded room excerpt a run receives
 import { randomBytes } from 'node:crypto';
 import type { Person } from './auth.ts';
+import { approverHandle } from './views/summary.ts';
+
+export { approverHandle, OPERATOR } from './views/summary.ts';
 
 /** A credit line anywhere in a body: `Token-by: value`, however it is spaced (Co-authored-by, Reviewed-by : Lee). */
 const CREDIT = /^[A-Za-z0-9][A-Za-z0-9-]*-by\s*:/i;
@@ -262,4 +265,38 @@ export function looksLikeAddress(text: string): boolean {
     }
   }
   return false;
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// What a browser may see of an approver (ruling T6-5)
+
+/** An ARN anywhere in a text: its partition, service, region and account go, its resource type stays. */
+const ARN = /arn:aws[a-z-]*:[A-Za-z0-9-]*:[A-Za-z0-9-]*:[0-9]*:([A-Za-z0-9-]+)?[^\s"'<>,;()[\]{}]*/g;
+const ARN_HEAD = /arn:aws[a-z-]*:/g;
+
+/** `text` with every ARN cut to `arn:…:<resource type>` (or `arn:…` when it has none). */
+export function maskArns(text: string): string {
+  if (!text.includes('arn:aws')) return text;
+  return text.replace(ARN, (_m, type: string | undefined) => (type ? `arn:…:${type}` : 'arn:…')).replace(ARN_HEAD, 'arn:…:');
+}
+
+/**
+ * A copy of `value` as a browser may see it (ruling T6-5): every `approver` reduced to its handle (or `operator`) in
+ * both its id and its name, and every ARN in any text cut by `maskArns`. Used on every event and run state the surface
+ * server reads, at one boundary, so a field added later cannot carry a principal to a member's browser.
+ */
+export function forBrowser<T>(value: T): T {
+  const walk = (v: unknown, key: string | null): unknown => {
+    if (typeof v === 'string') return maskArns(v);
+    if (Array.isArray(v)) return v.map((x) => walk(x, null));
+    if (v === null || typeof v !== 'object') return v;
+    if (key === 'approver') {
+      const h = approverHandle(v);
+      return { id: h, name: h };
+    }
+    const out: Record<string, unknown> = {};
+    for (const [k, x] of Object.entries(v)) out[k] = walk(x, k);
+    return out;
+  };
+  return walk(value, null) as T;
 }

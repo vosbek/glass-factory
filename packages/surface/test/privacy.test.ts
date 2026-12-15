@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ADDRESS_REFUSAL, commitBody, EXCERPT_HEADER, excerptFor, HANDLE, looksLikeAddress, newHandle, toHandles } from '../src/index.ts';
+import { ADDRESS_REFUSAL, approverHandle, commitBody, EXCERPT_HEADER, excerptFor, forBrowser, HANDLE, looksLikeAddress, maskArns, newHandle, OPERATOR, toHandles } from '../src/index.ts';
 import type { Person } from '../src/index.ts';
 
 const person = (id: string, handle: string, name: string): Person => ({
@@ -290,5 +290,45 @@ describe('looksLikeAddress', () => {
 
   it('has the refusal copy of the plan', () => {
     expect(ADDRESS_REFUSAL).toBe('Pocket City draws places, not homes. Try a neighbourhood, a landmark or a town.');
+  });
+});
+
+describe('what a browser may see of an approver (T6-5)', () => {
+  const ARN = 'arn:aws:iam::111122223333:role/acme-operator';
+  const STS = 'arn:aws:sts::111122223333:assumed-role/acme-operator/dana-session';
+
+  it('shows an approver as its handle, from a handle id or a `<handle> via` name, else operator; never an id that is not a handle', () => {
+    expect(approverHandle({ id: 'member-abcdef', name: 'member-abcdef' })).toBe('member-abcdef');
+    expect(approverHandle({ id: 'member-abcdef', name: 'Ana Lima' })).toBe('member-abcdef');
+    expect(approverHandle({ id: STS, name: 'member-abcdef via dana-session' })).toBe('member-abcdef');
+    expect(approverHandle({ id: STS, name: 'dana-session' })).toBe(OPERATOR);
+    expect(approverHandle({ id: ARN })).toBe(OPERATOR);
+    expect(approverHandle({ id: STS, name: 'member-abcdefg via x' })).toBe(OPERATOR);
+    expect(approverHandle(null)).toBe(OPERATOR);
+    expect(OPERATOR).toBe('operator');
+  });
+
+  it('cuts every ARN to its resource type, wherever it sits in a text', () => {
+    expect(maskArns(`denied for ${ARN} (retry)`)).toBe('denied for arn:…:role (retry)');
+    expect(maskArns(`"${STS}"`)).toBe('"arn:…:assumed-role"');
+    expect(maskArns('arn:aws-us-gov:s3:::acme-bucket/key')).toBe('arn:…:acme-bucket');
+    expect(maskArns('nothing here')).toBe('nothing here');
+    expect(maskArns(`${ARN} and ${STS}`)).not.toMatch(/111122223333|acme-operator|dana-session/);
+  });
+
+  it('masks every approver and every ARN in an event or a state, deep, leaving the rest as it was', () => {
+    const event = {
+      kind: 'gate.answered', payload: {
+        gate: 'approval', approver: { id: STS, name: 'member-abcdef via dana-session' },
+        nested: { list: [{ approver: { id: ARN, name: 'dana-session' } }, `stopped: ${ARN}`] }, count: 3, ok: true,
+      },
+    };
+    const out = forBrowser(event);
+    expect(out.payload.approver).toEqual({ id: 'member-abcdef', name: 'member-abcdef' });
+    expect(out.payload.nested.list[0]).toEqual({ approver: { id: OPERATOR, name: OPERATOR } });
+    expect(out.payload.nested.list[1]).toBe('stopped: arn:…:role');
+    expect(out.payload).toMatchObject({ gate: 'approval', count: 3, ok: true });
+    expect(JSON.stringify(out)).not.toMatch(/111122223333|arn:aws|dana-session|acme-operator/);
+    expect(event.payload.approver.id).toBe(STS); // the input is left as it was
   });
 });

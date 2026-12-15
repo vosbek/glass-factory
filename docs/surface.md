@@ -227,9 +227,14 @@ request it makes to the deployment is signed with your own credentials, from the
 - **A command** starts a run with `POST /runs`, with every name in it replaced by a handle. Its idempotency key comes
   from the room message, so a retry never starts a second run.
 - **A gate answer** goes to the deployment with the member's handle. The deployment records your credentials'
-  principal as the approver, named `<handle> via <principal>` (P5-5).
+  principal as the approver, named `<handle> via <principal>` (P5-5). The room shows only the handle, or `operator`
+  for an answer given outside the room; the principal's ARN never reaches a browser (T6-5). Every event and run
+  state the server reads, in any mode, has each approver reduced so, and every ARN in it cut to `arn:…:<resource
+  type>`, before any page, inspector or live update sees it.
 - **Runs** are read from the deployment: the list every 30 seconds, and every 2 seconds each run that has not ended.
-  Nothing of them is written to the state directory. The room, the people and the sessions still live there, so use
+  The Runs list never waits for a run's first read: a run not yet read shows what the list says of it, is read in
+  the background, a few at a time, and its row updates when the read lands. Nothing of them is written to the state
+  directory. The room, the people and the sessions still live there, so use
   a state directory of its own for each deployment.
 - **A run's files** (a picture, a page) are read through the deployment for members only. A page is only ever a
   download, in a sandbox.

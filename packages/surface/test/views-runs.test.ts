@@ -270,6 +270,22 @@ describe('runDetail', () => {
     expect(shown).not.toContain('Ana Lima');
   });
 
+  it('a deployment approver shows as the handle its name gives, else operator, never its ARN (T6-5)', () => {
+    const arn = 'arn:aws:sts::111122223333:assumed-role/acme-operator/dana-session';
+    for (const [name, shown] of [['member-abcdef via dana-session', 'member-abcdef'], ['dana-session', 'operator']] as const) {
+      const approver = { id: arn, name };
+      const ev = events.map((e) => (e.kind === 'gate.answered' ? { ...e, payload: { ...e.payload, approver } } : e));
+      const st = { ...state, gates: state.gates.map((g) => ({ ...g, approver })) };
+      const r = runDetail(ev, st, tree);
+      expect(r.summary.answers.map((a) => a.by)).toEqual([shown]);
+      expect(r.gates[0]!.answer!.by).toBe(shown);
+      expect(r.stages.flatMap((g) => g.items).find((i) => i.kind === 'gate.answered')!.explanation).toContain(shown);
+      const bare = runSummaries([{ events: ev, state: null }])[0]!;
+      expect(bare.answers.map((a) => a.by)).toEqual([shown]);
+      expect(JSON.stringify({ ...r, sessions: [] })).not.toContain(arn);
+    }
+  });
+
   it('a timeline item carries its component and the tool it names, as the reference\'s rows show them', () => {
     const call = events.find((e) => e.kind === 'tool.call')!;
     expect(timelineItem(call)).toMatchObject({ component: 'hooks.tap', tool: call.payload.name });

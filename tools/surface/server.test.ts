@@ -997,3 +997,92 @@ describe('deployment notices', () => {
     ]);
   });
 });
+
+describe('no principal reaches a browser (T6-5)', () => {
+  const ARN = 'arn:aws:iam::111122223333:role/acme-operator';
+  const STS = 'arn:aws:sts::111122223333:assumed-role/acme-operator/dana-session';
+  const RUN = '0e1c6a52-6666-5aaa-8aaa-000000000001';
+  const OUTSIDE = '0e1c6a52-6666-5aaa-8aaa-000000000002';
+  const leaks = (text: string) => expect(text).not.toMatch(/111122223333|arn:aws|acme-operator|dana-session/);
+
+  function answeredRun(run: string, approver: { id: string; name: string }) {
+    const events = [
+      event(run, 1, 'run.started', { automation: 'review' }),
+      event(run, 2, 'gate.opened', { gate: 'approval', outputs: 'approve | reject' }, { stage: 'review' }),
+      event(run, 3, 'gate.answered', { gate: 'approval', answer: 'approve', reason: 'fine', accepted: true, approver }, { stage: 'review', source: 'person', component: 'gates' }),
+      event(run, 4, 'run.stopped', { message: `the runner role ${ARN} may not do that` }),
+    ];
+    const state = stateOf(run, 'stopped', {
+      seq: 4, gates: [{ stage: 'review', gate: 'approval', status: 'answered', openedAt: events[1]!.time, at: events[2]!.time, answer: 'approve', reason: 'fine', approver }],
+    } as Partial<RunState>);
+    return { events, state };
+  }
+
+  it('in --api mode, the runs list, a run\'s page and the inspector show a handle or operator, never the ARN', async () => {
+    const fake = await fakeDeployment();
+    cleanups.push(() => fake.close());
+    fake.runs.set(RUN, { ...answeredRun(RUN, { id: STS, name: 'member-abcdef via dana-session' }), files: {} });
+    fake.runs.set(OUTSIDE, { ...answeredRun(OUTSIDE, { id: ARN, name: 'dana-session' }), files: {} });
+    const reader = new AwsReader(new DeploymentApi({ api: fake.url, region: 'eu-west-1', credentials: async () => TEST_CREDENTIALS }));
+    const s = await start({ reader, files: reader });
+    await reader.events(RUN);
+    await reader.events(OUTSIDE);
+    const list = await s.request('GET', '/api/runs', { cookie: s.member.cookie });
+    leaks(list.text);
+    const page = await s.request('GET', `/api/runs/${RUN}`, { cookie: s.member.cookie });
+    expect(page.status).toBe(200);
+    leaks(page.text);
+    expect(page.json().summary.answers.map((a: { by: string }) => a.by)).toEqual(['member-abcdef']);
+    const outside = await s.request('GET', `/api/runs/${OUTSIDE}`, { cookie: s.member.cookie });
+    leaks(outside.text);
+    expect(outside.json().summary.answers.map((a: { by: string }) => a.by)).toEqual(['operator']);
+    for (const seq of [3, 4]) {
+      const r = await s.request('GET', `/api/runs/${RUN}/events/${seq}/teaching`, { cookie: s.member.cookie });
+      expect(r.status).toBe(200);
+      leaks(r.text);
+    }
+    const answered = (await s.request('GET', `/api/runs/${RUN}/events/3/teaching`, { cookie: s.member.cookie })).json().event;
+    expect(answered.payload.approver).toEqual({ id: 'member-abcdef', name: 'member-abcdef' });
+    const stopped = (await s.request('GET', `/api/runs/${RUN}/events/4/teaching`, { cookie: s.member.cookie })).json().event;
+    expect(stopped.payload.message).toBe('the runner role arn:…:role may not do that');
+  });
+
+  it('in every mode, the room stream (pushed events and foreman posts) carries no ARN', async () => {
+    const s = await start();
+    const live = await s.live(s.member.cookie);
+    const run = 'r-20261215110000-beef';
+    const { events, state } = answeredRun(run, { id: STS, name: 'member-abcdef via dana-session' });
+    s.writeRun(run, events, state);
+    await expect.poll(async () => (await s.room.list()).map((m) => m.text), { timeout: 5000 }).toContain(`Run ${run} stopped: the runner role arn:…:role may not do that`);
+    await expect.poll(() => live.messages.filter((m) => m.type === 'event').length, { timeout: 5000 }).toBe(4);
+    leaks(JSON.stringify(live.messages));
+    leaks(JSON.stringify(await s.room.list()));
+    const item = live.messages.find((m) => m.type === 'event' && m.event.kind === 'gate.answered').item;
+    expect(item.explanation).toContain('member-abcdef');
+  });
+});
+
+describe('the first look at a deployment\'s runs (M-1)', () => {
+  it('lists 50 runs never read at once, from their list lines, and reads them in the background', async () => {
+    const fake = await fakeDeployment();
+    cleanups.push(() => fake.close());
+    const ids = Array.from({ length: 50 }, (_, i) => `0e1c6a52-7777-5aaa-8aaa-0000000000${String(i).padStart(2, '0')}`);
+    for (const id of ids) fake.runs.set(id, { state: stateOf(id, 'completed', { seq: 1 }), events: [event(id, 1, 'run.started')], files: {}, listed: 'completed' });
+    const reader = new AwsReader(new DeploymentApi({ api: fake.url, region: 'eu-west-1', credentials: async () => TEST_CREDENTIALS }));
+    await reader.list();
+    fake.delay = 1000;
+    const s = await start({ reader, files: reader });
+    const began = performance.now();
+    const r = await s.request('GET', '/api/runs', { cookie: s.member.cookie });
+    expect(performance.now() - began).toBeLessThan(800);
+    expect(r.json().runs.map((x: { id: string }) => x.id).sort()).toEqual(ids);
+    expect(r.json().runs.every((x: { status: string }) => x.status === 'completed')).toBe(true);
+    // one run's events and state share one first read
+    fake.delay = 0;
+    const single = '0e1c6a52-7777-5aaa-8aaa-000000000099';
+    fake.runs.set(single, { state: stateOf(single, 'completed', { seq: 1 }), events: [event(single, 1, 'run.started')], files: {} });
+    reader.note(single);
+    await Promise.all([reader.events(single), reader.state(single)]);
+    expect(fake.seen.filter((x) => x.url === `/runs/${single}`).length).toBe(1);
+  }, 60_000);
+});

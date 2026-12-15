@@ -10233,9 +10233,25 @@
       }
     },
     {
+      "id": "rt:symbol:packages/surface/src/privacy.ts#forBrowser",
+      "kind": "symbol",
+      "label": "forBrowser",
+      "source": {
+        "file": "packages/surface/src/privacy.ts"
+      }
+    },
+    {
       "id": "rt:symbol:packages/surface/src/privacy.ts#looksLikeAddress",
       "kind": "symbol",
       "label": "looksLikeAddress",
+      "source": {
+        "file": "packages/surface/src/privacy.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface/src/privacy.ts#maskArns",
+      "kind": "symbol",
+      "label": "maskArns",
       "source": {
         "file": "packages/surface/src/privacy.ts"
       }
@@ -10513,9 +10529,25 @@
       }
     },
     {
+      "id": "rt:symbol:packages/surface/src/views/summary.ts#OPERATOR",
+      "kind": "symbol",
+      "label": "OPERATOR",
+      "source": {
+        "file": "packages/surface/src/views/summary.ts"
+      }
+    },
+    {
       "id": "rt:symbol:packages/surface/src/views/summary.ts#TimelineItem",
       "kind": "symbol",
       "label": "TimelineItem",
+      "source": {
+        "file": "packages/surface/src/views/summary.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface/src/views/summary.ts#approverHandle",
+      "kind": "symbol",
+      "label": "approverHandle",
       "source": {
         "file": "packages/surface/src/views/summary.ts"
       }
@@ -12836,6 +12868,14 @@
       "id": "rt:symbol:tools/surface/server.ts#LoadedTree",
       "kind": "symbol",
       "label": "LoadedTree",
+      "source": {
+        "file": "tools/surface/server.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/surface/server.ts#QuickRunReader",
+      "kind": "port",
+      "label": "QuickRunReader",
       "source": {
         "file": "tools/surface/server.ts"
       }
@@ -20949,7 +20989,17 @@
     },
     {
       "from": "rt:module:packages/surface/src/privacy.ts",
+      "to": "rt:symbol:packages/surface/src/privacy.ts#forBrowser",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface/src/privacy.ts",
       "to": "rt:symbol:packages/surface/src/privacy.ts#looksLikeAddress",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface/src/privacy.ts",
+      "to": "rt:symbol:packages/surface/src/privacy.ts#maskArns",
       "kind": "contains"
     },
     {
@@ -20965,6 +21015,11 @@
     {
       "from": "rt:module:packages/surface/src/privacy.ts",
       "to": "rt:module:packages/surface/src/auth.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/surface/src/privacy.ts",
+      "to": "rt:module:packages/surface/src/views/summary.ts",
       "kind": "imports"
     },
     {
@@ -21209,7 +21264,17 @@
     },
     {
       "from": "rt:module:packages/surface/src/views/summary.ts",
+      "to": "rt:symbol:packages/surface/src/views/summary.ts#OPERATOR",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface/src/views/summary.ts",
       "to": "rt:symbol:packages/surface/src/views/summary.ts#TimelineItem",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface/src/views/summary.ts",
+      "to": "rt:symbol:packages/surface/src/views/summary.ts#approverHandle",
       "kind": "contains"
     },
     {
@@ -23754,6 +23819,11 @@
     },
     {
       "from": "rt:module:tools/surface/server.ts",
+      "to": "rt:symbol:tools/surface/server.ts#QuickRunReader",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/surface/server.ts",
       "to": "rt:symbol:tools/surface/server.ts#REVALIDATE_FAILURES",
       "kind": "contains"
     },
@@ -26084,7 +26154,7 @@
     },
     {
       "from": "rt:symbol:tools/surface/aws-reader.ts#AwsReader",
-      "to": "rt:symbol:packages/surface/src/ports.ts#RunReader",
+      "to": "rt:symbol:tools/surface/server.ts#QuickRunReader",
       "kind": "implements"
     },
     {

@@ -8,7 +8,7 @@ import type { GateRecord, Graph, RunEvent, RunState } from '@glass-factory/runti
 import { walkBlueprint } from '@glass-factory/tree';
 import type { Tree } from '@glass-factory/tree';
 import { gateCard, stageLabel } from '../presentation.ts';
-import { callOf, CARD_MAX, timelineItem } from './summary.ts';
+import { approverHandle, callOf, CARD_MAX, timelineItem } from './summary.ts';
 import type { TimelineItem } from './summary.ts';
 import { answerStep, DARK_NOTICE, runMatches } from './totals.ts';
 import type { RunFilter, RunSummary } from './totals.ts';
@@ -129,7 +129,7 @@ function gateTracks(events: RunEvent[], state: RunState | null): GateTrack[] {
       const g = latest(stage, gate);
       if (g && g.status === 'open') {
         g.status = 'answered';
-        g.answer = { by: handleOf(p.approver), at: e.time, decision: asText(p.answer) ?? '', reason: asText(p.reason) ?? '' };
+        g.answer = { by: approverHandle(p.approver), at: e.time, decision: asText(p.answer) ?? '', reason: asText(p.reason) ?? '' };
       }
     }
   }
@@ -139,7 +139,7 @@ function gateTracks(events: RunEvent[], state: RunState | null): GateTrack[] {
     g.status = r.status;
     if (r.openedAt !== undefined) g.openedAt = r.openedAt;
     if (r.status === 'answered') {
-      g.answer = { by: r.approver?.id ?? '', at: r.at ?? '', decision: r.answer ?? '', reason: r.reason ?? '' };
+      g.answer = { by: approverHandle(r.approver), at: r.at ?? '', decision: r.answer ?? '', reason: r.reason ?? '' };
     } else delete g.answer;
   }
   return out;

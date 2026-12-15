@@ -3,6 +3,8 @@
 // snapshot, each tree's files, the graphs. No request path is ever resolved against the disk (Review Focus 9), but for
 // a run file (D-31): a known run's id and a name of the run file pattern, read by the run file source (the state
 // directory, or a deployment's API) and sent with the runs API's headers, so HTML is only ever a sandboxed download.
+// Every event and run state is masked once, as it is read, before any view, push or room post sees it (ruling T6-5):
+// each approver is its handle or `operator`, never a principal's id, and every ARN is cut to its resource type.
 //
 // Every request needs a Host equal to the public URL's host (DNS rebinding); every non-GET request also an Origin equal
 // to the public origin, `Content-Type: application/json` and a body of at most 16 kB holding one JSON object. Every
@@ -17,7 +19,7 @@ import path from 'node:path';
 import { isRunFileName, runFileHeaders } from '@glass-factory/runtime';
 import type { LedgerStore, Limits, RunEvent, RunState } from '@glass-factory/runtime';
 import {
-  activePeople, annotate, automationsByMode, costMeter, guideFor, liveEvent, REFUSALS, runDetail, runMatches, runSummaries, runTotals,
+  activePeople, annotate, automationsByMode, costMeter, forBrowser, guideFor, liveEvent, REFUSALS, runDetail, runMatches, runSummaries, runTotals,
   SESSION_DAYS, teachingFor, timelineItem, treeFiles, treeHistory, walkthrough,
 } from '@glass-factory/surface';
 import type { Auth, Collection, Person, Role, Room, RoomMessage, RunContext, RunFilter, RunLauncher, RunReader, RunSummary, TreeFile } from '@glass-factory/surface';
@@ -88,6 +90,17 @@ export interface SurfaceTailer {
   tick(): Promise<void>;
   onNotice?(fn: (n: TailerNotice) => void): () => void;
 }
+
+/**
+ * A reader that answers at once from what it holds: a run never read answers with what its list gives, and is read in
+ * the background; `onLoaded` says when such a read lands (aws-reader.ts).
+ */
+export interface QuickRunReader extends RunReader {
+  peek(run: string): { events: RunEvent[]; state: RunState | null };
+  onLoaded(fn: (run: string) => void): () => void;
+}
+const isQuick = (r: RunReader): r is QuickRunReader =>
+  typeof (r as Partial<QuickRunReader>).peek === 'function' && typeof (r as Partial<QuickRunReader>).onLoaded === 'function';
 
 /** A run's files (D-31): from the state directory, or through a deployment's API. Null for a file that is not there. */
 export interface RunFileSource {
@@ -230,7 +243,27 @@ export const runPushKey = (s: RunSummary): string => JSON.stringify([s.status, s
 const FOREMAN_KINDS = new Set(['requester.asked', 'run.completed', 'run.stopped']);
 
 export function createSurfaceServer(opts: SurfaceServerOptions): { server: http.Server; close(): Promise<void> } {
-  const { room, auth, people, launcher, reader, trees, ledger, limits, architecture, sources, codeIndex, revision } = opts;
+  const { room, auth, people, launcher, trees, ledger, limits, architecture, sources, codeIndex, revision } = opts;
+  // The one boundary every event and run state crosses on its way to a browser, in every mode (ruling T6-5): each
+  // approver reduced to its handle (or `operator`), every ARN cut. Events are kept as read, so each is masked once.
+  const masked = new WeakMap<object, unknown>();
+  const browserSafe = <T extends object>(v: T): T => {
+    let m = masked.get(v);
+    if (m === undefined) masked.set(v, (m = forBrowser(v)));
+    return m as T;
+  };
+  const raw = opts.reader;
+  const reader: RunReader = {
+    list: () => raw.list(),
+    events: async (run, fromSeq) => (await raw.events(run, fromSeq)).map(browserSafe),
+    state: async (run) => {
+      const st = await raw.state(run);
+      return st === null ? null : browserSafe(st);
+    },
+  };
+  // A reader that can answer at once from what it holds (a deployment's: a run never read answers with its list line,
+  // and is read in the background), and says when such a read lands, so the Runs list never waits on it (M-1).
+  const quick = isQuick(raw) ? raw : null;
   const now = opts.now ?? Date.now;
   const timing = { revalidateMs: opts.timing?.revalidateMs ?? 30_000, tailMs: opts.timing?.tailMs ?? 400, revisionMs: opts.timing?.revisionMs ?? 10_000 };
   const pub = new URL(opts.publicUrl);
@@ -284,7 +317,15 @@ export function createSurfaceServer(opts: SurfaceServerOptions): { server: http.
   }
 
   async function summaries(filter: RunFilter = {}): Promise<RunSummary[]> {
-    const items = await Promise.all((await reader.list()).map(loadRun));
+    const ids = await reader.list();
+    const items = quick
+      ? ids.map((run) => {
+        const held = quick.peek(run);
+        const events = held.events.map(browserSafe);
+        const state = held.state === null ? null : browserSafe(held.state);
+        return { events, state, ctx: contextOf(events, state) };
+      })
+      : await Promise.all(ids.map(loadRun));
     return runSummaries(items.filter((i) => i.events.length > 0 || i.state !== null).map((i) => ({ events: i.events, state: i.state, ...i.ctx })), filter);
   }
 
@@ -314,7 +355,13 @@ export function createSurfaceServer(opts: SurfaceServerOptions): { server: http.
   const queue = (work: () => Promise<void>, what: string): void => {
     pending = pending.then(work).catch((err: unknown) => console.warn(`${what} failed (${(err as Error)?.name ?? typeof err})`));
   };
-  const offTail = tailer.on((e) => {
+  const offLoaded = quick?.onLoaded((run) => {
+    // A run read in the background has landed: its row is worked out again, and pushed if it changed.
+    touched.add(run);
+    queueMicrotask(() => queue(flushRuns, 'a run summary'));
+  }) ?? (() => undefined);
+  const offTail = tailer.on((rawEvent) => {
+    const e = browserSafe(rawEvent);
     // The room and the summaries come first: a malformed event that the timeline cannot show still gets its post.
     touched.add(e.run);
     if (e.cost) costChanged = true;
@@ -766,6 +813,7 @@ export function createSurfaceServer(opts: SurfaceServerOptions): { server: http.
       await tailer.tick();
       offTail();
       offNotice();
+      offLoaded();
       await pending.catch(() => undefined);
       offRoom();
       for (const c of clients) c.ws.close(1001, 'The server is stopping.');
