@@ -1,7 +1,7 @@
 # Migration prompt: Glass Factory into your work organisation
 
-Written against glass-factory at the commit that merges plan 4 (PR for branch plan-4-aws): part 1 checks that code
-and part 2 deploys it. Once that pull request is merged, use the HEAD of `main`.
+Written against the HEAD of `main` (plans 1, 2, 9a, 4 and 3 with 9b are merged): part 1 checks that code and part 2
+deploys it. Dry-run from a clean clone on 15 Dec 2026: every step that needs neither GitHub writes nor AWS passed.
 
 ## For you, before you paste
 
@@ -125,8 +125,9 @@ In each source clone, on `main`, these files must name `<work-org>` (or `<owner-
 of `<source-account>`. Expect at least:
 
 - `glass-factory`: `.github/workflows/ci.yml` (the trees repo in `git ls-remote` and in the second checkout),
-  `.github/workflows/spec-watch.yml` (the trees checkout), `CODEOWNERS` (`* @<owner-login>`), and mentions in
-  `docs/design/` and `docs/plans/`.
+  `.github/workflows/spec-watch.yml` (the trees checkout), `CODEOWNERS` (`* @<owner-login>`),
+  `tools/infra/fixtures/minimal/factory.yaml` (its `repositories` owner), `docs/migration-prompt.md` itself, and
+  mentions in `docs/design/` and `docs/plans/`.
 - `glass-factory-trees`: `.github/workflows/check.yml` (the runtime in `git ls-remote` and in the checkout),
   `CODEOWNERS` (`* @<owner-login>`), `README.md`.
 - `LICENSE` in both repos: its copyright line names the holder. Ask the owner who the copyright holder should be
@@ -187,6 +188,9 @@ git update-index --chmod=+x tools/hooks/pre-push
 if git ls-files --error-unmatch .forbidden-names >/dev/null 2>&1; then echo "STOP: the names file is staged" >&2; exit 1; fi
 git commit -m "Import Glass Factory into the work organisation"
 ```
+
+`npm ci` reports a handful of advisories (15 Dec 2026: 7, in `vitest`, `esbuild`, `tinypool` and `jsonata`). All are
+in development tools; `npm audit --omit=dev` reports 0. Note them in the report and go on.
 
 The trees repo the same way. The runtime's names file serves both repos, so the trees folder gets none:
 
@@ -395,6 +399,9 @@ npm run gf -- check-tree "$WORK/glass-factory-trees/minimal"
 npm run gf -- statements
 npm run gf -- deviations --strict --trees "$WORK/glass-factory-trees/minimal"
 npm run gf -- tree-names --trees "$WORK/glass-factory-trees/minimal"
+npm run gf -- anchors check --strict
+for t in examples/trees/*/; do npm run gf -- check-tree "$t"; done
+npm run synth -w @glass-factory/infra
 gh run list --repo <work-org>/glass-factory --branch main --limit 1
 gh run list --repo <work-org>/glass-factory-trees --branch main --limit 1
 ```
@@ -504,8 +511,11 @@ Part 2 deploys the factory into the sandbox account, from the `glass-factory` fo
 on it, and then the sandbox checks of [docs/sandbox-verification.md](sandbox-verification.md). It deploys the
 defaults: model calls go through the model gateway (`modelRoute: gateway`), with no gateway interceptor. Have ready:
 
-- an AWS CLI profile for the sandbox account, logged in on the work machine, and the region to use;
-- Docker running, able to build `linux/arm64` images;
+- an AWS CLI v2 profile for the sandbox account, logged in on the work machine, and the region to use;
+- Docker running, with `buildx` able to build `linux/arm64` images (Docker Desktop does this out of the box). Podman
+  is untested: if that is all the machine has, start its machine (`podman machine start`) and set `CDK_DOCKER=podman`
+  before step 5, and expect to fix things; Docker Desktop is the safe choice;
+- network access to the npm registry (the CDK CLI is fetched with `npx`) and to the sandbox account's AWS endpoints;
 - the values step 4 asks for: a short prefix for every resource name, the email for the budget alarm, a monthly
   budget, and the cost caps (each at most the defaults: $20 a run, $100 a day, $500 in total).
 
