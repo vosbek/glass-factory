@@ -9405,6 +9405,14 @@
       }
     },
     {
+      "id": "rt:symbol:packages/surface/src/privacy.ts#commitBody",
+      "kind": "symbol",
+      "label": "commitBody",
+      "source": {
+        "file": "packages/surface/src/privacy.ts"
+      }
+    },
+    {
       "id": "rt:symbol:packages/surface/src/privacy.ts#excerptFor",
       "kind": "symbol",
       "label": "excerptFor",
@@ -18983,6 +18991,11 @@
     },
     {
       "from": "rt:module:packages/surface/src/factory.ts",
+      "to": "rt:module:packages/surface/src/privacy.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/surface/src/factory.ts",
       "to": "rt:module:packages/surface/src/teaching.ts",
       "kind": "imports"
     },
@@ -19199,6 +19212,11 @@
     {
       "from": "rt:module:packages/surface/src/privacy.ts",
       "to": "rt:symbol:packages/surface/src/privacy.ts#HANDLE",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface/src/privacy.ts",
+      "to": "rt:symbol:packages/surface/src/privacy.ts#commitBody",
       "kind": "contains"
     },
     {
