@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Room · Glass Factory</title>
+<link rel="stylesheet" href="devpin/tokens.css">
+<link rel="stylesheet" href="devpin/components/bundle.css">
+<link rel="stylesheet" href="mock.css">
+</head>
+<body class="dp-root gf-app">
+<a class="gf-skip" href="#main">Skip to content</a>
+<header class="gf-header">
+  <div class="gf-header__bar">
+    <a class="gf-brand" href="room.html">Glass Factory</a>
+    <nav class="gf-nav" aria-label="Sections">
+      <div class="dp-tabs">
+        <a class="dp-tab" href="room.html" aria-current="page">Room</a>
+        <a class="dp-tab" href="runs.html">Runs</a>
+        <a class="dp-tab" href="factory.html">Factory</a>
+        <a class="dp-tab" href="architecture.html">Architecture</a>
+      </div>
+    </nav>
+    <div class="gf-header__end">
+      <dl class="gf-cost" aria-label="Spend against caps">
+        <div class="gf-cost__item"><dt>This run</dt><dd>— <span class="gf-cost__cap">/ $20.00</span></dd></div>
+        <div class="gf-cost__item"><dt>Today</dt><dd>$0.11 <span class="gf-cost__cap">/ $100.00</span></dd></div>
+        <div class="gf-cost__item"><dt>Total</dt><dd>$0.11 <span class="gf-cost__cap">/ $500.00</span></dd></div>
+      </dl>
+    </div>
+    <button class="gf-person" type="button" aria-haspopup="menu" aria-expanded="true" aria-controls="person-menu"><span class="gf-avatar" aria-hidden="true">AL</span><span class="gf-person__name">Ana Lima</span><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg></button>
+    <div class="gf-menu gf-menu--open" id="person-menu" role="menu" aria-label="Ana Lima">
+      <div class="gf-menu__who" role="presentation"><span class="gf-name">Ana Lima</span><span class="gf-small gf-muted">Member · this space</span></div>
+      <div class="gf-menu__sep" role="separator"></div>
+      <div class="gf-menu__label" role="presentation">Spend against caps</div>
+      <dl class="gf-cost">
+        <div class="gf-cost__item"><dt>This run</dt><dd>— <span class="gf-cost__cap">/ $20.00</span></dd></div>
+        <div class="gf-cost__item"><dt>Today</dt><dd>$0.11 <span class="gf-cost__cap">/ $100.00</span></dd></div>
+        <div class="gf-cost__item"><dt>Total</dt><dd>$0.11 <span class="gf-cost__cap">/ $500.00</span></dd></div>
+      </dl>
+      <div class="gf-menu__sep" role="separator"></div>
+      <button class="gf-menu__item" type="button" role="menuitem">Sign out</button>
+    </div>
+  </div>
+  <div class="gf-banner" role="note">Local mode: scripted stand-ins, not spec semantics</div>
+</header>
+
+<main id="main" class="gf-main">
+  <div class="gf-room">
+    <section class="dp-panel dp-panel--titled gf-chat" aria-labelledby="room-title">
+      <div class="dp-panel__head"><h1 id="room-title" class="gf-h3">Room</h1><span class="gf-panel-meta">3 members · everyone sees everything</span></div>
+      <div class="dp-panel__body">
+        <div class="gf-msgs">
+          <ol class="gf-msgs__list" aria-label="Messages">
+            <li class="gf-day">Saturday 12 December 2026 · times in UTC</li>
+
+            <li class="gf-msg">
+              <span class="gf-avatar gf-avatar--b" aria-hidden="true">SO</span>
+              <div>
+                <div class="gf-msg__head"><span class="gf-name">Sam Ortiz</span><time class="gf-msg__time" datetime="2026-12-12T10:18:20Z">10:18</time></div>
+                <p class="gf-msg__body">The export button still says “Save file”. People look for Download.</p>
+              </div>
+            </li>
+
+            <li class="gf-msg">
+              <span class="gf-avatar" aria-hidden="true">AL</span>
+              <div>
+                <div class="gf-msg__head"><span class="gf-name">Ana Lima</span><time class="gf-msg__time" datetime="2026-12-12T10:18:34Z">10:18</time></div>
+                <p class="gf-msg__body"><span class="gf-cmd">/review</span> make the export button say Download</p>
+                <div class="gf-runref">Started <a class="gf-ref" href="run.html">r-20261212101834-f8fd</a> · case · Review <span class="gf-mode gf-mode--none">No mode</span></div>
+                <article class="gf-gate" aria-label="Gate approval, answered">
+                  <div class="gf-gate__head"><span class="dp-pill dp-pill--success">Approved</span><span class="gf-name">Gate <code>approval</code></span><span class="gf-muted">stage <code>draft</code></span></div>
+                  <dl class="gf-gate__record">
+                    <dt>Prompt</dt><dd>Show the draft.</dd>
+                    <dt>Answer</dt><dd><b>approve</b> by <span class="gf-name">Ana Lima</span> at <time class="gf-num" datetime="2026-12-12T10:18:36.482Z">10:18:36</time></dd>
+                    <dt>Reason</dt><dd>The label matches the export menu.</dd>
+                  </dl>
+                </article>
+              </div>
+            </li>
+
+            <li class="gf-msg">
+              <span class="gf-avatar gf-avatar--foreman" aria-hidden="true">F</span>
+              <div>
+                <div class="gf-msg__head"><span class="gf-name">Foreman</span><span class="gf-muted gf-small">case</span><time class="gf-msg__time" datetime="2026-12-12T10:18:36.517Z">10:18</time></div>
+                <p class="gf-msg__body">Run <a class="gf-ref" href="run.html">r-20261212101834-f8fd</a> completed.</p>
+              </div>
+            </li>
+
+            <li class="gf-msg">
+              <span class="gf-avatar gf-avatar--b" aria-hidden="true">SO</span>
+              <div>
+                <div class="gf-msg__head"><span class="gf-name">Sam Ortiz</span><time class="gf-msg__time" datetime="2026-12-12T10:18:38Z">10:18</time></div>
+                <p class="gf-msg__body"><span class="gf-cmd">/ask</span> which file sets the export label</p>
+                <div class="gf-runref">Started <a class="gf-ref" href="runs.html">r-20261212101837-5369</a> · minimal · Ask <span class="gf-mode gf-mode--none">No mode</span></div>
+              </div>
+            </li>
+
+            <li class="gf-msg">
+              <span class="gf-avatar gf-avatar--foreman" aria-hidden="true">F</span>
+              <div>
+                <div class="gf-msg__head"><span class="gf-name">Foreman</span><span class="gf-muted gf-small">minimal</span><time class="gf-msg__time" datetime="2026-12-12T10:18:38.069Z">10:18</time></div>
+                <p class="gf-msg__body">Run <a class="gf-ref" href="runs.html">r-20261212101837-5369</a> completed.</p>
+              </div>
+            </li>
+
+            <li class="gf-msg">
+              <span class="gf-avatar" aria-hidden="true">AL</span>
+              <div>
+                <div class="gf-msg__head"><span class="gf-name">Ana Lima</span><time class="gf-msg__time" datetime="2026-12-12T10:18:39Z">10:18</time></div>
+                <p class="gf-msg__body"><span class="gf-cmd">/review</span> sort the export list by date</p>
+                <div class="gf-runref">Started <a class="gf-ref" href="runs.html">r-20261212101839-27a3</a> · case · Review <span class="gf-mode gf-mode--none">No mode</span></div>
+                <article class="gf-gate" aria-label="Gate approval, answered">
+                  <div class="gf-gate__head"><span class="dp-pill dp-pill--success">Approved</span><span class="gf-name">Gate <code>approval</code></span><span class="gf-muted">stage <code>draft</code></span></div>
+                  <dl class="gf-gate__record">
+                    <dt>Prompt</dt><dd>Show the draft.</dd>
+                    <dt>Answer</dt><dd><b>approve</b> by <span class="gf-name">Sam Ortiz</span> at <time class="gf-num" datetime="2026-12-12T10:18:40.985Z">10:18:40</time></dd>
+                    <dt>Reason</dt><dd>Matches the sort order in the list view.</dd>
+                  </dl>
+                </article>
+              </div>
+            </li>
+
+            <li class="gf-msg">
+              <span class="gf-avatar gf-avatar--foreman" aria-hidden="true">F</span>
+              <div>
+                <div class="gf-msg__head"><span class="gf-name">Foreman</span><span class="gf-muted gf-small">case</span><time class="gf-msg__time" datetime="2026-12-12T10:18:41.019Z">10:18</time></div>
+                <p class="gf-msg__body">Run <a class="gf-ref" href="runs.html">r-20261212101839-27a3</a> completed.</p>
+              </div>
+            </li>
+
+            <li class="gf-msg">
+              <span class="gf-avatar gf-avatar--b" aria-hidden="true">SO</span>
+              <div>
+                <div class="gf-msg__head"><span class="gf-name">Sam Ortiz</span><time class="gf-msg__time" datetime="2026-12-12T10:18:42Z">10:18</time></div>
+                <p class="gf-msg__body"><span class="gf-cmd">/ask</span> where do run limits live</p>
+                <div class="gf-runref">Started <a class="gf-ref" href="runs.html">r-20261212101842-1409</a> · minimal · Ask <span class="gf-mode gf-mode--none">No mode</span></div>
+              </div>
+            </li>
+
+            <li class="gf-msg">
+              <span class="gf-avatar gf-avatar--foreman" aria-hidden="true">F</span>
+              <div>
+                <div class="gf-msg__head"><span class="gf-name">Foreman</span><span class="gf-muted gf-small">minimal</span><time class="gf-msg__time" datetime="2026-12-12T10:18:42.508Z">10:18</time></div>
+                <p class="gf-msg__body">Run <a class="gf-ref" href="runs.html">r-20261212101842-1409</a> completed.</p>
+              </div>
+            </li>
+
+            <li class="gf-msg">
+              <span class="gf-avatar" aria-hidden="true">AL</span>
+              <div>
+                <div class="gf-msg__head"><span class="gf-name">Ana Lima</span><time class="gf-msg__time" datetime="2026-12-12T10:18:43Z">10:18</time></div>
+                <p class="gf-msg__body">Next one is the sidebar label.</p>
+              </div>
+            </li>
+            <li class="gf-msg gf-msg--cont">
+              <span aria-hidden="true"></span>
+              <div>
+                <p class="gf-msg__body"><span class="gf-cmd">/review</span> rename Settings to Preferences in the sidebar</p>
+                <div class="gf-runref">Started <a class="gf-ref" href="runs.html">r-20261212101843-8e77</a> · case · Review <span class="gf-mode gf-mode--none">No mode</span></div>
+                <article class="gf-gate gf-gate--open" id="gate-8e77" aria-labelledby="gate-8e77-title">
+                  <div class="gf-gate__head">
+                    <span class="dp-pill dp-pill--warning">Waiting for an answer</span>
+                    <span class="gf-name" id="gate-8e77-title">Gate <code>approval</code></span>
+                    <span class="gf-muted">stage <code>draft</code> · opened <time class="gf-num" datetime="2026-12-12T10:18:43.988Z">10:18:43</time></span>
+                  </div>
+                  <div class="gf-gate__prompt">
+                    <span class="gf-small gf-muted">Prompt from the tree, <code>factory.yaml</code> line 18 (S-081)</span>
+                    <p>Show the draft.</p>
+                    <span class="gf-small">Evidence: <a href="run.html">the run so far</a> · 24 events · stage <code>draft</code></span>
+                  </div>
+                  <form class="gf-gate__answer" action="#">
+                    <label class="gf-field" for="reason-8e77"><span>Reason <span class="gf-muted">(required)</span></span></label>
+                    <textarea class="gf-textarea" id="reason-8e77" rows="2" required aria-describedby="reason-8e77-help" placeholder="Why this answer? Everyone in the room sees it."></textarea>
+                    <div class="gf-gate__buttons" role="group" aria-label="Answer: approve or reject">
+                      <button class="dp-btn dp-btn--secondary dp-btn--sm" type="submit">Approve</button>
+                      <button class="dp-btn dp-btn--secondary dp-btn--sm" type="submit">Reject</button>
+                      <span class="gf-small gf-muted" id="reason-8e77-help">Alternatives from <code>outputs: approve or reject</code>. The gate closes after 7 days (D-1).</span>
+                    </div>
+                  </form>
+                </article>
+              </div>
+            </li>
+          </ol>
+        </div>
+
+        <form class="gf-composer" action="#">
+          <ul class="gf-suggest" id="cmd-list" role="listbox" aria-label="Commands">
+            <li class="gf-suggest__head" role="presentation">Commands · each starts one automation</li>
+            <li class="gf-suggest__item" role="option" aria-selected="true"><span class="gf-cmd">/review</span><span><b>Review</b> <span class="gf-muted">· case</span></span><span class="gf-mode gf-mode--none">No mode</span></li>
+            <li class="gf-suggest__item" role="option" aria-selected="false"><span class="gf-cmd">/ask</span><span><b>Ask</b> <span class="gf-muted">· minimal</span></span><span class="gf-mode gf-mode--none">No mode</span></li>
+            <li class="gf-suggest__foot" role="presentation"><span><span class="gf-kbd">↑</span> <span class="gf-kbd">↓</span> to move</span><span><span class="gf-kbd">Enter</span> to pick</span><span><span class="gf-kbd">Esc</span> to close</span></li>
+          </ul>
+          <label class="gf-sr" for="composer">Message</label>
+          <textarea class="gf-textarea" id="composer" rows="1" role="combobox" aria-expanded="true" aria-controls="cmd-list" aria-autocomplete="list">/</textarea>
+          <button class="dp-btn dp-btn--primary" type="submit">Send</button>
+          <p class="gf-composer__hint">Type <code>/</code> for commands. The text after a command and the last 20 messages go to the run as requester content, with names replaced by handles.</p>
+        </form>
+      </div>
+    </section>
+
+    <aside class="gf-rail" aria-label="Room details">
+      <section class="dp-panel dp-panel--titled" aria-labelledby="open-gates">
+        <div class="dp-panel__head"><h2 id="open-gates" class="gf-h3">Open gates</h2><span class="gf-panel-meta gf-num">1</span></div>
+        <ul class="gf-list">
+          <li>
+            <div class="gf-list__row"><a class="gf-ref" href="#gate-8e77">r-20261212101843-8e77</a><span class="dp-pill dp-pill--warning">Waiting</span></div>
+            <span><code>draft</code> / <code>approval</code> · case · Review</span>
+            <span class="gf-small gf-muted">Opened <span class="gf-num">10:18:43</span> · closes <span class="gf-num">19 Dec 10:18</span></span>
+          </li>
+        </ul>
+      </section>
+      <section class="dp-panel dp-panel--titled gf-hide-sm" aria-labelledby="members">
+        <div class="dp-panel__head"><h2 id="members" class="gf-h3">Members</h2><span class="gf-panel-meta gf-num">3</span></div>
+        <ul class="gf-list">
+          <li><div class="gf-list__row"><span><span class="gf-name">Ana Lima</span> <span class="gf-muted">(you)</span></span><span class="gf-small gf-muted">member</span></div></li>
+          <li><div class="gf-list__row"><span class="gf-name">Sam Ortiz</span><span class="gf-small gf-muted">member</span></div></li>
+          <li><div class="gf-list__row"><span class="gf-name">Demo owner</span><span class="gf-small gf-muted">owner</span></div></li>
+        </ul>
+      </section>
+      <section class="dp-panel dp-panel--titled gf-hide-sm" aria-labelledby="today">
+        <div class="dp-panel__head"><h2 id="today" class="gf-h3">Today</h2><a class="gf-panel-meta" href="runs.html">All runs</a></div>
+        <ul class="gf-list">
+          <li><div class="gf-list__row"><span>Runs started</span><span class="gf-num">5</span></div></li>
+          <li><div class="gf-list__row"><span>Completed</span><span class="gf-num">4</span></div></li>
+          <li><div class="gf-list__row"><span>Waiting on a gate</span><span class="gf-num">1</span></div></li>
+          <li><div class="gf-list__row"><span>Spend</span><span class="gf-num">$0.11</span></div></li>
+        </ul>
+      </section>
+    </aside>
+  </div>
+  <div class="gf-sr" aria-live="polite"></div>
+</main>
+</body>
+</html>

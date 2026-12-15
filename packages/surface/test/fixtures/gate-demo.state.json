@@ -1,0 +1,53 @@
+{
+  "id": "r-20261212101834-f8fd",
+  "tree": "case",
+  "treeCommit": "2b7a0f060e2fa872993b3f0299bfc3b1b377b0cc",
+  "automation": "review",
+  "mode": null,
+  "status": "completed",
+  "scopes": {
+    "": {
+      "scope": "",
+      "current": null,
+      "done": true,
+      "dispatched": false
+    }
+  },
+  "gates": [
+    {
+      "stage": "draft",
+      "gate": "approval",
+      "status": "answered",
+      "openedAt": "2026-12-12T10:18:35.021Z",
+      "answer": "approve",
+      "approver": {
+        "id": "member-ana2bc",
+        "name": "member-ana2bc"
+      },
+      "reason": "The label matches the export menu.",
+      "at": "2026-12-12T10:18:36.482Z"
+    }
+  ],
+  "sessions": {
+    "foreman": {
+      "id": "s-90f29bac",
+      "worker": "foreman",
+      "harnessType": "scripted",
+      "data": {
+        "next": 2
+      }
+    }
+  },
+  "outputs": {},
+  "driver": {
+    "worker": "foreman",
+    "scope": ""
+  },
+  "inbox": {},
+  "seq": 42,
+  "version": 16,
+  "startedAt": "2026-12-12T10:18:34.979Z",
+  "outbox": [],
+  "endedAt": "2026-12-12T10:18:36.506Z",
+  "completionEmitted": true
+}

@@ -1,0 +1,729 @@
+/* Keep the observed path distinct from the blueprint of possible routes. */
+.trace-actions,
+.pager,
+.trace-meta,
+.refusals,
+.trace-path,
+.trace-path a,
+.call-chain {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.trace-path {
+  background: var(--deep);
+  color: var(--on-deep);
+  padding: 12px 18px;
+  border-radius: 8px 8px 0 0;
+  gap: 8px;
+}
+.trace-path a {
+  color: inherit;
+  gap: 9px;
+  padding: 8px 11px;
+  border-radius: 5px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.trace-path a + a::before {
+  content: '→';
+  color: var(--on-deep-muted);
+}
+.trace-path a:hover {
+  box-shadow: inset 0 -2px var(--on-deep-muted);
+}
+/* The current step keeps the reference's lighter plate, in the second accent's ink: white text clears AA on it. */
+.trace-path a[aria-current] {
+  background: var(--gf-accent-2-ink);
+  box-shadow: inset 0 -2px var(--viz-1);
+}
+.trace-path a[aria-current] .mono,
+.trace-path a[aria-current]::before {
+  color: var(--on-deep);
+}
+.trace-path .mono {
+  color: var(--on-deep-muted);
+  font-size: 12px;
+}
+.trace-meta {
+  justify-content: space-between;
+  padding: 10px 19px;
+}
+.path-panel {
+  margin-bottom: 18px;
+}
+.warning,
+.warn-link {
+  color: var(--warning);
+}
+.warn-link {
+  font: 600 13px var(--font-mono);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.routecard .warn-link {
+  margin: 13px 0 4px;
+  font: 500 13px var(--font-ui);
+}
+.routecard .panelhead .quiet-link {
+  color: var(--on-deep-muted);
+}
+.routebody .quiet-link {
+  font-size: 14px;
+  font-weight: 600;
+}
+.more-reviews > summary {
+  margin: 0 0 12px;
+}
+/* Said once above the open decisions when every card's run is scripted (R-15). */
+.decisions-note {
+  margin: 0 0 -6px;
+}
+.more-reviews .decision {
+  margin-bottom: 14px;
+}
+.clear-state .button {
+  margin-top: 10px;
+}
+.trace-grid {
+  grid-template-columns: minmax(0, 0.88fr) minmax(0, 1.12fr);
+  gap: 18px;
+}
+.timeline {
+  overflow: hidden;
+}
+.timeline .events {
+  overflow-y: auto;
+  max-height: clamp(360px, 55vh, 720px);
+}
+.trace-filter {
+  padding: 10px 15px;
+}
+.trace-filter input {
+  width: 100%;
+  font-size: 14px;
+}
+.event:hover {
+  background: var(--brand-tint);
+}
+.event.selected {
+  box-shadow: inset 3px 0 var(--brand);
+}
+.stagehead {
+  display: flex;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+.trace-grid .teaching .inset {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  overflow-wrap: anywhere;
+}
+.event-summary {
+  display: grid;
+  gap: 7px;
+  justify-items: start;
+}
+.event-summary h3 {
+  font-size: 20px;
+  letter-spacing: -0.03em;
+}
+.event-summary p {
+  font-size: 15px;
+  line-height: 1.55;
+  white-space: pre-line;
+}
+.event-summary > * {
+  min-width: 0;
+  max-width: 100%;
+}
+.call-chain {
+  padding: 9px 10px;
+  background: var(--surface-100);
+  gap: 5px;
+  border-radius: 6px;
+}
+.call-chain a {
+  padding: 5px 6px;
+  font: 12px var(--font-mono);
+}
+.call-chain a[aria-current] {
+  background: var(--viz-1);
+  color: var(--brand-hover);
+  border-radius: 4px;
+}
+.evidence-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 15px;
+}
+.evidence-grid .teach-block {
+  border-top: 1px solid var(--border);
+  padding-top: 10px;
+}
+.evidence-grid .teach-block > * {
+  max-width: 100%;
+}
+.raw-event {
+  border-block: 1px solid var(--border);
+  padding-block: 12px;
+}
+.raw-event pre {
+  max-height: 380px;
+  overflow: auto;
+}
+.trace-grid summary {
+  color: var(--brand);
+  cursor: pointer;
+  font-size: 14px;
+}
+@media (max-width: 900px) {
+  .trace-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .trace-grid .teaching {
+    grid-row: 1;
+  }
+  .trace-path {
+    padding: 8px;
+    gap: 1px;
+  }
+  .trace-path a {
+    padding: 7px;
+    font-size: 13px;
+  }
+}
+@media (max-width: 560px) {
+  .evidence-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+  .trace-meta,
+  .trace-grid .teaching .inset,
+  .trace-grid .panelhead {
+    padding: 12px;
+  }
+  .trace-grid .panelhead,
+  .refusals {
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .trace-grid .event {
+    padding-inline: 10px;
+    gap: 7px;
+  }
+  .trace-meta .mono {
+    font-size: 12px;
+    overflow-wrap: anywhere;
+  }
+}
+
+.blueprint-run {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 20px 16px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.blueprint-run select {
+  min-width: 0;
+  flex: 1;
+  font-size: 13px;
+}
+/* The recorded path and its key sit on the navy plate: the bright teal clears 4.5:1 there, the accent does not. */
+.drawing .observed {
+  fill: none;
+  stroke: var(--gf-accent-2-bright);
+  stroke-width: 3;
+  pointer-events: none;
+}
+.plate-legend .observed-key {
+  color: var(--gf-accent-2-bright);
+}
+
+.file-context,
+.source-guide {
+  border-top: 1px solid var(--border);
+  padding: 14px 16px;
+  font-size: 14px;
+  width: 100%;
+}
+.source-guide {
+  border: 0;
+  padding-block: 10px;
+  color: var(--ink-muted);
+  background: var(--surface-100);
+}
+.file-context h3,
+.file-context summary {
+  font-size: 14px;
+  font-weight: 600;
+}
+.file-context > * + *,
+.worker-turn > * + * {
+  margin-top: 8px;
+}
+.file-context .small,
+.tree-commit > *,
+.worker-turn > .micro {
+  display: block;
+}
+.file-context .quiet-link {
+  display: flex;
+}
+.tree-commit {
+  overflow-wrap: anywhere;
+}
+.annotation {
+  display: inline-block;
+  width: 62px;
+  text-align: right;
+  user-select: none;
+}
+.annotation a {
+  font: 12px var(--font-mono);
+}
+.source-panel .panelhead {
+  flex-wrap: wrap;
+  overflow-wrap: anywhere;
+}
+.source-panel .file-foot {
+  flex-wrap: wrap;
+}
+.worker-turn {
+  padding: 16px 0;
+}
+.worker-turn h3 {
+  font-size: 14px;
+}
+.worker-turn pre {
+  max-height: 320px;
+  overflow-y: auto;
+}
+.worker-turn + .worker-turn {
+  border-top: 1px solid var(--border);
+}
+.pagehead > *,
+.cell-request,
+.feed-copy,
+.decision,
+.trace-actions {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.pagehead .trace-actions {
+  flex-shrink: 0;
+}
+@media (max-width: 1100px) {
+  .pagehead:has(.trace-actions) {
+    flex-wrap: wrap;
+  }
+  .pagehead .trace-actions {
+    flex-shrink: 1;
+  }
+}
+
+.gate-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+}
+.tour-list {
+  padding-left: 22px;
+}
+.tour-list li + li {
+  margin-top: 14px;
+}
+.tour-list p {
+  color: var(--ink-muted);
+  margin-top: 3px;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.trace-meta button.mono {
+  padding: 0;
+  font-size: 12px;
+  font-weight: 400;
+  white-space: normal;
+  text-align: left;
+}
+.revision {
+  display: grid;
+  gap: 5px;
+  padding: 12px 0;
+  overflow-wrap: anywhere;
+}
+.revision code {
+  font-size: 13px;
+  white-space: normal;
+}
+@media (max-width: 560px) {
+  .trace-meta button.mono {
+    font-size: 12px;
+  }
+}
+
+.live-status {
+  color: var(--gf-accent-2-ink);
+  font-weight: 600;
+}
+.live-status::before {
+  content: '●';
+  margin-right: 5px;
+  font-size: 12px;
+}
+.live-status[data-state='connecting'] {
+  color: var(--warning);
+}
+.environment {
+  flex-wrap: wrap;
+  padding: 4px 0;
+}
+@media (max-width: 560px) {
+  .environment .env-symbol {
+    display: none;
+  }
+}
+
+/* The Runs tab (R-15): a quiet summary line, status tabs with counts, one note above the list, and a dense table. */
+.runs-summary {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--ink-muted);
+  font-variant-numeric: tabular-nums;
+}
+/* The summary is one line however long the filter's totals are, so the status tabs keep their place. */
+.pagehead > div:has(.runs-summary) {
+  flex: 1 1 0;
+  min-width: 0;
+}
+.runs-head {
+  border-bottom: 1px solid var(--border);
+  padding: 0 20px;
+}
+.status-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 4px;
+}
+.status-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 12px 10px 10px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: none;
+  color: var(--ink-muted);
+  font-size: 14px;
+  font-weight: 550;
+  cursor: pointer;
+}
+.status-tab:hover {
+  color: var(--ink);
+}
+.status-tab[aria-selected='true'] {
+  color: var(--brand);
+  border-bottom-color: var(--brand);
+}
+.tab-count {
+  min-width: 20px;
+  padding: 0 6px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-200);
+  color: var(--ink-muted);
+  font: 12px/20px var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+.status-tab[aria-selected='true'] .tab-count {
+  background: var(--brand-tint);
+  color: var(--brand-hover);
+}
+.filterbar select {
+  min-width: 0;
+  font-size: 14px;
+}
+.table-note {
+  margin: 0;
+  padding: 8px 20px;
+  border-bottom: 1px solid var(--border);
+  color: var(--ink-muted);
+  font-size: 13px;
+}
+.runs-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+.runs-table th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--surface-100);
+  color: var(--ink-muted);
+  font-size: 12px;
+  font-weight: 600;
+  text-align: left;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--border);
+  white-space: nowrap;
+}
+.runs-table td {
+  padding: 7px 12px;
+  border-bottom: 1px solid var(--border);
+  vertical-align: top;
+}
+.runs-table th:first-child,
+.runs-table td:first-child {
+  padding-left: 20px;
+}
+.runs-table th:last-child,
+.runs-table td:last-child {
+  padding-right: 20px;
+}
+.runs-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+.runs-table .num {
+  text-align: right;
+  font-family: var(--font-mono);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.runs-table th.num {
+  font-family: var(--font-ui);
+  font-size: 12px;
+}
+.run-row {
+  cursor: pointer;
+}
+.run-row:hover {
+  background: var(--surface-100);
+}
+.run-row:has(.run-link:focus-visible) {
+  outline: 2px solid var(--brand);
+  outline-offset: -2px;
+}
+.run-link {
+  color: var(--ink);
+  font-weight: 600;
+}
+.run-link:focus-visible {
+  outline: none;
+}
+.run-id,
+.run-path,
+.historical-note,
+.run-decision {
+  display: block;
+  margin-top: 2px;
+}
+/* The observed path (Codex's row): one line, the run page's strip has every step. */
+.run-path {
+  max-width: 60ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ink-muted);
+}
+.run-id {
+  color: var(--ink-muted);
+  font-size: 12px;
+}
+/* The newest decision stays one line; the run page has the whole of it. */
+.run-decision {
+  max-width: 60ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.historical-note {
+  color: var(--warning);
+}
+.cell-automation .pill {
+  margin-left: 6px;
+}
+.cell-status {
+  white-space: nowrap;
+}
+.dark-flag {
+  margin-left: 6px;
+  padding: 1px 6px;
+  border-radius: var(--radius-sm);
+  background: var(--deep);
+  color: var(--on-deep);
+  font-size: 12px;
+  font-weight: 600;
+}
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  /* A hidden .dark-notice keeps none of its callout box: style.css sets these at the same specificity, earlier. */
+  margin: 0;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.historical-notice {
+  margin: 0 0 14px;
+  color: var(--warning);
+  font-size: 14px;
+  font-weight: 550;
+}
+.run-notices:empty {
+  display: none;
+}
+.conversation-note {
+  margin: 0;
+  padding: 8px 20px;
+  border-bottom: 1px solid var(--border);
+}
+.timeline-foot {
+  padding: 10px 15px;
+  border-top: 1px solid var(--border);
+}
+.timeline-foot .button[hidden] {
+  display: none;
+}
+.event .script-label {
+  margin-left: 8px;
+}
+.tool-card {
+  display: grid;
+  gap: 6px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+.tool-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+}
+.tool-card pre {
+  max-height: 260px;
+  overflow: auto;
+  margin: 0;
+}
+.verdicts {
+  margin: 0;
+  padding-left: 18px;
+  font-size: 13px;
+}
+.related-block {
+  border-left: 3px solid var(--border-strong);
+  padding-left: 10px;
+}
+.worker-session + .worker-session,
+.script-steps {
+  border-top: 1px solid var(--border);
+  margin-top: 12px;
+  padding-top: 12px;
+}
+.script-steps {
+  padding-inline: 0;
+}
+@media (max-width: 1023px) {
+  .runs-table .col-events,
+  .runs-table .run-row .cell-events {
+    display: none;
+  }
+}
+/* At 720 and under, each run is two lines: request with status and cost; then automation, requester and time. */
+@media (max-width: 740px) {
+  .runs-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .runs-table,
+  .runs-table tbody {
+    display: block;
+  }
+  .runs-table .run-row {
+    display: grid;
+    grid-template-columns: auto auto minmax(0, 1fr) auto auto;
+    grid-template-areas:
+      'req req req status cost'
+      'auto who time time time';
+    gap: 2px 6px;
+    padding: 10px 14px;
+    border-bottom: 1px solid var(--border);
+  }
+  .runs-table .run-row td {
+    display: block;
+    padding: 0;
+    border: 0;
+  }
+  .runs-table .cell-request {
+    grid-area: req;
+    min-width: 0;
+  }
+  /* Two lines a run: the id is found by the find box and shown on the run's page. */
+  .runs-table .run-id {
+    display: none;
+  }
+  .runs-table .run-decision,
+  .runs-table .run-path {
+    max-width: none;
+  }
+  .runs-table .cell-status {
+    grid-area: status;
+    text-align: right;
+    white-space: normal;
+  }
+  .runs-table .cell-cost {
+    grid-area: cost;
+  }
+  .runs-table .cell-automation {
+    grid-area: auto;
+  }
+  .runs-table .cell-requester {
+    grid-area: who;
+  }
+  .runs-table .cell-started {
+    grid-area: time;
+    text-align: left;
+  }
+  .runs-table .cell-automation,
+  .runs-table .cell-requester,
+  .runs-table .cell-started {
+    color: var(--ink-muted);
+    font-size: 12px;
+    white-space: nowrap;
+  }
+  .runs-table .cell-requester::before,
+  .runs-table .cell-started::before {
+    content: '· ';
+  }
+  .runs-table .cell-automation .pill {
+    display: none;
+  }
+}
+@media (max-width: 560px) {
+  .filterbar input[type='search'] {
+    flex: 1 1 100%;
+  }
+  .filterbar select {
+    flex: 1 1 140px;
+  }
+  .runs-head {
+    padding: 0 8px;
+  }
+  .status-tab {
+    padding-inline: 7px;
+  }
+}

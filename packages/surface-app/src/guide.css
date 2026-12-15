@@ -1,0 +1,706 @@
+.work-tabs,
+.read-tabs,
+.flow-entry,
+.work-choice,
+.route-line,
+.preset,
+.city-result {
+  display: flex;
+  align-items: center;
+  gap: 10px 16px;
+  flex-wrap: wrap;
+}
+.work-tabs {
+  margin-bottom: 18px;
+  gap: 10px;
+}
+.work-tabs a {
+  background: var(--surface-0);
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  padding: 12px 16px;
+  font-weight: 600;
+  color: var(--deep);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+}
+.work-tabs a:hover {
+  background: var(--surface-100);
+  text-decoration: none;
+  border-color: var(--viz-2);
+}
+.work-tabs a[aria-current] {
+  border-color: var(--brand);
+  box-shadow: inset 0 0 0 1px var(--brand);
+  background: var(--brand-tint);
+  color: var(--brand);
+}
+.read-tabs {
+  border-bottom: 1px solid var(--border);
+  padding: 12px 18px;
+}
+.read-tabs a:last-child {
+  margin-left: auto;
+}
+.read-copy,
+.version-info {
+  padding: 19px 21px;
+  display: grid;
+  gap: 15px;
+  overflow-wrap: anywhere;
+  grid-template-columns: minmax(0, 1fr);
+}
+.read-copy p,
+.version-info p {
+  max-width: 78ch;
+  color: var(--ink-muted);
+  line-height: 1.6;
+}
+.read-copy .flow-entry h3 {
+  margin-right: auto;
+}
+.read-stage {
+  position: relative;
+  display: grid;
+  gap: 9px;
+  padding: 0 0 0 22px;
+  border-left: 2px solid var(--viz-1);
+  margin-left: 6px;
+}
+.read-stage::before {
+  content: '';
+  position: absolute;
+  left: -7px;
+  top: 4px;
+  background: var(--surface-0);
+  border: 3px solid var(--brand);
+  border-radius: 50%;
+  width: 7px;
+  height: 7px;
+}
+.read-stage .flow-entry h3 {
+  font-size: 16px;
+}
+.read-gate {
+  border-left: 3px solid var(--warning);
+  background: var(--warning-tint);
+  padding: 10px 15px;
+}
+.route-line {
+  font-size: 14px;
+  color: var(--ink-muted);
+  gap: 7px;
+}
+.route-line strong {
+  color: var(--brand);
+}
+.facts > div {
+  display: grid;
+  grid-template-columns: minmax(84px, 23%) minmax(0, 1fr);
+  gap: 8px;
+  border-top: 1px solid var(--border);
+  padding: 8px 0;
+}
+.facts dt {
+  font-size: 13px;
+  color: var(--ink-muted);
+  font-weight: 600;
+}
+.facts .facts > div {
+  display: block;
+}
+.facts .facts > div:first-child {
+  border: 0;
+  padding-top: 0;
+}
+.read-list {
+  padding-left: 20px;
+}
+.work-choice {
+  padding: 12px 16px;
+  border-top: 1px solid var(--border);
+  gap: 12px;
+}
+.work-choice .button {
+  width: 94px;
+}
+.work-choice span {
+  display: block;
+}
+.command-hint:not(:empty) {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.city-art {
+  width: min(270px, 100%);
+  display: block;
+  margin: auto;
+}
+.feed .city-art {
+  margin: 0;
+  width: min(190px, 100%);
+}
+.city-result {
+  margin: 0 0 16px;
+  padding: 0 15px;
+}
+.city-result .read-copy,
+.preset > div {
+  flex: 1 1 270px;
+  gap: 8px;
+  min-width: 0;
+}
+.preset {
+  border-top: 1px solid var(--border);
+  padding-top: 12px;
+}
+.preset .city-art {
+  width: min(210px, 100%);
+}
+.revision-warning:not(:empty) {
+  padding: 8px 14px;
+  background: var(--warning-tint);
+  text-align: center;
+}
+.version-page {
+  display: grid;
+  gap: 18px;
+}
+.version-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 20px;
+}
+.version-grid .read-copy {
+  padding: 0;
+  gap: 6px;
+  align-content: start;
+  font-size: 14px;
+}
+.version-grid.logs {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr);
+  align-items: start;
+}
+.logs .change-entry,
+.logs .panel > .reader-details {
+  padding: 16px 20px;
+  border-top: 1px solid var(--border);
+}
+.reader-details {
+  overflow-wrap: anywhere;
+}
+.reader-details summary {
+  cursor: pointer;
+  color: var(--brand);
+  font-weight: 500;
+  font-size: 14px;
+}
+.reader-details[open] summary {
+  margin-bottom: 10px;
+}
+.reader-details > code {
+  display: block;
+  padding: 3px 0;
+  white-space: pre-wrap;
+}
+.change-list {
+  list-style: none;
+  padding: 0;
+  max-height: 340px;
+  overflow: auto;
+}
+.change-list li {
+  display: grid;
+  grid-template-columns: 76px minmax(0, 1fr);
+  padding: 4px 0;
+}
+.source-panel .panelhead h2 {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 900px) {
+  .version-grid,
+  .version-grid.logs {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .filterbar {
+    flex-wrap: wrap;
+  }
+}
+@media (max-width: 600px) {
+  .work-tabs a {
+    flex: 1 1 auto;
+    padding: 10px;
+  }
+  .read-copy,
+  .version-info {
+    padding: 14px;
+  }
+  .read-tabs {
+    padding: 10px;
+    gap: 6px;
+  }
+  .source-panel .panelhead {
+    flex-wrap: wrap;
+  }
+  .read-tabs .button {
+    padding: 6px 9px;
+  }
+}
+
+.read-copy pre,
+.read-copy code,
+.reader-details code {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.read-copy ol,
+.read-copy ul {
+  padding-left: 20px;
+}
+.read-copy li + li {
+  margin-top: 6px;
+}
+.read-copy li p {
+  display: inline;
+}
+.read-copy pre {
+  background: var(--canvas);
+  padding: 10px;
+}
+
+@media (max-width: 740px) {
+  .file-grid .source-panel {
+    grid-row: 1;
+  }
+  .file-grid .files .file {
+    width: 100%;
+  }
+  .file-grid .file-context {
+    width: 100%;
+  }
+}
+.city-blueprint .panel > .read-copy {
+  padding: 18px;
+  gap: 20px;
+}
+.city-blueprint .flow-entry {
+  gap: 6px 12px;
+}
+.city-blueprint .read-stage h3 {
+  font-size: 15px;
+}
+.version-grid .city-result {
+  border: 0;
+  box-shadow: none;
+}
+.version-grid .city-result .read-copy {
+  padding-bottom: 16px;
+}
+.version-grid select {
+  max-width: 100%;
+}
+.read-stage .flow-entry > a {
+  overflow-wrap: anywhere;
+}
+
+/* The Factory tab (Task 11, R-15): view tabs and the check on one bar, the walkthrough beside a settings list of
+ * automations and a commit list, a code host's file tree by kind, and the blueprint's text lists under the plate. */
+.work-tabs a .mono {
+  color: var(--ink-muted);
+  font-weight: 400;
+}
+.work-tabs a[aria-current] .mono {
+  color: var(--brand-hover);
+}
+.tree-head {
+  margin-bottom: 18px;
+  display: grid;
+  gap: 10px;
+}
+.tree-bar {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  border-bottom: 1px solid var(--border);
+}
+.view-tabs {
+  display: flex;
+  gap: 0 4px;
+}
+.view-tab {
+  padding: 10px 12px 9px;
+  border-bottom: 2px solid transparent;
+  color: var(--ink-muted);
+  font-size: 14px;
+  font-weight: 550;
+}
+.view-tab:hover {
+  color: var(--ink);
+  text-decoration: none;
+}
+.view-tab[aria-current] {
+  color: var(--brand);
+  border-bottom-color: var(--brand);
+}
+.tree-facts {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding-bottom: 8px;
+}
+.pill.check-ok {
+  color: var(--success);
+  border-color: var(--success);
+  background: var(--success-tint);
+}
+.pill.check-failed {
+  color: var(--danger);
+  border-color: var(--danger);
+  background: var(--surface-0);
+}
+.check-findings {
+  border: 1px solid var(--danger);
+  border-radius: var(--radius-sm);
+  background: var(--surface-0);
+  padding: 10px 14px;
+  font-size: 14px;
+}
+.check-findings ul {
+  margin-top: 6px;
+  padding-left: 20px;
+}
+.start-hint {
+  color: var(--ink-muted);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+.start-hint .quiet-link {
+  margin-left: 8px;
+}
+.factory-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.9fr) minmax(280px, 0.9fr);
+  gap: 22px;
+  align-items: start;
+}
+.factory-aside {
+  display: grid;
+  gap: 20px;
+}
+.walkthrough .read-copy {
+  gap: 20px;
+}
+.trigger,
+.worker-instructions {
+  display: grid;
+  gap: 8px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--border);
+}
+.trigger p,
+.worker-instructions p {
+  color: var(--ink);
+}
+.trigger .small.muted {
+  color: var(--ink-muted);
+}
+.worker-body .prose {
+  display: grid;
+  gap: 8px;
+  border-left: 3px solid var(--gf-accent-2);
+  padding-left: 14px;
+}
+.walk-heading h3 {
+  font-size: 16px;
+}
+.walk-stages {
+  display: grid;
+  gap: 22px;
+}
+.read-gate {
+  display: grid;
+  gap: 4px;
+}
+.read-gate p {
+  color: var(--ink);
+}
+.route-lines {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+}
+.read-copy .route-lines li + li {
+  margin-top: 0;
+}
+.line-link {
+  font-family: var(--font-mono);
+  font-weight: 500;
+}
+.settings-head {
+  padding: 12px 20px 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink-muted);
+}
+.settings-list,
+.commit-list,
+.file-list,
+.route-list,
+.inspector-routes {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.settings-list li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2px;
+  padding: 8px 20px;
+  border-top: 1px solid var(--border);
+  overflow-wrap: anywhere;
+}
+.settings-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  font-size: 14px;
+}
+.settings-list .text-link {
+  font: 12px var(--font-mono);
+  color: var(--ink-muted);
+}
+.panel-note {
+  padding: 14px 20px;
+  color: var(--ink-muted);
+  font-size: 14px;
+}
+.commit-list li {
+  display: grid;
+  gap: 3px;
+  padding: 9px 20px;
+  border-bottom: 1px solid var(--border);
+  overflow-wrap: anywhere;
+}
+.commit-list li:last-child {
+  border-bottom: 0;
+}
+.commit-subject {
+  font-size: 14px;
+  font-weight: 550;
+}
+.commit-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 10px;
+  color: var(--ink-muted);
+  font-size: 12px;
+}
+.commit-pr {
+  color: var(--brand-hover);
+}
+.history > .loading,
+.history .empty,
+.automations .loading {
+  padding: 14px 20px;
+}
+.file-group {
+  padding: 12px 15px 4px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink-muted);
+}
+.file-list .file {
+  padding: 5px 15px;
+}
+.file-grid nav.files {
+  display: block;
+  padding-bottom: 8px;
+}
+.source-body > .loading,
+.large-notice {
+  padding: 16px 20px;
+  color: var(--ink-muted);
+}
+.annotation {
+  width: 132px;
+  padding-right: 12px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: top;
+}
+/* A long field name ends in an ellipsis inside the gutter; its full key path is the link's title. */
+.annotation a {
+  display: inline-block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  vertical-align: top;
+}
+.annotation a + a {
+  margin-left: 6px;
+}
+.source-code > span.source-mark {
+  box-shadow: inset 3px 0 0 var(--brand);
+}
+.blueprint-view {
+  display: grid;
+  gap: 18px;
+}
+.plate-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px 18px;
+}
+.plate-svg {
+  overflow-x: auto;
+}
+.plate-grid {
+  stroke: var(--viz-3);
+  stroke-width: 0.65;
+  opacity: 0.4;
+}
+.wire.inner {
+  stroke-dasharray: 4 3;
+}
+.drawing .diagram-node.visited .node-halo {
+  stroke: var(--gf-accent-2-bright);
+  stroke-dasharray: none;
+}
+.drawing .diagram-node.visited .node-kind {
+  fill: var(--gf-accent-2-bright);
+}
+.blueprint-text {
+  padding: 16px 20px;
+}
+.blueprint-lists {
+  display: grid;
+  gap: 8px;
+}
+.blueprint-lists h3 {
+  font-size: 14px;
+}
+.blueprint-lists .route-list {
+  list-style: decimal;
+  padding-left: 26px;
+  display: grid;
+  gap: 4px;
+  font-size: 14px;
+}
+.route-list li::marker {
+  color: var(--ink-muted);
+  font-family: var(--font-mono);
+}
+.route-list[aria-label='Recorded path'] li::marker {
+  color: var(--gf-accent-2-ink);
+}
+.blueprint-result:empty,
+.blueprint-notice:empty {
+  display: none;
+}
+.inspector-routes {
+  display: grid;
+  gap: 4px;
+  font-size: 13px;
+}
+.blueprint-result .city-result {
+  padding: 16px;
+  align-items: flex-start;
+}
+.city-result figcaption {
+  padding: 0;
+}
+.city-ground {
+  fill: var(--surface-200);
+}
+.city-river {
+  fill: var(--viz-2);
+}
+.city-bridge {
+  fill: var(--viz-4);
+}
+.city-bridge-top {
+  fill: var(--surface-100);
+}
+.city-plot {
+  fill: var(--viz-1);
+}
+.city-garden {
+  fill: var(--success-tint);
+}
+.city-tree {
+  fill: var(--gf-accent-2);
+}
+.city-side {
+  fill: var(--viz-3);
+}
+.city-front {
+  fill: var(--surface-100);
+  stroke: var(--viz-2);
+  stroke-width: 0.5;
+}
+.city-roof {
+  fill: var(--surface-0);
+  stroke: var(--viz-2);
+  stroke-width: 0.5;
+}
+.city-window {
+  fill: var(--viz-4);
+}
+.city-window-lit {
+  fill: var(--warning-tint);
+}
+.city-accent {
+  fill: var(--brand);
+}
+/* The plate's drawing keeps its natural size (its width and height attributes), so its text is drawn at size: a
+ * wide tree scrolls in the plate instead of shrinking, and the narrow drawing (top to bottom) keeps to a column. */
+.plate-svg > .drawing {
+  width: auto;
+  height: auto;
+  max-width: none;
+  margin-inline: auto;
+}
+@media (max-width: 1100px) {
+  .blueprint-view .map-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .factory-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .factory-aside {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+  }
+}
+@media (max-width: 740px) {
+  .factory-aside {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .file-grid nav.files {
+    max-height: 280px;
+    overflow-y: auto;
+  }
+  .annotation {
+    width: 84px;
+    padding-right: 8px;
+  }
+  .tree-bar {
+    align-items: stretch;
+  }
+  .tree-facts {
+    padding-bottom: 6px;
+  }
+}

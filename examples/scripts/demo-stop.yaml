@@ -1,0 +1,11 @@
+# examples/trees/gate-demo, for the demo seed: the foreman tries to ship before the draft, three turns in a row. The
+# carrier refuses every move, so the run stops as idle: a run stopped by refused moves.
+workers:
+  foreman:
+    - - say: Skipping ahead.
+      - call: dispatch_stage
+        args: { stage: ship, reason: Trying to ship first. }
+    - - call: dispatch_stage
+        args: { stage: ship, reason: Trying again. }
+    - - call: dispatch_stage
+        args: { stage: ship, reason: One more try. }

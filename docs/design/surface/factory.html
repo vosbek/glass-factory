@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>case · Factory · Glass Factory</title>
+<link rel="stylesheet" href="devpin/tokens.css">
+<link rel="stylesheet" href="devpin/components/bundle.css">
+<link rel="stylesheet" href="mock.css">
+</head>
+<body class="dp-root gf-app">
+<a class="gf-skip" href="#main">Skip to content</a>
+<header class="gf-header">
+  <div class="gf-header__bar">
+    <a class="gf-brand" href="room.html">Glass Factory</a>
+    <nav class="gf-nav" aria-label="Sections">
+      <div class="dp-tabs">
+        <a class="dp-tab" href="room.html">Room</a>
+        <a class="dp-tab" href="runs.html">Runs</a>
+        <a class="dp-tab" href="factory.html" aria-current="page">Factory</a>
+        <a class="dp-tab" href="architecture.html">Architecture</a>
+      </div>
+    </nav>
+    <div class="gf-header__end">
+      <dl class="gf-cost" aria-label="Spend against caps">
+        <div class="gf-cost__item"><dt>This run</dt><dd>— <span class="gf-cost__cap">/ $20.00</span></dd></div>
+        <div class="gf-cost__item"><dt>Today</dt><dd>$0.11 <span class="gf-cost__cap">/ $100.00</span></dd></div>
+        <div class="gf-cost__item"><dt>Total</dt><dd>$0.11 <span class="gf-cost__cap">/ $500.00</span></dd></div>
+      </dl>
+    </div>
+    <button class="gf-person" type="button" aria-haspopup="menu"><span class="gf-avatar" aria-hidden="true">AL</span><span class="gf-person__name">Ana Lima</span><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg></button>
+  </div>
+  <div class="gf-banner" role="note">Local mode: scripted stand-ins, not spec semantics</div>
+</header>
+
+<main id="main" class="gf-main">
+  <div class="gf-pagehead">
+    <div class="gf-pagehead__text">
+      <nav class="gf-crumb" aria-label="Breadcrumb"><a href="factory.html">Factory</a><span>case</span></nav>
+      <h1 class="gf-title">case</h1>
+      <div class="gf-meta"><code>examples/trees/gate-demo</code><span><b class="gf-num">4</b> files</span><span><b class="gf-num">1</b> automation</span><span><b class="gf-num">3</b> runs</span><span>Tree commit <span class="gf-num" title="2b7a0f060e2fa872993b3f0299bfc3b1b377b0cc">2b7a0f0</span></span></div>
+    </div>
+    <label class="gf-field"><span>Tree</span>
+      <select class="gf-select"><option>case · examples/trees/gate-demo</option><option>minimal · ../glass-factory-trees/minimal</option></select></label>
+  </div>
+
+  <div class="gf-factory">
+    <nav class="dp-panel dp-panel--titled" aria-labelledby="files-title">
+      <div class="dp-panel__head"><h2 id="files-title" class="gf-h3">Files</h2><span class="gf-panel-meta gf-num">4</span></div>
+      <div class="gf-files">
+        <span class="gf-files__group">Factory</span>
+        <a class="gf-file" href="factory.html" aria-current="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><path d="M4 1.5h5.5L12.5 4.5v10h-8.5z"/><path d="M9.5 1.5v3h3"/></svg>factory.yaml<span class="gf-file__count">26</span></a>
+        <span class="gf-files__group">Automations</span>
+        <a class="gf-file" href="factory.html"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><path d="M4 1.5h5.5L12.5 4.5v10h-8.5z"/><path d="M9.5 1.5v3h3"/></svg>review/automation.md<span class="gf-file__count">2</span></a>
+        <span class="gf-files__group">Workers</span>
+        <a class="gf-file" href="factory.html"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><path d="M4 1.5h5.5L12.5 4.5v10h-8.5z"/><path d="M9.5 1.5v3h3"/></svg>doer/worker.md<span class="gf-file__count">1</span></a>
+        <a class="gf-file" href="factory.html"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><path d="M4 1.5h5.5L12.5 4.5v10h-8.5z"/><path d="M9.5 1.5v3h3"/></svg>foreman/worker.md<span class="gf-file__count">2</span></a>
+      </div>
+      <div class="gf-panel-foot"><span>Count = keys linked to a spec field</span></div>
+    </nav>
+
+    <section class="dp-panel dp-panel--titled" aria-labelledby="file-title">
+      <div class="dp-panel__head"><h2 id="file-title" class="gf-h3"><code>factory.yaml</code></h2><span class="gf-panel-meta">28 lines · 26 keys linked to the spec</span></div>
+      <div class="gf-toolbar"><span class="dp-pill dp-pill--info">Lines 16–19</span><span class="gf-small">highlighted from event 15 of <a class="gf-ref" href="run.html#e15">r-20261212101834-f8fd</a></span><span class="gf-panel-meta"><button class="dp-chip" type="button" aria-pressed="true">Spec fields</button></span></div>
+      <div class="gf-codewrap" role="region" tabindex="0" aria-label="factory.yaml with spec annotations">
+      <ol class="gf-codeview">
+        <li class="gf-line"><span class="gf-line__no">1</span><span class="gf-line__code"><span class="gf-k">schemaVersion</span>: <span class="gf-s">"0.1"</span></span><span class="gf-line__anno"><a href="architecture.html#field-factory-properties-schemaVersion">factory.schemaVersion</a></span></li>
+        <li class="gf-line"><span class="gf-line__no">2</span><span class="gf-line__code"><span class="gf-k">name</span>: case</span><span class="gf-line__anno"><a href="architecture.html#field-factory-properties-name">factory.name</a></span></li>
+        <li class="gf-line"><span class="gf-line__no">3</span><span class="gf-line__code"><span class="gf-k">repositories</span>:</span><span class="gf-line__anno"><a href="architecture.html#field-factory-properties-repositories">factory.repositories</a></span></li>
+        <li class="gf-line"><span class="gf-line__no">4</span><span class="gf-line__code">  - <span class="gf-k">owner</span>: example</span><span class="gf-line__anno"><a href="architecture.html#field-factory-properties-repositories-items-properties-owner">repositories[].owner</a></span></li>
+        <li class="gf-line"><span class="gf-line__no">5</span><span class="gf-line__code">    <span class="gf-k">name</span>: case</span><span class="gf-line__anno"><a href="architecture.html#field-factory-properties-repositories-items-properties-name">repositories[].name</a></span></li>
+        <li class="gf-line"><span class="gf-line__no">6</span><span class="gf-line__code"><span class="gf-k">workerDefaults</span>:</span><span class="gf-line__anno"><a href="architecture.html#field-factory-properties-workerDefaults">factory.workerDefaults</a></span></li>
+        <li class="gf-line"><span class="gf-line__no">7</span><span class="gf-line__code">  <span class="gf-k">model</span>: claude-haiku-5-5</span><span class="gf-line__anno"><a href="architecture.html#field-factory-properties-workerDefaults-properties-model">workerDefaults.model</a></span></li>
+        <li class="gf-line"><span class="gf-line__no">8</span><span class="gf-line__code"><span class="gf-k">blueprint</span>:</span><span class="gf-line__anno"><a href="architecture.html#field-factory-properties-blueprint">factory.blueprint</a></span></li>
+        <li class="gf-line"><span class="gf-line__no">9</span><span class="gf-line__code">  <span class="gf-k">worker</span>: foreman</span><span class="gf-line__anno"><a href="architecture.html#field-factory-defs-blueprint-properties-worker">blueprint.worker</a></span></li>
+        <li class="gf-line"><span class="gf-line__no">10</span><span class="gf-line__code">  <span class="gf-k">start</span>:</span><span class="gf-line__anno"><a href="architecture.html#field-factory-defs-blueprint-properties-start">blueprint.start</a></span></li>
+        <li class="gf-line"><span class="gf-line__no">11</span><span class="gf-line__code">    <span class="gf-k">to</span>: draft</span><span class="gf-line__anno"><a href="architecture.html#field-factory-defs-blueprintStart-properties-to">blueprintStart.to</a></span></li>
+        <li class="gf-line"><span class="gf-line__no">12</span><span class="gf-line__code">  <span class="gf-k">stages</span>:</span><span class="gf-line__anno"><a href="architecture.html#field-factory-defs-blueprint-properties-stages">blueprint.stages</a></span></li>
+        <li class="gf-line"><span class="gf-line__no">13</span><span class="gf-line__code">    <span class="gf-k">draft</span>:</span><span class="gf-line__anno"></span></li>
+        <li class="gf-line"><span class="gf-line__no">14</span><span class="gf-line__code">      <span class="gf-k">worker</span>: foreman</span><span class="gf-line__anno"><a href="architecture.html#field-factory-defs-blueprintStage-properties-worker">blueprintStage.worker</a></span></li>
+        <li class="gf-line"><span class="gf-line__no">15</span><span class="gf-line__code">      <span class="gf-k">prompt</span>: Draft the change.</span><span class="gf-line__anno"><a href="architecture.html#field-factory-defs-blueprintStage-properties-prompt">blueprintStage.prompt</a></span></li>
+        <li class="gf-line is-hl"><span class="gf-line__no">16</span><span class="gf-line__code">      <span class="gf-k">gates</span>:</span><span class="gf-line__anno"><a href="architecture.html#field-factory-defs-blueprintStage-properties-gates">blueprintStage.gates</a></span></li>
+        <li class="gf-line is-hl"><span class="gf-line__no">17</span><span class="gf-line__code">        <span class="gf-k">approval</span>:</span><span class="gf-line__anno"><a href="architecture.html#field-factory-defs-blueprintStage-properties-gates-additionalProperties">gates.&lt;name&gt;</a></span></li>
+        <li class="gf-line is-hl"><span class="gf-line__no">18</span><span class="gf-line__code">          <span class="gf-k">prompt</span>: Show the draft.</span><span class="gf-line__anno"><a href="architecture.html#field-factory-defs-blueprintGate-properties-prompt">blueprintGate.prompt</a><a class="dp-pill dp-pill--neutral" href="architecture.html#S-081">S-081</a></span></li>
+        <li class="gf-line is-hl"><span class="gf-line__no">19</span><span class="gf-line__code">          <span class="gf-k">outputs</span>: approve or reject</span><span class="gf-line__anno"><a href="architecture.html#field-factory-defs-blueprintGate-properties-outputs">blueprintGate.outputs</a></span></li>
+        <li class="gf-line"><span class="gf-line__no">20</span><span class="gf-line__code">      <span class="gf-k">to</span>:</span><span class="gf-line__anno"><a href="architecture.html#field-factory-defs-blueprintStage-properties-to">blueprintStage.to</a></span></li>
+        <li class="gf-line"><span class="gf-line__no">21</span><span class="gf-line__code">        - <span class="gf-k">stage</span>: ship</span><span class="gf-line__anno"><a href="architecture.html#field-factory-defs-blueprintEdges-oneOf-1-items-properties-stage">edge.stage</a></span></li>
+        <li class="gf-line"><span class="gf-line__no">22</span><span class="gf-line__code">          <span class="gf-k">when</span>: the approval gate answered approve</span><span class="gf-line__anno"><a href="architecture.html#field-factory-defs-blueprintEdges-oneOf-1-items-properties-when">edge.when</a><a class="dp-pill dp-pill--neutral" href="architecture.html#S-074">S-074</a></span></li>
+        <li class="gf-line"><span class="gf-line__no">23</span><span class="gf-line__code">        - <span class="gf-k">stage</span>: end</span><span class="gf-line__anno"><a href="architecture.html#field-factory-defs-blueprintEdges-oneOf-1-items-properties-stage">edge.stage</a></span></li>
+        <li class="gf-line"><span class="gf-line__no">24</span><span class="gf-line__code">          <span class="gf-k">when</span>: the approval gate answered reject</span><span class="gf-line__anno"><a href="architecture.html#field-factory-defs-blueprintEdges-oneOf-1-items-properties-when">edge.when</a><a class="dp-pill dp-pill--neutral" href="architecture.html#S-074">S-074</a></span></li>
+        <li class="gf-line"><span class="gf-line__no">25</span><span class="gf-line__code">    <span class="gf-k">ship</span>:</span><span class="gf-line__anno"></span></li>
+        <li class="gf-line"><span class="gf-line__no">26</span><span class="gf-line__code">      <span class="gf-k">worker</span>: foreman</span><span class="gf-line__anno"><a href="architecture.html#field-factory-defs-blueprintStage-properties-worker">blueprintStage.worker</a></span></li>
+        <li class="gf-line"><span class="gf-line__no">27</span><span class="gf-line__code">      <span class="gf-k">prompt</span>: Do this stage.</span><span class="gf-line__anno"><a href="architecture.html#field-factory-defs-blueprintStage-properties-prompt">blueprintStage.prompt</a></span></li>
+        <li class="gf-line"><span class="gf-line__no">28</span><span class="gf-line__code">      <span class="gf-k">to</span>: end</span><span class="gf-line__anno"><a href="architecture.html#field-factory-defs-blueprintStage-properties-to">blueprintStage.to</a></span></li>
+      </ol>
+      </div>
+      <div class="gf-panel-foot"><span>Stage labels (S-082): <b>Draft</b> <code class="gf-stagekey">draft</code> from <code>displayName</code> · <code class="gf-stagekey">ship</code> has none, so its key is its label</span></div>
+    </section>
+
+    <div class="gf-stack">
+      <section class="dp-panel dp-panel--titled" aria-labelledby="hist-title">
+        <div class="dp-panel__head"><h2 id="hist-title" class="gf-h3">History of this file</h2><span class="gf-panel-meta">From local git</span></div>
+        <div>
+          <article class="gf-commit">
+            <span class="gf-commit__sha">eac0cc6</span>
+            <span class="gf-commit__subject">feat: run trees locally with gf run, gf answer and gf runs</span>
+            <span class="gf-commit__body">Local CLI runs a tree with the scripted harness, writes events.jsonl and state.json per run…</span>
+            <span class="gf-small gf-muted">Demo owner · <span class="gf-num">11 Dec 2026 18:27</span> · copied from a conformance fixture · no PR</span>
+          </article>
+          <article class="gf-commit">
+            <span class="gf-commit__sha">d371515</span>
+            <span class="gf-commit__subject">feat(tree): §4 resolver, §5 cross-file rules and the conformance fixtures</span>
+            <span class="gf-commit__body">- resolve.ts: resolveWorker / resolveScorer with per-setting sources; default harness claude-code…</span>
+            <span class="gf-small gf-muted">Demo owner · <span class="gf-num">11 Dec 2026 14:32</span> · added as a conformance fixture · no PR</span>
+          </article>
+        </div>
+        <div class="gf-panel-foot"><span>PR numbers come from <code>(#n)</code> in a subject</span></div>
+      </section>
+
+      <section class="dp-panel dp-panel--titled" aria-labelledby="auto-title">
+        <div class="dp-panel__head"><h2 id="auto-title" class="gf-h3">Automations by mode</h2><span class="gf-panel-meta gf-num">1</span></div>
+        <div class="gf-modegroup"><span>No mode</span><span class="gf-num">1</span></div>
+        <article class="gf-automation">
+          <div class="gf-list__row"><span><span class="gf-cmd">/review</span> <b>Review</b></span><span class="gf-mode gf-mode--none">No mode</span></div>
+          <span class="gf-muted">Trigger <code>chat</code> / <code>command</code> · filter <code>command: review</code></span>
+          <span class="gf-muted">Starts worker foreman · <a href="factory.html">automations/review/automation.md</a></span>
+        </article>
+        <div class="dp-panel__body">
+          <div class="gf-empty"><b>No supervised, twilight or dark automations.</b>A mode is the last part of an automation’s <code>displayName</code>, as in <code>Review · supervised</code>.</div>
+        </div>
+      </section>
+    </div>
+  </div>
+</main>
+</body>
+</html>

@@ -1,0 +1,3 @@
+# Geist font files are never committed (their compressed bytes trip the forbidden-names scan by chance).
+# Copy them from node_modules/geist/dist/fonts/{geist-sans,geist-mono}/ to view the mock-ups in Geist.
+*.woff2

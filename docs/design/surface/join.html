@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Join · Glass Factory</title>
+<link rel="stylesheet" href="devpin/tokens.css">
+<link rel="stylesheet" href="devpin/components/bundle.css">
+<link rel="stylesheet" href="mock.css">
+</head>
+<body class="dp-root gf-app">
+<a class="gf-skip" href="#main">Skip to content</a>
+<header class="gf-header">
+  <div class="gf-header__bar">
+    <span class="gf-brand">Glass Factory</span>
+  </div>
+  <div class="gf-banner" role="note">Local mode: scripted stand-ins, not spec semantics</div>
+</header>
+
+<main id="main" class="gf-main">
+  <div class="gf-join">
+    <section class="dp-panel dp-panel--titled" aria-labelledby="join-title">
+      <div class="dp-panel__head"><h1 id="join-title" class="gf-h3">Join this space</h1><span class="gf-panel-meta">Invite from Demo owner</span></div>
+      <div class="dp-panel__body">
+        <form action="#" novalidate>
+          <p>Pick the name the others will see. Everyone in this space sees every message, run and answer.</p>
+          <div class="dp-field">
+            <label class="dp-field__label" for="name">Your name</label>
+            <input class="dp-field__input gf-invalid" id="name" name="name" type="text" value="Sam Ortiz" autocomplete="name" maxlength="40" aria-invalid="true" aria-describedby="name-error name-help">
+            <p class="gf-alert" id="name-error" role="alert">Someone here already uses that name. Add an initial or pick another name.</p>
+            <p class="dp-field__help" id="name-help">1 to 40 letters, numbers or spaces.</p>
+          </div>
+          <button class="dp-btn dp-btn--primary" type="submit">Join</button>
+        </form>
+      </div>
+      <div class="gf-panel-foot"><span>Runs never see your name. They see a handle, and the surface shows your name in its place.</span></div>
+    </section>
+    <p class="gf-small gf-muted">This invite link works once and expires on <span class="gf-num">19 Dec 2026</span>. Lost it? Ask whoever sent it for a new one.</p>
+  </div>
+</main>
+</body>
+</html>

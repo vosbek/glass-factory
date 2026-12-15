@@ -6,14 +6,24 @@
   "license": "MIT",
   "engines": { "node": ">=22" },
   "workspaces": ["packages/*", "infra"],
+  "dependencies": {
+    "ws": "8.23.2"
+  },
   "scripts": {
     "test": "vitest run",
     "typecheck": "tsc -b",
-    "gf": "tsx tools/gf.ts"
+    "gf": "tsx tools/gf.ts",
+    "surface": "tsx tools/gf.ts surface serve",
+    "surface:demo": "tsx tools/gf.ts surface serve --demo"
   },
   "devDependencies": {
+    "@playwright/test": "1.66.0",
+    "@testing-library/dom": "10.4.2",
+    "@testing-library/user-event": "14.6.15",
     "@types/node": "^22.0.0",
+    "@types/ws": "8.18.2",
     "esbuild": "0.25.12",
+    "jsdom": "31.2.0",
     "mdast-util-from-markdown": "2.1.0",
     "tsx": "^4.19.0",
     "typescript": "^5.7.0",

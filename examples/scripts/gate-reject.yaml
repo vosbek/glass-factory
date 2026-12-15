@@ -1,0 +1,20 @@
+# examples/trees/gate-demo after a "reject" answer: the foreman takes the second edge of draft, to end, and ship never
+# runs. Turn 0 is the same as gate-approve.yaml's, so the script also reads as a whole run; a run resumed after the
+# answer replays from turn 1.
+workers:
+  foreman:
+    - - say: Starting the run.
+      - call: enter_scope
+        args: { scope: /, verdicts: [], choice: 0, reason: The only start edge. }
+      - call: dispatch_stage
+        args: { stage: draft, reason: The draft comes first. }
+      - call: open_gate
+        args: { stage: draft, gate: approval, reason: The draft needs a person to look at it. }
+    - - call: transition
+        args:
+          stage: draft
+          verdicts:
+            - { edge: 0, holds: false, reason: The approval gate did not answer approve. }
+            - { edge: 1, holds: true, reason: The approval gate answered reject. }
+          choice: 1
+          reason: Rejected, so the run ends without shipping.

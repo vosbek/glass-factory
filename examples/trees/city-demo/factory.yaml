@@ -1,0 +1,22 @@
+schemaVersion: "0.1"
+name: city-demo
+repositories:
+  - owner: example
+    name: city-demo
+workerDefaults:
+  model: claude-haiku-5-5
+blueprint:
+  worker: foreman
+  start:
+    to: map
+  stages:
+    map:
+      displayName: Find the preset
+      worker: foreman
+      prompt: Match the city name to a preset in the city-sketch skill for its river and skyline.
+      to: draw
+    draw:
+      displayName: Sketch the city
+      worker: foreman
+      prompt: Use the city-sketch skill to turn the preset into a small isometric city.
+      to: end

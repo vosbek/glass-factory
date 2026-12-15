@@ -2,82 +2,31 @@
 // event is written to <state-dir>/runs/<id>/events.jsonl and printed as one line. Scripted events carry no spec
 // semantics: the line says so.
 // @anchor deviation L-9 D-7: gf run, answer and resume drive local runs with the scripted harness; answer records --by as the gate approver
-import { randomBytes } from 'node:crypto';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { loadTree } from '@glass-factory/tree';
 import type { Tree } from '@glass-factory/tree';
-import {
-  answerGate, explainMatch, fenceHook, FileLedgerStore, FileRunStore, JsonlSink, Ledger, limitsFor, loadScript, matchEntry, resumeRun,
-  RunRefused, ScriptedHarness, startRun,
-} from '@glass-factory/runtime';
+import { answerGate, explainMatch, fenceHook, FileLedgerStore, FileRunStore, loadScript, matchEntry, resumeRun, RunRefused, startRun } from '@glass-factory/runtime';
 import type { Entry, EngineDeps, EventSink, RunEvent, RunState, Script } from '@glass-factory/runtime';
-import { parse } from 'yaml';
+import { summarize } from '@glass-factory/surface';
 import { register } from '../gf.ts';
-import { git, treeCommitOf } from './tree-pin.ts';
+import { depsFor as localDeps, metaPath } from './local.ts';
+import type { RunMeta } from './local.ts';
+import { newRunId } from './run-id.ts';
 
+export { newRunId, RUN_ID } from './run-id.ts';
 export { treeCommitOf } from './tree-pin.ts';
+// The event phrase lives with the surface's read models, which show it in the run timeline.
+export { summarize } from '@glass-factory/surface';
 
-const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const DEFAULT_STATE = '.glass';
-const SUMMARY_MAX = 120;
 const NOT_SPEC = ' (not spec semantics)';
 
 export const EXIT_WAITING = 10;
 
 // ---------------------------------------------------------------------------------------------------------------
 // Printing
-
-const clip = (s: string, n = SUMMARY_MAX): string => {
-  const one = s.replace(/\s+/g, ' ').trim();
-  return one.length <= n ? one : `${one.slice(0, n - 3)}...`;
-};
-
-const str = (v: unknown): string | undefined => (typeof v === 'string' && v !== '' ? v : undefined);
-
-/** A short, kind-specific phrase for one event: where it happened, what it was, and the reason given. Max 120 characters. */
-export function summarize(e: Pick<RunEvent, 'kind' | 'stage' | 'worker' | 'payload'>): string {
-  const p = e.payload;
-  const parts: string[] = [];
-  switch (e.kind) {
-    case 'entry.received':
-      if (str(p.provider) !== undefined) parts.push(`${str(p.provider)}/${str(p.event) ?? ''}`);
-      break;
-    case 'automation.matched':
-    case 'run.started':
-      parts.push(`automation ${str(p.automation) ?? ''}`);
-      break;
-    case 'session.started':
-    case 'session.resumed':
-      parts.push(`worker ${e.worker ?? ''}`);
-      break;
-    case 'turn':
-      parts.push(`worker ${e.worker ?? ''}`, `${typeof p.toolCalls === 'number' ? p.toolCalls : 0} tool calls`);
-      if (str(p.text) !== undefined) parts.push(`says: ${str(p.text)}`);
-      break;
-    case 'tool.call':
-      parts.push(`${str(p.name) ?? ''}${e.worker ? ` by ${e.worker}` : ''}`);
-      break;
-    case 'tool.result':
-      parts.push(`${str(p.name) ?? ''} ${p.ok === true ? 'ok' : 'failed'}`);
-      if (p.ok !== true && str(p.content) !== undefined) parts.push(str(p.content)!);
-      break;
-    default: {
-      if (e.worker) parts.push(`worker ${e.worker}`);
-      if (e.stage) parts.push(`stage ${e.stage}`);
-      if (str(p.gate) !== undefined) parts.push(`gate ${str(p.gate)}`);
-      if (str(p.tool) !== undefined) parts.push(`tool ${str(p.tool)}`);
-      if (str(p.rule) !== undefined) parts.push(`rule ${str(p.rule)}`);
-      if (str(p.answer) !== undefined) parts.push(`answer "${str(p.answer)}"`);
-      if (typeof p.accepted === 'boolean') parts.push(p.accepted ? 'accepted' : 'refused');
-      const why = str(p.message) ?? str(p.reason) ?? str(p.summary);
-      if (why !== undefined) parts.push(why);
-    }
-  }
-  return clip(parts.join(', '));
-}
 
 /** `<seq> <kind> [<source>] <summary>`, with the scripted mark after scripted events. */
 export function formatEvent(e: RunEvent): string {
@@ -87,47 +36,9 @@ export function formatEvent(e: RunEvent): string {
 
 const printSink: EventSink = { write: async (e) => void process.stdout.write(`${formatEvent(e)}\n`) };
 
-// ---------------------------------------------------------------------------------------------------------------
-// Pieces of the engine's dependencies
-
-const pad = (n: number, w = 2): string => String(n).padStart(w, '0');
-/** `r-` + UTC `YYYYMMDDHHmmss` + `-` + 4 random hex. */
-export function newRunId(now: Date = new Date()): string {
-  const t = `${now.getUTCFullYear()}${pad(now.getUTCMonth() + 1)}${pad(now.getUTCDate())}${pad(now.getUTCHours())}${pad(now.getUTCMinutes())}${pad(now.getUTCSeconds())}`;
-  return `r-${t}-${randomBytes(2).toString('hex')}`;
-}
-
-/** The engine asks for the run id first (startRun), then for session ids. */
-function idSource(first?: string): () => string {
-  let pending = first;
-  return () => {
-    if (pending !== undefined) {
-      const id = pending;
-      pending = undefined;
-      return id;
-    }
-    return `s-${randomBytes(4).toString('hex')}`;
-  };
-}
-
-function gitHead(dir: string): string | null {
-  const out = git(dir, 'rev-parse', 'HEAD')?.trim() ?? '';
-  return /^[0-9a-f]{40}$/.test(out) ? out : null;
-}
-
-function specCommit(): string {
-  const doc: unknown = parse(readFileSync(path.join(ROOT, 'vendor', 'open-factory-spec', 'PINNED.yaml'), 'utf8'));
-  const c = typeof doc === 'object' && doc !== null ? (doc as Record<string, unknown>).commit : undefined;
-  return typeof c === 'string' ? c : 'unknown';
-}
-
-interface RunMeta {
-  /** Absolute tree directory: `gf answer` finds the tree again from it. */
-  tree: string;
-  script: string;
-}
-
-const metaPath = (stateDir: string, id: string): string => path.join(stateDir, 'runs', id, 'meta.json');
+/** The local engine dependencies (local.ts), with every event printed and each limit warning said on stdout. */
+const depsFor = (tree: Tree, treeDir: string, script: Script, stateDir: string, id: string | undefined, runId: string): EngineDeps =>
+  localDeps(tree, treeDir, script, stateDir, id, runId, { sinks: [printSink], warn: (w) => process.stdout.write(`warning: ${w}\n`) });
 
 /** The scripted harness's script, or null after saying why (an operator error: exit 2). */
 function readScript(file: string): Script | null {
@@ -137,24 +48,6 @@ function readScript(file: string): Script | null {
     process.stderr.write(`cannot load script ${file}: ${e instanceof Error ? e.message : String(e)}\n`);
     return null;
   }
-}
-
-function depsFor(tree: Tree, treeDir: string, script: Script, stateDir: string, id: string | undefined, runId: string): EngineDeps {
-  const { limits, warnings } = limitsFor(tree);
-  for (const w of warnings) process.stdout.write(`warning: ${w}\n`);
-  return {
-    tree,
-    treeCommit: treeCommitOf(treeDir),
-    runtimeCommit: gitHead(ROOT) ?? 'local',
-    specCommit: specCommit(),
-    harness: (host) => new ScriptedHarness(script, host),
-    store: new FileRunStore(path.join(stateDir, 'runs')),
-    ledger: new Ledger(new FileLedgerStore(path.join(stateDir, 'ledger.json')), limits, () => new Date()),
-    limits,
-    sinks: [new JsonlSink(path.join(stateDir, 'runs', runId, 'events.jsonl')), printSink],
-    clock: () => new Date(),
-    newId: idSource(id),
-  };
 }
 
 // ---------------------------------------------------------------------------------------------------------------

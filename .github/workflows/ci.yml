@@ -56,6 +56,8 @@ jobs:
 
       - run: npm run typecheck
       - run: npm test
+      # The surface app (Vite): the build the surface server serves from packages/surface-app/dist.
+      - run: npm run build -w @glass-factory/surface-app
       - run: npm run gf -- spec-integrity
       - run: npm run gf -- check-tree conformance/fixtures/pass/* examples/trees/*
       - run: npm run gf -- statements
@@ -130,3 +132,69 @@ jobs:
         run: |
           # shellcheck disable=SC2086 # ROOTS (and STRICT) are split into words on purpose
           npm run gf -- tree-names --trees $ROOTS
+
+  # The surface end to end (plan 3, Task 13): Chromium against gf surface serve --demo, which the suite starts itself
+  # on a temp state directory and a free loopback port. Scripted runs only: no secret, no model call, no AWS. It waits
+  # for conformance, so forbidden-names has passed before this job prints anything.
+  surface-e2e:
+    needs: conformance
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      # Chromium is cached per @playwright/test version (package-lock.json pins it); its system libraries are installed
+      # on every run.
+      - name: Playwright version
+        id: playwright
+        run: echo "version=$(node -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/cache@v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}
+
+      - run: npx playwright install --with-deps chromium
+
+      - run: npm run build -w @glass-factory/surface-app
+
+      # With CI set, the suite records no trace, video or HTML report (playwright.config.ts): they would hold the join
+      # links and session cookies of the run. The list output is kept for the failure upload.
+      - name: End-to-end suite
+        run: |
+          set -o pipefail
+          mkdir -p .glass/e2e/upload
+          npx playwright test -c packages/surface-app 2>&1 | tee .glass/e2e/upload/list.txt
+
+      # On failure, only the list output and the suite's failure screenshots (the invite link masked) are uploaded, and
+      # only once the scan finds no join link and no session cookie in them: the artifact is public.
+      - name: Collect the failure screenshots
+        if: failure()
+        run: |
+          # A failure before the suite ran leaves no results directory: nothing to collect, and not a second failure.
+          if [ -d .glass/e2e/results ]; then
+            find .glass/e2e/results -name '*.png' -print0 | while IFS= read -r -d '' f; do
+              cp "$f" ".glass/e2e/upload/$(basename "$(dirname "$f")")-$(basename "$f")"
+            done
+          fi
+
+      - name: Scan the failure output for credentials
+        id: scan
+        if: failure()
+        run: npm run gf -- surface scan-artifacts .glass/e2e/upload
+
+      - name: Upload the failure output
+        if: failure() && steps.scan.outcome == 'success'
+        uses: actions/upload-artifact@v7
+        with:
+          name: surface-e2e-failure
+          path: .glass/e2e/upload/
+          # .glass is a dot directory, which the action leaves out unless told.
+          include-hidden-files: true
+          retention-days: 7

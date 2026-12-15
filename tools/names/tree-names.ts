@@ -1,7 +1,8 @@
 // Tree names: the runtime stays generic, so no factory tree's worker, stage, skill, scorer or automation name
 // may be hard-coded under packages/.
 //   names.tree-in-runtime   such a name is a whole string literal, or (compound names only) a word in a string
-//                           literal or an identifier in camelCase / snake_case form, in a non-test .ts file
+//                           literal or an identifier in camelCase / snake_case form, in a non-test .ts file (tests:
+//                           `test` and `e2e` directories, `*.test.ts` and `*.spec.ts`)
 // @anchor support: keeps factory tree names out of the generic runtime
 import fs from 'node:fs';
 import path from 'node:path';
@@ -83,10 +84,10 @@ function tsFiles(dir: string): string[] {
   while (stack.length > 0) {
     const d = stack.pop()!;
     for (const e of fs.readdirSync(d, { withFileTypes: true })) {
-      if (e.name === 'node_modules' || e.name === '.git' || (e.isDirectory() && e.name === 'test')) continue;
+      if (e.name === 'node_modules' || e.name === '.git' || (e.isDirectory() && (e.name === 'test' || e.name === 'e2e'))) continue;
       const p = path.join(d, e.name);
       if (e.isDirectory()) stack.push(p);
-      else if (e.isFile() && e.name.endsWith('.ts') && !e.name.endsWith('.test.ts')) out.push(p);
+      else if (e.isFile() && e.name.endsWith('.ts') && !e.name.endsWith('.test.ts') && !e.name.endsWith('.spec.ts')) out.push(p);
     }
   }
   return out.sort();

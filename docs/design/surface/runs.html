@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Runs · Glass Factory</title>
+<link rel="stylesheet" href="devpin/tokens.css">
+<link rel="stylesheet" href="devpin/components/bundle.css">
+<link rel="stylesheet" href="mock.css">
+</head>
+<body class="dp-root gf-app">
+<a class="gf-skip" href="#main">Skip to content</a>
+<header class="gf-header">
+  <div class="gf-header__bar">
+    <a class="gf-brand" href="room.html">Glass Factory</a>
+    <nav class="gf-nav" aria-label="Sections">
+      <div class="dp-tabs">
+        <a class="dp-tab" href="room.html">Room</a>
+        <a class="dp-tab" href="runs.html" aria-current="page">Runs</a>
+        <a class="dp-tab" href="factory.html">Factory</a>
+        <a class="dp-tab" href="architecture.html">Architecture</a>
+      </div>
+    </nav>
+    <div class="gf-header__end">
+      <dl class="gf-cost" aria-label="Spend against caps">
+        <div class="gf-cost__item"><dt>This run</dt><dd>— <span class="gf-cost__cap">/ $20.00</span></dd></div>
+        <div class="gf-cost__item"><dt>Today</dt><dd>$0.11 <span class="gf-cost__cap">/ $100.00</span></dd></div>
+        <div class="gf-cost__item"><dt>Total</dt><dd>$0.11 <span class="gf-cost__cap">/ $500.00</span></dd></div>
+      </dl>
+    </div>
+    <button class="gf-person" type="button" aria-haspopup="menu"><span class="gf-avatar" aria-hidden="true">AL</span><span class="gf-person__name">Ana Lima</span><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg></button>
+  </div>
+  <div class="gf-banner" role="note">Local mode: scripted stand-ins, not spec semantics</div>
+</header>
+
+<main id="main" class="gf-main">
+  <div class="gf-pagehead">
+    <div class="gf-pagehead__text">
+      <h1 class="gf-title">Runs</h1>
+      <div class="gf-meta"><span><b class="gf-num">5</b> runs</span><span><b class="gf-num">1</b> waiting on a gate</span><span><b class="gf-num">$0.11</b> spent today</span><span>State directory <code>.glass/mock</code></span></div>
+    </div>
+  </div>
+
+  <section class="dp-panel dp-panel--titled" aria-labelledby="runs-title">
+    <div class="dp-panel__head"><h2 id="runs-title" class="gf-h3">All runs</h2><span class="gf-panel-meta">Newest first</span></div>
+    <form class="gf-filters" role="search" aria-label="Filter runs" action="#">
+      <label class="gf-field gf-field--grow"><span>Run</span><input class="gf-input gf-input--search" type="search" placeholder="Request text or run id"></label>
+      <label class="gf-field"><span>Tree</span>
+        <select class="gf-select"><option>All trees</option><option>case</option><option>minimal</option></select></label>
+      <label class="gf-field"><span>Workflow</span>
+        <select class="gf-select"><option>All workflows</option><option>No workflow</option></select></label>
+      <label class="gf-field"><span>Mode</span>
+        <select class="gf-select"><option>All modes</option><option>Supervised</option><option>Twilight</option><option>Dark</option><option>No mode</option></select></label>
+      <label class="gf-field"><span>Status</span>
+        <select class="gf-select"><option>All statuses</option><option>Running</option><option>Waiting</option><option>Completed</option><option>Stopped</option></select></label>
+      <button class="dp-btn dp-btn--tertiary dp-btn--sm" type="reset">Clear filters</button>
+    </form>
+    <div class="gf-tablewrap" role="region" tabindex="0" aria-label="Runs table">
+      <table class="gf-table gf-table--stack">
+        <caption class="gf-sr">Runs, newest first</caption>
+        <thead>
+          <tr>
+            <th scope="col">Request · run</th>
+            <th scope="col">Automation</th>
+            <th scope="col">Tree</th>
+            <th scope="col" class="gf-hide-md">Workflow</th>
+            <th scope="col">Mode</th>
+            <th scope="col">Status</th>
+            <th scope="col" class="is-num">Open gates</th>
+            <th scope="col">Started</th>
+            <th scope="col" class="is-num">Duration</th>
+            <th scope="col" class="is-num gf-hide-md">Events</th>
+            <th scope="col" class="is-num">Cost</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td data-label="Request"><div class="gf-cell2"><a class="gf-runreq" href="room.html#gate-8e77">rename Settings to Preferences in the sidebar</a><span class="gf-small gf-muted"><span class="gf-id">r-20261212101843-8e77</span> <span class="gf-sim">not spec semantics</span></span></div></td>
+            <td data-label="Automation">Review</td>
+            <td data-label="Tree"><code>case</code></td>
+            <td data-label="Workflow" class="gf-muted gf-hide-md">—</td>
+            <td data-label="Mode"><span class="gf-mode gf-mode--none">No mode</span></td>
+            <td data-label="Status"><span class="dp-pill dp-pill--warning">Waiting</span></td>
+            <td data-label="Open gates" class="is-num"><a href="room.html#gate-8e77">1</a></td>
+            <td data-label="Started" class="gf-num">10:18:43</td>
+            <td data-label="Duration" class="is-num gf-muted">—</td>
+            <td data-label="Events" class="is-num gf-hide-md">24</td>
+            <td data-label="Cost" class="is-num">$0.01</td>
+          </tr>
+          <tr>
+            <td data-label="Request"><div class="gf-cell2"><a class="gf-runreq" href="runs.html">where do run limits live</a><span class="gf-small gf-muted"><span class="gf-id">r-20261212101842-1409</span> <span class="gf-sim">not spec semantics</span></span></div></td>
+            <td data-label="Automation">Ask</td>
+            <td data-label="Tree"><code>minimal</code></td>
+            <td data-label="Workflow" class="gf-muted gf-hide-md">—</td>
+            <td data-label="Mode"><span class="gf-mode gf-mode--none">No mode</span></td>
+            <td data-label="Status"><span class="dp-pill dp-pill--success">Completed</span></td>
+            <td data-label="Open gates" class="is-num gf-muted">0</td>
+            <td data-label="Started" class="gf-num">10:18:42</td>
+            <td data-label="Duration" class="is-num">51 ms</td>
+            <td data-label="Events" class="is-num gf-hide-md">26</td>
+            <td data-label="Cost" class="is-num">$0.03</td>
+          </tr>
+          <tr>
+            <td data-label="Request"><div class="gf-cell2"><a class="gf-runreq" href="runs.html">sort the export list by date</a><span class="gf-small gf-muted"><span class="gf-id">r-20261212101839-27a3</span> <span class="gf-sim">not spec semantics</span></span></div></td>
+            <td data-label="Automation">Review</td>
+            <td data-label="Tree"><code>case</code></td>
+            <td data-label="Workflow" class="gf-muted gf-hide-md">—</td>
+            <td data-label="Mode"><span class="gf-mode gf-mode--none">No mode</span></td>
+            <td data-label="Status"><span class="dp-pill dp-pill--success">Completed</span></td>
+            <td data-label="Open gates" class="is-num gf-muted">0</td>
+            <td data-label="Started" class="gf-num">10:18:39</td>
+            <td data-label="Duration" class="is-num">1.51 s</td>
+            <td data-label="Events" class="is-num gf-hide-md">42</td>
+            <td data-label="Cost" class="is-num">$0.02</td>
+          </tr>
+          <tr>
+            <td data-label="Request"><div class="gf-cell2"><a class="gf-runreq" href="runs.html">which file sets the export label</a><span class="gf-small gf-muted"><span class="gf-id">r-20261212101837-5369</span> <span class="gf-sim">not spec semantics</span></span></div></td>
+            <td data-label="Automation">Ask</td>
+            <td data-label="Tree"><code>minimal</code></td>
+            <td data-label="Workflow" class="gf-muted gf-hide-md">—</td>
+            <td data-label="Mode"><span class="gf-mode gf-mode--none">No mode</span></td>
+            <td data-label="Status"><span class="dp-pill dp-pill--success">Completed</span></td>
+            <td data-label="Open gates" class="is-num gf-muted">0</td>
+            <td data-label="Started" class="gf-num">10:18:38</td>
+            <td data-label="Duration" class="is-num">54 ms</td>
+            <td data-label="Events" class="is-num gf-hide-md">26</td>
+            <td data-label="Cost" class="is-num">$0.03</td>
+          </tr>
+          <tr>
+            <td data-label="Request"><div class="gf-cell2"><a class="gf-runreq" href="run.html">make the export button say Download</a><span class="gf-small gf-muted"><span class="gf-id">r-20261212101834-f8fd</span> <span class="gf-sim">not spec semantics</span></span></div></td>
+            <td data-label="Automation">Review</td>
+            <td data-label="Tree"><code>case</code></td>
+            <td data-label="Workflow" class="gf-muted gf-hide-md">—</td>
+            <td data-label="Mode"><span class="gf-mode gf-mode--none">No mode</span></td>
+            <td data-label="Status"><span class="dp-pill dp-pill--success">Completed</span></td>
+            <td data-label="Open gates" class="is-num gf-muted">0</td>
+            <td data-label="Started" class="gf-num">10:18:34</td>
+            <td data-label="Duration" class="is-num">1.53 s</td>
+            <td data-label="Events" class="is-num gf-hide-md">42</td>
+            <td data-label="Cost" class="is-num">$0.02</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="gf-panel-foot"><span>Showing <span class="gf-num">1–5</span> of <span class="gf-num">5</span> · times in UTC, 12 Dec 2026</span><span>Every run here used the scripted harness (L-9)</span></div>
+  </section>
+</main>
+</body>
+</html>

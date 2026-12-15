@@ -1,8 +1,38 @@
 // Where run states live between engine calls: a paused or restarted run is read back from here.
 // @anchor support: run states kept between engine calls so a paused or restarted run resumes
-import { mkdir, readdir, readFile, rename, writeFile } from 'node:fs/promises';
+import { randomUUID } from 'node:crypto';
+import { mkdir, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { RunState } from './run-state.ts';
+
+const BUSY = new Set(['EPERM', 'EBUSY', 'EACCES']);
+
+/**
+ * Renames `tmp` over `target`. Windows refuses the rename for a moment while another handle (a reader in this process,
+ * an indexer, a virus scan) holds the target, so a busy refusal is tried again, up to 10 tries in about half a second.
+ */
+export async function replaceFile(tmp: string, target: string, move: (from: string, to: string) => Promise<void> = rename): Promise<void> {
+  for (let i = 1; ; i++) {
+    try {
+      return await move(tmp, target);
+    } catch (e) {
+      if (i >= 10 || !BUSY.has((e as NodeJS.ErrnoException).code ?? '')) throw e;
+      await new Promise((r) => setTimeout(r, 10 * i));
+    }
+  }
+}
+
+/** Writes `body` to a temporary file beside `target`, then replaces `target` with it; the temporary file never stays. */
+export async function writeReplacing(target: string, body: string): Promise<void> {
+  const tmp = `${target}.${process.pid}.${randomUUID()}.tmp`;
+  try {
+    await writeFile(tmp, body);
+    await replaceFile(tmp, target);
+  } catch (e) {
+    await rm(tmp, { force: true }).catch(() => undefined);
+    throw e;
+  }
+}
 
 /**
  * `save` is compare-and-set on `s.version`: the stored version must be `s.version - 1`, or nothing may be stored when
@@ -83,10 +113,7 @@ export class FileRunStore implements RunStore {
     const runDir = join(this.dir, checkId(s.id));
     checkVersion(s, await this.load(s.id));
     await mkdir(runDir, { recursive: true });
-    const path = join(runDir, 'state.json');
-    const tmp = `${path}.${process.pid}.tmp`;
-    await writeFile(tmp, `${JSON.stringify(s, null, 2)}\n`);
-    await rename(tmp, path);
+    await writeReplacing(join(runDir, 'state.json'), `${JSON.stringify(s, null, 2)}\n`);
   }
 
   async load(id: string): Promise<RunState | null> {
