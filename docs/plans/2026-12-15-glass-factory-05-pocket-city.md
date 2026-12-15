@@ -186,7 +186,7 @@ Everyone in the room watches each step, tool call, cost and the picture itself.
 - [ ] **Step 1: Write failing tests**
   - In `run-files.test.ts` (agent-host), each Review Focus 4 case gives one `file.refused` and no `put`:
     - `../x.png`, `a/b.png`, `X.PNG`, `.png`;
-    - a 6,291,457-byte file;
+    - a 4,194,305-byte file;
     - a 9th file;
     - a symlink;
     - a directory named `x.png`.
