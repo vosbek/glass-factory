@@ -255,10 +255,9 @@ describe('Room', () => {
     launcher.refuseRule = ANSWER_UNMATCHED;
     const r = await room.answer(ana, { run: 'run-1', stage: 'review', gate: 'approve', answer: 'approve, looks right', reason: 'Checked.', openedAt: 'x' });
     expect(r).toEqual({ ok: false, reason: 'refused', message: ROOM_REFUSALS.answerIsName });
-    expect(ROOM_REFUSALS.answerIsName).toMatch(/also someone's display name/);
-    // The remedy never asks anyone to run gf answer beside a running server (a second writer of the state dir).
-    expect(ROOM_REFUSALS.answerIsName).toMatch(/owner/);
-    expect(ROOM_REFUSALS.answerIsName).toMatch(/stop/i);
+    // It reads right for anyone answering, the owner too, and names no command line.
+    expect(ROOM_REFUSALS.answerIsName).toBe("This answer matches a member's name, so it was not recorded. Rename the gate's outputs in the tree, or choose a different answer.");
+    expect(ROOM_REFUSALS.answerIsName).not.toMatch(/gf |owner/);
     expect(launcher.answers[0]!.answer).toBe('member-apprvv, looks right');
     expect(await room.list()).toEqual([]);
     // A handle the person typed, or a refusal with no name in the lead, keeps the launcher's own message.

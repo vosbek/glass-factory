@@ -197,8 +197,8 @@ full event envelope in the inspector shows the handles as recorded.
 
 A first name typed alone is not replaced (L-22). If a member's name is a gate answer anyway (they joined before the
 tree offered it), an answer that starts with it and so names none of the gate's alternatives is refused with a
-message that says so, and that asks the owner to record it (they stop the surface first, then use `gf answer`). Any
-other refusal, such as a changed tree, keeps its own message.
+message that says so: rename the gate's outputs in the tree, or choose a different answer. Any other refusal, such as
+a changed tree, keeps its own message.
 
 The room text, the trees' files and the events are shown as text, never as HTML. The server answers only requests
 whose Host is the address it was started for, and it serves only files from the lists it read at start.

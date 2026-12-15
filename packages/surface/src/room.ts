@@ -43,7 +43,7 @@ export const ROOM_REFUSALS = {
   answerLong: `Keep the answer to ${ANSWER_MAX} characters or fewer.`,
   reasonLong: `Keep the reason to ${REASON_MAX} characters or fewer.`,
   answerIsName:
-    "Your answer starts with a word that is also someone's display name in this room, so the room sends their handle in its place and the gate cannot read your choice. Ask the room's owner to record it: they can stop the surface and answer with gf answer.",
+    "This answer matches a member's name, so it was not recorded. Rename the gate's outputs in the tree, or choose a different answer.",
   blank: 'Write a message first.',
 } as const;
 
