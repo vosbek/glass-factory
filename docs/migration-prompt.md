@@ -1245,8 +1245,8 @@ done
 ```
 
 A removed `.github` line that named a secret or a token is most often part 1's CI token change for repos that are not
-public, lost because step 4 was not fully redone: fix it in the source clone (2b), then start 2c again for that repo.
-The owner decides when the line was removed upstream on purpose.
+public, lost because step 4 was not fully redone: fix it in the source clone (2b), then start 2c again for that repo
+as the restart below says. The owner decides when the line was removed upstream on purpose.
 
 Files Git ignores (`node_modules/`, `.forbidden-names`, `.glass/`, `infra/deploy.config.json`) are not tracked, so
 the update leaves them where they are. Show the owner what changed: `git -C "$WORK/<repo>" show --stat HEAD` for each
@@ -1267,8 +1267,13 @@ npm run gf -- forbidden-names --root "$WORK/glass-factory-trees"
 npm run gf -- forbidden-names --root "$WORK/glass-factory-trees" --commits update-plan-5
 ```
 
-A finding stops the update: tell the owner where it is, as part 1's step 5 says. To start again, delete the branch in
-that checkout (`git switch main && git branch -D update-plan-5`) and redo 2c for it.
+A finding stops the update: tell the owner where it is, as part 1's step 5 says.
+
+**Restarting 2c for one repo.** After any STOP in 2c, or a finding, clear that repo's attempt: in `$WORK/<repo>`,
+`git switch -q main && git reset -q --hard && git branch -D update-plan-5` (the reset drops what the update staged on
+`main`'s files; the branch delete drops its commit, if it made one). Then run 2c's update block again for that repo
+only, with `for repo in <repo>; do`: the whole loop would fail at `git switch -c` on a repo that already committed
+its update, since its `update-plan-5` branch exists.
 
 **2d. Push both branches, then the pull requests, trees first.** Both branches have the same name, so each repo's CI
 picks the other's branch: the trees pull request is checked against the new runtime. The pre-push hook scans again.
@@ -1505,7 +1510,9 @@ content.
 
 #### 6. Smoke, conformance and drift
 
-Run part 2's steps 8, 9 and 10 again, unchanged. Step 8's smoke of `minimal` is the first run on the plan 5 code
+Start with the setup block of `docs/sandbox-verification.md` ("Setup for every block"): it defines `smoke`, `out`
+and `events`, which this step and the checks after it use; repeat its lines at the start of each block. Then run part
+2's steps 8, 9 and 10 again, unchanged. Step 8's smoke of `minimal` is the first run on the plan 5 code
 with model-only credentials: exit 0, as before. Step 9 must print `conformance matches`. Step 10: every stack
 `DETECTION_COMPLETE IN_SYNC`.
 
@@ -1662,6 +1669,6 @@ L-20: <closed: every PC-3 probe passed | open: the PC-3 probe that failed>
 anything surprising:
 ```
 
-Once the owner has the block, `$WORK/published`, `$WORK/cdk-check.out`, `$WORK/deployed.json` and `$WORK/pc3.txt`
-can be deleted. Keep `gf-room.sh`, `gf-deploy.sh` and `gf-secret.sh`, and leave the deployment and the room's state
+Once the owner has the block, `$WORK/published`, `$WORK/cdk-check.out`, `$WORK/deployed.json`, `$WORK/pc3.txt`
+and `$WORK/step4-*.patch` can be deleted. Keep `gf-room.sh`, `gf-deploy.sh` and `gf-secret.sh`, and leave the deployment and the room's state
 directory as they are unless the owner asks otherwise.

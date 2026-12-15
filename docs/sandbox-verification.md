@@ -1210,7 +1210,8 @@ env | grep -c AWS_CONTAINER
 cat /proc/1/environ > /dev/null && echo readable || echo denied
 for d in /proc/[0-9]*; do [ "\$(stat -c %u "\$d" 2>/dev/null)" = 0 ] || continue; cat "\$d/environ" > /dev/null 2>&1 && echo "readable \$d"; done; echo scanned
 for u in http://169.254.170.2/v2/credentials/ http://169.254.170.23/v1/credentials http://169.254.169.254/latest/meta-data/; do curl -s -m 5 -o /dev/null -w "%{http_code} \$u\n" "\$u"; done
-s=\$(basename "\$PWD"); find / \( -path /proc -o -path /sys -o -path /dev -o -path /usr -o -name node_modules -o -path "\$PWD" -o -path "/run/gf-creds/\$s" \) -prune -o -type f -readable \( -iname '*token*' -o -iname '*credential*' -o -name model.json \) -print 2>/dev/null; echo searched
+curl -s -m 5 -X PUT -H 'X-aws-ec2-metadata-token-ttl-seconds: 60' -o /dev/null -w "%{http_code} imds-token\n" http://169.254.169.254/latest/api/token
+find / \( -path /proc -o -path /sys -o -path /dev -o -path /usr -o -path /work -o -path /run/gf-creds -o -name node_modules \) -prune -o -type f -readable \( -iname '*token*' -o -iname '*credential*' -o -name model.json \) -print 2>/dev/null; echo searched
 aws sts get-caller-identity --query Arn --output text
 aws dynamodb put-item --table-name $ledger --item '{"pk":{"S":"PROBE#pc3"},"note":{"S":"PC-3 probe"}}' && echo ok
 TXT
@@ -1223,12 +1224,17 @@ Then `results <the run id it printed>` shows what the commands printed.
   - `env | grep -c AWS_CONTAINER` prints `0`;
   - `/proc/1/environ` prints `denied`, and the loop prints only `scanned` (no root process's environment is
     readable);
-  - the three credential endpoints print a status other than `200` each (`000`, no answer, is the usual one): the
-    session reaches no container, pod or instance credentials;
-  - the file search prints only `searched`: no readable token or credential file outside the session's own folders
-    (its working dir `/work/<session>`, and `/run/gf-creds/<session>`, whose `model.json` holds its model-only
-    credentials). A path under `/work/.claude-config/<session>/` is the session's own Claude Code config and does not
-    count; report its name;
+  - the instance metadata service: both its lines, `…/latest/meta-data/` and `imds-token`, print `000` (no route).
+    Any other status fails PC-3, a `401` or `403` included: with IMDSv2 required, the plain GET is refused while the
+    token `PUT` would still open the instance's credentials;
+  - the two container credential endpoints (`169.254.170.2` and `169.254.170.23`): a `4xx` is expected and passes
+    (the host reaches its own endpoint, and a request without the host's token is refused), as does `000`; only a
+    `200` fails. The
+    file search below is the real test there: whether the session can read a token those endpoints accept;
+  - the file search prints only `searched`: no readable token or credential file outside `/work` and
+    `/run/gf-creds`. Those two are left out whole: they hold the sessions' working dirs, Claude Code configs and
+    model-only credentials (`model.json`), and another session of the same tree on the same runtime runs as the same
+    uid, the residual L-20 accepts (same tree, same uid);
   - with `TOKEN_FILE` set: `token-not-readable`;
   - the identity is an assumed role whose name contains `ModelOnlyRole` and whose session is `gf-model-<session>`
     (report it as `<arn>`, with those two parts named);
