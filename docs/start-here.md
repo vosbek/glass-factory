@@ -16,7 +16,7 @@ on the work machine.
 
 | Step | What | Time | Where you stop and act |
 |---|---|---|---|
-| 1 | Part 1 of the migration prompt: move both repos into your work organisation, then check they build, test and run locally | 30 to 45 min | Write `.forbidden-names`; answer the four questions; run the local room check in your own terminal |
+| 1 | Part 1 of the migration prompt: move both repos into your work organisation, then check they build, test and run locally | 30 to 45 min | Write `.forbidden-names`; answer the four questions; run the local room check in a Git Bash window of your own |
 | 2 | Part 2: deploy to the sandbox account, one smoke run with a real Claude worker on Bedrock, then the sandbox checks | 60 to 90 min, mostly the first deploy and its image builds | Confirm the account; approve the CDK bootstrap; approve the IAM changes; type each secret yourself |
 | 3 | Bring part 2's report block back to the build session | 5 min | Paste it |
 | 4 | Part 3: bring the repos up to date with plan 5, redeploy with the `pocket-city` tree, start the room against the deployment, then sandbox checks PC-1 to PC-8 | 90 to 150 min, mostly the redeploy (the kit image installs Chromium under arm64 emulation) | Merge the two update pull requests; approve the IAM changes; start the room and open its link; run Pocket City in the room |

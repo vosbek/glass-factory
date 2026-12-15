@@ -8,8 +8,8 @@ is described in [Glass Factory on AWS](aws.md).
 - **Core** checks need only the deployed stack and the `minimal` tree. Run them all, in order.
 - **Optional** checks need a check tree, a redeploy, a second account or a long wait. Run the ones the owner picks.
 - **Owner-run** checks hold a secret (a webhook token, a secret's value). Write the block to the file it names in
-  `$WORK`, with the setup lines first, and ask the owner to run `bash "$WORK/<file>"` in their own terminal and tell
-  you what it printed. Never run them yourself, and never ask for the value.
+  `$WORK`, with the setup lines first, and ask the owner to run `bash "$WORK/<file>"` in a Git Bash window of their
+  own and tell you what it printed. Never run them yourself, and never ask for the value.
 - Never fix a failure by weakening a check, a policy or a setting. Record it and bring it back to the build. Where a
   check names a fallback (a config switch), use it only when the owner agrees, and report that you did.
 - **Hand changes.** A few checks change a resource outside CloudFormation (MG-13, MG-19, IAM-14, CG-10, CG-14, CG-15, WS-4; PC-3 only when it fails). They are the
