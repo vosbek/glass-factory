@@ -46,9 +46,6 @@ export function shownRun(runs: readonly RunSummary[]): RunSummary | undefined {
   return newest.find((r) => r.status === 'completed' && r.answers.length > 0 && !r.historical) ?? newest[0];
 }
 
-/** Whether a page's text or field values hold a join link, so its shot must mask them. */
-export const joinLeaks = (text: string, values: readonly string[]): boolean => [text, ...values].some((t) => t.includes('/join/'));
-
 /**
  * What a join shot masks: the fields when a field holds a join link, and the page text that holds one when the text
  * does (each element whose own text has it, any join anchor and any code), so a link is never shot in either place.
