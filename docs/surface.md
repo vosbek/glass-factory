@@ -70,8 +70,9 @@ refused. Their messages stay in the room. An owner cannot be removed.
 
 A lost session (cleared cookies, another browser) cannot be recovered in place: there are no passwords. A member asks
 an owner to remove their old entry from the person menu and send a new invite; with the old entry removed, the name is
-free again. An owner with no other owner to ask prints an owner link on the machine that runs the room with
-`gf surface invite --role owner`, and joins under a different name, since an owner's entry cannot be removed.
+free again. An owner with no other owner to ask makes an owner invite with `gf surface invite --role owner` on the
+machine that runs the room and opens it there, then joins under a different name, since an owner's entry cannot be
+removed.
 
 ## Room
 
