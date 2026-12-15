@@ -74,7 +74,7 @@ repository hygiene, not part of OFS.
 
 ## The spec watch
 
-`.github/workflows/spec-watch.yml` runs daily at 06:00 UTC (and on manual dispatch). It clones upstream, runs
+`.github/workflows/spec-watch.yml` runs on manual dispatch only: Glass Factory stays on v0.1 (owner, 15 Dec 2026). It clones upstream, runs
 `gf spec-watch --upstream <clone> --write`, and if anything changed opens a pull request titled
 `Spec update available: OFS <from> → <to> (<short-sha>)`. The body is the change report, also saved in
 `conformance/spec-changes/`. The pull request re-vendors the spec at the new commit and moves the pin. If the
