@@ -1,22 +1,28 @@
-import fs, { mkdirSync, mkdtempSync, rmSync, writeFileSync, appendFileSync } from 'node:fs';
+import fs, { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync, appendFileSync } from 'node:fs';
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { syncBuiltinESMExports } from 'node:module';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { MemoryLedgerStore, DEFAULT_LIMITS } from '@glass-factory/runtime';
+import { MemoryLedgerStore, DEFAULT_LIMITS, REQUESTER_HEADER } from '@glass-factory/runtime';
 import type { RunEvent, RunState } from '@glass-factory/runtime';
 import { MemoryCollection, makeAuth, memoryStores, REFUSALS, Room, ROOM_REFUSALS } from '@glass-factory/surface';
-import type { AnswerRequest, AnswerResult, CommandInfo, RoomMessage, RunLauncher, StartRequest } from '@glass-factory/surface';
+import type { AnswerRequest, AnswerResult, CommandInfo, RoomMessage, RunLauncher, RunReader, StartRequest } from '@glass-factory/surface';
 import { checkTree } from '@glass-factory/tree';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { WebSocket } from 'ws';
 import { architectureData } from './architecture.ts';
 import type { CodeDetail, CodeIndex } from './code-index.ts';
+import { DeploymentApi } from './aws-api.ts';
+import { AwsReader } from './aws-reader.ts';
+import { AwsTailer } from './aws-tailer.ts';
 import { FileRunReader } from './file-reader.ts';
+import { fakeDeployment, TEST_CREDENTIALS } from './fixtures/fake-deployment.ts';
 import { GraphReferenceResolver } from './references.ts';
+import { seedDemo } from './seed.ts';
 import { CSP, createSurfaceServer, runPushKey } from './server.ts';
+import type { RunFileSource, SurfaceTailer } from './server.ts';
 import { sourceSnapshot } from './sources.ts';
 import type { Versions } from './versions.ts';
 
@@ -80,6 +86,7 @@ interface Reply {
   status: number;
   headers: http.IncomingHttpHeaders;
   text: string;
+  bytes: Buffer;
   json: () => any;
 }
 
@@ -96,7 +103,7 @@ async function freePort(): Promise<number> {
   return port;
 }
 
-async function start(opts: { publicUrl?: (port: number) => string; join?: boolean; stateDir?: string; messages?: MemoryCollection<RoomMessage>; brokenDir?: string } = {}) {
+async function start(opts: { publicUrl?: (port: number) => string; join?: boolean; stateDir?: string; messages?: MemoryCollection<RoomMessage>; brokenDir?: string; files?: RunFileSource; tailer?: SurfaceTailer; reader?: RunReader } = {}) {
   const port = await freePort();
   const publicUrl = opts.publicUrl ? opts.publicUrl(port) : `http://127.0.0.1:${port}`;
   const origin = new URL(publicUrl).origin;
@@ -109,7 +116,7 @@ async function start(opts: { publicUrl?: (port: number) => string; join?: boolea
   const stores = memoryStores();
   const auth = makeAuth({ stores, publicUrl });
   const launcher = new FakeLauncher();
-  const reader = new FileRunReader(stateDir);
+  const reader = opts.reader ?? new FileRunReader(stateDir);
   const codeIndex = fakeIndex();
   const room = new Room({ messages: opts.messages ?? new MemoryCollection<RoomMessage>(), people: stores.people, launcher, references: new GraphReferenceResolver({ architecture, reader, codeIndex }) });
   const revision = { stale: false, check: () => ({ signature: 'sig-1', stale: revision.stale }) };
@@ -123,6 +130,7 @@ async function start(opts: { publicUrl?: (port: number) => string; join?: boolea
     scripts: { 'gate-demo/review': SCRIPT, 'gate-demo/review@later': OUTSIDE, 'gate-demo/review@reject': 'examples/scripts/not-in-snapshot.yaml' },
     ledger: new MemoryLedgerStore(), limits: DEFAULT_LIMITS, architecture, versions: VERSIONS, refreshVersions: () => VERSIONS, sources, codeIndex, revision,
     timing: { revalidateMs: 50, tailMs: 25, revisionMs: 25 },
+    ...(opts.files ? { files: opts.files } : {}), ...(opts.tailer ? { tailer: opts.tailer } : {}),
   });
   await new Promise<void>((r) => surface.server.listen(port, '127.0.0.1', r));
   const sockets: WebSocket[] = [];
@@ -149,8 +157,9 @@ async function start(opts: { publicUrl?: (port: number) => string; join?: boolea
         const parts: Buffer[] = [];
         res.on('data', (c: Buffer) => parts.push(c));
         res.on('end', () => {
-          const text = Buffer.concat(parts).toString('utf8');
-          resolve({ status: res.statusCode!, headers: res.headers, text, json: () => JSON.parse(text) });
+          const bytes = Buffer.concat(parts);
+          const text = bytes.toString('utf8');
+          resolve({ status: res.statusCode!, headers: res.headers, text, bytes, json: () => JSON.parse(text) });
         });
       });
       req.on('error', reject);
@@ -888,4 +897,287 @@ describe('createSurfaceServer', () => {
     expect(await a.closed).toBeGreaterThan(0);
     expect(s.codeIndex.close).toHaveBeenCalledTimes(1);
   });
+});
+
+describe('run files', () => {
+  const RUN = '0e1c6a52-4444-5aaa-8aaa-000000000001';
+  const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 7, 7, 7]);
+  const PAGE = '<!doctype html><script>alert(document.cookie)</script>';
+
+  async function deployment() {
+    const fake = await fakeDeployment();
+    cleanups.push(() => fake.close());
+    fake.runs.set(RUN, {
+      state: stateOf(RUN, 'completed'), events: [event(RUN, 1, 'run.started')],
+      files: { 'city.html': { bytes: Buffer.from(PAGE), contentType: 'text/html; charset=utf-8' }, 'city.png': { bytes: PNG, contentType: 'image/png' } },
+    });
+    const reader = new AwsReader(new DeploymentApi({ api: fake.url, region: 'eu-west-1', credentials: async () => TEST_CREDENTIALS }));
+    return { fake, reader };
+  }
+
+  it('proxies a deployment run\'s HTML only as a sandboxed download, and its PNG unsniffed', async () => {
+    const { fake, reader } = await deployment();
+    const s = await start({ reader, files: reader });
+    const html = await s.request('GET', `/api/runs/${RUN}/files/city.html`, { cookie: s.member.cookie });
+    expect(html.status).toBe(200);
+    expect(html.headers['content-type']).toBe('text/html; charset=utf-8');
+    expect(html.headers['content-disposition']).toBe('attachment; filename="city.html"');
+    expect(html.headers['content-security-policy']).toBe('sandbox');
+    expect(html.headers['x-content-type-options']).toBe('nosniff');
+    expect(html.text).toBe(PAGE);
+    const png = await s.request('GET', `/api/runs/${RUN}/files/city.png`, { cookie: s.member.cookie });
+    expect(png.status).toBe(200);
+    expect(png.headers['content-type']).toBe('image/png');
+    expect(png.headers['x-content-type-options']).toBe('nosniff');
+    expect(png.headers['cache-control']).toBe('private, max-age=300');
+    expect(png.headers['content-disposition']).toBeUndefined();
+    expect(Number(png.headers['content-length'])).toBe(PNG.length);
+    // the room's cookie never travels to the deployment; the signature does
+    const fileReads = fake.seen.filter((x) => x.url.includes('/files/'));
+    expect(fileReads.length).toBe(2);
+    for (const x of fileReads) {
+      expect(x.headers.cookie).toBeUndefined();
+      expect(String(x.headers.authorization)).toMatch(/^AWS4-HMAC-SHA256 /);
+    }
+  });
+
+  it('serves a file only to a member, and only a run file name of a known run', async () => {
+    const { fake, reader } = await deployment();
+    const s = await start({ reader, files: reader });
+    const before = fake.seen.filter((x) => x.url.includes('/files/')).length;
+    const anon = await s.request('GET', `/api/runs/${RUN}/files/city.html`);
+    expect(anon.status).toBe(401);
+    expect(anon.headers['content-disposition']).toBeUndefined();
+    for (const name of ['..%2Fcity.png', 'CITY.PNG', 'city.svg', '.png', 'a%2Fb.png']) {
+      expect((await s.request('GET', `/api/runs/${RUN}/files/${name}`, { cookie: s.member.cookie })).status, name).toBe(404);
+    }
+    expect((await s.request('GET', `/api/runs/${RUN}/files/other.png`, { cookie: s.member.cookie })).status).toBe(404);
+    expect((await s.request('GET', '/api/runs/0e1c6a52-4444-5aaa-8aaa-000000000009/files/city.png', { cookie: s.member.cookie })).status).toBe(404);
+    expect((await s.request('GET', `/api/runs/${RUN}/files/city.png/more`, { cookie: s.member.cookie })).status).toBe(404);
+    // only the one real name that was not there reached the deployment
+    expect(fake.seen.filter((x) => x.url.includes('/files/')).length - before).toBe(1);
+  });
+
+  it('serves a local run\'s files from its state directory with the same headers', async () => {
+    const s = await start();
+    const run = 'r-20261215100000-cafe';
+    s.writeRun(run, [event(run, 1, 'run.started')], stateOf(run, 'completed'));
+    mkdirSync(path.join(s.stateDir, 'runs', run, 'files'), { recursive: true });
+    writeFileSync(path.join(s.stateDir, 'runs', run, 'files', 'city.html'), PAGE);
+    writeFileSync(path.join(s.stateDir, 'runs', run, 'files', 'city.png'), PNG);
+    const html = await s.request('GET', `/api/runs/${run}/files/city.html`, { cookie: s.owner.cookie });
+    expect(html.status).toBe(200);
+    expect(html.headers['content-disposition']).toBe('attachment; filename="city.html"');
+    expect(html.headers['content-security-policy']).toBe('sandbox');
+    expect(html.headers['x-content-type-options']).toBe('nosniff');
+    const png = await s.request('GET', `/api/runs/${run}/files/city.png`, { cookie: s.owner.cookie });
+    expect(png.headers['cache-control']).toBe('private, max-age=300');
+    expect(png.headers['content-type']).toBe('image/png');
+    expect((await s.request('GET', `/api/runs/${run}/files/missing.png`, { cookie: s.owner.cookie })).status).toBe(404);
+    expect((await s.request('GET', `/api/runs/${run}/files/city.png`)).status).toBe(401);
+  });
+
+  it('serves the demo seed\'s pocket-city picture where the room asks for it, as an unsniffed PNG', async () => {
+    const stateDir = mkdtempSync(path.join(tmpdir(), 'gf-server-seed-'));
+    cleanups.push(() => rmSync(stateDir, { recursive: true, force: true }));
+    await seedDemo(stateDir, ROOT, { publicUrl: 'http://127.0.0.1:4399' });
+    const reader = new FileRunReader(stateDir);
+    const runs = await Promise.all((await reader.list()).map(async (id) => ({ id, state: await reader.state(id) })));
+    const city = runs.find((r) => r.state?.automation === 'city' && r.state.status === 'completed');
+    expect(city, 'the seeded pocket-city run').toBeDefined();
+    const s = await start({ stateDir });
+    const png = await s.request('GET', `/api/runs/${city!.id}/files/city.png`, { cookie: s.member.cookie });
+    expect(png.status).toBe(200);
+    expect(png.headers['content-type']).toBe('image/png');
+    expect(png.headers['x-content-type-options']).toBe('nosniff');
+    expect(png.headers['cache-control']).toBe('private, max-age=300');
+    expect(png.headers['content-disposition']).toBeUndefined();
+    expect(png.bytes.equals(readFileSync(path.join(ROOT, 'examples', 'scripts', 'pocket-city', 'fixtures', 'city.png')))).toBe(true);
+    expect((await s.request('GET', `/api/runs/${city!.id}/files/city.png`)).status).toBe(401);
+  });
+});
+
+describe('a published picture in the room', () => {
+  const RUN = 'r-20261215100000-c1c1';
+  const asked = (run: string, seq: number, text = 'Gion, Kyoto') =>
+    event(run, seq, 'turn', {
+      message: `Draw the place.\n\n${REQUESTER_HEADER}\n${JSON.stringify({ requesterContent: true, text, requester: { id: 'member-aaaaaa', name: 'member-aaaaaa' }, excerpt: [] }, null, 2)}`,
+    }, { worker: 'foreman' });
+  const published = (run: string, seq: number, name: string, sha: string) =>
+    event(run, seq, 'file.published', { name, contentType: name.endsWith('.png') ? 'image/png' : 'text/html; charset=utf-8', bytes: 11, sha256: sha, stage: 'draw', worker: 'cartographer' }, { stage: 'draw', worker: 'cartographer' });
+  const cards = async (room: Room) => (await room.list()).filter((m) => m.file !== undefined);
+  const card = (run: string, seq: number) => ({
+    author: { kind: 'foreman', run, seq }, run, text: 'Published city.png from stage draw.', file: { name: 'city.png', seq, label: 'Gion, Kyoto' },
+  });
+
+  it('posts one card per published PNG version, linking to its run, and none for the page', async () => {
+    const s = await start();
+    const live = await s.live(s.member.cookie);
+    s.writeRun(RUN, [event(RUN, 1, 'run.started', { automation: 'city' }), asked(RUN, 2), published(RUN, 3, 'city.png', 'a'.repeat(64)), published(RUN, 4, 'city.html', 'b'.repeat(64))], stateOf(RUN, 'running'));
+    await expect.poll(async () => (await cards(s.room)).length, { timeout: 3000 }).toBe(1);
+    // A redraw publishes city.png again: a second card, for the new version.
+    s.writeRun(RUN, [published(RUN, 5, 'city.png', 'c'.repeat(64))], null);
+    await expect.poll(async () => (await cards(s.room)).length, { timeout: 3000 }).toBe(2);
+    expect(await cards(s.room)).toMatchObject([card(RUN, 3), card(RUN, 5)]);
+    // Pushed to the room as they are posted, and the live event names the file, so an open run page can show it.
+    await expect.poll(() => live.messages.filter((m) => m.type === 'room' && m.message.file).map((m) => m.message.file.seq), { timeout: 3000 }).toEqual([3, 5]);
+    const pushed = live.messages.find((m) => m.type === 'event' && m.event.seq === 5);
+    expect(pushed.event.payload).toEqual({ name: 'city.png', contentType: 'image/png', sha256: 'c'.repeat(64), stage: 'draw' });
+  });
+
+  it('a restart posts no card again, and catches up one it missed', async () => {
+    const stateDir = mkdtempSync(path.join(tmpdir(), 'gf-server-'));
+    cleanups.unshift(() => rmSync(stateDir, { recursive: true, force: true }));
+    const messages = new MemoryCollection<RoomMessage>();
+    const write = (events: RunEvent[]) => {
+      mkdirSync(path.join(stateDir, 'runs', RUN), { recursive: true });
+      appendFileSync(path.join(stateDir, 'runs', RUN, 'events.jsonl'), events.map((e) => `${JSON.stringify(e)}\n`).join(''));
+    };
+    write([event(RUN, 1, 'run.started', { automation: 'city' }), asked(RUN, 2), published(RUN, 3, 'city.png', 'a'.repeat(64))]);
+    const a = await start({ join: false, stateDir, messages });
+    await expect.poll(async () => (await messages.list()).filter((m) => m.file).length, { timeout: 3000 }).toBe(1);
+    await a.close();
+    write([published(RUN, 4, 'city.png', 'b'.repeat(64)), event(RUN, 5, 'run.completed', {}, { outcome: 'completed' })]);
+    const b = await start({ join: false, stateDir, messages });
+    await expect.poll(async () => (await messages.list()).some((m) => m.text === `Run ${RUN} completed.`), { timeout: 3000 }).toBe(true);
+    await b.close();
+    // One server per state directory: a third start, after the second stopped, replays every event and posts nothing.
+    const before = (await messages.list()).length;
+    const c = await start({ join: false, stateDir, messages });
+    await new Promise((r) => setTimeout(r, 300));
+    await c.close();
+    expect((await messages.list()).length).toBe(before);
+    expect((await messages.list()).filter((m) => m.file).map((m) => m.file!.seq)).toEqual([3, 4]);
+  });
+
+  it('in --api mode, the card comes from the deployment\'s event stream, once', async () => {
+    const RUN_API = '0e1c6a52-5555-5aaa-8aaa-000000000001';
+    const fake = await fakeDeployment();
+    cleanups.push(() => fake.close());
+    fake.runs.set(RUN_API, { state: stateOf(RUN_API, 'running', { seq: 2 }), events: [event(RUN_API, 1, 'run.started', { automation: 'city' }), asked(RUN_API, 2)], files: {} });
+    const reader = new AwsReader(new DeploymentApi({ api: fake.url, region: 'eu-west-1', credentials: async () => TEST_CREDENTIALS }));
+    const tailer = new AwsTailer(reader, { runMs: 20, listMs: 20 });
+    const s = await start({ reader, files: reader, tailer });
+    await expect.poll(() => fake.seen.filter((x) => x.url.startsWith(`/runs/${RUN_API}/events`)).length, { timeout: 3000 }).toBeGreaterThan(0);
+    const run = fake.runs.get(RUN_API)!;
+    run.events.push(published(RUN_API, 3, 'city.png', 'a'.repeat(64)));
+    run.state = stateOf(RUN_API, 'running', { seq: 3 });
+    await expect.poll(async () => (await cards(s.room)).length, { timeout: 5000 }).toBe(1);
+    expect((await cards(s.room))[0]).toMatchObject(card(RUN_API, 3));
+    await new Promise((r) => setTimeout(r, 200));
+    expect(await cards(s.room)).toHaveLength(1);
+  });
+});
+
+describe('deployment notices', () => {
+  it('says in the room, once each, when the deployment cannot be reached and when it answers again', async () => {
+    const notice = new Set<(n: { kind: string; reachable: boolean; message: string }) => void>();
+    const tailer: SurfaceTailer = {
+      on: () => () => undefined, start: () => undefined, stop: async () => undefined, tick: async () => undefined,
+      onNotice: (fn) => {
+        notice.add(fn);
+        return () => void notice.delete(fn);
+      },
+    };
+    const s = await start({ tailer });
+    const live = await s.live(s.member.cookie);
+    for (const fn of notice) fn({ kind: 'deployment.unreachable', reachable: false, message: "Can't reach the deployment. Retrying." });
+    await expect.poll(async () => (await s.room.list()).map((m) => m.text)).toEqual(["Can't reach the deployment. Retrying."]);
+    for (const fn of notice) fn({ kind: 'deployment.reachable', reachable: true, message: 'The deployment answers again.' });
+    await expect.poll(async () => (await s.room.list()).map((m) => m.text)).toEqual(["Can't reach the deployment. Retrying.", 'The deployment answers again.']);
+    expect((await s.room.list()).every((m) => m.author.kind === 'system')).toBe(true);
+    await expect.poll(() => live.messages.filter((m) => m.type === 'deployment')).toEqual([
+      { type: 'deployment', reachable: false, message: "Can't reach the deployment. Retrying." },
+      { type: 'deployment', reachable: true, message: 'The deployment answers again.' },
+    ]);
+  });
+});
+
+describe('no principal reaches a browser (T6-5)', () => {
+  const ARN = 'arn:aws:iam::111122223333:role/acme-operator';
+  const STS = 'arn:aws:sts::111122223333:assumed-role/acme-operator/dana-session';
+  const RUN = '0e1c6a52-6666-5aaa-8aaa-000000000001';
+  const OUTSIDE = '0e1c6a52-6666-5aaa-8aaa-000000000002';
+  const leaks = (text: string) => expect(text).not.toMatch(/111122223333|arn:aws|acme-operator|dana-session/);
+
+  function answeredRun(run: string, approver: { id: string; name: string }) {
+    const events = [
+      event(run, 1, 'run.started', { automation: 'review' }),
+      event(run, 2, 'gate.opened', { gate: 'approval', outputs: 'approve | reject' }, { stage: 'review' }),
+      event(run, 3, 'gate.answered', { gate: 'approval', answer: 'approve', reason: 'fine', accepted: true, approver }, { stage: 'review', source: 'person', component: 'gates' }),
+      event(run, 4, 'run.stopped', { message: `the runner role ${ARN} may not do that` }),
+    ];
+    const state = stateOf(run, 'stopped', {
+      seq: 4, gates: [{ stage: 'review', gate: 'approval', status: 'answered', openedAt: events[1]!.time, at: events[2]!.time, answer: 'approve', reason: 'fine', approver }],
+    } as Partial<RunState>);
+    return { events, state };
+  }
+
+  it('in --api mode, the runs list, a run\'s page and the inspector show a handle or operator, never the ARN', async () => {
+    const fake = await fakeDeployment();
+    cleanups.push(() => fake.close());
+    fake.runs.set(RUN, { ...answeredRun(RUN, { id: STS, name: 'member-abcdef via dana-session' }), files: {} });
+    fake.runs.set(OUTSIDE, { ...answeredRun(OUTSIDE, { id: ARN, name: 'dana-session' }), files: {} });
+    const reader = new AwsReader(new DeploymentApi({ api: fake.url, region: 'eu-west-1', credentials: async () => TEST_CREDENTIALS }));
+    const s = await start({ reader, files: reader });
+    await reader.events(RUN);
+    await reader.events(OUTSIDE);
+    const list = await s.request('GET', '/api/runs', { cookie: s.member.cookie });
+    leaks(list.text);
+    const page = await s.request('GET', `/api/runs/${RUN}`, { cookie: s.member.cookie });
+    expect(page.status).toBe(200);
+    leaks(page.text);
+    expect(page.json().summary.answers.map((a: { by: string }) => a.by)).toEqual(['member-abcdef']);
+    const outside = await s.request('GET', `/api/runs/${OUTSIDE}`, { cookie: s.member.cookie });
+    leaks(outside.text);
+    expect(outside.json().summary.answers.map((a: { by: string }) => a.by)).toEqual(['operator']);
+    for (const seq of [3, 4]) {
+      const r = await s.request('GET', `/api/runs/${RUN}/events/${seq}/teaching`, { cookie: s.member.cookie });
+      expect(r.status).toBe(200);
+      leaks(r.text);
+    }
+    const answered = (await s.request('GET', `/api/runs/${RUN}/events/3/teaching`, { cookie: s.member.cookie })).json().event;
+    expect(answered.payload.approver).toEqual({ id: 'member-abcdef', name: 'member-abcdef' });
+    const stopped = (await s.request('GET', `/api/runs/${RUN}/events/4/teaching`, { cookie: s.member.cookie })).json().event;
+    expect(stopped.payload.message).toBe('the runner role arn:…:role may not do that');
+  });
+
+  it('in every mode, the room stream (pushed events and foreman posts) carries no ARN', async () => {
+    const s = await start();
+    const live = await s.live(s.member.cookie);
+    const run = 'r-20261215110000-beef';
+    const { events, state } = answeredRun(run, { id: STS, name: 'member-abcdef via dana-session' });
+    s.writeRun(run, events, state);
+    await expect.poll(async () => (await s.room.list()).map((m) => m.text), { timeout: 5000 }).toContain(`Run ${run} stopped: the runner role arn:…:role may not do that`);
+    await expect.poll(() => live.messages.filter((m) => m.type === 'event').length, { timeout: 5000 }).toBe(4);
+    leaks(JSON.stringify(live.messages));
+    leaks(JSON.stringify(await s.room.list()));
+    const item = live.messages.find((m) => m.type === 'event' && m.event.kind === 'gate.answered').item;
+    expect(item.explanation).toContain('member-abcdef');
+  });
+});
+
+describe('the first look at a deployment\'s runs (M-1)', () => {
+  it('lists 50 runs never read at once, from their list lines, and reads them in the background', async () => {
+    const fake = await fakeDeployment();
+    cleanups.push(() => fake.close());
+    const ids = Array.from({ length: 50 }, (_, i) => `0e1c6a52-7777-5aaa-8aaa-0000000000${String(i).padStart(2, '0')}`);
+    for (const id of ids) fake.runs.set(id, { state: stateOf(id, 'completed', { seq: 1 }), events: [event(id, 1, 'run.started')], files: {}, listed: 'completed' });
+    const reader = new AwsReader(new DeploymentApi({ api: fake.url, region: 'eu-west-1', credentials: async () => TEST_CREDENTIALS }));
+    await reader.list();
+    fake.delay = 1000;
+    const s = await start({ reader, files: reader });
+    const began = performance.now();
+    const r = await s.request('GET', '/api/runs', { cookie: s.member.cookie });
+    expect(performance.now() - began).toBeLessThan(800);
+    expect(r.json().runs.map((x: { id: string }) => x.id).sort()).toEqual(ids);
+    expect(r.json().runs.every((x: { status: string }) => x.status === 'completed')).toBe(true);
+    // one run's events and state share one first read
+    fake.delay = 0;
+    const single = '0e1c6a52-7777-5aaa-8aaa-000000000099';
+    fake.runs.set(single, { state: stateOf(single, 'completed', { seq: 1 }), events: [event(single, 1, 'run.started')], files: {} });
+    reader.note(single);
+    await Promise.all([reader.events(single), reader.state(single)]);
+    expect(fake.seen.filter((x) => x.url === `/runs/${single}`).length).toBe(1);
+  }, 60_000);
 });

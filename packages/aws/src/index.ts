@@ -15,8 +15,10 @@ export {
 } from './sts.ts';
 export type { AssumeOptions, WorkerRoleRequest } from './sts.ts';
 export {
-  BY_START_INDEX, BY_START_SUMMARY_INDEX, RUN_SUMMARY_ATTRIBUTES, SPILL_PREFIX, spillPrefix, TABLES, TRANSCRIPTS_PREFIX, transcriptsPrefix, TTL_ATTRIBUTE,
+  BY_START_INDEX, BY_START_SUMMARY_INDEX, FILES_PREFIX, RUN_SUMMARY_ATTRIBUTES, SPILL_PREFIX, spillPrefix, TABLES, TRANSCRIPTS_PREFIX, transcriptsPrefix, TTL_ATTRIBUTE,
 } from './tables.ts';
+export { runFilesKey, runFilesPrefix, S3RunFileStore } from './run-files.ts';
+export type { RunFileEntry } from './run-files.ts';
 export type { IndexShape, KeyAttribute, TableShape } from './tables.ts';
 export { CALLBACK_RETRY_MS, SfnTaskCallback } from './tasks.ts';
 export type { SfnTaskCallbackOptions } from './tasks.ts';

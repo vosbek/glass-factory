@@ -81,6 +81,17 @@ describe('ui', () => {
     }
   });
 
+  it('a run file route (D-31) is the one /api address a picture or a download may name, at one version', () => {
+    for (const href of ['/api/runs/r-20261215-ab12/files/city.png?v=39', '/api/runs/0e1c6a52-5555-5aaa-8aaa-000000000001/files/city.html?v=4']) expect(safeHref(href), href).toBe(true);
+    const bad = [
+      '/api/runs/r-1/files/city.png', '/api/runs/r-1/files/city.png?v=1&x=2', '/api/runs/r-1/files/city.png?v=x', '/api/runs/r-1/files/city.svg?v=1',
+      '/api/runs/r-1/files/City.png?v=1', '/api/runs/r-1/files/..%2Fx.png?v=1', '/api/runs/r-1/files/a/b.png?v=1', '/api/runs/../files/city.png?v=1',
+      '/api/runs/r-1/events?v=1', '/api/runs/r-1/files/city.png?v=1#x', '//evil.com/api/runs/r-1/files/city.png?v=1',
+    ];
+    for (const href of bad) expect(safeHref(href), href).toBe(false);
+    expect(el('img', { src: '/api/runs/r-1/files/city.png?v=3', alt: 'x' }).getAttribute('src')).toBe('/api/runs/r-1/files/city.png?v=3');
+  });
+
   it('the spec URL is the pinned upstream commit', () => {
     const pinned = readFileSync(path.join(ROOT, 'vendor/open-factory-spec/PINNED.yaml'), 'utf8');
     const upstream = /^upstream: "(.+)"$/m.exec(pinned)![1];

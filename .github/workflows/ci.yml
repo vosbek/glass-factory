@@ -133,6 +133,14 @@ jobs:
           # shellcheck disable=SC2086 # ROOTS (and STRICT) are split into words on purpose
           npm run gf -- tree-names --trees $ROOTS
 
+      # The tests that compare this repo with the trees: pocket-city's local stand-in and its address detector
+      # (tools/surface/pocket-city-drift.test.ts), and the minimal tree run end to end. `npm test` above ran before the
+      # trees were checked out, so it skipped them; here GF_TREES_DIR makes them run, and a missing tree fails them.
+      - name: tests against trees
+        env:
+          GF_TREES_DIR: trees
+        run: npx vitest run tools/surface/pocket-city-drift.test.ts tools/run/commands.test.ts
+
   # The surface end to end (plan 3, Task 13): Chromium against gf surface serve --demo, which the suite starts itself
   # on a temp state directory and a free loopback port. Scripted runs only: no secret, no model call, no AWS. It waits
   # for conformance, so forbidden-names has passed before this job prints anything.

@@ -2,12 +2,12 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import type { CommandInfo, RunDetail, RunSummary, TimelineItem, ToolCard } from '@glass-factory/surface';
+import type { CommandInfo, RunDetail, RunSummary, TimelineItem } from '@glass-factory/surface';
 import { runTotals } from '@glass-factory/surface/browser';
 import { screen, waitFor, within } from '@testing-library/dom';
 import { userEvent } from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
-import { blueprintView, BLUEPRINT_SECTION, drawingFrom } from '../src/blueprint.ts';
+import { blueprintView, BLUEPRINT_SECTION } from '../src/blueprint.ts';
 import { factoryPage, factoryTab } from '../src/factory.ts';
 import { filePath, route } from '../src/router.ts';
 import type { FactoryTree } from '../src/state.ts';
@@ -106,28 +106,8 @@ const detail = (s: RunSummary, over: Partial<RunDetail> = {}): RunDetail => ({
     { kind: 'stage', key: 'ship', label: 'Ship', seq: 7 },
     { kind: 'end', key: 'end', label: 'Complete', seq: 9 },
   ],
-  refused: [], stages: [{ key: '', label: 'Start', items: [item(1)] }], decisions: [], sessions: [], tools: [], gates: [], ...over,
+  refused: [], stages: [{ key: '', label: 'Start', items: [item(1)] }], decisions: [], sessions: [], tools: [], gates: [], files: [], subject: s.request, ...over,
 });
-
-const HEIGHTS = [[3, 4, 0, 4, 3, 5], [4, 0, 11, 0, 3, 3], [2, 3, 4, 3, 0, 3], [3, 0, 2, 3, 2, 4]];
-const NOTE = 'Scripted stand-in: this demo always sketches Paris. A real worker would look up the requested city.';
-const sketch = (preset: Record<string, unknown>, seq = 8): ToolCard => ({
-  seq, tool: 'city_sketch', args: JSON.stringify({ skill: 'city-sketch', scripted: true, note: NOTE, preset }),
-  result: 'not executed: local runs have no tool sandbox (scripted)', truncated: false, fullChars: 56, ms: null, costUsd: null, verdicts: [],
-});
-const PARIS = { id: 'paris', name: 'Paris', river: 'Seine', accent: '#ad542a', heights: HEIGHTS };
-const cityRun = summary({ id: 'run-city', tree: 'city-demo', automation: 'city', displayName: 'City sketch', mode: null, request: 'Tokyo, please' });
-const cityDetail = (tools: ToolCard[]) =>
-  detail(cityRun, {
-    path: [
-      { kind: 'request', key: 'request', label: 'Request', seq: 1 },
-      { kind: 'stage', key: 'map', label: 'Find the preset', seq: 3 },
-      { kind: 'stage', key: 'draw', label: 'Sketch the city', seq: 6 },
-      { kind: 'end', key: 'end', label: 'Complete', seq: 12 },
-    ],
-    stages: [{ key: 'draw', label: 'Sketch the city', items: [item(8, { kind: 'tool.call', stage: 'draw', call: 'c1' })] }],
-    tools,
-  });
 
 const BASE = {
   '/api/factory': [BROKEN, CITY, GATE_DEMO],
@@ -469,58 +449,6 @@ describe('factory tab', () => {
     mount((ctx) => blueprintView(ctx, 'gate-demo', 'run-old'), { api });
     expect(await screen.findByText(/earlier tree revision/)).toBeTruthy();
     expect(document.querySelectorAll('.visited')).toHaveLength(0);
-  });
-
-  it('a city-demo run shows its drawing from the recorded event', async () => {
-    const d = cityDetail([sketch(PARIS)]);
-    expect(drawingFrom(d)).toEqual({ seq: 8, name: 'Paris', river: 'Seine', accent: '#ad542a', heights: HEIGHTS });
-    const api = fakeApi({ ...BASE, '/api/runs?tree=city-demo': { runs: [cityRun], totals: runTotals([cityRun]) }, '/api/runs/run-city': d });
-    mount((ctx) => blueprintView(ctx, 'city-demo', 'run-city'), { api });
-    const figure = await screen.findByRole('figure', { name: /Paris/ });
-    const art = within(figure).getByRole('img');
-    expect(art.getAttribute('aria-label')).toBe('Sketch of the Paris preset on the Seine');
-    // The preset's accent is used only as a fill attribute value.
-    expect(art.querySelectorAll('[fill="#ad542a"]').length).toBeGreaterThan(0);
-    // The caption is the recorded stand-in note and the preset's name, never the city the person asked for.
-    expect(within(figure).getByText(NOTE)).toBeTruthy();
-    expect(within(figure).getByText(NOT_SPEC)).toBeTruthy();
-    expect(within(figure).getByText('Recorded tool call')).toBeTruthy();
-    expect(figure.textContent).not.toContain('Tokyo');
-    expect(within(figure).getByRole('link', { name: /Event 8/ }).getAttribute('href')).toBe('/runs/run-city/8');
-  });
-
-  it('the drawing carries the not-spec label even when nothing marks the run scripted', async () => {
-    const plainRun = { ...cityRun, scripted: false };
-    const card = { ...sketch(PARIS), args: JSON.stringify({ skill: 'city-sketch', note: NOTE, preset: PARIS }) };
-    const d = { ...cityDetail([card]), summary: plainRun, stages: [{ key: 'draw', label: 'Sketch the city', items: [item(8, { kind: 'tool.call', stage: 'draw', call: 'c1', scripted: false })] }] };
-    const api = fakeApi({ ...BASE, '/api/runs?tree=city-demo': { runs: [plainRun], totals: runTotals([plainRun]) }, '/api/runs/run-city': d });
-    mount((ctx) => blueprintView(ctx, 'city-demo', 'run-city'), { api });
-    const figure = await screen.findByRole('figure', { name: /Paris/ });
-    expect(within(figure).getByText(NOT_SPEC)).toBeTruthy();
-  });
-
-  it('a run with no preset in its events shows no drawing', async () => {
-    const plain = cityDetail([{ ...sketch(PARIS), args: JSON.stringify({ skill: 'city-sketch' }) }]);
-    expect(drawingFrom(plain)).toBeNull();
-    // A preset of any other shape is not one.
-    expect(drawingFrom(cityDetail([sketch({ ...PARIS, extra: 1 })]))).toBeNull();
-    expect(drawingFrom(cityDetail([sketch({ ...PARIS, heights: [[1, 'x']] })]))).toBeNull();
-    expect(drawingFrom(cityDetail([sketch({ name: 'Paris', river: 'Seine', accent: '#ad542a' })]))).toBeNull();
-    const api = fakeApi({ ...BASE, '/api/runs?tree=city-demo': { runs: [cityRun], totals: runTotals([cityRun]) }, '/api/runs/run-city': plain });
-    mount((ctx) => blueprintView(ctx, 'city-demo', 'run-city'), { api });
-    await waitFor(() => expect(document.querySelectorAll('.visited').length).toBeGreaterThan(0));
-    expect(document.querySelector('.city-art')).toBeNull();
-    expect(screen.queryByRole('figure')).toBeNull();
-  });
-
-  it('a preset accent that is not a hex colour falls back to the brand blue', async () => {
-    const d = cityDetail([sketch({ ...PARIS, accent: 'url(#x)' })]);
-    expect(drawingFrom(d)?.accent).toBe('url(#x)');
-    const api = fakeApi({ ...BASE, '/api/runs?tree=city-demo': { runs: [cityRun], totals: runTotals([cityRun]) }, '/api/runs/run-city': d });
-    mount((ctx) => blueprintView(ctx, 'city-demo', 'run-city'), { api });
-    const art = within(await screen.findByRole('figure', { name: /Paris/ })).getByRole('img');
-    expect([...art.querySelectorAll('[fill]')].map((n) => n.getAttribute('fill'))).not.toContain('url(#x)');
-    expect(art.querySelectorAll('.city-accent').length).toBeGreaterThan(0);
   });
 
   it('file tree lists files by kind', async () => {

@@ -1,0 +1,77 @@
+# examples/trees/city-demo (the local pocket-city stand-in, ruling PF-2), automation `city`. A script cannot read the
+# command, so this is a fixed stand-in for every worker: find always says ok, map fetches nothing, and draw publishes
+# fixtures/city.png (labelled a scripted stand-in, drawn by tools/surface/stand-in-png.ts) as the run file city.png.
+# The checker lists no fixes, so the run goes to review and waits at the approve gate. Turn 0 is the same in
+# city.yaml, city@publish.yaml and city@redraw.yaml; the answer picks the script the run goes on with, and a resumed
+# run replays from the turn it reached. One redraw is scripted: a second redraw answer finds no turn left.
+#
+# After a publish answer, straight away or after one redraw: the run ends.
+workers:
+  foreman:
+    - - say: "Scripted stand-in: every run draws the same fixed picture, whatever place was asked."
+      - call: enter_scope
+        args: { scope: /, verdicts: [], choice: 0, reason: The only start edge. }
+      - call: dispatch_stage
+        args: { stage: find, reason: Find the place first. }
+      - call: transition
+        args:
+          stage: find
+          verdicts:
+            - { edge: 0, holds: false, reason: The verdict is ok. }
+            - { edge: 1, holds: true, reason: The verdict is ok. }
+          choice: 1
+          reason: The place was found.
+      - call: dispatch_stage
+        args: { stage: map, reason: Map the place. }
+      - call: transition
+        args: { stage: map, verdicts: [], choice: 0, reason: The map is ready. }
+      - call: dispatch_stage
+        args: { stage: draw, reason: Draw the city. }
+      - call: transition
+        args: { stage: draw, verdicts: [], choice: 0, reason: The picture is published. }
+      - call: dispatch_stage
+        args: { stage: inspect, reason: Have the picture checked. }
+      - call: transition
+        args:
+          stage: inspect
+          verdicts:
+            - { edge: 0, holds: false, reason: The checker listed no fixes. }
+            - { edge: 1, holds: true, reason: The checker listed no fixes. }
+          choice: 1
+          reason: Nothing to fix, so a person reviews it.
+      - call: dispatch_stage
+        args: { stage: review, reason: Summarise the run for the person. }
+      - call: open_gate
+        args: { stage: review, gate: approve, reason: "A person publishes the picture, asks for a redraw or rejects it." }
+    - - call: transition
+        args:
+          stage: review
+          verdicts:
+            - { edge: 0, holds: true, reason: The approve gate answered publish. }
+            - { edge: 1, holds: false, reason: The approve gate answered publish. }
+            - { edge: 2, holds: false, reason: The approve gate answered publish. }
+          choice: 0
+          reason: Published, so the run ends.
+    - - call: transition
+        args:
+          stage: review
+          verdicts:
+            - { edge: 0, holds: true, reason: The approve gate answered publish. }
+            - { edge: 1, holds: false, reason: The approve gate answered publish. }
+            - { edge: 2, holds: false, reason: The approve gate answered publish. }
+          choice: 0
+          reason: Published, so the run ends.
+  cartographer:
+    - - say: "Scripted stand-in: the place is not looked up."
+      - final: { verdict: ok, label: Scripted stand-in place, scripted: true }
+    - - say: "Scripted stand-in: no map is fetched."
+      - final: { buildings: 64, roads: 1, trees: 18, scripted: true }
+    - - say: "Scripted stand-in: the same fixed picture, not a kit render."
+      - file: { name: city.png, from: fixtures/city.png }
+      - final: { files: [city.png], knobs: {}, scripted: true }
+    - - say: "Scripted stand-in: the same fixed picture, not a kit render."
+      - file: { name: city.png, from: fixtures/city.png }
+      - final: { files: [city.png], knobs: {}, scripted: true }
+  checker:
+    - - final: { fixes: [], scripted: true }
+    - - final: { fixes: [], scripted: true }

@@ -28,6 +28,11 @@ export interface HostConfig {
    * their SSM parameters, so the hosts never ask for another (I-3).
    */
   models: string[];
+  /**
+   * A runner's model-only role (`GF_MODEL_ROLE_ARN`, L-20): its sessions sign model calls with a role session of it,
+   * never with the runner's own role. Null on the driver, which runs no session.
+   */
+  modelRoleArn: string | null;
 }
 
 /** `GF_MODELS`: logical model names separated by commas (spaces around them allowed), sorted; anything else is refused (`config.bad-models`). */
@@ -77,11 +82,13 @@ export function capLimits(limits: Limits, caps: Caps | null): Limits {
 
 const COMMON = ['GF_PREFIX', 'GF_ROLE', 'AWS_REGION', 'GF_RUNS_TABLE', 'GF_LEDGER_TABLE', 'GF_TREES_BUCKET', 'GF_SESSIONS_BUCKET', 'GF_MODELS'] as const;
 const DRIVER = ['GF_EVENTS_QUEUE_URL', 'GF_RUNTIME_MAP'] as const;
+const RUNNER = ['GF_MODEL_ROLE_ARN'] as const;
 
 /**
  * Reads the configuration. A variable that is missing or blank is refused by name (`config.missing`); so is a role
  * other than driver or runner (`config.bad-role`), and a runtime map `parseRuntimeMap` refuses (the aws package's, which
- * the container entry passes). Only the driver reads the events queue and the runtime map. `GF_CAPS` is optional (`parseCaps`);
+ * the container entry passes). Only the driver reads the events queue and the runtime map; only a runner the model-only
+ * role, without which its sessions would hold the runner's own credentials (L-20). `GF_CAPS` is optional (`parseCaps`);
  * `GF_MODELS` is not (`parseModels`).
  */
 export function loadConfig(
@@ -103,11 +110,16 @@ export function loadConfig(
     eventsQueueUrl = get('GF_EVENTS_QUEUE_URL');
     runtimes = opts.parseRuntimeMap(get('GF_RUNTIME_MAP'));
   }
+  let modelRoleArn: string | null = null;
+  if (role === 'runner') {
+    for (const name of RUNNER) get(name);
+    modelRoleArn = get('GF_MODEL_ROLE_ARN');
+  }
   const workdir = env.GF_WORKDIR?.trim() ? env.GF_WORKDIR : '/work';
   const caps = env.GF_CAPS?.trim() ? parseCaps(env.GF_CAPS) : null;
   return {
     prefix: get('GF_PREFIX'), role, region: get('AWS_REGION'), runsTable: get('GF_RUNS_TABLE'), ledgerTable: get('GF_LEDGER_TABLE'),
     treesBucket: get('GF_TREES_BUCKET'), sessionsBucket: get('GF_SESSIONS_BUCKET'), eventsQueueUrl, runtimes, workdir, caps,
-    models: parseModels(get('GF_MODELS')),
+    models: parseModels(get('GF_MODELS')), modelRoleArn,
   };
 }

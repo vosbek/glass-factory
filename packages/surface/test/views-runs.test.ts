@@ -270,6 +270,22 @@ describe('runDetail', () => {
     expect(shown).not.toContain('Ana Lima');
   });
 
+  it('a deployment approver shows as the handle its name gives, else operator, never its ARN (T6-5)', () => {
+    const arn = 'arn:aws:sts::111122223333:assumed-role/acme-operator/dana-session';
+    for (const [name, shown] of [['member-abcdef via dana-session', 'member-abcdef'], ['dana-session', 'operator']] as const) {
+      const approver = { id: arn, name };
+      const ev = events.map((e) => (e.kind === 'gate.answered' ? { ...e, payload: { ...e.payload, approver } } : e));
+      const st = { ...state, gates: state.gates.map((g) => ({ ...g, approver })) };
+      const r = runDetail(ev, st, tree);
+      expect(r.summary.answers.map((a) => a.by)).toEqual([shown]);
+      expect(r.gates[0]!.answer!.by).toBe(shown);
+      expect(r.stages.flatMap((g) => g.items).find((i) => i.kind === 'gate.answered')!.explanation).toContain(shown);
+      const bare = runSummaries([{ events: ev, state: null }])[0]!;
+      expect(bare.answers.map((a) => a.by)).toEqual([shown]);
+      expect(JSON.stringify({ ...r, sessions: [] })).not.toContain(arn);
+    }
+  });
+
   it('a timeline item carries its component and the tool it names, as the reference\'s rows show them', () => {
     const call = events.find((e) => e.kind === 'tool.call')!;
     expect(timelineItem(call)).toMatchObject({ component: 'hooks.tap', tool: call.payload.name });
@@ -367,5 +383,37 @@ describe('runSummaries', () => {
     expect(runMatches(s, { mode: 'dark' })).toBe(false);
     expect(runMatches(s, { workflow: 'w' })).toBe(false);
     expect(runMatches(s, {})).toBe(true);
+  });
+});
+
+describe('run files (D-31)', () => {
+  const base = withRequester('r-files', 'Gion, Kyoto', HANDLE, '2026-12-15T10:00:00.000Z');
+  const last = base.events.at(-1)!;
+  let seq = last.seq;
+  const add = (kind: string, payload: Record<string, unknown>, stage: string | null = 'draw'): RunEvent =>
+    ({ ...last, seq: ++seq, kind, stage, payload } as RunEvent);
+  const published = (name: string, sha: string) =>
+    add('file.published', { name, contentType: name.endsWith('.png') ? 'image/png' : 'text/html; charset=utf-8', bytes: 10, sha256: sha, stage: 'draw', worker: 'cartographer' });
+
+  it('lists each published file once, at its latest version, with the event that published it', () => {
+    const first = published('city.png', 'a'.repeat(64));
+    const page = published('city.html', 'b'.repeat(64));
+    const refused = add('file.refused', { name: 'notes.txt', reason: 'name', worker: 'cartographer' });
+    const odd = published('../city.png', 'c'.repeat(64));
+    const redraw = published('city.png', 'd'.repeat(64));
+    const d = runDetail([...base.events, first, page, refused, odd, redraw], base.state, null);
+    expect(d.files).toEqual([
+      { name: 'city.png', contentType: 'image/png', bytes: 10, sha256: 'd'.repeat(64), stage: 'draw', seq: redraw.seq },
+      { name: 'city.html', contentType: 'text/html; charset=utf-8', bytes: 10, sha256: 'b'.repeat(64), stage: 'draw', seq: page.seq },
+    ]);
+    expect(runDetail(base.events, base.state, null).files).toEqual([]);
+  });
+
+  it('the subject is the request, else the label the first stage result reports', () => {
+    expect(runDetail(base.events, base.state, null).subject).toBe('Gion, Kyoto');
+    const bare = withRequester('r-bare', '', HANDLE, '2026-12-15T10:00:00.000Z');
+    const found = { ...bare.events.at(-1)!, seq: 999, kind: 'child.completed', stage: 'find', payload: { stage: 'find', final: { verdict: 'ok', label: 'Gion, Higashiyama, Kyoto' } } } as RunEvent;
+    expect(runDetail([...bare.events, found], bare.state, null).subject).toBe('Gion, Higashiyama, Kyoto');
+    expect(runDetail(bare.events, bare.state, null).subject).toBe('');
   });
 });

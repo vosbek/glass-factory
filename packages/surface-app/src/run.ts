@@ -6,7 +6,7 @@
 // recorded session turns and opens the tree's script files. A live event is appended from its message, with no read.
 // @anchor support: the run page: header, path strip, refused moves, the paged timeline by stage and the event inspector
 import type { RunEvent } from '@glass-factory/runtime';
-import type { GateCardView, LiveEvent, RunDetail, RunSummary, Teaching, TimelineItem, ToolCard } from '@glass-factory/surface';
+import type { GateCardView, LiveEvent, RunDetail, RunFileView, RunSummary, Teaching, TimelineItem, ToolCard } from '@glass-factory/surface';
 import { answerStep, TIMELINE_PAGE } from '@glass-factory/surface/browser';
 import type { AppContext } from './app.ts';
 import { reviewDecision } from './room.ts';
@@ -14,7 +14,8 @@ import { filePath, nodePath, parse, runPath } from './router.ts';
 import type { Route } from './router.ts';
 import { HISTORICAL, runsPage, runStatus, scriptLabel, when } from './runs.ts';
 import {
-  btn, code, discuss, el, errorState, factoryQuote, human, icon, it, link, loading, modal, modeBadge, money, scopeOf, sourceButton, time, title, txt, who,
+  btn, code, discuss, el, errorState, factoryQuote, human, icon, isRunPage, isRunPicture, it, link, loading, modal, modeBadge, money, runFileHref, runPicture, safeHref, scopeOf,
+  sourceButton, time, title, txt, who,
 } from './ui.ts';
 import type { IconName, Scope } from './ui.ts';
 
@@ -304,6 +305,62 @@ function runView(ctx: AppContext, scope: Scope, first: RunDetail, initial: numbe
       ),
     );
 
+  // ---- The run's files (D-31): each picture as a figure, each page only as a download. Never framed.
+  const filesPanel = el('section', { class: 'panel run-files', 'aria-label': 'Run files', hidden: true });
+  /** One figure per picture name, kept across redraws: a new version swaps its picture, nothing around it moves. */
+  const figures = new Map<string, { node: HTMLElement; img: HTMLImageElement; caption: HTMLElement; key: string }>();
+  let pagesKey = '';
+  const pages = it('run-downloads');
+  const captionOf = (f: RunFileView): (Node | string)[] =>
+    present(code(f.name), f.stage ? ` · published at stage ${f.stage}` : null, ' · ', link(`event ${f.seq}`, runPath(id, f.seq), 'quiet-link'));
+  const paintFiles = () => {
+    const people = ctx.state.people;
+    const files = d.files ?? [];
+    const pictures = files.filter((f) => isRunPicture(f.name));
+    for (const name of [...figures.keys()]) if (!pictures.some((f) => f.name === name)) figures.delete(name);
+    for (const f of pictures) {
+      const key = JSON.stringify([f.seq, f.stage, d.subject, people.map((p) => [p.handle, p.name])]);
+      const held = figures.get(f.name);
+      if (held && held.key === key) continue;
+      const next = runPicture(people, id, f.name, f.seq, d.subject);
+      // A run id the file route cannot carry: no picture, and nothing thrown (T7-P).
+      if (next === null) {
+        figures.delete(f.name);
+        continue;
+      }
+      if (held) {
+        // A new version, or a name shown differently: the same figure, its picture and caption replaced in place.
+        held.img.setAttribute('src', next.getAttribute('src')!);
+        held.img.setAttribute('alt', next.getAttribute('alt')!);
+        held.caption.replaceChildren(...captionOf(f));
+        held.key = key;
+        continue;
+      }
+      const caption = el('figcaption', { class: 'small muted' }, ...captionOf(f));
+      figures.set(f.name, { node: el('figure', { class: 'run-picture' }, next, caption), img: next, caption, key });
+    }
+    // Only a page whose file route passes safeHref is offered (T7-P): a run id outside the route's pattern gets none.
+    const downloads = files.filter((f) => isRunPage(f.name) && safeHref(runFileHref(id, f.name, f.seq)));
+    const nextPages = JSON.stringify(downloads.map((f) => [f.name, f.seq]));
+    if (nextPages !== pagesKey) {
+      pagesKey = nextPages;
+      pages.replaceChildren(
+        ...downloads.map((f) =>
+          it(
+            'run-download',
+            el('a', { class: 'button', href: runFileHref(id, f.name, f.seq), download: f.name }, icon('file', 15), 'Download the interactive page'),
+            txt('micro mono', f.name),
+          ),
+        ),
+      );
+    }
+    const order = [...figures.values()].map((x) => x.node);
+    const shownNow = [...filesPanel.children];
+    const wanted = [...order, ...(downloads.length ? [pages] : [])];
+    if (wanted.length !== shownNow.length || wanted.some((n, i) => n !== shownNow[i])) filesPanel.replaceChildren(...wanted);
+    filesPanel.hidden = wanted.length === 0;
+  };
+
   let steps: HTMLAnchorElement[] = [];
   /** Marks the step the selected event falls in; the strip's nodes stay, so a focused step keeps its focus. */
   const markPath = () => {
@@ -531,6 +588,7 @@ function runView(ctx: AppContext, scope: Scope, first: RunDetail, initial: numbe
     head,
     notices,
     pathPanel,
+    filesPanel,
     it('detail-grid trace-grid', timeline, inspector),
   );
   // A link to another event of this run selects it in place; the shell's router would build the page again.
@@ -547,6 +605,7 @@ function runView(ctx: AppContext, scope: Scope, first: RunDetail, initial: numbe
 
   paintHead();
   paintPath();
+  paintFiles();
   fill();
   if (selected !== undefined) {
     const at = matches.findIndex((r) => r.item.seq === selected);
@@ -556,6 +615,8 @@ function runView(ctx: AppContext, scope: Scope, first: RunDetail, initial: numbe
     }
   }
   inspect();
+  // Names come with the people the server sends: the picture's alt text follows them, in place.
+  scope.hold(ctx.state.on('people', () => scope.alive() && paintFiles()));
   // Once the page is laid out, the selected row is brought into the timeline's view.
   requestAnimationFrame(() => {
     const a = selected === undefined ? undefined : anchors.get(selected);
@@ -572,6 +633,7 @@ function runView(ctx: AppContext, scope: Scope, first: RunDetail, initial: numbe
       index();
       paintHead();
       paintPath();
+      paintFiles();
       paintNote();
       fill();
       if (focusedSeq !== undefined) anchors.get(focusedSeq)?.focus();
@@ -607,6 +669,19 @@ function runView(ctx: AppContext, scope: Scope, first: RunDetail, initial: numbe
       if (item.kind === 'run.completed') d.path.push({ kind: 'end', key: 'end', label: 'Complete', seq: item.seq });
       if (item.kind === 'run.stopped') d.path.push({ kind: 'end', key: 'stopped', label: 'Stopped', seq: item.seq });
       if (item.kind === 'move.rejected' || item.kind === 'spawn.refused') d.refused.push({ seq: item.seq, tool: text(p.tool) ?? '', rule: text(p.rule) ?? '', message: text(p.message) ?? '' });
+      const published = item.kind === 'file.published' ? text(p.name) : undefined;
+      if (published !== undefined && (isRunPicture(published) || isRunPage(published))) {
+        // runFiles's rule: the newest version of a name wins, in the place the name first took.
+        const file: RunFileView = {
+          name: published, contentType: published.endsWith('.png') ? 'image/png' : 'text/html; charset=utf-8', bytes: 0,
+          sha256: text(p.sha256) ?? null, stage: text(p.stage) ?? item.stage, seq: item.seq,
+        };
+        const files = d.files ?? (d.files = []);
+        const at = files.findIndex((f) => f.name === published);
+        if (at < 0) files.push(file);
+        else if (files[at]!.seq < item.seq) files[at] = file;
+        paintFiles();
+      }
       d.summary = { ...d.summary, events: d.summary.events + 1, updatedAt: item.time };
       const row: Row = { item, group };
       rows.push(row);

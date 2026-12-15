@@ -3,15 +3,22 @@ import { mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { EVENT_FIELD_MAX, EVENT_KINDS, EVENT_MAX_BYTES, EventBus, JsonlSink, MemorySink, redact } from '../src/index.ts';
+import { EVENT_FIELD_MAX, EVENT_KINDS, EVENT_MAX_BYTES, EventBus, JsonlSink, MemorySink, redact, WORKER_EVENT_KINDS } from '../src/index.ts';
 import type { EventSink, RunEvent } from '../src/index.ts';
 
 const base = { run: 'r1', tree: 'acmecorp', treeCommit: 't', runtimeCommit: 'rt', specCommit: 's' };
 
 describe('events', () => {
-  it('has exactly 40 kinds', () => {
-    expect(EVENT_KINDS).toHaveLength(40);
-    expect(new Set(EVENT_KINDS).size).toBe(40);
+  it('has exactly 42 kinds', () => {
+    expect(EVENT_KINDS).toHaveLength(42);
+    expect(new Set(EVENT_KINDS).size).toBe(42);
+  });
+
+  it('has the run file kinds (D-31), which a worker session may return in a step', () => {
+    for (const k of ['file.published', 'file.refused'] as const) {
+      expect(EVENT_KINDS).toContain(k);
+      expect(WORKER_EVENT_KINDS).toContain(k);
+    }
   });
 
   it('has the foreman move kinds added for the foreman tools', () => {

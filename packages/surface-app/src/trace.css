@@ -53,6 +53,61 @@
 .path-panel {
   margin-bottom: 18px;
 }
+
+/* A run's files (D-31): each picture in a box sized before it arrives (its width and height attributes give the
+   ratio), fitted to the column and never wider; each page only a download. */
+.run-files {
+  display: grid;
+  gap: var(--space-3);
+  margin-bottom: 18px;
+  padding: var(--space-4);
+}
+.run-files[hidden] {
+  display: none;
+}
+.run-picture {
+  margin: 0;
+  min-width: 0;
+}
+.run-picture-img,
+.room-picture-img {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  height: auto;
+  aspect-ratio: 1200 / 750;
+  object-fit: contain;
+  background: var(--surface-100);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+.run-picture-img {
+  max-width: 960px;
+}
+.run-picture figcaption {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--space-1);
+  margin-top: var(--space-2);
+  overflow-wrap: anywhere;
+}
+.run-downloads {
+  display: grid;
+  gap: var(--space-2);
+}
+.run-download {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.room-picture {
+  margin: var(--space-2) 0 var(--space-1);
+  max-width: 360px;
+  min-width: 0;
+}
 .warning,
 .warn-link {
   color: var(--warning);
@@ -378,6 +433,22 @@
 .live-status[data-state='connecting'] {
   color: var(--warning);
 }
+/* The deployment's state in --api mode: one line under the tabs, cut with an ellipsis (its title holds it whole). */
+.deployment-status {
+  min-width: 0;
+  max-width: 52ch;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--gf-accent-2-ink);
+}
+.deployment-status[data-state='down'] {
+  color: var(--warning);
+  font-weight: 600;
+}
+.deployment-status[hidden] {
+  display: none;
+}
 .environment {
   flex-wrap: wrap;
   padding: 4px 0;
@@ -536,6 +607,12 @@
 .run-id {
   color: var(--ink-muted);
   font-size: 12px;
+}
+/* Neither one-line note widens its cell: a long one (pocket-city's six steps, a long answer reason) is cut to the
+   column instead of pushing the table past the screen. */
+.run-path,
+.run-decision {
+  contain: inline-size;
 }
 /* The newest decision stays one line; the run page has the whole of it. */
 .run-decision {

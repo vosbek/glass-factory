@@ -2,16 +2,17 @@
 // with its image, network mode, execution role and the environment `loadConfig` reads; the driver gets the runtime map
 // (`GF_RUNTIME_MAP`), keyed by the plan's runtime keys, and the same map is the SSM parameter `/<prefix>/runtime-map` the
 // entry Lambdas read (no cross-stack export: a runner a tree change replaces blocks no deploy).
-// @anchor deviation D-22 D-25 L-13: the AgentCore runtimes of the driver and the runners, their images, networks, roles (models directly or through the gateway) and environment; a shape sets memory only
+// @anchor deviation D-22 D-25 D-31 L-13 L-20: the AgentCore runtimes of the driver and the runners, their images, networks, roles (no model grant on the runners) and environment; a shape sets memory only; the model-only role the runners' sessions sign model calls with, directly or through the gateway; each runner's run files (D-31) under its own tree's prefix
 import { createHash } from 'node:crypto';
-import { ArnFormat, Aws, CfnElement, CfnOutput, Duration, Size, Stack, Stage, Validations } from 'aws-cdk-lib';
+import { ArnFormat, Aws, CfnElement, CfnOutput, Duration, Lazy, Size, Stack, Stage, Validations } from 'aws-cdk-lib';
 import type { StackProps } from 'aws-cdk-lib';
 import { AgentRuntimeArtifact, PlatformVersion, ProtocolType, Runtime, RuntimeNetworkConfiguration } from 'aws-cdk-lib/aws-bedrockagentcore';
 import { Platform } from 'aws-cdk-lib/aws-ecr-assets';
-import { PolicyStatement } from 'aws-cdk-lib/aws-iam';
+import { CompositePrincipal, PolicyDocument, PolicyStatement, Role } from 'aws-cdk-lib/aws-iam';
 import { ParameterTier, StringParameter } from 'aws-cdk-lib/aws-ssm';
 import type { Construct } from 'constructs';
-import { deployedParameter, scheduleKey, sessionTagValue, SPILL_PREFIX, TRANSCRIPTS_PREFIX, webhookKey } from '@glass-factory/aws';
+import { MODEL_GATEWAY_ACTIONS } from '@glass-factory/agent-host';
+import { deployedParameter, FILES_PREFIX, scheduleKey, sessionTagValue, SPILL_PREFIX, TRANSCRIPTS_PREFIX, webhookKey } from '@glass-factory/aws';
 import type { Deployed } from '@glass-factory/aws';
 import type { InfraPlan, PlannedRuntime } from '../../tools/infra/plan.ts';
 import { anchor } from './anchors.ts';
@@ -98,6 +99,11 @@ export class AgentsStack extends Stack {
   readonly driverArnExport: string;
   /** One VPC per egress policy that needs enforcing, by policy key. */
   readonly networks: Record<string, EgressVpc> = {};
+  /**
+   * The model-only role (L-20): trusted by the runner roles only; its policy allows model calls and nothing else. Each
+   * runner's sessions sign their model calls with a role session of it (`GF_MODEL_ROLE_ARN`), never with the runner's.
+   */
+  readonly modelRole: Role;
 
   constructor(scope: Construct, id: string, props: AgentsStackProps) {
     super(scope, id, props);
@@ -129,14 +135,17 @@ export class AgentsStack extends Stack {
         // AgentCore sizes a session by memory only (S-097, L-13): instanceShape.vcpus has no setting here.
         ...(rt.shape !== null ? { minimumMemory: Size.gibibytes(rt.shape.memoryGb) } : {}),
         lifecycleConfiguration: { idleRuntimeSessionTimeout: IDLE_TIMEOUT, maxLifetime: MAX_LIFETIME },
-        environmentVariables: { ...common, GF_ROLE: 'runner' },
+        // The model-only role is made once every runner role exists (it trusts them all): its ARN is resolved at synth.
+        environmentVariables: { ...common, GF_ROLE: 'runner', GF_MODEL_ROLE_ARN: Lazy.string({ produce: () => this.modelRole.roleArn }) },
       });
       anchor(runner, ['S-069', 'S-092', 'S-093', 'S-096', 'S-098', 'D-22', 'L-13']);
       anchor(runner.role, ['S-041', 'S-046']);
-      this.runnerPolicy(runner, rt, config, data, models);
+      this.runnerPolicy(runner, rt, config, data);
       this.runners[rt.key] = runner;
       this.runtimeMap[rt.key] = runner.agentRuntimeArn;
     }
+
+    this.modelRole = this.modelOnlyRole(config, models);
 
     // One ARN is at most ~80 characters plus the runtime name: refuse a map AgentCore would refuse at deploy.
     const estimate = runtimeMapSize(config.prefix, plan);
@@ -185,6 +194,42 @@ export class AgentsStack extends Stack {
     new CfnOutput(this, 'RuntimeMap', { value: this.runtimeMapJson, description: 'GF_RUNTIME_MAP: runtime key to runner runtime ARN' });
   }
 
+  /**
+   * The model-only role (L-20), one per deployment: trusted by the runner roles alone. Its inline policy allows, on the
+   * direct route, exactly `MODEL_ONLY_ACTIONS` on the deployment's profiles and the models behind them; on the gateway
+   * route, exactly `MODEL_GATEWAY_ACTIONS`: `InvokeGateway` on the deployment's gateway and `GetInferenceProfile` on its
+   * profiles, and no `InvokeModel*` (D-25: every model call goes through the gateway). Each runner role may assume it
+   * (`ModelOnlyRole`), and nothing else is granted for it. A runner assumes it per session (chained, so for an hour at
+   * most) and keeps the credentials in the session's credential_process file; the runner's own role, which makes no
+   * model call, stays with the host, which a session's tools cannot read.
+   */
+  private modelOnlyRole(config: DeployConfig, models: ModelsStack): Role {
+    const runners = Object.values(this.runners);
+    if (runners.length === 0) throw new Error('agents: the model-only role needs at least one runner to trust');
+    const viaGateway = config.modelRoute === 'gateway';
+    const statements = viaGateway
+      ? [
+        // Claude Code reads its profiles' details from the Bedrock control plane, and invokes them through the gateway,
+        // by the gateway's ARN pattern, never its export (a route switch then never meets an export in use).
+        new PolicyStatement({ sid: 'ModelProfiles', actions: MODEL_GATEWAY_ACTIONS.filter((a) => a.startsWith('bedrock:')), resources: models.profileArns }),
+        new PolicyStatement({
+          sid: 'ModelGateway', actions: MODEL_GATEWAY_ACTIONS.filter((a) => a.startsWith('bedrock-agentcore:')),
+          resources: [gatewayArnPattern(config.prefix, config.region, Aws.PARTITION, Aws.ACCOUNT_ID)],
+        }),
+      ]
+      : models.modelOnlyStatements();
+    const role = new Role(this, 'ModelOnlyRole', {
+      assumedBy: new CompositePrincipal(...runners.map((r) => r.role)),
+      description: `${config.prefix}: the model-only role a runner's sessions sign model calls with (L-20); model calls only`,
+      maxSessionDuration: Duration.hours(1),
+      inlinePolicies: { ModelsOnly: new PolicyDocument({ statements }) },
+    });
+    anchor(role, ['L-20']);
+    for (const r of runners) r.role.addToPrincipalPolicy(new PolicyStatement({ sid: 'ModelOnlyRole', actions: ['sts:AssumeRole'], resources: [role.roleArn] }));
+    if (!viaGateway) Validations.of(role).acknowledge(...models.profileAcks().map(([id, reason]) => ({ id, reason })));
+    return role;
+  }
+
   /** Public mode for an open policy; otherwise the VPC of the runtime's policy (made once per policy key). */
   private networkFor(rt: PlannedRuntime, config: DeployConfig, data: DataStack): RuntimeNetworkConfiguration {
     if (!enforced(rt.policy)) return RuntimeNetworkConfiguration.usingPublicNetwork();
@@ -199,7 +244,7 @@ export class AgentsStack extends Stack {
         // What a runner reads and writes (runnerPolicy): the runner role still limits each runner to its own tree.
         buckets: [
           { name: dataBucketName(config.prefix, 'trees', config.region), keys: ['*'] },
-          { name: dataBucketName(config.prefix, 'sessions', config.region), keys: [`${SPILL_PREFIX}/*`, `${TRANSCRIPTS_PREFIX}/*`] },
+          { name: dataBucketName(config.prefix, 'sessions', config.region), keys: [`${SPILL_PREFIX}/*`, `${TRANSCRIPTS_PREFIX}/*`, `${FILES_PREFIX}/*`], deletes: [`${FILES_PREFIX}/*`] },
         ],
         tables: [data.runsTable.tableArn, data.ledgerTable.tableArn],
       }), ['S-042', 'S-044', 'L-12']);
@@ -267,26 +312,22 @@ export class AgentsStack extends Stack {
     ];
   }
 
-  private runnerPolicy(rt: Runtime, planned: PlannedRuntime, config: DeployConfig, data: DataStack, models: ModelsStack): void {
+  private runnerPolicy(rt: Runtime, planned: PlannedRuntime, config: DeployConfig, data: DataStack): void {
     const tree = `${planned.tree}/`;
     this.shared(rt, config, data, ['GetItem'], ['GetObject'], tree);
     const add = (s: PolicyStatement) => rt.addToRolePolicy(s);
     // Transcripts are keyed by tree (transcripts/<tree>/…): a runner reaches only its own tree's sessions' (I-2). The runs
     // table's GetItem cannot be narrowed the same way: its key is RUN#<run>, which names no tree (L-20).
     add(new PolicyStatement({ sid: 'Transcripts', actions: ['s3:GetObject', 's3:PutObject'], resources: [this.objects(config, 'sessions', `${TRANSCRIPTS_PREFIX}/${tree}*`)] }));
-    const profiles = models.profileArns;
-    const viaGateway = config.modelRoute === 'gateway';
-    if (viaGateway) {
-      // D-25: every model call goes through the deployment's gateway, signed by this role; Bedrock itself is invoked by
-      // the gateway's role only. Claude Code still reads its profiles' details from the Bedrock control plane.
-      // By the gateway's ARN pattern, not its exported ARN: a route switch then never meets an export in use.
-      add(new PolicyStatement({ sid: 'ModelGateway', actions: ['bedrock-agentcore:InvokeGateway'], resources: [gatewayArnPattern(config.prefix, config.region, Aws.PARTITION, Aws.ACCOUNT_ID)] }));
-      add(new PolicyStatement({ sid: 'ModelProfiles', actions: ['bedrock:GetInferenceProfile'], resources: profiles }));
-    } else {
-      add(new PolicyStatement({ sid: 'ModelProfiles', actions: ['bedrock:InvokeModel', 'bedrock:InvokeModelWithResponseStream', 'bedrock:GetInferenceProfile'], resources: profiles }));
-      // An application profile routes to its source profile's models in any region; allowed only through our profiles.
-      add(models.profileStatements()[1]!);
-    }
+    // Run files (D-31) are keyed by tree too (files/<tree>/<run>/<name>): a runner publishes and reads only its own
+    // tree's, deletes one put past a run's count in a race, and lists them (a run's count, what goes into gf-in/) only under that prefix.
+    add(new PolicyStatement({ sid: 'RunFiles', actions: ['s3:GetObject', 's3:PutObject', 's3:DeleteObject'], resources: [this.objects(config, 'sessions', `${FILES_PREFIX}/${tree}*`)] }));
+    add(new PolicyStatement({
+      sid: 'RunFilesListing', actions: ['s3:ListBucket'], resources: [data.sessionsBucket.bucketArn],
+      conditions: { StringLike: { 's3:prefix': [`${FILES_PREFIX}/${tree}*`] } },
+    }));
+    // No model grant (L-20): the host makes no model call. Its sessions sign theirs with the model-only role
+    // (`ModelOnlyRole` below), on either route.
     add(this.modelParameters(config));
     // Worker runs federate only into roles marked for it, in this account or another (S-046), and only as this
     // runner's own tree: the session's gf-tree tag must be the tree, so a role whose trust policy requires
@@ -311,7 +352,8 @@ export class AgentsStack extends Stack {
       ...AgentsStack.sharedAcks(config, '', tree),
       [`AwsSolutions-IAM5[Resource::${AgentsStack.nagObjects(config, 'sessions', `${TRANSCRIPTS_PREFIX}/${tree}*`)}]`,
         `Session transcripts are written and read at content-addressed keys ${TRANSCRIPTS_PREFIX}/<tree>/<session>/<hash>/<file> of the sessions bucket; only tree ${planned.tree}'s are granted.`],
-      ...(viaGateway ? [] : models.profileAcks()),
+      [`AwsSolutions-IAM5[Resource::${AgentsStack.nagObjects(config, 'sessions', `${FILES_PREFIX}/${tree}*`)}]`,
+        `Run files (D-31) are published and read at ${FILES_PREFIX}/<tree>/<run>/<name> of the sessions bucket, one prefix per run, made at run time; only tree ${planned.tree}'s are granted.`],
       ['AwsSolutions-IAM5[Resource::arn:<AWS::Partition>:iam::*:role/*]',
         `S-046: a runner may assume only roles tagged ${WORKER_ROLE_TAG}=true (condition iam:ResourceTag), in this account or another, and tag the session only with its own tree (aws:RequestTag/gf-tree) and the runtime's three keys (aws:TagKeys); which roles carry the tag, and which trust the runner, is the role owner's choice, so they cannot be listed at synth.`],
     ]);

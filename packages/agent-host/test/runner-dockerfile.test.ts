@@ -1,10 +1,17 @@
-import { readFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { AGENT_UID, BUILDER_IMAGE, BUNDLE_EXTERNALS, MANAGED_SETTINGS, MANAGED_SETTINGS_PATH, NODE_SHA256, NODE_VERSION, renderRunnerDockerfile } from '../src/index.ts';
+import {
+  AGENT_UID, BUILDER_IMAGE, bundledClaudeBin, BUNDLE_EXTERNALS, CREDS_ROOT, GF_CLAUDE_PATH, GF_CLAUDE_SCRIPT, GF_MODEL_CREDS_PATH, gfModelCredsScript, PLUGIN_ROOT, TREES_ROOT, WORK_ROOT, MANAGED_SETTINGS, MANAGED_SETTINGS_PATH, NODE_SHA256, NODE_VERSION,
+  renderRunnerDockerfile, UTIL_LINUX,
+} from '../src/index.ts';
 
 const here = fileURLToPath(new URL('.', import.meta.url));
+/** The reader's lines as the Dockerfile writes them: each single-quoted. */
+const READER = gfModelCredsScript().map((l) => `'${l}'`).join(' ');
 
 describe('renderRunnerDockerfile', () => {
   it('renderRunnerDockerfile renders setup commands in order, a non-root user and the arch platform', () => {
@@ -34,10 +41,17 @@ COPY --from=gf /opt/node /opt/node
 COPY --from=gf /opt/gf /opt/gf
 # Claude Code's managed settings, root-owned and read-only to the agent: settings an agent plants cannot add hooks or MCP servers.
 RUN mkdir -p /etc/claude-code && printf '%s\\n' '{"allowManagedHooksOnly":true,"enableAllProjectMcpServers":false,"strictPluginOnlyCustomization":["skills","agents"]}' > /etc/claude-code/managed-settings.json && chown -R root:root /etc/claude-code && chmod 0755 /etc/claude-code && chmod 0644 /etc/claude-code/managed-settings.json
-# The agent runs as a user of its own: Claude Code refuses bypassPermissions as root.
-RUN if command -v useradd >/dev/null 2>&1; then useradd --uid 10001 --user-group --create-home --home-dir /home/agent --shell /bin/sh agent; else addgroup -g 10001 agent && adduser -D -u 10001 -G agent -h /home/agent -s /bin/sh agent; fi && mkdir -p /work && chown agent:agent /work
+# The agent runs as a user of its own (Claude Code refuses bypassPermissions as root); the host's dirs stay root's, mode 0755 (L-20).
+RUN if command -v useradd >/dev/null 2>&1; then useradd --uid 10001 --user-group --create-home --home-dir /home/agent --shell /bin/sh agent; else addgroup -g 10001 agent && adduser -D -u 10001 -G agent -h /home/agent -s /bin/sh agent; fi && mkdir -p /work /var/lib/gf/plugins /var/lib/gf/trees /run/gf-creds && chown root:root /work /var/lib/gf /var/lib/gf/plugins /var/lib/gf/trees /run/gf-creds && chmod 0755 /work /var/lib/gf /var/lib/gf/plugins /var/lib/gf/trees /run/gf-creds
+# util-linux for /usr/bin/setpriv, which drops Claude Code, its tools and the host's writes in the agent's dirs to the agent's user (L-20).
+RUN ${UTIL_LINUX}
+# Claude Code, and every tool it starts, runs as the agent's user through this wrapper (the SDK's pathToClaudeCodeExecutable), never as root.
+RUN mkdir -p /usr/local/bin && printf '%s\\n' '#!/bin/sh' '${GF_CLAUDE_SCRIPT}' > /usr/local/bin/gf-claude && chown root:root /usr/local/bin/gf-claude && chmod 0755 /usr/local/bin/gf-claude
+# The gf-model profile's credential_process: prints a session's model-only credentials, with /bin/sh builtins only; the build checks it runs.
+RUN printf '%s\\n' ${READER} > /usr/local/bin/gf-model-creds && chown root:root /usr/local/bin/gf-model-creds && chmod 0755 /usr/local/bin/gf-model-creds && test "$(/usr/local/bin/gf-model-creds --check)" = "gf-model-creds ok"
 ENV PATH=/opt/node/bin:$PATH NODE_ENV=production HOME=/home/agent GF_WORKDIR=/work
-USER agent
+# The host stays root: a session's tools, as the agent's user, cannot read its environment (/proc/<pid>/environ), write its files or signal it.
+USER root
 WORKDIR /work
 EXPOSE 8080
 ENTRYPOINT []
@@ -67,15 +81,78 @@ CMD ["node","/opt/gf/main.js"]
     for (const k of ['disableAllHooks', 'allowedMcpServers', 'allowManagedMcpServersOnly', 'deniedMcpServers']) expect(MANAGED_SETTINGS).not.toHaveProperty(k);
   });
 
-  it('runs the agent as uid 10001, never root, and bakes in no credential', () => {
+  it('the host runs as root and the agent as uid 10001 through the gf-claude wrapper, and no credential is baked in', () => {
     expect(AGENT_UID).toBe(10001);
     const out = renderRunnerDockerfile({ dockerImage: 'node:22-bookworm-slim', arch: 'aarch64', setupCommands: ['true'] });
     const users = out.match(/^USER .*$/gm)!;
-    // Root for the setup commands whatever user the runner's image ends on, then the agent's user for good.
-    expect(users).toEqual(['USER root', 'USER agent']);
-    expect(out.indexOf('USER agent')).toBeGreaterThan(out.lastIndexOf('RUN '));
+    // The image's final user is root: the host's /proc/<pid>/environ (mode 0400, its owner's) is unreadable to uid 10001,
+    // and uid 10001 cannot ptrace or signal it (L-20).
+    expect(users.at(-1)).toBe('USER root');
+    expect(users).not.toContain('USER agent');
+    // The wrapper: root-owned, mode 0755, and its body drops to uid and gid 10001 with no supplementary groups and no new privileges.
+    expect(GF_CLAUDE_PATH).toBe('/usr/local/bin/gf-claude');
+    // setpriv by its absolute path (M-4): no PATH lookup.
+    expect(GF_CLAUDE_SCRIPT).toBe('exec /usr/bin/setpriv --reuid=10001 --regid=10001 --clear-groups --no-new-privs -- "$GF_CLAUDE_BIN" "$@"');
+    const wrapper = out.split('\n').find((l) => l.includes(`> ${GF_CLAUDE_PATH}`))!;
+    expect(wrapper).toBe(`RUN mkdir -p /usr/local/bin && printf '%s\\n' '#!/bin/sh' '${GF_CLAUDE_SCRIPT}' > /usr/local/bin/gf-claude && chown root:root /usr/local/bin/gf-claude && chmod 0755 /usr/local/bin/gf-claude`);
+    // setpriv comes from util-linux, installed after the setup commands and before the wrapper, and the build fails without it.
+    const install = out.split('\n').findIndex((l) => l === `RUN ${UTIL_LINUX}`);
+    expect(install).toBeGreaterThan(out.split('\n').findLastIndex((l) => l.startsWith('RUN ["/bin/sh"')));
+    expect(install).toBeLessThan(out.split('\n').indexOf(wrapper));
+    expect(UTIL_LINUX).toContain('apt-get install -y --no-install-recommends util-linux');
+    expect(UTIL_LINUX).toContain('apk add --no-cache util-linux');
+    // The build checks /usr/bin/setpriv is there and runs (linked from /bin/setpriv on an image that has only that).
+    expect(UTIL_LINUX).toMatch(/&& \{ test -x \/usr\/bin\/setpriv \|\| ln -s \/bin\/setpriv \/usr\/bin\/setpriv; \} && \/usr\/bin\/setpriv --version >\/dev\/null$/);
+    // The work root, the plugins and the model credentials are root's, mode 0755: the agent makes nothing beside its own dirs.
+    expect([WORK_ROOT, PLUGIN_ROOT, TREES_ROOT, CREDS_ROOT]).toEqual(['/work', '/var/lib/gf/plugins', '/var/lib/gf/trees', '/run/gf-creds']);
+    expect(out).not.toMatch(/chown agent/);
     const instructions = out.split('\n').filter((l) => !l.startsWith('#')).join('\n');
     expect(instructions).not.toMatch(/AWS_|SECRET|TOKEN|PASSWORD|API_KEY|CREDENTIAL/i);
+  });
+
+  it('the gf-model-creds reader is root\'s, at one fixed path, and the image build runs its check', () => {
+    const out = renderRunnerDockerfile({ dockerImage: 'alpine:3.20', arch: 'aarch64', setupCommands: [] });
+    expect(GF_MODEL_CREDS_PATH).toBe('/usr/local/bin/gf-model-creds');
+    const line = out.split('\n').find((l) => l.includes(`> ${GF_MODEL_CREDS_PATH}`))!;
+    expect(line).toContain(`chown root:root ${GF_MODEL_CREDS_PATH} && chmod 0755 ${GF_MODEL_CREDS_PATH} && test "$(${GF_MODEL_CREDS_PATH} --check)" = "gf-model-creds ok"`);
+    // After the dirs exist (the useradd RUN makes /run/gf-creds).
+    expect(out.split('\n').indexOf(line)).toBeGreaterThan(out.split('\n').findIndex((l) => l.includes('mkdir -p /work')));
+    // /bin/sh and its builtins only: no other tool, so dash and busybox ash run it alike.
+    const body = gfModelCredsScript().slice(1).join('\n');
+    expect(body).not.toMatch(/\b(cat|sed|awk|grep|head|tr|basename|dirname|env)\b/);
+    expect(gfModelCredsScript()[0]).toBe('#!/bin/sh');
+  });
+
+  // The reader run for real by /bin/sh: Linux CI (win32 has no /bin/sh to run it with).
+  it.skipIf(process.platform === 'win32')('the gf-model-creds reader prints a session\'s model.json and refuses any other name (real /bin/sh; skipped on win32, which has no /bin/sh)', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'gf-creds-'));
+    mkdirSync(join(root, 'sess-1'));
+    const json = '{"Version":1,"AccessKeyId":"ASIAMODEL0001","SecretAccessKey":"s","SessionToken":"t","Expiration":"2026-12-11T11:00:00.000Z"}';
+    writeFileSync(join(root, 'sess-1', 'model.json'), `${json}\n`);
+    writeFileSync(join(root, 'secret'), 'host');
+    const script = join(root, 'gf-model-creds');
+    writeFileSync(script, `${gfModelCredsScript(root).join('\n')}\n`, { mode: 0o755 });
+    const run = (arg: string) => spawnSync('/bin/sh', [script, arg], { encoding: 'utf8' });
+    expect(run('--check')).toMatchObject({ status: 0, stdout: 'gf-model-creds ok\n' });
+    expect(run('sess-1')).toMatchObject({ status: 0, stdout: `${json}\n` });
+    expect(run('sess-2').status).toBe(1);
+    for (const bad of ['', '../secret', 'sess-1/../../secret', '-x', 'a b', '.', '*']) {
+      const r = run(bad);
+      expect(r.status, bad).toBe(2);
+      expect(r.stdout, bad).toBe('');
+    }
+  });
+
+  it('bundledClaudeBin finds the SDK\'s own Claude Code binary for the platform, musl when the host has no glibc', () => {
+    const have = new Set(['@anthropic-ai/claude-agent-sdk-linux-arm64/claude', '@anthropic-ai/claude-agent-sdk-linux-arm64-musl/claude']);
+    const resolve = (id: string): string => {
+      if (!have.has(id)) throw new Error(`Cannot find module '${id}'`);
+      return `/opt/gf/node_modules/${id}`;
+    };
+    expect(bundledClaudeBin({ resolve, platform: 'linux', arch: 'arm64', musl: false })).toBe('/opt/gf/node_modules/@anthropic-ai/claude-agent-sdk-linux-arm64/claude');
+    expect(bundledClaudeBin({ resolve, platform: 'linux', arch: 'arm64', musl: true })).toBe('/opt/gf/node_modules/@anthropic-ai/claude-agent-sdk-linux-arm64-musl/claude');
+    expect(() => bundledClaudeBin({ resolve, platform: 'linux', arch: 'x64', musl: false })).toThrow(/^runner\.claude-binary: /);
+    expect(() => bundledClaudeBin({ resolve, platform: 'darwin', arch: 'arm64', musl: false })).toThrow(/^runner\.claude-binary: /);
   });
 
   it('installs the external packages from the committed lockfile with npm ci, on a builder pinned by digest', () => {

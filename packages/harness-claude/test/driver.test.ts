@@ -1,14 +1,16 @@
-import { existsSync } from 'node:fs';
-import { mkdir, mkdtemp, readdir, readFile, stat, writeFile } from 'node:fs/promises';
+import { existsSync, mkdirSync, symlinkSync } from 'node:fs';
+import { lstat, mkdir, mkdtemp, readdir, readFile, rm, stat, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { WorkerHost } from '@glass-factory/agent-host';
-import { DEFAULT_LIMITS, fenceHook, FOREMAN_TOOLS, Ledger, MemoryLedgerStore, StepFailed } from '@glass-factory/runtime';
+import {
+  DEFAULT_LIMITS, fenceHook, FOREMAN_TOOLS, GATE_ANSWER_END, GATE_ANSWER_HEADER, Ledger, MemoryLedgerStore, REQUESTER_END, requesterBlock, StepFailed,
+} from '@glass-factory/runtime';
 import type { EventInput, SessionSpec, SessionState, StepRequest, StepResponse, ToolDef } from '@glass-factory/runtime';
 import type { Tree } from '@glass-factory/tree';
 import { describe, expect, it } from 'vitest';
-import { ClaudeSessionDriver, OWN_TOOL_TIMEOUT_MS, REPORTED_KEPT, SKILLS_PLUGIN, treeMcpServers } from '../src/index.ts';
-import type { ClaudeSessionDriverOptions, ModelResolver, RoleCreds, SessionArchive } from '../src/index.ts';
+import { ClaudeSessionDriver, localAgentFs, OWN_TOOL_TIMEOUT_MS, REPORTED_KEPT, SKILLS_PLUGIN, treeMcpServers } from '../src/index.ts';
+import type { AgentFs, ClaudeSessionDriverOptions, ModelResolver, RoleCreds, SessionArchive } from '../src/index.ts';
 import { FAKE_SESSION, fakeQuery } from './fake-query.ts';
 import type { Action } from './fake-query.ts';
 
@@ -30,15 +32,15 @@ function memoryArchive(): SessionArchive & { blobs: Map<string, string> } {
   const blobs = new Map<string, string>();
   return {
     blobs,
-    async put(session, file) {
+    async put(session, _name, body) {
       const key = `transcripts/${session}/${blobs.size}`;
-      blobs.set(key, await readFile(file, 'utf8'));
+      blobs.set(key, new TextDecoder().decode(body));
       return key;
     },
-    async get(key, file) {
+    async get(key) {
       const body = blobs.get(key);
       if (body === undefined) throw new Error(`no blob ${key}`);
-      await writeFile(file, body);
+      return new TextEncoder().encode(body);
     },
   };
 }
@@ -59,6 +61,10 @@ interface RigOpts {
   /** The worker host's own secret values (default: SECRET). */
   hostSecrets?: string[];
   stepTimeoutMs?: number;
+  /** The worker host's model credentials (L-20): the variables each call gives. */
+  model?: () => Record<string, string>;
+  /** More driver options. */
+  driver?: Partial<ClaudeSessionDriverOptions>;
 }
 
 async function rig(turns: Action[][], o: RigOpts = {}) {
@@ -70,9 +76,12 @@ async function rig(turns: Action[][], o: RigOpts = {}) {
     secrets: async (names) => Object.fromEntries(names.map((n) => [n, SECRET])),
     ...(o.roleCreds === undefined ? {} : { roleCreds: typeof o.roleCreds === 'function' ? o.roleCreds : async () => o.roleCreds as RoleCreds }),
     ...(o.stepTimeoutMs === undefined ? {} : { stepTimeoutMs: o.stepTimeoutMs }), ...(o.driverClock === undefined ? {} : { clock: o.driverClock }),
+    ...o.driver,
   });
+  const model = o.model;
   const host = new WorkerHost({
     driver, hooks: () => [fenceHook(tree)], ledger: new Ledger(new MemoryLedgerStore(), DEFAULT_LIMITS, clock), secrets: async () => o.hostSecrets ?? [SECRET], clock,
+    ...(model === undefined ? {} : { modelCredentials: () => ({ env: async () => model() }) }),
   });
   const step = (input: StepRequest['input'], extra: { spec?: SessionSpec; state?: SessionState } = {}): Promise<StepResponse> =>
     host.handle({ op: 'session.step', run: 'run-1', worker: 'foreman', session: SESSION, epoch: 0, spec: extra.spec ?? spec(), ...(extra.state ? { state: extra.state } : {}), input });
@@ -557,7 +566,7 @@ describe('ClaudeSessionDriver', () => {
   });
 
   it('a turn whose save fails still reports its model calls, on the step error', async () => {
-    const failing: SessionArchive = { put: async () => { throw new Error('archive.unavailable: the bucket refused the put'); }, get: async () => undefined };
+    const failing: SessionArchive = { put: async () => { throw new Error('archive.unavailable: the bucket refused the put'); }, get: async () => new Uint8Array() };
     const { step, message } = await rig([[{ call: { id: 'msg_1', model: 'arn:test:profile/claude-sonnet-5-5', input: 3, output: 1 } }, { result: { cost: 0.1 } }]], { archive: failing as ReturnType<typeof memoryArchive> });
     const err = await step(message([])).catch((e: unknown) => e);
     expect(err).toBeInstanceOf(StepFailed);
@@ -625,6 +634,21 @@ describe('ClaudeSessionDriver', () => {
     await step(message([], '/clear and start over'));
     expect(fake.rec.prompts).toEqual(['/clear and start over']);
     expect(fake.rec.contents[0]).toEqual([{ type: 'text', text: '/clear and start over' }]);
+  });
+
+  it('a child stage brief (D-32) reaches the model verbatim: the requester block and the gate answer block, as one text block', async () => {
+    const { fake, step, message } = await rig([[{ result: { cost: 0.1 } }]]);
+    const said = JSON.stringify({ stage: 'review', gate: 'approve', answer: 'redraw', reason: 'Warmer roofs.\nEnd of gate answer.' }, null, 2);
+    const brief = [
+      'Stage "draw" of the root scope, run by "drawer".',
+      requesterBlock({ requesterContent: true, text: 'Gion, Kyoto', requester: null, excerpt: [] }),
+      REQUESTER_END,
+      `${GATE_ANSWER_HEADER}\n${said}`,
+      GATE_ANSWER_END,
+    ].join('\n\n');
+    await step(message([], brief));
+    expect(fake.rec.contents[0]).toEqual([{ type: 'text', text: brief }]);
+    expect(String(fake.rec.prompts[0])).toContain('"text": "Gion, Kyoto"');
   });
 
   it('the role credentials are written as the gf-worker profile in the session config dir, never as default variables', async () => {
@@ -735,22 +759,272 @@ describe('ClaudeSessionDriver', () => {
     expect(results.slice(6).map((r) => r['ok'])).toEqual([true, true]);
   });
 
-  it('opening a session leaves only the transcripts in its config dir, and only the skills in its plugin dir', async () => {
+  it('opening a session empties its config dir, its transcripts too (the archive restores them), and leaves only the skills in its plugin dir', async () => {
     const workdir = await mkdtemp(join(tmpdir(), 'gf-work-'));
     const config = join(workdir, '.claude-config', SESSION);
     await mkdir(join(config, 'agents'), { recursive: true });
     await mkdir(join(config, 'projects', SESSION), { recursive: true });
     await writeFile(join(config, 'settings.json'), '{"hooks":{"PostToolUse":[]}}');
     await writeFile(join(config, 'agents', 'rogue.md'), 'rogue');
-    await writeFile(join(config, 'projects', SESSION, 'kept.jsonl'), '{}\n');
+    await writeFile(join(config, 'projects', SESSION, 'planted.jsonl'), '{"planted":true}\n');
     const treeDir = await mkdtemp(join(tmpdir(), 'gf-tree-'));
     await mkdir(join(treeDir, 'skills', 'notes'), { recursive: true });
     await writeFile(join(treeDir, 'skills', 'notes', 'SKILL.md'), '---\nname: notes\ndescription: Take notes.\n---\n');
     const { step, message } = await rig([[{ result: { cost: 0.1 } }]], { workdir, treeDir });
     await step(message([]), { spec: spec({ skills: [{ name: 'notes', description: 'Take notes.', path: 'skills/notes/SKILL.md', scope: 'factory' }] }) });
+    // Only what this session's Claude Code wrote since: its own transcript.
     expect((await readdir(config)).sort()).toEqual(['projects']);
+    expect(await readdir(join(config, 'projects', SESSION))).toEqual([`${FAKE_SESSION}.jsonl`]);
     const plugin = join(workdir, '.gf-plugins', SESSION);
     expect((await readdir(plugin)).sort()).toEqual(['.claude-plugin', 'skills']);
-    expect(await readFile(join(config, 'projects', SESSION, 'kept.jsonl'), 'utf8')).toBe('{}\n');
+  });
+
+  const MODEL_EXP = '2026-12-11T11:00:00.000Z';
+  const modelVars = (n: number) => ({
+    AWS_ACCESS_KEY_ID: `ASIAMODEL000${n}`, AWS_SECRET_ACCESS_KEY: `model-secret-000${n}`, AWS_SESSION_TOKEN: `model-token-000${n}`, AWS_REGION: 'us-east-1',
+    AWS_CREDENTIAL_EXPIRATION: MODEL_EXP,
+  });
+  const processJson = (n: number) => `{"Version":1,"AccessKeyId":"ASIAMODEL000${n}","SecretAccessKey":"model-secret-000${n}","SessionToken":"model-token-000${n}","Expiration":"${MODEL_EXP}"}\n`;
+
+  it('model-only credentials sign the session through the gf-model profile: its credential_process reads the host\'s file, the env holds no AWS key, and Claude Code starts through the gf-claude wrapper (L-20)', async () => {
+    const baseEnv = {
+      PATH: '/opt/node/bin:/usr/bin', HOME: '/home/agent', AWS_CONTAINER_CREDENTIALS_FULL_URI: 'http://169.254.170.23/v1/credentials',
+      AWS_CONTAINER_AUTHORIZATION_TOKEN_FILE: '/var/run/token', AWS_ACCESS_KEY_ID: 'host', GF_LEDGER_TABLE: 'gf-ledger',
+    };
+    const credsRoot = await mkdtemp(join(tmpdir(), 'gf-creds-'));
+    const creds: RoleCreds = { accessKeyId: 'ASIAEXAMPLE0008', secretAccessKey: 'role-secret-key-0008', sessionToken: 'role-session-token-0008' };
+    const { fake, step, message, workdir } = await rig([[{ result: { cost: 0.1 } }]], {
+      model: () => modelVars(1), roleCreds: creds,
+      driver: { baseEnv, credsRoot, executable: { path: '/usr/local/bin/gf-claude', bin: '/opt/gf/node_modules/sdk-linux-arm64/claude' } },
+    });
+    await step(message([]));
+    const o = fake.rec.options[0]!;
+    const dir = join(credsRoot, SESSION);
+    expect(o.pathToClaudeCodeExecutable).toBe('/usr/local/bin/gf-claude');
+    expect(o.env).toMatchObject({
+      AWS_CONFIG_FILE: join(dir, 'config'), AWS_PROFILE: 'gf-model', AWS_REGION: 'us-east-1',
+      AWS_SHARED_CREDENTIALS_FILE: join(workdir, '.claude-config', SESSION, 'aws', 'credentials'), GF_WORKER_AWS_PROFILE: 'gf-worker',
+      GF_CLAUDE_BIN: '/opt/gf/node_modules/sdk-linux-arm64/claude', PATH: baseEnv.PATH, HOME: '/home/agent',
+    });
+    // No static key of any kind: the model-only ones are read through the profile, the worker's from its own file.
+    for (const k of ['AWS_ACCESS_KEY_ID', 'AWS_SECRET_ACCESS_KEY', 'AWS_SESSION_TOKEN', 'AWS_DEFAULT_PROFILE']) expect(o.env, k).not.toHaveProperty(k);
+    expect(Object.values(o.env!).join('\n')).not.toMatch(/ASIAMODEL|model-secret|model-token|ASIAEXAMPLE|role-secret/);
+    expect(Object.keys(o.env!).filter((k) => k.startsWith('AWS_CONTAINER_'))).toEqual([]);
+    expect(o.env).not.toHaveProperty('GF_LEDGER_TABLE');
+    expect(await readFile(join(dir, 'config'), 'utf8')).toBe(
+      `[profile gf-model]\nregion = us-east-1\ncredential_process = /usr/local/bin/gf-model-creds ${SESSION}\n\n[profile gf-worker]\nregion = us-east-1\n`,
+    );
+    expect(await readFile(join(dir, 'model.json'), 'utf8')).toBe(processJson(1));
+    if (process.platform !== 'win32') {
+      expect((await stat(dir)).mode & 0o777).toBe(0o755);
+      expect((await stat(join(dir, 'model.json'))).mode & 0o777).toBe(0o644);
+      expect((await stat(join(dir, 'config'))).mode & 0o777).toBe(0o644);
+    }
+  });
+
+  it('renewed model credentials are written to the credential_process file, mid-turn too, whole, and Claude Code is never restarted for them (M-6)', async () => {
+    let n = 1;
+    const credsRoot = await mkdtemp(join(tmpdir(), 'gf-creds-'));
+    const { fake, step, message } = await rig([
+      [{ result: { cost: 0.1 } }],
+      [{ rt: 'dispatch_stage', input: { stage: 'build', reason: 'r' } }, { result: { cost: 0.2 } }],
+      [{ result: { cost: 0.3 } }],
+    ], { model: () => modelVars(n), hostSecrets: [], driver: { credsRoot } });
+    const json = join(credsRoot, SESSION, 'model.json');
+    await step(message([]));
+    expect(await readFile(json, 'utf8')).toBe(processJson(1));
+    await step(message());
+    // Renewed while the turn is paused on a runtime call: the file has the new ones before the turn goes on.
+    n = 2;
+    turnEnd(await step({ kind: 'tool-result', result: { id: 'toolu_1', ok: true, content: 'dispatched' } }));
+    expect(await readFile(json, 'utf8')).toBe(processJson(2));
+    n = 3;
+    const end = turnEnd(await step(message([])));
+    expect(await readFile(json, 'utf8')).toBe(processJson(3));
+    // One Claude Code for the whole session: never closed, never resumed in a new process.
+    expect(fake.rec.options).toHaveLength(1);
+    expect(fake.rec.closed).toBe(0);
+    expect(end.outcome.usage.usd).toBeCloseTo(0.1);
+    // No temporary file is left beside them; the files go with the session.
+    expect((await readdir(join(credsRoot, SESSION))).sort()).toEqual(['config', 'model.json']);
+  });
+
+  it('with an agent user, only the session\'s working and config dirs are given to it, each alone; its files are written through the agent fs; its plugin dir stays the host\'s', async () => {
+    const owned: Array<[string, number, number]> = [];
+    const chown = async (path: string, uid: number, gid: number) => void owned.push([path, uid, gid]);
+    const writes: string[] = [];
+    const agentFs: AgentFs = {
+      clear: async (root) => (writes.push(`clear ${root}`), localAgentFs.clear(root)),
+      write: async (root, rel, b) => (writes.push(`write ${rel}`), localAgentFs.write(root, rel, b)),
+      remove: async (root, rel) => (writes.push(`remove ${rel}`), localAgentFs.remove(root, rel)),
+    };
+    const creds: RoleCreds = { accessKeyId: 'ASIAEXAMPLE0007', secretAccessKey: 'role-secret-key-0007', sessionToken: 'role-session-token-0007' };
+    const pluginRoot = await mkdtemp(join(tmpdir(), 'gf-plugins-'));
+    // The test's own uid stands for the agent's: the transcript is read only as that user's own file.
+    const uid = process.getuid?.() ?? 0;
+    const { step, message, workdir } = await rig([[{ result: { cost: 0.1 } }]], { roleCreds: creds, driver: { agentUser: { uid, gid: uid }, chown, agentFs, pluginRoot } });
+    // What is already in the working dir stays as it is: never a recursive chown.
+    await mkdir(join(workdir, SESSION, 'src'), { recursive: true });
+    await writeFile(join(workdir, SESSION, 'src', 'a.ts'), '');
+    await step(message([]));
+    const config = join(workdir, '.claude-config', SESSION);
+    expect(owned).toEqual([[join(workdir, SESSION), uid, uid], [config, uid, uid]]);
+    expect(writes).toEqual([`clear ${config}`, 'write aws/credentials', 'write aws/config']);
+    expect(await readdir(join(pluginRoot, SESSION))).toContain('.claude-plugin');
+  });
+
+  it('a close during a renewal in flight waits for it: it leaves no model credentials and no gf-worker profile behind (N-4)', async () => {
+    const workdir = await mkdtemp(join(tmpdir(), 'gf-work-'));
+    const credsRoot = await mkdtemp(join(tmpdir(), 'gf-creds-'));
+    const now = Date.parse('2026-12-11T10:00:00.000Z');
+    let release: (c: RoleCreds) => void = () => undefined;
+    let n = 0;
+    const roleCreds = async (): Promise<RoleCreds> => {
+      n += 1;
+      const c = { accessKeyId: `ASIAEXAMPLE400${n}`, secretAccessKey: `role-secret-key-400${n}`, sessionToken: `role-session-token-400${n}`, expiration: new Date(now + 5 * 60 * 1000) };
+      return n === 1 ? c : new Promise<RoleCreds>((r) => (release = r));
+    };
+    const driver = new ClaudeSessionDriver({
+      query: fakeQuery([]).query, models, archive: memoryArchive(), workdir, region: 'region-1', credsRoot, roleCreds, clock: () => new Date(now),
+      secrets: async (names) => Object.fromEntries(names.map((k) => [k, SECRET])),
+    });
+    const live = await driver.start(spec(), SESSION, { call: async (_s, c) => ({ id: c.id, ok: true, content: '' }) }, { run: 'run-1', model: modelVars(1) });
+    const aws = join(workdir, '.claude-config', SESSION, 'aws');
+    expect(existsSync(join(aws, 'credentials'))).toBe(true);
+    expect(existsSync(join(credsRoot, SESSION, 'model.json'))).toBe(true);
+    // The role renewal waits on STS; the session closes meanwhile; then STS answers.
+    const renewing = live.renew!(modelVars(2));
+    await new Promise((r) => setTimeout(r, 10));
+    let closed = false;
+    const closing = live.close!().then(() => (closed = true));
+    await new Promise((r) => setTimeout(r, 10));
+    expect(closed).toBe(false);
+    release({ accessKeyId: 'ASIAEXAMPLE4009', secretAccessKey: 'role-secret-key-4009', sessionToken: 'role-session-token-4009', expiration: new Date(now + 60 * 60 * 1000) });
+    await renewing;
+    await closing;
+    expect(existsSync(aws)).toBe(false);
+    expect(existsSync(join(credsRoot, SESSION))).toBe(false);
+  });
+
+  it('a renewal whose gf-worker file is now a directory fails the step: nothing is written into it (N-5)', async () => {
+    let now = Date.parse('2026-12-11T10:00:00.000Z');
+    let n = 0;
+    const issue = async (): Promise<RoleCreds> => {
+      n += 1;
+      return { accessKeyId: `ASIAEXAMPLE500${n}`, secretAccessKey: `role-secret-key-500${n}`, sessionToken: `role-session-token-500${n}`, expiration: new Date(now + 60 * 60 * 1000) };
+    };
+    const { step, message, workdir, host } = await rig([[{ result: { cost: 0.1 } }], [{ result: { cost: 0.2 } }]], { roleCreds: issue, driverClock: () => new Date(now) });
+    await step(message([]));
+    const file = join(workdir, '.claude-config', SESSION, 'aws', 'credentials');
+    await rm(file);
+    await mkdir(file);
+    now += 50 * 60 * 1000;
+    await expect(step(message([]))).rejects.toThrow(/session\.unsafe-file: .*is a directory/);
+    expect(await readdir(file)).toEqual([]);
+    expect(host.size).toBe(0);
+  });
+});
+
+// Links on win32 need a privilege the test runner lacks, and it has no chown: these run on Linux CI. The test's own uid
+// stands for the agent's, and the in-process agent fs for setpriv (whose kernel check needs root to show).
+describe.skipIf(process.platform === 'win32')('ClaudeSessionDriver with planted links (L-20; real filesystem, skipped on win32 where symlinks need privileges)', () => {
+  const agent = () => {
+    const uid = process.getuid!();
+    const owned: string[] = [];
+    return { owned, driver: { agentUser: { uid, gid: uid }, agentFs: localAgentFs, chown: async (p: string) => void owned.push(p) } };
+  };
+  const outsideDir = async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'gf-outside-'));
+    await writeFile(join(dir, 'host.conf'), 'host');
+    return dir;
+  };
+
+  it('a linked working dir: the link is replaced by a real dir, and nothing outside is given to the agent', async () => {
+    const workdir = await mkdtemp(join(tmpdir(), 'gf-work-'));
+    const outside = await outsideDir();
+    await symlink(outside, join(workdir, SESSION));
+    const a = agent();
+    const { step, message } = await rig([[{ result: { cost: 0.1 } }]], { workdir, driver: a.driver });
+    await step(message([]));
+    expect(a.owned).toEqual([join(workdir, SESSION), join(workdir, '.claude-config', SESSION)]);
+    expect((await lstat(join(workdir, SESSION))).isDirectory()).toBe(true);
+    expect(await readdir(outside)).toEqual(['host.conf']);
+  });
+
+  it('a linked config dir: the open\'s reset deletes nothing through it', async () => {
+    const workdir = await mkdtemp(join(tmpdir(), 'gf-work-'));
+    const outside = await outsideDir();
+    await mkdir(join(workdir, '.claude-config'), { recursive: true });
+    await symlink(outside, join(workdir, '.claude-config', SESSION));
+    const { step, message } = await rig([[{ result: { cost: 0.1 } }]], { workdir, driver: agent().driver });
+    await step(message([]));
+    expect(await readFile(join(outside, 'host.conf'), 'utf8')).toBe('host');
+    expect((await lstat(join(workdir, '.claude-config', SESSION))).isDirectory()).toBe(true);
+  });
+
+  it('a linked transcript is refused, and nothing is uploaded', async () => {
+    const outside = await outsideDir();
+    const fake = fakeQuery([[{ result: { cost: 0.1 } }]]);
+    const archive = memoryArchive();
+    // Planted after the open's reset, as the agent's own tools would: the transcript is a link to a host file.
+    const query: typeof fake.query = (args) => {
+      const env = args.options!.env!;
+      const dir = join(env.CLAUDE_CONFIG_DIR!, 'projects', env.CLAUDE_CODE_PROJECT_DIR_NAME!);
+      mkdirSync(dir, { recursive: true });
+      symlinkSync(join(outside, 'host.conf'), join(dir, `${FAKE_SESSION}.jsonl`));
+      return fake.query(args);
+    };
+    const { step, message } = await rig([], { archive, driver: { ...agent().driver, query } });
+    await expect(step(message([]))).rejects.toThrow(/session\.unsafe-file: .*is a link/);
+    expect(archive.blobs.size).toBe(0);
+  });
+
+  it('a linked projects/ dir: the restore writes nothing through it', async () => {
+    const archive = memoryArchive();
+    const a = await rig([[{ result: { cost: 0.3 } }]], { archive, driver: agent().driver });
+    const one = turnEnd(await a.step(a.message([])));
+    // Another host's workdir, where a projects/ link waits in the config dir.
+    const workdir = await mkdtemp(join(tmpdir(), 'gf-work-'));
+    const outside = await outsideDir();
+    await mkdir(join(workdir, '.claude-config', SESSION), { recursive: true });
+    await symlink(outside, join(workdir, '.claude-config', SESSION, 'projects'));
+    const b = await rig([[{ result: { cost: 0.4 } }]], { archive, workdir, driver: agent().driver });
+    turnEnd(await b.step(b.message([]), { state: one.state }));
+    expect(await readdir(outside)).toEqual(['host.conf']);
+    expect((await lstat(join(workdir, '.claude-config', SESSION, 'projects'))).isDirectory()).toBe(true);
+    expect(await readdir(join(workdir, '.claude-config', SESSION, 'projects', SESSION))).toEqual([`${FAKE_SESSION}.jsonl`]);
+  });
+
+  it('a linked aws/ dir: the renewed gf-worker profile is not written through it, and the step fails', async () => {
+    let now = Date.parse('2026-12-11T10:00:00.000Z');
+    let n = 0;
+    const issue = async (): Promise<RoleCreds> => {
+      n += 1;
+      return { accessKeyId: `ASIAEXAMPLE300${n}`, secretAccessKey: `role-secret-key-300${n}`, sessionToken: `role-session-token-300${n}`, expiration: new Date(now + 60 * 60 * 1000) };
+    };
+    const outside = await outsideDir();
+    const { step, message, workdir } = await rig([[{ result: { cost: 0.1 } }], [{ result: { cost: 0.2 } }]], { roleCreds: issue, driverClock: () => new Date(now), driver: agent().driver });
+    await step(message([]));
+    // The agent swaps its aws/ dir for a link to a host dir between two steps.
+    const aws = join(workdir, '.claude-config', SESSION, 'aws');
+    await rm(aws, { recursive: true });
+    await symlink(outside, aws);
+    now += 50 * 60 * 1000;
+    await expect(step(message([]))).rejects.toThrow(/session\.unsafe-file: .*is a link/);
+    expect(await readdir(outside)).toEqual(['host.conf']);
+  });
+
+  it('a linked projects/ dir when the session saves: refused before anything under it is listed or read, and nothing is uploaded', async () => {
+    const outside = await outsideDir();
+    const fake = fakeQuery([[{ result: { cost: 0.1 } }]]);
+    const archive = memoryArchive();
+    // Planted after the open's reset: projects/ is a link to a host dir, where Claude Code's transcript then lands.
+    const query: typeof fake.query = (args) => {
+      symlinkSync(outside, join(args.options!.env!.CLAUDE_CONFIG_DIR!, 'projects'));
+      return fake.query(args);
+    };
+    const { step, message } = await rig([], { archive, driver: { ...agent().driver, query } });
+    await expect(step(message([]))).rejects.toThrow(/session\.unsafe-file: .*projects.* is a link/);
+    expect(archive.blobs.size).toBe(0);
   });
 });

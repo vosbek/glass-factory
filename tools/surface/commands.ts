@@ -3,21 +3,29 @@
 // versions, source snapshot, code index, revision watch), and serves the API and the app on loopback unless told
 // otherwise. One server per state directory: the room's message order relies on it, so a lock file holds the
 // directory while a server runs. An invite link is printed only for a demo, or for the first owner of a room that has
-// none; once an owner exists, no first-owner link is left usable (ruling T2-4).
-// @anchor deviation L-21: the gf surface serve, invite, seed and shots commands, the one-server-per-state-dir lock and the first-owner link
+// none; once an owner exists, no first-owner link is left usable (ruling T2-4). With `--api <url>` (and `--profile`,
+// `--region`, as `gf smoke` takes them) the room shows and drives that deployment's runs through its signed API, with
+// the operator's credentials; the surface itself still runs here (L-21, ruling T6-1).
+// @anchor deviation L-21: the gf surface serve (local, or driving a deployment with --api), invite, seed and shots commands, the one-server-per-state-dir lock and the first-owner link
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
+import { defaultCredentials, regionOfApi } from '@glass-factory/aws/sigv4';
+import type { CredentialsProvider, Fetch } from '@glass-factory/aws/sigv4';
 import { DEFAULT_LIMITS, FileLedgerStore } from '@glass-factory/runtime';
 import { activePeople, FileCollection, fileStores, makeAuth, Room } from '@glass-factory/surface';
-import type { Person, Role, RoomMessage, SurfaceStores } from '@glass-factory/surface';
+import type { Person, Role, RoomMessage, RunLauncher, RunReader, SurfaceStores } from '@glass-factory/surface';
 import { checkTree, loadVocabulary } from '@glass-factory/tree';
 import type { Finding } from '@glass-factory/tree';
 import { register } from '../gf.ts';
 import { treeCommitOf, walkLayout } from '../run/tree-pin.ts';
 import { checkIntegrity } from '../spec/integrity.ts';
 import { architectureData } from './architecture.ts';
+import { DeploymentApi } from './aws-api.ts';
+import { AwsLauncher } from './aws-launcher.ts';
+import { AwsReader } from './aws-reader.ts';
+import { AwsTailer } from './aws-tailer.ts';
 import { createCodeIndex } from './code-index.ts';
 import { FileRunReader } from './file-reader.ts';
 import { gateAnswers, LAUNCHER_COPY, LocalLauncher } from './local-launcher.ts';
@@ -25,7 +33,7 @@ import { GraphReferenceResolver } from './references.ts';
 import { RevisionWatch } from './revision.ts';
 import { DEMO_STATE, demoSetup, seedDemo } from './seed.ts';
 import { createSurfaceServer, DEFAULT_BIND } from './server.ts';
-import type { LoadedTree } from './server.ts';
+import type { LoadedTree, RunFileSource, SurfaceTailer } from './server.ts';
 import { sourceSnapshot } from './sources.ts';
 import { localGit, PIN_PATH, REPORT_NAME, REPORTS, RUNTIME_GRAPH, SPEC_GRAPH, versions } from './versions.ts';
 
@@ -42,10 +50,25 @@ export const SURFACE_COPY = {
   publicUrl: 'Listening on every address needs --public-url: the address people will open.',
   noOwner: 'This room has no owner yet. Start it with gf surface serve to get the first owner link.',
   noApp: 'The app is not built yet: the API answers, the pages do not. Build packages/surface-app to see them.',
+  apiDemo: '--api and --demo cannot be used together',
+  apiScript: '--script plays local runs: with --api the deployment runs its own published trees',
+  apiHttps: '--api must be an https URL (the ApiUrl output of the api stack)',
+  noRegion: "no region: pass --region, or use the API's execute-api URL",
+  badRegion: (region: string) => `--region is not a region: ${region}`,
 } as const;
 
+const REGION = /^[a-z]{2}(-[a-z]+)+-\d$/;
+
+/** How `--api` reaches the deployment: the transport, the credential chain and the environment (a test's fakes). */
+export interface DeploymentHooks {
+  transport?: Fetch;
+  credentials?: (profile?: string) => CredentialsProvider;
+  env?: Record<string, string | undefined>;
+}
+
 const SERVE_USAGE =
-  'usage: gf surface serve [--state-dir .glass] [--tree <dir> ...] [--script <tree>/<automation>[@<answer>]=<file> ...] [--port 4317] [--host 127.0.0.1] [--public-url <url>] [--demo]\n';
+  'usage: gf surface serve [--state-dir .glass] [--tree <dir> ...] [--script <tree>/<automation>[@<answer>]=<file> ...] [--port 4317] [--host 127.0.0.1] [--public-url <url>] [--demo]\n'
+  + '       gf surface serve --api <url> [--profile <name>] [--region <region>] [--tree <dir> ...] [--state-dir .glass] [--port 4317] [--host 127.0.0.1] [--public-url <url>]\n';
 const INVITE_USAGE = 'usage: gf surface invite [--role member|owner] [--state-dir .glass] [--public-url <url>]\n';
 const SEED_USAGE = `usage: gf surface seed [--state-dir ${DEMO_STATE}] [--public-url <url>]\n`;
 const SHOTS_USAGE = 'usage: gf surface shots [--demo] [--out .glass/shots]\n';
@@ -159,14 +182,17 @@ function inRepo(file: string): string {
  * built app (default: packages/surface-app/dist when it exists); `opts.bindHost` is where to listen instead of
  * `--host`, so a test can ask for a wide host and still listen on loopback.
  */
-export async function serve(args: string[], io: ServeIo = processIo, opts: { appDir?: string | null; bindHost?: string } = {}): Promise<Surface | number> {
+export async function serve(
+  args: string[], io: ServeIo = processIo, opts: { appDir?: string | null; bindHost?: string; deployment?: DeploymentHooks } = {},
+): Promise<Surface | number> {
   let values;
   try {
     ({ values } = parseArgs({
       args,
       options: {
         'state-dir': { type: 'string' }, tree: { type: 'string', multiple: true }, script: { type: 'string', multiple: true }, port: { type: 'string' },
-        host: { type: 'string' }, 'public-url': { type: 'string' }, demo: { type: 'boolean' },
+        host: { type: 'string' }, 'public-url': { type: 'string' }, demo: { type: 'boolean' }, api: { type: 'string' }, profile: { type: 'string' },
+        region: { type: 'string' },
       },
     }));
   } catch (e) {
@@ -174,6 +200,43 @@ export async function serve(args: string[], io: ServeIo = processIo, opts: { app
     return 2;
   }
   const demo = values.demo === true;
+  // The deployment to drive, if any: its API, the region to sign for, and the credentials (as gf smoke takes them).
+  let deployment: { api: URL; region: string; profile: string | undefined } | null = null;
+  if (values.api !== undefined) {
+    if (demo) {
+      io.err(`${SURFACE_COPY.apiDemo}\n${SERVE_USAGE}`);
+      return 2;
+    }
+    if ((values.script ?? []).length > 0) {
+      io.err(`${SURFACE_COPY.apiScript}\n${SERVE_USAGE}`);
+      return 2;
+    }
+    let api: URL;
+    try {
+      api = new URL(values.api.endsWith('/') ? values.api : `${values.api}/`);
+    } catch {
+      io.err(`${SURFACE_COPY.apiHttps}\n${SERVE_USAGE}`);
+      return 2;
+    }
+    if (api.protocol !== 'https:' || api.username !== '' || api.password !== '' || api.search !== '' || api.hash !== '') {
+      io.err(`${SURFACE_COPY.apiHttps}\n${SERVE_USAGE}`);
+      return 2;
+    }
+    const env = opts.deployment?.env ?? process.env;
+    const region = values.region ?? regionOfApi(api.href) ?? env.AWS_REGION ?? env.AWS_DEFAULT_REGION;
+    if (region === undefined || region === '') {
+      io.err(`${SURFACE_COPY.noRegion}\n${SERVE_USAGE}`);
+      return 2;
+    }
+    if (!REGION.test(region)) {
+      io.err(`${SURFACE_COPY.badRegion(region)}\n${SERVE_USAGE}`);
+      return 2;
+    }
+    deployment = { api, region, profile: values.profile };
+  } else if (values.profile !== undefined || values.region !== undefined) {
+    io.err(`--profile and --region sign requests to a deployment: give --api too\n${SERVE_USAGE}`);
+    return 2;
+  }
   const stateArg = values['state-dir'] ?? (demo ? DEMO_STATE : DEFAULT_STATE);
   const stateDir = path.resolve(stateArg);
   const host = values.host ?? DEFAULT_BIND.host;
@@ -196,8 +259,8 @@ export async function serve(args: string[], io: ServeIo = processIo, opts: { app
     return 2;
   }
 
-  // Trees and scripts: the demo's (also when no tree is given), then any given.
-  const base = demo || (values.tree ?? []).length === 0 ? demoSetup(ROOT) : { trees: {}, scripts: {} };
+  // Trees and scripts: the demo's (also when no tree is given, unless a deployment is driven), then any given.
+  const base = demo || ((values.tree ?? []).length === 0 && deployment === null) ? demoSetup(ROOT) : { trees: {}, scripts: {} };
   const dirs: Record<string, string> = { ...base.trees };
   const scripts: Record<string, string> = { ...base.scripts };
   for (const arg of values.script ?? []) {
@@ -295,8 +358,26 @@ export async function serve(args: string[], io: ServeIo = processIo, opts: { app
       SPEC_GRAPH, RUNTIME_GRAPH, PIN_PATH, ...Object.values(scripts), ...sources.files(),
     ];
     const revision = new RevisionWatch(git, ROOT, watched);
-    const reader = new FileRunReader(stateDir);
-    const launcher = new LocalLauncher({ stateDir, trees: treeDirs, scripts, failed });
+    let reader: RunReader;
+    let launcher: RunLauncher;
+    let tailer: SurfaceTailer | undefined;
+    let files: RunFileSource | undefined;
+    if (deployment !== null) {
+      // The deployment's runs, read and driven through its signed API: nothing of them is kept on this machine.
+      const hooks = opts.deployment ?? {};
+      const api = new DeploymentApi({
+        api: deployment.api.href, region: deployment.region, credentials: (hooks.credentials ?? defaultCredentials)(deployment.profile),
+        ...(hooks.transport ? { transport: hooks.transport } : {}),
+      });
+      const aws = new AwsReader(api);
+      reader = aws;
+      files = aws;
+      tailer = new AwsTailer(aws);
+      launcher = new AwsLauncher({ api, trees: Object.fromEntries(Object.entries(trees).map(([name, t]) => [name, t.tree])), onStarted: (runs) => runs.forEach((r) => aws.note(r)), failed });
+    } else {
+      reader = new FileRunReader(stateDir);
+      launcher = new LocalLauncher({ stateDir, trees: treeDirs, scripts, failed });
+    }
     const room = new Room({
       messages: new FileCollection<RoomMessage>(path.join(surfaceDir(stateDir), 'room.json')),
       people: stores.people,
@@ -311,6 +392,7 @@ export async function serve(args: string[], io: ServeIo = processIo, opts: { app
       stateDir, appDir, publicUrl, room, auth, people: stores.people, launcher, reader, trees, scripts: named,
       ledger: new FileLedgerStore(path.join(stateDir, 'ledger.json')), limits: DEFAULT_LIMITS, architecture,
       versions: versions(ROOT, git, treeDirs), refreshVersions: () => versions(ROOT, git, treeDirs), sources, codeIndex, revision,
+      ...(tailer ? { tailer } : {}), ...(files ? { files } : {}),
     });
     closeServer = surface.close;
     if (!LOOPBACK(host)) io.err(`${HOST_WARNING}\n`);
@@ -321,7 +403,7 @@ export async function serve(args: string[], io: ServeIo = processIo, opts: { app
         resolve();
       });
     });
-    io.out(`Glass Factory surface at ${publicUrl} (state: ${stateArg})\n`);
+    io.out(`Glass Factory surface at ${publicUrl} (state: ${stateArg}${deployment ? `; deployment: ${deployment.api.host}` : ''})\n`);
 
     let closing: Promise<void> | null = null;
     return {

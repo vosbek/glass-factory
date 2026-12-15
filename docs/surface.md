@@ -1,8 +1,8 @@
 # The shared surface
 
 The surface is a web app for a small team. People talk in a room, start a factory run with a command, answer the
-gates a run opens, and then look at what the run did and at the spec and code behind it. In this plan it runs on one
-machine, with scripted runs in place of a model (L-21, L-9). Plan 5 puts it on AWS.
+gates a run opens, and then look at what the run did and at the spec and code behind it. It runs on one machine: with
+scripted runs in place of a model (L-9), or driving a deployment's runs through its signed API (`--api`, L-21).
 
 It has four tabs: Room, Runs, Factory and Architecture.
 
@@ -17,8 +17,9 @@ npm run gf -- surface serve --demo
 
 `--demo` loads the two example trees and seeds `.glass/demo` with a room the first time: three invented people (Demo
 owner, Ana Lima and Sam Ortiz), a few messages and five real engine runs. One is approved, one rejected, one waits at
-its gate, one stopped, and one draws a city. The seed never writes an event by hand: each run is one the engine ran
-with the scripted harness. Every later start reuses the seeded room.
+its gate, one stopped, and one is a finished Pocket City run for "Gion, Kyoto": its draw stage published `city.png`
+and a member answered `publish` at its review gate. The seed never writes an event by hand: each run is one the
+engine ran with the scripted harness. Every later start reuses the seeded room.
 
 The server prints a one-use link that signs in as an owner of the demo room. Open it in a browser on the same
 machine and pick the name your teammates will see. The link is a credential: do not paste it into a chat, an issue or
@@ -34,6 +35,8 @@ Options of `gf surface serve`:
 | `--port <n>` | Default 4317. |
 | `--host <addr>` | Default `127.0.0.1`. Anything wider prints a warning, and listening on every address needs `--public-url`. |
 | `--public-url <url>` | The address people will open. Invite links and the Host check use it. |
+| `--api <url>` | Drive this deployment instead of local runs: see [Drive a deployment](#drive-a-deployment). Not with `--demo` or `--script`. |
+| `--profile <name>`, `--region <region>` | With `--api`: the credential profile and region to sign with, as `gf smoke` takes them. |
 
 Other commands:
 
@@ -192,7 +195,21 @@ Both trees are in `examples/trees`, and their scripts are in `examples/scripts`.
 | Tree | Command | What it does | Scripts |
 | --- | --- | --- | --- |
 | `gate-demo` (named `case`) | `/review` | Stage `draft` opens the `approval` gate with `approve or reject`. Approve goes on to `ship`, then ends. Reject ends without shipping. | `gate-approve.yaml`, and `gate-reject.yaml` after a reject answer. The seed also uses `demo-stop.yaml`, whose every move is refused, for its stopped run. |
-| `city-demo` | `/city <name>` | No gate. `map` finds a preset in the `city-sketch` skill, then `draw` sketches it. The drawing is made only from the tool result the run recorded. | `demo-city.yaml` |
+| `city-demo` | `/city <place>` | A local stand-in for the trees repo's `pocket-city` (ruling PF-2), on the light runner only: no kit, no network. The same stages (`find`, `map`, `draw`, `inspect`, `review`), edges and gate: `review` opens `approve` with `publish / redraw / reject`. Publish and reject end the run; redraw goes back to `draw`. `draw` publishes the run file `city.png`. | `pocket-city/city.yaml`, and `city@publish.yaml` or `city@redraw.yaml` after those answers; `city.yaml` also ends the run on reject. One redraw is scripted. |
+
+The stand-in's picture is `examples/scripts/pocket-city/fixtures/city.png`: the same fixed picture on every run,
+whatever place was asked for, with a banner that says it is a scripted stand-in and not a kit render. A script's
+`file` step publishes it (D-31) to `<state-dir>/runs/<run>/files/city.png`, where the room's
+`/api/runs/<run>/files/city.png` reads it. `tools/surface/stand-in-png.ts` draws it in plain Node; run
+`npx tsx tools/surface/stand-in-png.ts` to write it again, and a test checks the committed file against it.
+
+Two tests keep the stand-in in step with the trees repo (`tools/surface/pocket-city-drift.test.ts`): the stand-in's
+stage names, edges (with their `when` text), gate names and outputs must equal `pocket-city`'s, and `find.mjs`'s copy
+of the address detector must agree with the room's `looksLikeAddress` on one shared case list. They look for the trees
+repo at `./trees`, then `../glass-factory-trees`, and skip with a message when it is not there, so `npm test` passes
+without it. With `GF_TREES_DIR` set (a path, relative to this repo or absolute) they look only there and fail when the
+tree is missing. CI sets it in its "tests against trees" step, after it checks the trees repo out at `./trees`; that
+step also runs the minimal tree end to end (`tools/run/commands.test.ts`).
 
 ## Privacy
 
@@ -210,7 +227,44 @@ a changed tree, keeps its own message.
 The room text, the trees' files and the events are shown as text, never as HTML. The server answers only requests
 whose Host is the address it was started for, and it serves only files from the lists it read at start.
 
+## Drive a deployment
+
+```
+npm run gf -- surface serve --api https://<api id>.execute-api.<region>.amazonaws.com --tree ../glass-factory-trees/pocket-city [--profile <name>] [--region <region>]
+```
+
+With `--api`, the room shows and drives that deployment's runs. The server still runs on your machine (L-21), and every
+request it makes to the deployment is signed with your own credentials, from the default chain or `--profile`, as
+`gf smoke` signs them. The region comes from `--region`, else from the API's address, else from `AWS_REGION`.
+
+- **Commands** are the chat-command automations of the trees you load with `--tree`. Load the trees the deployment
+  has published. With no `--tree`, the room offers no commands; the example trees are not loaded.
+- **A command** starts a run with `POST /runs`, with every name in it replaced by a handle. Its idempotency key comes
+  from the room message, so a retry never starts a second run.
+- **A gate answer** goes to the deployment with the member's handle. The deployment records your credentials'
+  principal as the approver, named `<handle> via <principal>` (P5-5). The room shows only the handle, or `operator`
+  for an answer given outside the room; the principal's ARN never reaches a browser (T6-5). Every event and run
+  state the server reads, in any mode, has each approver reduced so, and every ARN in it cut to `arn:…:<resource
+  type>`, before any page, inspector or live update sees it.
+- **Runs** are read from the deployment: the list every 30 seconds, and every 2 seconds each run that has not ended.
+  The Runs list never waits for a run's first read: a run not yet read shows what the list says of it, is read in
+  the background, a few at a time, and its row updates when the read lands. Nothing of them is written to the state
+  directory. The room, the people and the sessions still live there, so use
+  a state directory of its own for each deployment.
+- **A run's files** (a picture, a page) are read through the deployment for members only. A page is only ever a
+  download, in a sandbox.
+- **When the deployment cannot be reached** (no answer, or a 5xx, two reads in a row), the room says `Can't reach the
+  deployment. Retrying.` once, keeps every run as it last saw it, and says so again when the deployment answers. A run
+  is never shown as ended because a read failed. While it waits, it reads less often: 4, 8, 16, then every 30 seconds.
+- **When the deployment refuses the credentials** (a 401 or 403, for example once they expire), the room says `The
+  deployment refused this machine's credentials. Refresh them, then the room retries.` Refresh them (for example
+  `aws sso login --profile <name>`); the room picks them up at its next read.
+- **The cost meter** shows this machine's ledger, not the deployment's.
+
+`--api` cannot be used with `--demo` or `--script`. No credential or header is ever printed or logged.
+
 ## What plan 5 adds
 
-Plan 5 runs the same core on AWS, behind a WebSocket API, so a deployment's supervised gates can be answered from the
-surface, with model runs in place of scripts. Until then the surface is local only (L-21).
+Plan 5 drives a deployment from the room (`--api`, above), so a deployment's supervised gates can be answered from
+the surface, with model runs in place of scripts. Hosting the surface itself on AWS, behind a WebSocket API, waits for
+a later plan (L-21).

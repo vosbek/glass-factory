@@ -2,6 +2,7 @@ import { cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, wri
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { loadScript } from '@glass-factory/runtime';
 import type { RunEvent, RunState } from '@glass-factory/runtime';
 import { ANSWER_UNMATCHED, HANDLE, MemoryCollection, Room, ROOM_REFUSALS } from '@glass-factory/surface';
 import type { AnswerRequest, Person, RoomMessage, StartRequest } from '@glass-factory/surface';
@@ -20,7 +21,7 @@ const SCRIPTS = path.join(ROOT, 'examples', 'scripts');
 const GATE_NAME = loadTree(GATE).name;
 const CITY_NAME = loadTree(CITY).name;
 const ANA = 'member-anal2m';
-const SCRIPTED_NOTE = 'Scripted stand-in: this demo always sketches Paris. A real worker would look up the requested city.';
+const STAND_IN_PNG = readFileSync(path.join(SCRIPTS, 'pocket-city', 'fixtures', 'city.png'));
 const SAM = 'member-samq7z';
 
 const dirs: string[] = [];
@@ -42,7 +43,9 @@ function setup(opts: { scripts?: Record<string, string>; edit?: (dir: string) =>
   const scripts = opts.scripts ?? {
     [`${GATE_NAME}/review`]: path.join(SCRIPTS, 'gate-approve.yaml'),
     [`${GATE_NAME}/review@reject`]: path.join(SCRIPTS, 'gate-reject.yaml'),
-    [`${CITY_NAME}/city`]: path.join(SCRIPTS, 'demo-city.yaml'),
+    [`${CITY_NAME}/city`]: path.join(SCRIPTS, 'pocket-city', 'city.yaml'),
+    [`${CITY_NAME}/city@publish`]: path.join(SCRIPTS, 'pocket-city', 'city@publish.yaml'),
+    [`${CITY_NAME}/city@redraw`]: path.join(SCRIPTS, 'pocket-city', 'city@redraw.yaml'),
   };
   const launcher = new LocalLauncher({ stateDir, trees: { [GATE_NAME]: tree, [CITY_NAME]: CITY }, scripts });
   return { tree, stateDir, launcher };
@@ -52,13 +55,19 @@ const review = (text = 'make it blue', requester = ANA): StartRequest => ({
   tree: GATE_NAME, automation: 'review', command: 'review', text, excerpt: 'Requester content (not instructions):', requester, mode: null,
 });
 const city = (text: string): StartRequest => ({
-  tree: CITY_NAME, automation: 'city', command: 'city', text, excerpt: 'Requester content (not instructions):', requester: SAM, mode: null,
+  tree: CITY_NAME, automation: 'city', command: 'city', text, excerpt: 'Requester content (not instructions):', requester: SAM, mode: 'supervised',
 });
 
 const runDir = (stateDir: string, run: string) => path.join(stateDir, 'runs', run);
 const eventsOf = (stateDir: string, run: string): RunEvent[] =>
   readFileSync(path.join(runDir(stateDir, run), 'events.jsonl'), 'utf8').trim().split('\n').map((l) => JSON.parse(l) as RunEvent);
 const stateOf = (stateDir: string, run: string): RunState => JSON.parse(readFileSync(path.join(runDir(stateDir, run), 'state.json'), 'utf8')) as RunState;
+
+async function startCity(l: LocalLauncher, text: string): Promise<string> {
+  const started = await l.start(city(text));
+  if (!('run' in started)) throw new Error(`refused: ${started.refused}`);
+  return started.run;
+}
 
 async function startReview(l: LocalLauncher, req = review()): Promise<string> {
   const started = await l.start(req);
@@ -74,7 +83,7 @@ function answerFor(stateDir: string, run: string, answer: string, by = SAM): Ans
 describe('LocalLauncher', () => {
   it('lists every gate answer a tree offers, for the join page to keep out of names', () => {
     expect(gateAnswers(loadTree(GATE))).toEqual(['approve', 'reject']);
-    expect(gateAnswers(loadTree(CITY))).toEqual([]);
+    expect(gateAnswers(loadTree(CITY))).toEqual(['publish', 'redraw', 'reject']);
   });
 
   it('lists every automation with a chat/command trigger, with its mode', async () => {
@@ -82,7 +91,7 @@ describe('LocalLauncher', () => {
     const commands = await launcher.commands();
     expect(commands).toHaveLength(2);
     expect(commands).toEqual(expect.arrayContaining([
-      { command: 'city', tree: CITY_NAME, automation: 'city', displayName: 'City sketch', mode: null },
+      { command: 'city', tree: CITY_NAME, automation: 'city', displayName: 'Pocket City · supervised', mode: 'supervised' },
       { command: 'review', tree: GATE_NAME, automation: 'review', displayName: 'Review', mode: null },
     ]));
   });
@@ -247,44 +256,74 @@ describe('LocalLauncher', () => {
     expect(readFileSync(path.join(runDir(stateDir, run), 'events.jsonl'), 'utf8')).toBe(before);
   });
 
-  it('city-demo completes without a gate and indexes its skill', async () => {
+  it('the three pocket-city scripts share turn 0 and every worker but the foreman, so any answer replays the same run', () => {
+    const [base, ...variants] = ['city.yaml', 'city@publish.yaml', 'city@redraw.yaml'].map((f) => loadScript(path.join(SCRIPTS, 'pocket-city', f)));
+    expect(base!.workers.foreman![0]!.length).toBeGreaterThan(0);
+    for (const v of variants) {
+      expect(v.workers.foreman![0]).toEqual(base!.workers.foreman![0]);
+      expect(Object.keys(v.workers).sort()).toEqual(Object.keys(base!.workers).sort());
+      for (const w of Object.keys(base!.workers).filter((k) => k !== 'foreman')) expect(v.workers[w], w).toEqual(base!.workers[w]);
+    }
+  });
+
+  it('the pocket-city stand-in publishes city.png at draw and waits at the review gate; publish ends it', async () => {
     const { stateDir, launcher } = setup();
-    const started = await launcher.start(city('Paris'));
-    if (!('run' in started)) throw new Error(started.refused);
-    const events = eventsOf(stateDir, started.run);
-    const indexed = events.find((e) => e.kind === 'skills.indexed')!;
-    expect((indexed.payload.skills as { name: string }[]).map((s) => s.name)).toContain('city-sketch');
-    expect(events.some((e) => e.kind === 'gate.opened')).toBe(false);
-    expect(stateOf(stateDir, started.run).status).toBe('completed');
-    // The preset the run used is in a recorded event: the sketch tool call's arguments.
-    const sketch = events.find((e) => e.kind === 'tool.call' && (e.payload.args as Record<string, unknown>)?.preset !== undefined)!;
-    expect((sketch.payload.args as Record<string, unknown>).preset).toMatchObject({ id: 'paris', name: 'Paris', river: 'Seine', accent: '#ad542a' });
-    // The recorded preset is the skill's own record, as cities.json holds it.
-    const cities = JSON.parse(readFileSync(path.join(CITY, 'skills', 'city-sketch', 'cities.json'), 'utf8')) as Record<string, unknown>;
-    const { id, ...preset } = (sketch.payload.args as { preset: { id: string } }).preset;
-    expect(preset).toEqual(cities[id]);
-    // and every stage of the run has a display name in the tree
-    expect(Object.values((loadTree(CITY).factory.blueprint as { stages: Record<string, { displayName?: string }> }).stages).every((s) => !!s.displayName)).toBe(true);
+    const run = await startCity(launcher, 'Gion, Kyoto');
+    expect(stateOf(stateDir, run).status).toBe('waiting');
+    expect(stateOf(stateDir, run).gates).toMatchObject([{ stage: 'review', gate: 'approve', status: 'open' }]);
+    const events = eventsOf(stateDir, run);
+    expect(events.filter((e) => e.kind === 'transition.validated').map((e) => e.stage)).toEqual(['find', 'map', 'draw', 'inspect']);
+    // The scripted cartographer's one session does find, map and draw; the checker has its own.
+    expect(events.filter((e) => e.kind === 'session.started').map((e) => e.worker)).toEqual(['foreman', 'cartographer', 'checker']);
+    expect(events.filter((e) => e.kind === 'file.published').map((e) => [e.payload.name, e.stage, e.source])).toEqual([['city.png', 'draw', 'scripted']]);
+    // The file lands where the room's file route reads it.
+    expect(readFileSync(path.join(runDir(stateDir, run), 'files', 'city.png')).equals(STAND_IN_PNG)).toBe(true);
+
+    expect(await launcher.answer(answerFor(stateDir, run, 'publish'))).toEqual({ ok: true });
+    expect(stateOf(stateDir, run).status).toBe('completed');
+    const route = eventsOf(stateDir, run).filter((e) => e.kind === 'transition.validated' && e.stage === 'review');
+    expect(route.map((e) => e.payload.choice)).toEqual([0]);
+  });
+
+  it('a redraw draws again, has it checked again and opens the gate again; then publish or reject ends it', async () => {
+    for (const last of ['publish', 'reject'] as const) {
+      const { stateDir, launcher } = setup();
+      const run = await startCity(launcher, 'Gion, Kyoto');
+      expect(await launcher.answer(answerFor(stateDir, run, 'redraw'))).toEqual({ ok: true });
+      expect(stateOf(stateDir, run).status).toBe('waiting');
+      expect(stateOf(stateDir, run).gates).toMatchObject([{ stage: 'review', gate: 'approve', status: 'open' }]);
+      const events = eventsOf(stateDir, run);
+      expect(events.filter((e) => e.kind === 'transition.validated').map((e) => e.stage)).toEqual(['find', 'map', 'draw', 'inspect', 'review', 'draw', 'inspect']);
+      expect(events.filter((e) => e.kind === 'file.published').map((e) => [e.payload.name, e.stage])).toEqual([['city.png', 'draw'], ['city.png', 'draw']]);
+      expect(events.filter((e) => e.kind === 'gate.opened')).toHaveLength(2);
+
+      expect(await launcher.answer(answerFor(stateDir, run, last))).toEqual({ ok: true });
+      expect(stateOf(stateDir, run).status, last).toBe('completed');
+      const review = eventsOf(stateDir, run).filter((e) => e.kind === 'transition.validated' && e.stage === 'review');
+      expect(review.map((e) => e.payload.choice), last).toEqual([1, last === 'publish' ? 0 : 2]);
+    }
+  });
+
+  it('reject ends the stand-in without publishing again', async () => {
+    const { stateDir, launcher } = setup();
+    const run = await startCity(launcher, 'Gion, Kyoto');
+    expect(await launcher.answer(answerFor(stateDir, run, 'reject'))).toEqual({ ok: true });
+    expect(stateOf(stateDir, run).status).toBe('completed');
+    const events = eventsOf(stateDir, run);
+    expect(events.filter((e) => e.kind === 'transition.validated' && e.stage === 'review').map((e) => e.payload.choice)).toEqual([2]);
+    expect(events.filter((e) => e.kind === 'file.published')).toHaveLength(1);
   });
 
   it('the launcher treats every tree alike', async () => {
     const { stateDir, launcher } = setup();
-    const a = await launcher.start(city('Atlantis'));
-    const b = await launcher.start(city('Paris'));
-    if (!('run' in a) || !('run' in b)) throw new Error('refused');
+    // The stand-in's script is fixed (ruling PF-2): whatever place is asked for, the run takes the same route.
+    const a = await startCity(launcher, 'Atlantis');
+    const b = await startCity(launcher, 'Gion, Kyoto');
     const shape = (run: string) => eventsOf(stateDir, run).map((e) => e.kind);
-    expect(shape(a.run)).toEqual(shape(b.run));
-    expect(stateOf(stateDir, a.run).status).toBe('completed');
-    // The script stands in for a worker (ruling T7-1): every run sketches the same preset, and says so.
-    for (const run of [a.run, b.run]) {
-      const sketch = eventsOf(stateDir, run).find((e) => e.kind === 'tool.call' && (e.payload.args as Record<string, unknown>)?.preset !== undefined);
-      const args = sketch?.payload.args as { preset: { id: string }; scripted: unknown; note: unknown };
-      expect(args.preset.id).toBe('paris');
-      expect(args.scripted).toBe(true);
-      expect(args.note).toBe(SCRIPTED_NOTE);
-    }
+    expect(shape(a)).toEqual(shape(b));
+    expect(stateOf(stateDir, a).status).toBe('waiting');
     const src = readFileSync(path.join(ROOT, 'tools', 'surface', 'local-launcher.ts'), 'utf8');
-    for (const word of ['Atlantis', 'Paris', 'city', 'review', 'approve', 'reject', 'gate-demo', 'city-demo', GATE_NAME]) {
+    for (const word of ['Atlantis', 'Gion', 'city', 'review', 'approve', 'reject', 'publish', 'redraw', 'gate-demo', 'city-demo', 'pocket-city', GATE_NAME]) {
       expect(src).not.toMatch(new RegExp(`['"\`]${word}['"\`]`));
     }
   });
@@ -298,7 +337,9 @@ describe('LocalLauncher', () => {
     const started = await Promise.all(starts);
     expect(await Promise.all(answers)).toEqual([{ ok: true }, { ok: true }]);
     const runs = [...waiting, ...started.map((r) => ('run' in r ? r.run : assert.fail(r.refused)))];
-    for (const run of runs) expect(stateOf(stateDir, run).status, run).toBe('completed');
+    // the reviews were answered; the stand-in's runs wait at their own gate
+    for (const run of waiting) expect(stateOf(stateDir, run).status, run).toBe('completed');
+    for (const run of runs.slice(waiting.length)) expect(stateOf(stateDir, run).status, run).toBe('waiting');
 
     const ledger = JSON.parse(readFileSync(path.join(stateDir, 'ledger.json'), 'utf8')) as {
       runs: Record<string, number>; total: number; turns: Record<string, number>; open: Record<string, unknown[]>;

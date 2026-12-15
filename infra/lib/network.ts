@@ -7,7 +7,7 @@
 //
 // What a deny-all runner can still reach, exactly:
 // - by name, the platform names only: the regional endpoints of the Bedrock control plane, Bedrock runtime (on the
-//   direct model route only: on the gateway route, D-25, the runner's role cannot invoke Bedrock, and its model calls
+//   direct model route only: on the gateway route, D-25, no runner role can invoke Bedrock, and sessions' model calls
 //   go to the gateway), AgentCore (and every `*.gateway.bedrock-agentcore` name of the region, the model gateway's
 //   included), DynamoDB, SSM, Secrets Manager, STS (also global), Logs,
 //   S3 (path style and every `*.s3` bucket name of the region), ECR's API and this account's registry. Names under
@@ -98,8 +98,11 @@ export interface EgressVpcProps {
   policy: Policy;
   /** Two availability zone IDs AgentCore supports in VPC mode (`azIdsFor`). */
   azIds: string[];
-  /** The buckets the runtimes use (names), each with the key patterns they read or write (`*`, `runs/*`). */
-  buckets: { name: string; keys: string[] }[];
+  /**
+   * The buckets the runtimes use (names), each with the key patterns they read or write (`*`, `runs/*`), and those of
+   * them they may also delete in (`deletes`, none by default).
+   */
+  buckets: { name: string; keys: string[]; deletes?: string[] }[];
   /** The ARNs of the tables the runtimes use. */
   tables: string[];
   /** How the runtimes reach models: Bedrock runtime is resolvable on the direct route only. */
@@ -146,6 +149,10 @@ export class EgressVpc extends Construct {
       sid: 'DeploymentObjects', principals: [new AnyPrincipal()], actions: ['s3:GetObject', 's3:PutObject'],
       resources: props.buckets.flatMap((b) => b.keys.map((k) => `${bucketArn(b.name)}/${k}`)),
     }));
+    const deletes = props.buckets.flatMap((b) => (b.deletes ?? []).map((k) => `${bucketArn(b.name)}/${k}`));
+    if (deletes.length > 0) {
+      s3.addToPolicy(new PolicyStatement({ sid: 'DeploymentDeletes', principals: [new AnyPrincipal()], actions: ['s3:DeleteObject'], resources: deletes }));
+    }
     s3.addToPolicy(new PolicyStatement({
       sid: 'DeploymentListing', principals: [new AnyPrincipal()], actions: ['s3:ListBucket'],
       resources: props.buckets.filter((b) => b.keys.some((k) => k !== '*')).map((b) => bucketArn(b.name)),

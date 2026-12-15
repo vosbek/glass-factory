@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { commitBody, EXCERPT_HEADER, excerptFor, HANDLE, newHandle, toHandles } from '../src/index.ts';
+import { ADDRESS_REFUSAL, approverHandle, commitBody, EXCERPT_HEADER, excerptFor, forBrowser, HANDLE, looksLikeAddress, maskArns, newHandle, OPERATOR, toHandles } from '../src/index.ts';
 import type { Person } from '../src/index.ts';
 
 const person = (id: string, handle: string, name: string): Person => ({
@@ -198,5 +198,163 @@ describe('excerptFor', () => {
 
   it('is only the label when there are no messages', () => {
     expect(excerptFor([], people)).toBe(EXCERPT_HEADER);
+  });
+});
+
+describe('looksLikeAddress', () => {
+  // The plan's case list, verbatim; the trees repo's find.mjs reuses it (ruling PF-1).
+  const ADDRESSES = [
+    '12 Rua das Flores, Porto',
+    'Rua das Flores 12',
+    '221B Baker Street',
+    '41.1496, -8.6110',
+    '41.1496 -8.6110',
+    'apt 4, 10 Main St',
+    '10 Downing St',
+  ];
+  const PLACES = [
+    'Gion, Kyoto',
+    'Porto Ribeira',
+    'Times Square',
+    'the 5th arrondissement',
+    'Route 66 diner',
+    'Area 51',
+    'Paris 1900',
+  ];
+
+  it('finds a house number next to a street word, coordinates, or a flat number', () => {
+    for (const t of ADDRESSES) expect([t, looksLikeAddress(t)]).toEqual([t, true]);
+  });
+
+  it('lets places through: neighbourhoods, landmarks, towns, and numbers that are not house numbers', () => {
+    for (const t of PLACES) expect([t, looksLikeAddress(t)]).toEqual([t, false]);
+  });
+
+  it('reads street words in English, Portuguese, Spanish, French, German and Italian, in either order, accents and case aside', () => {
+    for (const t of ['Calle Mayor 5', 'calle mayor, 5', '15 rue de Rivoli', 'Hauptstraße 12', 'Hauptstr. 12, Berlin', 'Via Roma 3', '7 PRAÇA DO COMÉRCIO', '12-14 Avenida da Liberdade', '12/3 Main St']) {
+      expect([t, looksLikeAddress(t)]).toEqual([t, true]);
+    }
+    // A street word with no house number near it, or a number too far from it, is a place.
+    for (const t of ['Rua Augusta', 'Champs-Élysées avenue', 'Via Roma was quiet back in 1990', '']) expect([t, looksLikeAddress(t)]).toEqual([t, false]);
+  });
+
+  it('finds coordinates, in either order, only when both are decimals of 3 places or more in range', () => {
+    for (const t of ['-33.8688,151.2093', 'near 41.1496; -8.6110 please', '-8.6110, 41.1496']) expect([t, looksLikeAddress(t)]).toEqual([t, true]);
+    for (const t of ['91.1234, 100.1234', '41.1496, -181.0000', '41, -8', '1.5 2.5', '41.15, -8.61', 'version 41.1496']) expect([t, looksLikeAddress(t)]).toEqual([t, false]);
+  });
+
+  it('finds coordinates written with degree signs or hemisphere letters, still 3 places or more', () => {
+    for (const t of ['41.1496° N, 8.6110° W', '41.1496N 8.6110W', '41.1496 N 8.6110 W', '41.1496°, -8.6110°', 'N 41.1496, W 8.6110']) {
+      expect([t, looksLikeAddress(t)]).toEqual([t, true]);
+    }
+    for (const t of ['41.15° N, 8.61° W', '41.1N 8.6W', '91.1234° N, 100.1234° W']) expect([t, looksLikeAddress(t)]).toEqual([t, false]);
+  });
+
+  it('pins the false refusals it accepts: a 4-digit number near a street word reads as a house number', () => {
+    // Refusing is the safe side (ruling T3-4): the sender is asked for a neighbourhood, a landmark or a town, and
+    // nothing is stored. A narrower rule would let some real addresses through.
+    for (const t of ['Times Square in 1999', 'St Ives 3 days']) expect([t, looksLikeAddress(t)]).toEqual([t, true]);
+    for (const t of ['Gion, Kyoto', 'Times Square', 'Porto Ribeira']) expect([t, looksLikeAddress(t)]).toEqual([t, false]);
+  });
+
+  it('finds a flat, unit or suite number', () => {
+    for (const t of ['flat 2B', 'Unit 7', 'suite #12', 'apt. 4']) expect([t, looksLikeAddress(t)]).toEqual([t, true]);
+    for (const t of ['a flat white', 'unit tests']) expect([t, looksLikeAddress(t)]).toEqual([t, false]);
+  });
+
+  it('runs in linear time on adversarial input: each case within 50 ms at about 4,000 characters', () => {
+    const timed = (input: string) => {
+      const started = performance.now();
+      const out = looksLikeAddress(input);
+      return { out, ms: performance.now() - started };
+    };
+    looksLikeAddress('warm up 12 Rua das Flores 41.1496, -8.6110');
+    const cases: [string, string, boolean][] = [
+      // The gap between two degrees: a long run of spaces (n^5 backtracking before fix round 2).
+      ['spaces then a letter between degrees', '1.123' + ' '.repeat(3980) + 'x 2.456', false],
+      ['only spaces between degrees: a gap over 16 characters is not one pair', '41.1496' + ' '.repeat(4000) + '-8.6110', false],
+      ['separators and hemisphere letters between degrees', '41.1496' + ' ,n;s'.repeat(800) + '8.6110', false],
+      // A word's trailing dots and dashes (quadratic before fix round 2).
+      ['dots inside a word', 'a' + '.'.repeat(4000) + 'b', false],
+      ['dashes and dots inside a word', 'a' + '-.'.repeat(2000) + 'b', false],
+      ['leading marks on a word', '#'.repeat(4000) + '12 Main St', true],
+      // A degree's digits.
+      ['a long run of decimals', '1.' + '1'.repeat(4000) + '.', false],
+    ];
+    for (const [label, input, expected] of cases) {
+      const { out, ms } = timed(input);
+      expect([label, out]).toEqual([label, expected]);
+      expect([label, ms < 50]).toEqual([label, true]);
+    }
+  });
+
+  it('has the refusal copy of the plan', () => {
+    expect(ADDRESS_REFUSAL).toBe('Pocket City draws places, not homes. Try a neighbourhood, a landmark or a town.');
+  });
+});
+
+describe('what a browser may see of an approver (T6-5)', () => {
+  const ARN = 'arn:aws:iam::111122223333:role/acme-operator';
+  const STS = 'arn:aws:sts::111122223333:assumed-role/acme-operator/dana-session';
+
+  it('shows an approver as its handle, from a handle id or a `<handle> via` name, else operator; never an id that is not a handle', () => {
+    expect(approverHandle({ id: 'member-abcdef', name: 'member-abcdef' })).toBe('member-abcdef');
+    expect(approverHandle({ id: 'member-abcdef', name: 'Ana Lima' })).toBe('member-abcdef');
+    expect(approverHandle({ id: STS, name: 'member-abcdef via dana-session' })).toBe('member-abcdef');
+    expect(approverHandle({ id: STS, name: 'dana-session' })).toBe(OPERATOR);
+    expect(approverHandle({ id: ARN })).toBe(OPERATOR);
+    expect(approverHandle({ id: STS, name: 'member-abcdefg via x' })).toBe(OPERATOR);
+    expect(approverHandle(null)).toBe(OPERATOR);
+    expect(OPERATOR).toBe('operator');
+  });
+
+  it('cuts every ARN to its resource type, wherever it sits in a text', () => {
+    expect(maskArns(`denied for ${ARN} (retry)`)).toBe('denied for arn:…:role (retry)');
+    expect(maskArns(`"${STS}"`)).toBe('"arn:…:assumed-role"');
+    // S3 ARNs have no resource type: the bucket is the resource, so nothing of it stays (T6-P).
+    expect(maskArns('arn:aws-us-gov:s3:::acme-bucket/key')).toBe('arn:…');
+    expect(maskArns('nothing here')).toBe('nothing here');
+    expect(maskArns(`${ARN} and ${STS}`)).not.toMatch(/111122223333|acme-operator|dana-session/);
+  });
+
+  it('an ARN with no resource type is cut to arn:… alone; one with a type keeps only the type (T6-P)', () => {
+    expect(maskArns('topic arn:aws:sns:us-east-1:111122223333:acme-alerts-111122223333 gone')).toBe('topic arn:… gone');
+    expect(maskArns('queue arn:aws:sqs:eu-west-1:111122223333:acme-queue')).toBe('queue arn:…');
+    expect(maskArns('arn:aws:s3:::acme-111122223333-bucket')).toBe('arn:…');
+    expect(maskArns('arn:aws:lambda:us-east-1:111122223333:function:acme-fn')).toBe('arn:…:function');
+    expect(maskArns('arn:aws:dynamodb:us-east-1:111122223333:table/acme-table')).toBe('arn:…:table');
+  });
+
+  it('an ARN is masked only where it starts a word: "learn:aws" or "yarn:aws-x" is not an ARN (T6-P)', () => {
+    expect(maskArns('learn:aws:iam::111122223333:role/x')).toBe('learn:aws:iam::111122223333:role/x');
+    expect(maskArns('yarn:aws-thing')).toBe('yarn:aws-thing');
+    expect(maskArns(`(${ARN})`)).toBe('(arn:…:role)');
+    expect(maskArns(`role_arn=${ARN}`)).toBe('role_arn=arn:…:role');
+    expect(maskArns(`role_${ARN}`)).not.toMatch(/111122223333/);
+  });
+
+  it('a `__proto__` key is copied as a plain field, masked, never set as the copy\'s prototype (T6-P)', () => {
+    const input = JSON.parse(`{"__proto__": {"note": "${ARN}", "approver": {"id": "${STS}", "name": "dana-session"}}, "b": 1}`) as Record<string, unknown>;
+    const out = forBrowser(input);
+    expect(Object.getPrototypeOf(out)).toBe(Object.prototype);
+    expect(Object.hasOwn(out, '__proto__')).toBe(true);
+    expect(JSON.parse(JSON.stringify(out))).toEqual(JSON.parse(`{"__proto__": {"note": "arn:…:role", "approver": {"id": "operator", "name": "operator"}}, "b": 1}`));
+    expect(JSON.stringify(out)).not.toMatch(/111122223333|dana-session/);
+  });
+
+  it('masks every approver and every ARN in an event or a state, deep, leaving the rest as it was', () => {
+    const event = {
+      kind: 'gate.answered', payload: {
+        gate: 'approval', approver: { id: STS, name: 'member-abcdef via dana-session' },
+        nested: { list: [{ approver: { id: ARN, name: 'dana-session' } }, `stopped: ${ARN}`] }, count: 3, ok: true,
+      },
+    };
+    const out = forBrowser(event);
+    expect(out.payload.approver).toEqual({ id: 'member-abcdef', name: 'member-abcdef' });
+    expect(out.payload.nested.list[0]).toEqual({ approver: { id: OPERATOR, name: OPERATOR } });
+    expect(out.payload.nested.list[1]).toBe('stopped: arn:…:role');
+    expect(out.payload).toMatchObject({ gate: 'approval', count: 3, ok: true });
+    expect(JSON.stringify(out)).not.toMatch(/111122223333|arn:aws|dana-session|acme-operator/);
+    expect(event.payload.approver.id).toBe(STS); // the input is left as it was
   });
 });

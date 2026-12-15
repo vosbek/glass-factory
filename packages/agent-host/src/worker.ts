@@ -1,8 +1,10 @@
 // The worker host: the runner side of the step protocol. It holds live sessions in memory, steps them on each request,
 // and runs their own tools behind the hooks; the events of those hooks go back to the driver in the step's response.
-// @anchor deviation D-2 D-1 L-19: a session's own tool calls on its worker host pass the leak, fence and egress hooks (D-2) and the ledger's per-session turn count (D-1); a newer engine's step takes a session over by its epoch (L-19)
+// @anchor deviation D-2 D-1 L-19 L-20 D-31: a session's own tool calls on its worker host pass the leak, fence and egress hooks (D-2) and the ledger's per-session turn count (D-1); a newer engine's step takes a session over by its epoch (L-19); each session gets model-only credentials, renewed before each step and, for the session's whole life, every 15 minutes or when due (L-20); the run's files go into a session's gf-in/ before each turn and what it wrote to gf-out/ is published after each step (D-31)
 import { leakHook, ledgerHook, redact, STEP_TIMEOUT_MS, StepFailed, tapHook, wrapHost } from '@glass-factory/runtime';
-import type { EventInput, Hook, HookContext, LedgerPort, SessionSpec, StepRequest, StepResponse, ToolCall, ToolHost, ToolResult } from '@glass-factory/runtime';
+import type { EventInput, Hook, HookContext, LedgerPort, RunFiles, SessionSpec, StepRequest, StepResponse, ToolCall, ToolHost, ToolResult } from '@glass-factory/runtime';
+import { collectRunFiles, placeRunFiles } from './run-files.ts';
+import type { PlaceWarning } from './run-files.ts';
 import type { LiveSession, SessionDriver } from './session-driver.ts';
 
 const NO_SANDBOX = 'not executed: this worker host has no tool sandbox';
@@ -21,6 +23,30 @@ export const PAUSED_SESSION_MS = 4 * STEP_TIMEOUT_MS;
  */
 export const TURN_STEP_CAP = 64;
 
+/**
+ * A session's model-only credentials (`ModelCredentials`): asked when the session opens, before each step, and, while
+ * the host holds the session, every `MODEL_RENEW_MS` or when due. `AWS_CREDENTIAL_EXPIRATION`, when given, is when they
+ * expire (ISO 8601).
+ */
+export interface ModelCredentialsLike {
+  env(): Promise<Record<string, string>>;
+}
+
+/**
+ * How often a held session's model credentials are renewed (L-20), from its open to its close: a turn, or a pause on a
+ * runtime tool call, can outlast them, and Claude Code's AWS SDK reads the renewed ones from the session's
+ * credential_process file. Sooner when those the session holds are due for renewal first (5 minutes before they
+ * expire, as `ModelCredentials` hands out new ones).
+ */
+export const MODEL_RENEW_MS = 15 * 60 * 1000;
+/** The least wait between two renewals: credentials already due are not asked for in a loop. */
+const MODEL_RENEW_MIN_MS = 30 * 1000;
+/** How long before their expiration credentials are due for renewal (`ModelCredentials` hands out none older). */
+const MODEL_DUE_MS = 5 * 60 * 1000;
+
+/** The variables of model credentials that are secret: the region is not. */
+const MODEL_SECRET_KEYS = ['AWS_ACCESS_KEY_ID', 'AWS_SECRET_ACCESS_KEY', 'AWS_SESSION_TOKEN'];
+
 export interface WorkerHostOptions {
   driver: SessionDriver;
   /** The tree's policy hooks for a session (fences, egress): they run after the host's leak, tap and ledger hooks. */
@@ -36,6 +62,19 @@ export interface WorkerHostOptions {
   idleMs?: number;
   /** A session paused this long on a runtime tool call is dropped. Default: `PAUSED_SESSION_MS`. */
   pausedMs?: number;
+  /**
+   * The model-only credentials of a session, by its id (L-20): its agent signs model calls with them, and they are
+   * redacted like secrets. Default: none (the agent uses the ambient credentials).
+   */
+  modelCredentials?: (session: string) => ModelCredentialsLike;
+  /**
+   * A run's files (D-31), by its id: before each turn of a session that has files (`LiveSession.files`) they are placed
+   * read-only in its `gf-in/`, and after each step what it wrote to its `gf-out/` is published to them, with its
+   * `file.published` and `file.refused` events in the step's response. Default: none (no run files).
+   */
+  runFiles?: (run: string) => RunFiles;
+  /** A warning the host logs and goes on: a run file it could not place (D-31). Default: written to stderr as JSON. */
+  warn?: (w: PlaceWarning) => void;
 }
 
 interface Slot {
@@ -61,6 +100,16 @@ interface Slot {
    * session like any call (D-1) and its events are the usual ones, then a refusal in place of the tool.
    */
   refuse: ToolHost | null;
+  /** The session's model-only credentials; null when the host has none. */
+  model: ModelCredentialsLike | null;
+  /** The model credentials the session holds now (the last renewal's). */
+  held: Record<string, string> | undefined;
+  /** The renewals in order: one at a time, whoever starts them (a step, the timer). */
+  queue: Promise<void>;
+  /** The renewal timer of the session's life (L-20); null without model credentials. */
+  renewal: { stop(): Promise<void> } | null;
+  /** What the session's run files have said so far (`collectRunFiles`): a file is published, or refused, once. */
+  filesSeen: Set<string>;
 }
 
 const messageOf = (err: unknown): string => (err instanceof Error ? err.message : String(err));
@@ -76,6 +125,21 @@ const stale = (session: string, epoch: number, current: number): StepFailed =>
 /** Adds the values the session injected that the slot's redaction list lacks, in place: the hooks read this same array. */
 function syncSecrets(slot: Slot): void {
   for (const v of slot.live?.secretValues?.() ?? []) if (!slot.secrets.includes(v)) slot.secrets.push(v);
+}
+
+/** The wait before the next renewal: `MODEL_RENEW_MS`, or until the credentials are due, whichever is sooner. */
+function nextRenewal(model: Record<string, string> | undefined, now: number): number {
+  const exp = Date.parse(model?.AWS_CREDENTIAL_EXPIRATION ?? '');
+  if (Number.isNaN(exp)) return MODEL_RENEW_MS;
+  return Math.min(MODEL_RENEW_MS, Math.max(MODEL_RENEW_MIN_MS, exp - MODEL_DUE_MS - now + 1000));
+}
+
+/** Adds model credentials to a redaction list, in place: the key id, the secret and the token, never the region. */
+function addModelSecrets(secrets: string[], model: Record<string, string>): void {
+  for (const k of MODEL_SECRET_KEYS) {
+    const v = model[k];
+    if (v !== undefined && v !== '' && !secrets.includes(v)) secrets.push(v);
+  }
 }
 
 export class WorkerHost {
@@ -176,11 +240,11 @@ export class WorkerHost {
     // parallel tool calls): they go out with this step.
     let res: StepResponse;
     try {
-      // What expires is renewed first (role credentials), and its new values are redacted before any tool runs.
-      if (slot.live!.renew !== undefined) {
-        await slot.live!.renew();
-        syncSecrets(slot);
-      }
+      // What expires is renewed first (the model credentials, role credentials), and its new values are redacted before
+      // any tool runs. The session's renewal timer goes on renewing them while it runs, and between its steps.
+      await this.renewNow(slot);
+      // A turn starts with the run's files as they are now in gf-in/ (D-31).
+      if (req.input.kind === 'message') await this.placeFiles(slot);
       res = await slot.live!.step(req.input);
       // A runtime call whose input holds a secret value is refused here and never forwarded: its arguments are what
       // the driver would run, so they are never rewritten. The session gets a tool error and goes on in this step.
@@ -196,6 +260,8 @@ export class WorkerHost {
         if (slot.steps > TURN_STEP_CAP) throw new Error(`step.cap: session "${req.session}" took ${TURN_STEP_CAP} steps in one turn; its turn ends here`);
         res = await slot.live!.step({ kind: 'tool-result', result: { id: res.call.id, ok: false, content: answer.content } });
       }
+      // What the step left in gf-out/ is published now, its events after the step's own (D-31).
+      res = { ...res, events: [...res.events, ...(await this.collectFiles(slot))] };
     } catch (err) {
       // It drops the slot it stepped, never a newer one.
       if (this.sessions.get(req.session) === slot) this.drop(req.session, slot);
@@ -209,6 +275,56 @@ export class WorkerHost {
     slot.paused = res.kind === 'tool-call';
     slot.lastUsed = this.o.clock().getTime();
     return { ...this.scrub(slot, res), events: this.take(slot, res.events) };
+  }
+
+  /**
+   * Renews what the session holds that expires (L-20): asks its model credentials, adds them to the redaction list,
+   * then has the session renew (its role credentials, its credential_process file) with them. One renewal at a time per
+   * session, in the order asked. A failure rejects this call only: the next renewal runs all the same.
+   */
+  private renewNow(slot: Slot): Promise<void> {
+    const run = slot.queue.then(async () => {
+      const model = slot.model === null ? undefined : await slot.model.env();
+      if (model !== undefined) {
+        addModelSecrets(slot.secrets, model);
+        slot.held = model;
+      }
+      if (slot.live?.renew !== undefined) {
+        await slot.live.renew(model);
+        syncSecrets(slot);
+      }
+    });
+    slot.queue = run.then(() => undefined, () => undefined);
+    return run;
+  }
+
+  /**
+   * The session's renewal timer (L-20), from its open to its close, whether it is in a step, paused on a runtime tool
+   * call or waiting for its next turn: every `MODEL_RENEW_MS`, or sooner when the credentials it holds are due. A
+   * renewal that fails leaves the session on what it holds (they last 5 minutes past their due time at least) and is
+   * tried again at the next tick, or by the next step's renewal, which fails that step if it fails too. `stop` ends it,
+   * after any renewal in flight.
+   */
+  private renewLoop(slot: Slot): { stop(): Promise<void> } | null {
+    if (slot.model === null || slot.live?.renew === undefined) return null;
+    let stopped = false;
+    let timer: NodeJS.Timeout | undefined;
+    let inflight: Promise<void> = Promise.resolve();
+    const schedule = (): void => {
+      if (stopped) return;
+      timer = setTimeout(() => {
+        inflight = this.renewNow(slot).catch(() => undefined).then(schedule);
+      }, nextRenewal(slot.held, this.o.clock().getTime()));
+      timer.unref?.();
+    };
+    schedule();
+    return {
+      stop: async () => {
+        stopped = true;
+        clearTimeout(timer);
+        await inflight;
+      },
+    };
   }
 
   /**
@@ -235,9 +351,13 @@ export class WorkerHost {
    */
   private async open(req: StepRequest, lock: Lock): Promise<Slot> {
     const secrets = [...(await this.o.secrets())];
+    // The session's model credentials (L-20), redacted from its first tool call on.
+    const modelCreds = this.o.modelCredentials?.(req.session) ?? null;
+    const model = modelCreds === null ? undefined : await modelCreds.env();
+    if (model !== undefined) addModelSecrets(secrets, model);
     const slot: Slot = {
       live: null, epoch: lock.epoch, run: req.run, worker: req.worker, spec: req.spec, secrets, events: [], paused: false, hold: null,
-      lastUsed: this.o.clock().getTime(), steps: 0, refuse: null,
+      lastUsed: this.o.clock().getTime(), steps: 0, refuse: null, model: modelCreds, held: model, queue: Promise.resolve(), renewal: null, filesSeen: new Set(),
     };
     const bus = { emit: (e: EventInput) => void slot.events.push(e) };
     const ctx = (session: string): HookContext => ({ run: slot.run, session, worker: slot.worker, spec: slot.spec, bus });
@@ -247,7 +367,7 @@ export class WorkerHost {
     const host = wrapHost(inner, hooks, ctx);
     const refusal: ToolHost = { call: async (_s, c) => ({ id: c.id, ok: false, content: SECRET_IN_INPUT }) };
     slot.refuse = wrapHost(refusal, [leakHook(secrets), tapHook(), ledgerHook(this.o.ledger, Number.POSITIVE_INFINITY)], ctx);
-    const sc = { run: req.run };
+    const sc = model === undefined ? { run: req.run } : { run: req.run, model };
     slot.live = req.state ? await this.o.driver.resume(req.spec, req.state, host, sc) : await this.o.driver.start(req.spec, req.session, host, sc);
     // The same array the leak hook and the event redaction read: the session's own injected values join the host's.
     syncSecrets(slot);
@@ -258,7 +378,33 @@ export class WorkerHost {
       throw stale(req.session, lock.epoch, this.stepping.get(req.session)?.epoch ?? lock.epoch + 1);
     }
     this.sessions.set(req.session, slot);
+    slot.renewal = this.renewLoop(slot);
     return slot;
+  }
+
+  /** The run's files, in the session's gf-in/ (D-31): when the host keeps run files and the session has a working dir. */
+  private async placeFiles(slot: Slot): Promise<void> {
+    const dir = slot.live?.files?.();
+    if (dir === undefined || this.o.runFiles === undefined) return;
+    const files = this.o.runFiles(slot.run);
+    const warn = this.o.warn ?? ((w: PlaceWarning) => void process.stderr.write(`${JSON.stringify(w)}\n`));
+    // A store that is down never fails the turn: the session goes on without the run's files this time.
+    let names: string[];
+    try {
+      names = await files.list();
+    } catch (err) {
+      return warn({ event: 'files.place-skipped', name: null, error: err instanceof Error ? err.name : 'Error' });
+    }
+    await placeRunFiles(dir.workdir, names, files, dir.fs, warn);
+  }
+
+  /** What the session wrote to its gf-out/, published (D-31): the `file.published` and `file.refused` events. */
+  private async collectFiles(slot: Slot): Promise<EventInput[]> {
+    const dir = slot.live?.files?.();
+    if (dir === undefined || this.o.runFiles === undefined) return [];
+    const events: EventInput[] = [];
+    await collectRunFiles(dir.workdir, slot.filesSeen, this.o.runFiles(slot.run), (e) => events.push(e), { worker: slot.worker, uid: dir.uid });
+    return events;
   }
 
   /** The run is not running: the tool is held, as the engine holds every tool while a gate is open (SPEC.md §5.3). */
@@ -287,8 +433,12 @@ export class WorkerHost {
    */
   private drop(id: string, s: Slot): void {
     if (this.sessions.get(id) === s) this.sessions.delete(id);
+    // The renewal timer stops now; the close waits for a renewal in flight.
+    const renewal = s.renewal?.stop();
+    s.renewal = null;
     const before = this.closing.get(id) ?? Promise.resolve();
     const done: Promise<void> = before
+      .then(() => renewal)
       .then(() => s.live?.close?.())
       .catch(() => undefined)
       .then(() => {

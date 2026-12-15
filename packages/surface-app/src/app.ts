@@ -87,12 +87,23 @@ export function topBar(ctx: AppContext): HTMLElement {
 }
 
 /**
- * The context bar under the top bar: "Local factory", the scripted label while any run is scripted, the live state and
- * the cost meter. It replaces the mock-up's local banner.
+ * The context bar under the top bar: "Local factory", the scripted label while any run is scripted, the live state,
+ * the deployment's state when the server drives one (`--api`), and the cost meter. It replaces the mock-up's local
+ * banner. The deployment line is one line that never wraps, below the tabs, so nothing it says moves them (R-15).
  */
 export function contextBar(ctx: AppContext): HTMLElement {
   const scripted = txt('context-scripted');
   const status = txt('live-status', '');
+  // Not a live region of its own (the one polite region is #toast): the room says the same as a system message.
+  const deployment = el('span', { class: 'deployment-status', hidden: true });
+  keep(
+    ctx.live.subscribe('deployment', (m) => {
+      deployment.textContent = m.message;
+      deployment.title = m.message;
+      deployment.dataset.state = m.reachable ? 'up' : 'down';
+      deployment.hidden = m.message === '';
+    }),
+  );
   const figures = it('budget');
   const showScripted = () => scripted.replaceChildren(...(ctx.state.anyScripted ? [txt('context-divider', '/'), txt('', SCRIPTED_LABEL)] : []));
   const showStatus = (connected: boolean) => {
@@ -109,7 +120,7 @@ export function contextBar(ctx: AppContext): HTMLElement {
   return el(
     'section',
     { class: 'contextbar', 'aria-label': 'Workspace status' },
-    it('wrap context-inner', it('environment', txt('env-symbol', icon('terminal', 12)), el('strong', {}, 'Local factory'), scripted, status), figures),
+    it('wrap context-inner', it('environment', txt('env-symbol', icon('terminal', 12)), el('strong', {}, 'Local factory'), scripted, status, deployment), figures),
   );
 }
 

@@ -1,7 +1,7 @@
 // The container entry of both agent hosts (`GF_ROLE`): the driver runs the engine for the carrier and steps sessions on
 // runner runtimes; a runner hosts Claude Agent SDK sessions behind the worker host. It wires the AWS adapters and is
 // proved by the sandbox smoke run (Task 12), not by unit tests. The Claude Agent SDK is loaded only by a runner.
-// @anchor support: wires the driver and runner containers to the AWS adapters, the engine and the Claude session driver
+// @anchor support: wires the driver and runner containers to the AWS adapters, the engine and the Claude session driver, and a runner's run files
 import { randomUUID } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -15,15 +15,18 @@ import { SSMClient } from '@aws-sdk/client-ssm';
 import { DynamoDBDocumentClient } from '@aws-sdk/lib-dynamodb';
 import {
   AgentCoreInvoker, DynamoLedgerStore, DynamoRunStore, parseRuntimeMap, runtimeArnFor, S3SessionArchive, S3TreeSource,
-  refuseUnserved, SecretsManagerSecrets, SfnTaskCallback, SqsFifoSink, SsmModelResolver, stsClient, transcriptsPrefix, workerRoleCreds,
+  refuseUnserved, S3RunFileStore, SecretsManagerSecrets, SfnTaskCallback, SqsFifoSink, SsmModelResolver, stsClient, transcriptsPrefix, workerRoleCreds,
 } from '@glass-factory/aws';
-import { egressHook, fenceHook, Ledger, limitsFor, RemoteHarness } from '@glass-factory/runtime';
+import { egressHook, fenceHook, Ledger, limitsFor, RemoteHarness, runFilesOf } from '@glass-factory/runtime';
 import type { EngineDeps, StepRequest } from '@glass-factory/runtime';
 import { loadTree } from '@glass-factory/tree';
 import type { Tree } from '@glass-factory/tree';
 import { capLimits, loadConfig } from './config.ts';
 import type { HostConfig } from './config.ts';
 import { DriverOps, guardProcess } from './driver-ops.ts';
+import { ModelCredentials, modelSessionName } from './model-credentials.ts';
+import { AGENT_UID, bundledClaudeBin, CREDS_ROOT, GF_CLAUDE_PATH, PLUGIN_ROOT, TREES_ROOT } from './runner-dockerfile.ts';
+import { placeTree } from './tree-cache.ts';
 import { runnerHosts } from './runner-hosts.ts';
 import { runnerOps } from './runner-ops.ts';
 import { createServer, HOST, PORT } from './server.ts';
@@ -54,8 +57,11 @@ function clients(cfg: HostConfig): Aws {
   };
 }
 
-/** Tree snapshots by `<tree>@<commit>`, each fetched once (hash-checked by `S3TreeSource`) and loaded. */
-function treeCache(cfg: HostConfig, aws: Aws): (tree: string, commit: string) => Promise<{ tree: Tree; dir: string }> {
+/**
+ * Tree snapshots by `<tree>@<commit>`, each fetched once (hash-checked by `S3TreeSource`) into `root` (`placeTree`: a
+ * fresh dir renamed into place) and loaded.
+ */
+function treeCache(cfg: HostConfig, aws: Aws, root: string): (tree: string, commit: string) => Promise<{ tree: Tree; dir: string }> {
   const source = new S3TreeSource(cfg.treesBucket, aws.s3);
   const cache = new Map<string, Promise<{ tree: Tree; dir: string }>>();
   return (name, commit) => {
@@ -63,8 +69,7 @@ function treeCache(cfg: HostConfig, aws: Aws): (tree: string, commit: string) =>
     let p = cache.get(key);
     if (p === undefined) {
       p = (async () => {
-        const dir = join(tmpdir(), 'gf-trees', name, commit);
-        await source.fetch(name, commit, dir);
+        const dir = await placeTree(root, name, commit, (into) => source.fetch(name, commit, into));
         const tree = loadTree(dir);
         if (tree.name !== name) throw new Error(`tree.snapshot-mismatch: the snapshot of "${name}" holds tree "${tree.name}"`);
         return { tree, dir };
@@ -83,7 +88,8 @@ function runStore(cfg: HostConfig, aws: Aws): DynamoRunStore {
 
 /** The driver: the four carrier ops, each engine call on the tree its run is pinned to. */
 function driver(cfg: HostConfig, aws: Aws): HostHandlers {
-  const trees = treeCache(cfg, aws);
+  // The driver runs no agent, as a non-root user: its snapshots stay in its own temp dir.
+  const trees = treeCache(cfg, aws, join(tmpdir(), 'gf-trees'));
   const store = runStore(cfg, aws);
   const ledgerStore = new DynamoLedgerStore(cfg.ledgerTable, aws.doc);
   const sink = new SqsFifoSink(cfg.eventsQueueUrl!, new SQSClient({ region: cfg.region }));
@@ -120,13 +126,19 @@ function driver(cfg: HostConfig, aws: Aws): HostHandlers {
 async function runner(cfg: HostConfig, aws: Aws): Promise<HostHandlers> {
   // Loaded here, not at the top: the driver's image does not carry the Claude Agent SDK.
   const [{ ClaudeSessionDriver }, { query }] = await Promise.all([import('@glass-factory/harness-claude'), import('@anthropic-ai/claude-agent-sdk')]);
-  const trees = treeCache(cfg, aws);
+  // A runner's snapshots are root's, out of /tmp, where the agent's user could plant a path (L-20).
+  const trees = treeCache(cfg, aws, TREES_ROOT);
   const store = runStore(cfg, aws);
   const ledgerStore = new DynamoLedgerStore(cfg.ledgerTable, aws.doc);
   // Only the provisioned models (GF_MODELS): the role reads no other parameter (I-3).
   const models = new SsmModelResolver(cfg.prefix, new SSMClient({ region: cfg.region }), { provisioned: cfg.models });
   // One try per call, each bounded (M-5): assumeWorkerRole retries throttling, network errors and timeouts itself.
   const sts = stsClient(cfg.region);
+  // Claude Code runs as the agent's user through the gf-claude wrapper, which runs the SDK's own binary (L-20).
+  const executable = { path: GF_CLAUDE_PATH, bin: bundledClaudeBin() };
+  const modelRoleArn = cfg.modelRoleArn!;
+  // Run files (D-31) in the sessions bucket, under the tree's own prefix (files/<tree>/…): the only ones its role reaches.
+  const runFiles = new S3RunFileStore(cfg.sessionsBucket, aws.s3);
   const hostFor = runnerHosts<WorkerHost>({
     runOf: (run) => store.load(run),
     load: trees,
@@ -140,11 +152,18 @@ async function runner(cfg: HostConfig, aws: Aws): Promise<HostHandlers> {
       // Each worker session of a tree with cloudProviders.aws.roleArn assumes that role, as its gf-worker profile (S-046, D-27).
       const driver = new ClaudeSessionDriver({
         query, models, provisioned: cfg.models, archive, workdir: cfg.workdir, region: cfg.region, treeDir: dir, secrets: (names) => secrets.values(names),
-        roleCreds: workerRoleCreds(sts, tree), clock,
+        roleCreds: workerRoleCreds(sts, tree), clock, executable, agentUser: { uid: AGENT_UID, gid: AGENT_UID },
+        // The skills plugins and the model credentials in root-owned dirs the agent reads and cannot change (L-20).
+        pluginRoot: PLUGIN_ROOT, credsRoot: CREDS_ROOT,
       });
       return new WorkerHost({
         driver, hooks: () => [fenceHook(tree), egressHook()], ledger: new Ledger(ledgerStore, capLimits(limitsFor(tree).limits, cfg.caps), clock),
         secrets: () => secrets.all(), clock,
+        // Each session's model calls are signed by a role session of the model-only role, its own, renewed before each step
+        // and during a long one, and read by Claude Code through its gf-model profile's credential_process (L-20).
+        modelCredentials: (session) => new ModelCredentials({ sts, roleArn: modelRoleArn, sessionName: modelSessionName(session) }),
+        // What a session writes to gf-out/ is published to its run's files; earlier ones wait in its gf-in/ (D-31).
+        runFiles: (run) => runFilesOf(runFiles, tree.name, run), warn: log,
       });
     },
   });

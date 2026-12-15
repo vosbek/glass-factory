@@ -3,12 +3,12 @@
 // labels and the gate prompts a reviewer reads (S-081, S-082); a run made on another tree commit is shown from its
 // events alone. Every person is a handle, as the run recorded it.
 // @anchor support: run summaries and run detail (timeline by stage, path, refusals, decisions, sessions, tool and gate cards)
-import { compileGraph, REQUESTER_HEADER } from '@glass-factory/runtime';
+import { compileGraph, isRunFileName, REQUESTER_HEADER, runFileType } from '@glass-factory/runtime';
 import type { GateRecord, Graph, RunEvent, RunState } from '@glass-factory/runtime';
 import { walkBlueprint } from '@glass-factory/tree';
 import type { Tree } from '@glass-factory/tree';
 import { gateCard, stageLabel } from '../presentation.ts';
-import { callOf, CARD_MAX, timelineItem } from './summary.ts';
+import { approverHandle, callOf, CARD_MAX, timelineItem } from './summary.ts';
 import type { TimelineItem } from './summary.ts';
 import { answerStep, DARK_NOTICE, runMatches } from './totals.ts';
 import type { RunFilter, RunSummary } from './totals.ts';
@@ -63,6 +63,19 @@ export interface GateCardView {
   answer?: { by: string; at: string; decision: string; reason: string };
 }
 
+/**
+ * A file the run published (D-31), at its latest version: a redraw publishes the same name again, and the newest
+ * `file.published` event wins. `seq` is that event's, so a reader can ask for this version and no older one.
+ */
+export interface RunFileView {
+  name: string;
+  contentType: string;
+  bytes: number;
+  sha256: string | null;
+  stage: string | null;
+  seq: number;
+}
+
 export interface RunDetail {
   summary: RunSummary;
   darkNotice: string | null;
@@ -75,6 +88,13 @@ export interface RunDetail {
   sessions: SessionView[];
   tools: ToolCard[];
   gates: GateCardView[];
+  /** The run's published files, each at its latest version, in the order each name was first published. */
+  files: RunFileView[];
+  /**
+   * What the run is about, as text for a caption: the request it was started with (handles, never names), else the
+   * `label` of the first stage result that reports one (pocket-city's find stage reports the place it found), else ''.
+   */
+  subject: string;
 }
 
 /** What the server knows of a run besides its events and state. */
@@ -129,7 +149,7 @@ function gateTracks(events: RunEvent[], state: RunState | null): GateTrack[] {
       const g = latest(stage, gate);
       if (g && g.status === 'open') {
         g.status = 'answered';
-        g.answer = { by: handleOf(p.approver), at: e.time, decision: asText(p.answer) ?? '', reason: asText(p.reason) ?? '' };
+        g.answer = { by: approverHandle(p.approver), at: e.time, decision: asText(p.answer) ?? '', reason: asText(p.reason) ?? '' };
       }
     }
   }
@@ -139,7 +159,7 @@ function gateTracks(events: RunEvent[], state: RunState | null): GateTrack[] {
     g.status = r.status;
     if (r.openedAt !== undefined) g.openedAt = r.openedAt;
     if (r.status === 'answered') {
-      g.answer = { by: r.approver?.id ?? '', at: r.at ?? '', decision: r.answer ?? '', reason: r.reason ?? '' };
+      g.answer = { by: approverHandle(r.approver), at: r.at ?? '', decision: r.answer ?? '', reason: r.reason ?? '' };
     } else delete g.answer;
   }
   return out;
@@ -167,6 +187,45 @@ function requestOf(events: RunEvent[]): { request: string; requester: string | n
     }
   }
   return { request: '', requester: null };
+}
+
+/** The `label` of the first stage result (`child.completed` final) that reports a non-empty one, else ''. */
+function resultLabel(events: RunEvent[]): string {
+  for (const e of events) {
+    if (e.kind !== 'child.completed' || !isObj(e.payload.final)) continue;
+    const label = e.payload.final.label;
+    if (typeof label === 'string' && label.trim() !== '') return label.trim();
+  }
+  return '';
+}
+
+/** The subject of a run's files: its request, else the first stage result's label (RunDetail.subject). */
+export function runSubject(events: RunEvent[]): string {
+  return requestOf(events).request.trim() || resultLabel(events);
+}
+
+/**
+ * The run's published files, each at its latest version (RunDetail.files). Only a name a run file may have counts; the
+ * content type is the one the name gives, so an event cannot make a page pass for a picture.
+ */
+export function runFiles(events: RunEvent[]): RunFileView[] {
+  const out = new Map<string, RunFileView>();
+  for (const e of events) {
+    if (e.kind !== 'file.published') continue;
+    const p = e.payload;
+    const name = asText(p.name);
+    if (name === undefined || !isRunFileName(name)) continue;
+    // A name published again keeps its place in the order, at its new version.
+    out.set(name, {
+      name,
+      contentType: runFileType(name)!,
+      bytes: typeof p.bytes === 'number' && Number.isFinite(p.bytes) ? p.bytes : 0,
+      sha256: asText(p.sha256) ?? null,
+      stage: asText(p.stage) ?? e.stage,
+      seq: e.seq,
+    });
+  }
+  return [...out.values()];
 }
 
 function statusOf(events: RunEvent[], gates: GateTrack[]): RunState['status'] {
@@ -447,5 +506,7 @@ export function runDetail(events: RunEvent[], state: RunState | null, tree: Tree
     sessions: [...sessions.values()],
     tools,
     gates: gateViews,
+    files: runFiles(events),
+    subject: runSubject(events),
   };
 }

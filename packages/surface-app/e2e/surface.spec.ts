@@ -29,7 +29,7 @@ let member: Page;
 let ownerContext: BrowserContext;
 let memberContext: BrowserContext;
 /** Set by the scenarios, read by the later ones. */
-const runs: { approved?: string; rejected?: string } = {};
+const runs: { approved?: string; rejected?: string; city?: string } = {};
 let memberHandle = '';
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -403,11 +403,63 @@ test('no display name reaches a run', async () => {
   expect(text.some((t) => t.includes(memberHandle))).toBe(true);
 });
 
+test('the seeded picture shows in the room and on its run page, with no console error', async () => {
+  const errors: string[] = [];
+  const onConsole = (m: { type(): string; text(): string }) => {
+    if (m.type() === 'error') errors.push(redact(m.text()));
+  };
+  const onPageError = (e: Error) => errors.push(redact(e.message));
+  owner.on('console', onConsole);
+  owner.on('pageerror', onPageError);
+  try {
+    await owner.reload();
+    await visit(owner, '/room');
+    await expect(owner.getByRole('heading', { name: 'Shared room', exact: true })).toBeVisible();
+    const tabs = owner.getByRole('navigation', { name: 'Workspace' });
+    const tabsAt = await tabs.boundingBox();
+    // The demo seed's finished pocket-city run published city.png: the room has one card for it, by the foreman.
+    const alt = 'Pocket City drawing of Gion, Kyoto';
+    const roomPicture = feed(owner).getByRole('img', { name: alt });
+    await expect(roomPicture).toHaveCount(1);
+    await expect(roomPicture).toHaveAttribute('src', /^\/api\/runs\/r-[\w-]+\/files\/city\.png\?v=\d+$/);
+    await expect.poll(() => roomPicture.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth)).toBeGreaterThan(0);
+    const cityCard = feed(owner).getByRole('article').filter({ has: owner.getByRole('img', { name: alt }) });
+    await expect(cityCard).toHaveCount(1);
+    await expect(cityCard).toContainText('Foreman');
+    const runLink = cityCard.getByRole('link', { name: 'View run' });
+    const href = (await runLink.getAttribute('href', { timeout: 15_000 }))!;
+    expect(href).toMatch(/^\/runs\/r-[\w-]+$/);
+    expect(await roomPicture.getAttribute('src')).toContain(`/api${href}/files/city.png`);
+
+    // The run page shows the same picture, from the same route, in its files region; no page is framed.
+    await runLink.click();
+    await expect(owner).toHaveURL(server.url + href);
+    const files = owner.getByRole('region', { name: 'Run files' });
+    const picture = files.getByRole('img', { name: alt });
+    await expect(picture).toBeVisible();
+    await expect.poll(() => picture.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth)).toBe(1200);
+    await expect(owner.locator('iframe, object, embed')).toHaveCount(0);
+    // The tab row stays where it was (R-15), and the picture is no wider than its panel.
+    expect(await tabs.boundingBox()).toEqual(tabsAt);
+    const box = (await picture.boundingBox())!;
+    const panel = (await files.boundingBox())!;
+    expect(box.width).toBeLessThanOrEqual(panel.width);
+    expect(Math.abs(box.width / box.height - 1200 / 750)).toBeLessThan(0.02);
+    runs.city = href.split('/').pop()!;
+    await settled(owner);
+  } finally {
+    owner.off('console', onConsole);
+    owner.off('pageerror', onPageError);
+  }
+  expect(errors).toEqual([]);
+});
+
 test('every screen fits', async () => {
   const screens: [string, string][] = [
     ['room', '/room'],
     ['runs', '/runs'],
     ['run', `/runs/${runs.approved}`],
+    ['run with a picture', `/runs/${runs.city}`],
     ['factory walkthrough', `/factory/${GATE_TREE}/walkthrough`],
     ['factory blueprint', `/factory/${GATE_TREE}/blueprint`],
     ['factory source', `/factory/${GATE_TREE}/source`],

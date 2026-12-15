@@ -21,17 +21,21 @@ const load = (env: Record<string, string | undefined>) => loadConfig(env, { pars
 const RUNNER_ENV = {
   GF_PREFIX: 'gf', GF_ROLE: 'runner', AWS_REGION: 'region-1', GF_RUNS_TABLE: 'gf-runs', GF_LEDGER_TABLE: 'gf-ledger',
   GF_TREES_BUCKET: 'gf-trees', GF_SESSIONS_BUCKET: 'gf-sessions', GF_MODELS: 'claude-haiku-5-5,claude-sonnet-5-5',
+  GF_MODEL_ROLE_ARN: 'arn:aws:iam::111122223333:role/gf-model-only',
 };
-const DRIVER_ENV = { ...RUNNER_ENV, GF_ROLE: 'driver', GF_EVENTS_QUEUE_URL: 'queue-ref', GF_RUNTIME_MAP: JSON.stringify({ 'minimal-light-0a1b2c3d': 'runtime-ref-1' }) };
+const { GF_MODEL_ROLE_ARN: _runnerOnly, ...COMMON_ENV } = RUNNER_ENV;
+const DRIVER_ENV = { ...COMMON_ENV, GF_ROLE: 'driver', GF_EVENTS_QUEUE_URL: 'queue-ref', GF_RUNTIME_MAP: JSON.stringify({ 'minimal-light-0a1b2c3d': 'runtime-ref-1' }) };
 
 describe('loadConfig', () => {
   it('reads a runner and a driver from the variables CDK sets', () => {
     expect(load(RUNNER_ENV)).toEqual({
       prefix: 'gf', role: 'runner', region: 'region-1', runsTable: 'gf-runs', ledgerTable: 'gf-ledger', treesBucket: 'gf-trees',
       sessionsBucket: 'gf-sessions', eventsQueueUrl: null, runtimes: {}, workdir: '/work', caps: null, models: ['claude-haiku-5-5', 'claude-sonnet-5-5'],
+      modelRoleArn: 'arn:aws:iam::111122223333:role/gf-model-only',
     });
     expect(load({ ...RUNNER_ENV, GF_WORKDIR: '/srv/work' }).workdir).toBe('/srv/work');
-    expect(load(DRIVER_ENV)).toMatchObject({ role: 'driver', eventsQueueUrl: 'queue-ref', runtimes: { 'minimal-light-0a1b2c3d': 'runtime-ref-1' } });
+    // The driver runs no session: it needs no model-only role.
+    expect(load(DRIVER_ENV)).toMatchObject({ role: 'driver', eventsQueueUrl: 'queue-ref', runtimes: { 'minimal-light-0a1b2c3d': 'runtime-ref-1' }, modelRoleArn: null });
   });
 
   it('config refuses a missing variable by name', () => {

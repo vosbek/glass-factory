@@ -104,6 +104,45 @@ describe('shell', () => {
     expect(within(bar).getByText('Connecting')).toBeTruthy();
   });
 
+  it('a deployment message is one quiet status line in the context bar; the tab row never moves (R-15)', async () => {
+    const { live } = await start();
+    live.open();
+    const bar = screen.getByRole('region', { name: 'Workspace status' });
+    const top = document.querySelector('.topbar')!;
+    const tabsBefore = top.innerHTML;
+    const status = bar.querySelector<HTMLElement>('.deployment-status')!;
+    // Not a second live region: the room's system message says it (#toast is the one polite region).
+    expect(status.getAttribute('role')).toBeNull();
+    expect(status.getAttribute('aria-live')).toBeNull();
+    // Nothing is said until the server says something: local mode never sends one.
+    expect(status.textContent).toBe('');
+    expect(status.hidden).toBe(true);
+    live.emit({ type: 'deployment', reachable: false, message: "Can't reach the deployment. Retrying." });
+    expect(status.hidden).toBe(false);
+    expect(status.textContent).toBe("Can't reach the deployment. Retrying.");
+    expect(status.dataset.state).toBe('down');
+    live.emit({ type: 'deployment', reachable: true, message: 'The deployment answers again.' });
+    expect(status.textContent).toBe('The deployment answers again.');
+    expect(status.dataset.state).toBe('up');
+    // The same node each time, in the bar under the tabs; the tab row is untouched, and it holds no tile.
+    expect(bar.querySelector('.deployment-status')).toBe(status);
+    expect(bar.querySelectorAll('.deployment-status')).toHaveLength(1);
+    expect(top.innerHTML).toBe(tabsBefore);
+    expect(top.compareDocumentPosition(bar) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(bar.querySelectorAll('.stat, .tile, .kpi')).toHaveLength(0);
+  });
+
+  it('the deployment line is one line that never wraps', async () => {
+    const { readFileSync } = await import('node:fs');
+    const path = await import('node:path');
+    const { fileURLToPath } = await import('node:url');
+    const css = readFileSync(path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../src/trace.css'), 'utf8');
+    const body = /\.deployment-status \{([^}]*)\}/.exec(css)![1]!;
+    expect(body).toMatch(/white-space: nowrap/);
+    expect(body).toMatch(/text-overflow: ellipsis/);
+    expect(body).toMatch(/overflow: hidden/);
+  });
+
   it('a live run update keeps the anyScripted the server sent with the list', async () => {
     const state = new SurfaceState(fakeApi({ 'GET /api/runs': { runs: [], totals: totals([]), anyScripted: true } }));
     await state.load('runs');

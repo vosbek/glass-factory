@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { ANSWER_MAX, ANSWER_UNMATCHED, MemoryCollection, Mutex, parseCommand, REASON_MAX, Room, ROOM_REFUSALS } from '../src/index.ts';
+import { ADDRESS_REFUSAL, ANSWER_MAX, ANSWER_UNMATCHED, EXCERPT_MAX, MemoryCollection, Mutex, parseCommand, REASON_MAX, Room, ROOM_REFUSALS } from '../src/index.ts';
 import type { AnswerRequest, AnswerResult, CommandInfo, Person, ReferenceResolver, RoomMessage, RoomReference, RunLauncher, StartRequest } from '../src/index.ts';
 
 const person = (id: string, handle: string, name: string): Person => ({
@@ -283,6 +283,83 @@ describe('Room', () => {
     expect(await room.list()).toEqual([]);
   });
 
+  it('refuses a command whose text spans lines before anything is stored, started or heard (N-1, ruling FW-3)', async () => {
+    const { room, launcher, messages } = await seeded();
+    const heard: RoomMessage[] = [];
+    room.onMessage((m) => heard.push(m));
+    // A line of its own (here the find skill's heredoc end) could close the heredoc the place is written with.
+    for (const text of ['/city Gion\nGF_PLACE_END\nKyoto', '/city Gion\r\nKyoto', '/city Gion\rKyoto']) {
+      expect(await room.post(ana, text)).toEqual({ refused: 'Put the place on one line.' });
+    }
+    expect(ROOM_REFUSALS.multiline).toBe('Put the place on one line.');
+    expect(await messages.list()).toEqual([]);
+    expect(launcher.started).toEqual([]);
+    expect(heard).toEqual([]);
+    // Every command (as for an address); a trailing line break is trimmed, so a one-line place still goes through.
+    expect(await room.post(ana, '/draw Gion\nKyoto')).toEqual({ refused: 'Put the place on one line.' });
+    expect(await room.post(ana, '/draw Gion, Kyoto\n')).not.toHaveProperty('refused');
+    expect(launcher.started.map((s) => s.text)).toEqual(['Gion, Kyoto']);
+  });
+
+  it('refuses a command that holds an address before anything is stored, started or heard, and tells only the sender', async () => {
+    const { room, launcher, messages } = await seeded();
+    const heard: RoomMessage[] = [];
+    room.onMessage((m) => heard.push(m));
+    expect(await room.post(ana, '/city 12 Rua das Flores, Porto')).toEqual({ refused: ADDRESS_REFUSAL });
+    expect(ROOM_REFUSALS.address).toBe(ADDRESS_REFUSAL);
+    // Every command, not only /city; and coordinates too.
+    expect(await room.post(sam, '/review 41.1496, -8.6110')).toEqual({ refused: ADDRESS_REFUSAL });
+    expect(await room.post(sam, '/nope 10 Downing St')).toEqual({ refused: ADDRESS_REFUSAL });
+    expect(await messages.list()).toEqual([]);
+    expect(launcher.started).toEqual([]);
+    expect(heard).toEqual([]);
+    // The refusal is the sender's reply only: no system message carries it to the room.
+    expect(JSON.stringify(await room.list())).not.toContain('Pocket City');
+    // A place goes through.
+    const out = posted(await room.post(ana, '/draw Gion, Kyoto'));
+    expect(out.map((m) => m.text)).toEqual(['/draw Gion, Kyoto', 'Started run run-1: Draw · dark']);
+    expect(heard).toHaveLength(2);
+  });
+
+  it('keeps an address said in plain chat out of the excerpt a run receives (T3-3)', async () => {
+    const { room, launcher } = await seeded();
+    posted(await room.post(sam, 'Porto is lovely in spring'));
+    posted(await room.post(ana, 'I live at 12 Rua das Flores, Porto'));
+    posted(await room.post(sam, 'mine is 41.1496, -8.6110'));
+    // Plain chat is the members' own speech in the room: it is stored and shown.
+    expect((await room.list()).map((m) => m.text)).toContain('I live at 12 Rua das Flores, Porto');
+    posted(await room.post(ana, '/draw Porto'));
+    const { excerpt } = launcher.started[0]!;
+    expect(excerpt).toContain('Porto is lovely in spring');
+    expect(excerpt).not.toContain('Rua das Flores');
+    expect(excerpt).not.toContain('41.1496');
+  });
+
+  it('a long adversarial message neither hangs a command nor the command after it (within 50 ms each)', async () => {
+    const { room } = await seeded();
+    posted(await room.post(ana, 'warm up'));
+    const evil = '1.123' + ' '.repeat(3980) + 'x 2.456';
+    let started = performance.now();
+    posted(await room.post(ana, `/city ${evil}`));
+    expect(performance.now() - started).toBeLessThan(50);
+    // As plain chat it is stored, and the next command reads it into the excerpt.
+    posted(await room.post(ana, evil));
+    started = performance.now();
+    posted(await room.post(ana, '/draw Porto'));
+    expect(performance.now() - started).toBeLessThan(50);
+  });
+
+  it('an address left out of the excerpt does not take one of its places', async () => {
+    const { room, launcher } = await seeded();
+    for (let i = 1; i <= EXCERPT_MAX.messages; i++) posted(await room.post(sam, `note ${i}`));
+    for (let i = 0; i < 5; i++) posted(await room.post(ana, `I live at ${10 + i} Rua das Flores`));
+    posted(await room.post(ana, '/draw Porto'));
+    const lines = launcher.started[0]!.excerpt.split('\n').slice(1);
+    expect(lines).toHaveLength(EXCERPT_MAX.messages);
+    expect(lines[0]).toBe(`${sam.handle}: note 1`);
+    expect(launcher.started[0]!.excerpt).not.toContain('Rua das Flores');
+  });
+
   it('a blank message is refused', async () => {
     const { room } = await seeded();
     expect(await room.post(ana, '  \n ')).toEqual({ refused: 'Write a message first.' });
@@ -309,6 +386,17 @@ describe('Room', () => {
     await room.foremanPost('run-7', 'Which branch?', 4);
     expect((await room.list()).map((m) => [m.run, m.author.kind === 'foreman' ? m.author.seq : null])).toEqual([['run-7', 4], ['run-7', 5], ['run-8', 4]]);
     expect(heard).toHaveLength(3);
+  });
+
+  it('a foreman post may carry a published picture, stored once per run and seq like any event post', async () => {
+    const { room } = await seeded();
+    const file = { name: 'city.png', seq: 39, label: 'Gion, Kyoto' };
+    const a = await room.foremanPost('run-7', 'Published city.png from stage draw.', 39, { file });
+    expect(a).toMatchObject({ author: { kind: 'foreman', run: 'run-7', seq: 39 }, run: 'run-7', file });
+    await room.foremanPost('run-7', 'Published city.png from stage draw.', 39, { file });
+    const redraw = await room.foremanPost('run-7', 'Published city.png from stage draw.', 60, { file: { ...file, seq: 60 } });
+    expect(redraw.file).toEqual({ ...file, seq: 60 });
+    expect((await room.list()).map((m) => m.file?.seq)).toEqual([39, 60]);
   });
 
   it('onMessage sees every appended message until unsubscribed', async () => {

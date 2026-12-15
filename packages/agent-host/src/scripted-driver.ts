@@ -85,6 +85,9 @@ class ScriptedLiveSession implements LiveSession {
           return { kind: 'tool-call', call, events: [] };
         }
         await this.sandbox.call(this.id, call);
+      } else if ('file' in step) {
+        // A worker host's session publishes what it writes to gf-out/ (D-31); a script names no file here.
+        throw new Error(`files.unavailable: worker ${this.worker}'s script publishes "${step.file.name}"; file steps run only in local runs`);
       } else t.final = step.final;
     }
     this.turn = null;

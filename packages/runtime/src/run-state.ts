@@ -57,6 +57,11 @@ export interface RunState {
    * completes when that scope reaches `end`; without a blueprint, `scope` is null and the run completes on `finish`.
    */
   driver: { worker: string; scope: string | null };
+  /**
+   * The run's requester payload (D-6), as the first message gave it, so a child stage's brief can carry it (D-32).
+   * Absent in a run saved before D-32.
+   */
+  request?: unknown;
   /** Engine notes waiting for each worker's next message: child results and gate answers since its last turn. */
   inbox: Record<string, string[]>;
   /** The seq of the run's last event, so events keep counting across engine instances. */

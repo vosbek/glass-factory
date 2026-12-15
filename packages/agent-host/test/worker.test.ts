@@ -9,8 +9,8 @@ import {
 import type {
   AgentInvoker, EngineDeps, Hook, Limits, Match, RunEvent, Script, SessionSpec, StepRequest, StepResponse, ToolCall, ToolHost,
 } from '@glass-factory/runtime';
-import { describe, expect, it } from 'vitest';
-import { PAUSED_SESSION_MS, ScriptedSessionDriver, TURN_STEP_CAP, WorkerHost } from '../src/index.ts';
+import { describe, expect, it, vi } from 'vitest';
+import { MODEL_RENEW_MS, PAUSED_SESSION_MS, ScriptedSessionDriver, TURN_STEP_CAP, WorkerHost } from '../src/index.ts';
 import type { LiveSession, SessionDriver } from '../src/index.ts';
 
 const here = fileURLToPath(new URL('.', import.meta.url));
@@ -520,6 +520,204 @@ describe('WorkerHost', () => {
     });
     const res = await h.handle(step('s-1', message('go')));
     expect(res.events.find((e) => e.kind === 'tool.result')!.payload).toMatchObject({ content: 'TOKEN=[redacted] HOST=[redacted]' });
+  });
+
+  it('asks the session\'s model credentials when it opens and before each step, hands them to the session, and redacts them (L-20)', async () => {
+    const scripted = new ScriptedSessionDriver({ workers: { foreman: [[{ call: 'bash', args: { command: 'env' } }], [{ say: 'two' }]] } });
+    const opened: unknown[] = [];
+    const renewed: unknown[] = [];
+    const driver: SessionDriver = {
+      start: async (spec, id, h, ctx) => {
+        opened.push(ctx);
+        return Object.assign(await scripted.start(spec, id, h), { renew: async (model?: Record<string, string>) => void renewed.push(model) });
+      },
+      resume: async () => { throw new Error('not used'); },
+    };
+    let n = 0;
+    const asked: string[] = [];
+    const modelCredentials = (session: string) => ({
+      env: async () => {
+        asked.push(session);
+        n += 1;
+        return { AWS_ACCESS_KEY_ID: `ASIAMODEL000${n}`, AWS_SECRET_ACCESS_KEY: `model-secret-000${n}`, AWS_SESSION_TOKEN: `model-token-000${n}`, AWS_REGION: 'us-east-1' };
+      },
+    });
+    const ledger = new Ledger(new MemoryLedgerStore(), DEFAULT_LIMITS, clock);
+    const h = new WorkerHost({
+      driver, hooks: () => [], ledger, secrets: async () => [], clock, modelCredentials,
+      sandbox: { call: async (_s, c) => ({ id: c.id, ok: true, content: 'AWS_SECRET_ACCESS_KEY=model-secret-0001 AWS_SESSION_TOKEN=model-token-0002 AWS_REGION=us-east-1' }) },
+    });
+    const res = await h.handle(step('s-1', message('go')));
+    // The open gets the first; the step's renewal the next, before any tool runs.
+    expect(opened).toEqual([{ run: 'run-1', model: { AWS_ACCESS_KEY_ID: 'ASIAMODEL0001', AWS_SECRET_ACCESS_KEY: 'model-secret-0001', AWS_SESSION_TOKEN: 'model-token-0001', AWS_REGION: 'us-east-1' } }]);
+    expect(renewed).toEqual([{ AWS_ACCESS_KEY_ID: 'ASIAMODEL0002', AWS_SECRET_ACCESS_KEY: 'model-secret-0002', AWS_SESSION_TOKEN: 'model-token-0002', AWS_REGION: 'us-east-1' }]);
+    expect(asked).toEqual(['s-1', 's-1']);
+    // Both sets are redacted; the region is not a secret.
+    expect(res.events.find((e) => e.kind === 'tool.result')!.payload).toMatchObject({ content: 'AWS_SECRET_ACCESS_KEY=[redacted] AWS_SESSION_TOKEN=[redacted] AWS_REGION=us-east-1' });
+    await h.handle(step('s-1', message('again')));
+    expect(asked).toHaveLength(3);
+    expect(renewed).toHaveLength(2);
+  });
+
+  it('renews the model credentials every 15 minutes while a long step runs, each redacted before the session has it, and goes on until the session is dropped (L-20)', async () => {
+    vi.useFakeTimers({ now: Date.parse('2026-12-11T10:00:00.000Z') });
+    try {
+      const scripted = new ScriptedSessionDriver({ workers: { foreman: [[{ say: 'renewed: model-secret-0004' }]] } });
+      const renewed: string[] = [];
+      let release: () => void = () => undefined;
+      const driver: SessionDriver = {
+        start: async (spec, id, h) => {
+          const live = await scripted.start(spec, id, h);
+          const inner = live.step.bind(live);
+          return Object.assign(live, {
+            renew: async (m?: Record<string, string>) => void renewed.push(m!.AWS_ACCESS_KEY_ID!),
+            // A turn that runs for 40 minutes.
+            step: async (input: StepRequest['input']) => (await new Promise<void>((r) => (release = r)), inner(input)),
+          });
+        },
+        resume: async () => { throw new Error('not used'); },
+      };
+      let n = 0;
+      const modelCredentials = () => ({
+        env: async () => {
+          n += 1;
+          return {
+            AWS_ACCESS_KEY_ID: `ASIAMODEL000${n}`, AWS_SECRET_ACCESS_KEY: `model-secret-000${n}`, AWS_SESSION_TOKEN: `model-token-000${n}`, AWS_REGION: 'us-east-1',
+            AWS_CREDENTIAL_EXPIRATION: new Date(Date.now() + 60 * 60 * 1000).toISOString(),
+          };
+        },
+      });
+      const h = new WorkerHost({
+        driver, hooks: () => [], ledger: new Ledger(new MemoryLedgerStore(), DEFAULT_LIMITS, clock), secrets: async () => [], clock: () => new Date(), modelCredentials,
+        idleMs: 60 * 60 * 1000,
+      });
+      const pending = h.handle(step('s-1', message('go')));
+      await vi.advanceTimersByTimeAsync(0);
+      // The open's credentials, then the step's renewal.
+      expect(renewed).toEqual(['ASIAMODEL0002']);
+      await vi.advanceTimersByTimeAsync(MODEL_RENEW_MS - 1);
+      expect(renewed).toEqual(['ASIAMODEL0002']);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(renewed).toEqual(['ASIAMODEL0002', 'ASIAMODEL0003']);
+      await vi.advanceTimersByTimeAsync(MODEL_RENEW_MS);
+      expect(renewed).toEqual(['ASIAMODEL0002', 'ASIAMODEL0003', 'ASIAMODEL0004']);
+      await vi.advanceTimersByTimeAsync(10 * 60 * 1000);
+      release();
+      const res = await pending;
+      // Renewed mid-step, and redacted from that renewal on.
+      expect(res.kind === 'turn-end' && res.outcome.text).toBe('renewed: [redacted]');
+      // Between turns too, while the host holds the session.
+      await vi.advanceTimersByTimeAsync(MODEL_RENEW_MS);
+      expect(renewed).toHaveLength(4);
+      // Dropped (idle past its bound): the timer stops with it.
+      await vi.advanceTimersByTimeAsync(60 * 60 * 1000 - MODEL_RENEW_MS + 1);
+      const before = renewed.length;
+      expect(h.busy).toBe(false);
+      expect(h.size).toBe(0);
+      await vi.advanceTimersByTimeAsync(4 * MODEL_RENEW_MS);
+      expect(renewed).toHaveLength(before);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('a session paused on a runtime tool call across its credentials\' due time is still renewed (L-20)', async () => {
+    vi.useFakeTimers({ now: Date.parse('2026-12-11T10:00:00.000Z') });
+    try {
+      const renewed: string[] = [];
+      let steps = 0;
+      const live: LiveSession = {
+        id: 's-1',
+        step: async () => {
+          steps += 1;
+          return steps === 1
+            ? { kind: 'tool-call', call: { id: 'rt-1', name: 'dispatch_stage', args: {} }, events: [] }
+            : { kind: 'turn-end', outcome: { text: 'done', toolCalls: 1, usage: { usd: 0, inputTokens: 0, outputTokens: 0 }, final: null }, state: { id: 's-1', worker: 'foreman', harnessType: 'fake', data: {} }, events: [] };
+        },
+        save: async () => ({ id: 's-1', worker: 'foreman', harnessType: 'fake', data: {} }),
+        renew: async (m?: Record<string, string>) => void renewed.push(m!.AWS_ACCESS_KEY_ID!),
+      };
+      const driver: SessionDriver = { start: async () => live, resume: async () => { throw new Error('not used'); } };
+      let n = 0;
+      // Each set has 20 minutes left: due 15 minutes after it is handed out.
+      const modelCredentials = () => ({
+        env: async () => {
+          n += 1;
+          return { AWS_ACCESS_KEY_ID: `ASIAMODEL000${n}`, AWS_SECRET_ACCESS_KEY: `s${n}`, AWS_SESSION_TOKEN: `t${n}`, AWS_REGION: 'us-east-1', AWS_CREDENTIAL_EXPIRATION: new Date(Date.now() + 20 * 60 * 1000).toISOString() };
+        },
+      });
+      const h = new WorkerHost({ driver, hooks: () => [], ledger: new Ledger(new MemoryLedgerStore(), DEFAULT_LIMITS, clock), secrets: async () => [], clock: () => new Date(), modelCredentials });
+      const first = await h.handle(step('s-1', message('go', 'dispatch_stage')));
+      expect(first.kind).toBe('tool-call');
+      expect(renewed).toEqual(['ASIAMODEL0002']);
+      // No step runs while the driver runs the child work; the credentials come due and are renewed all the same.
+      await vi.advanceTimersByTimeAsync(15 * 60 * 1000 + 1000);
+      expect(renewed).toEqual(['ASIAMODEL0002', 'ASIAMODEL0003']);
+      await vi.advanceTimersByTimeAsync(15 * 60 * 1000);
+      expect(renewed).toEqual(['ASIAMODEL0002', 'ASIAMODEL0003', 'ASIAMODEL0004']);
+      const end = await h.handle(step('s-1', { kind: 'tool-result', result: { id: 'rt-1', ok: true, content: 'ok' } }));
+      expect(end.kind).toBe('turn-end');
+      expect(renewed).toHaveLength(4);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('during a step, renews sooner when the credentials it holds are due first: 5 minutes before they expire', async () => {
+    vi.useFakeTimers({ now: Date.parse('2026-12-11T10:00:00.000Z') });
+    try {
+      const scripted = new ScriptedSessionDriver({ workers: { foreman: [[{ say: 'done' }]] } });
+      const renewedAt: number[] = [];
+      let release: () => void = () => undefined;
+      const driver: SessionDriver = {
+        start: async (spec, id, h) => {
+          const live = await scripted.start(spec, id, h);
+          const inner = live.step.bind(live);
+          return Object.assign(live, {
+            renew: async () => void renewedAt.push(Date.now()),
+            step: async (input: StepRequest['input']) => (await new Promise<void>((r) => (release = r)), inner(input)),
+          });
+        },
+        resume: async () => { throw new Error('not used'); },
+      };
+      const start = Date.now();
+      // Handed out with 10 minutes left, then fresh ones for an hour.
+      let n = 0;
+      const modelCredentials = () => ({
+        env: async () => {
+          n += 1;
+          const left = n <= 2 ? 10 * 60 * 1000 : 60 * 60 * 1000;
+          return { AWS_ACCESS_KEY_ID: `ASIAMODEL000${n}`, AWS_SECRET_ACCESS_KEY: `s${n}`, AWS_SESSION_TOKEN: `t${n}`, AWS_REGION: 'us-east-1', AWS_CREDENTIAL_EXPIRATION: new Date(Date.now() + left).toISOString() };
+        },
+      });
+      const h = new WorkerHost({ driver, hooks: () => [], ledger: new Ledger(new MemoryLedgerStore(), DEFAULT_LIMITS, clock), secrets: async () => [], clock: () => new Date(), modelCredentials });
+      const pending = h.handle(step('s-1', message('go')));
+      await vi.advanceTimersByTimeAsync(20 * 60 * 1000 + 1000);
+      release();
+      await pending;
+      // At the step's start; at 5 minutes and 1 second, when those are due; then 15 minutes after.
+      expect(renewedAt.map((t) => t - start)).toEqual([0, 5 * 60 * 1000 + 1000, 20 * 60 * 1000 + 1000]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('a step whose model credentials are unavailable fails, and the session is dropped', async () => {
+    let fail = false;
+    const ledger = new Ledger(new MemoryLedgerStore(), DEFAULT_LIMITS, clock);
+    const h = new WorkerHost({
+      driver: new ScriptedSessionDriver(twoTurns), hooks: () => [], ledger, secrets: async () => [], clock,
+      modelCredentials: () => ({
+        env: async () => {
+          if (fail) throw new Error('model credentials unavailable: the model-only role could not be assumed (AccessDenied)');
+          return { AWS_ACCESS_KEY_ID: 'ASIAMODEL0001', AWS_SECRET_ACCESS_KEY: 'model-secret-0001', AWS_SESSION_TOKEN: 'model-token-0001', AWS_REGION: 'us-east-1' };
+        },
+      }),
+    });
+    await h.handle(step('s-1', message('go')));
+    fail = true;
+    await expect(h.handle(step('s-1', message('again')))).rejects.toThrow(/^model credentials unavailable/);
+    expect(h.size).toBe(0);
   });
 
   it('runs the policy hooks a session brings after the tree hooks', async () => {

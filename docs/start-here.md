@@ -19,8 +19,11 @@ on the work machine.
 | 1 | Part 1 of the migration prompt: move both repos into your work organisation, then check they build, test and run locally | 30 to 45 min | Write `.forbidden-names`; answer the four questions; run the local room check in your own terminal |
 | 2 | Part 2: deploy to the sandbox account, one smoke run with a real Claude worker on Bedrock, then the sandbox checks | 60 to 90 min, mostly the first deploy and its image builds | Confirm the account; approve the CDK bootstrap; approve the IAM changes; type each secret yourself |
 | 3 | Bring part 2's report block back to the build session | 5 min | Paste it |
+| 4 | Part 3: bring the repos up to date with plan 5, redeploy with the `pocket-city` tree, start the room against the deployment, then sandbox checks PC-1 to PC-8 | 90 to 150 min, mostly the redeploy (the kit image installs Chromium under arm64 emulation) | Merge the two update pull requests; approve the IAM changes; start the room and open its link; run Pocket City in the room |
+| 5 | Bring part 3's report block back to the build session | 5 min | Paste it |
 
-Run part 2 only after part 1 has finished cleanly.
+Run part 2 only after part 1 has finished cleanly, and part 3 only after part 2. If plan 5 was merged before you ran
+part 1, part 1 already imports it, and part 3 skips its update step.
 
 ## What works once part 2 is done
 
@@ -35,22 +38,29 @@ Run part 2 only after part 1 has finished cleanly.
 - **Colleagues on the deployment.** Anyone with an IAM principal in the sandbox account that may call the runs API can
   start runs and answer gates the same way, from their own clone, with `--profile <their profile>`. Their gate answers
   are recorded under their IAM principal (D-29).
-- **The room (Room, Runs, Factory, Architecture).** It runs on your machine with `gf surface serve`. It still shows
-  local scripted runs only, not the deployment's runs (limit L-21). To show it to colleagues:
+- **The room (Room, Runs, Factory, Architecture).** It runs on your machine with `gf surface serve`. After part 2 it
+  shows local scripted runs only; part 3 points it at the deployment (below).
+
+## What part 3 adds
+
+- **The room against the deployment.** `npm run gf -- surface serve --api <ApiUrl> [--profile <name>] [--region <region>] --tree <trees>/pocket-city`
+  (the same flags as `gf smoke`) starts the room on your machine and drives the deployment's runs through its signed
+  API, with your credentials (L-21: the room itself still runs on your machine). A colleague types a command, and
+  everyone sees the real run: its steps, tool calls, cost and pictures. Part 3 writes the exact command to a file
+  for you. To show it to colleagues:
   - share your screen; or
-  - start it with `--host` on a network you trust, and send each person a one-use invite (`gf surface invite`). It
-    serves plain HTTP, so only do this on a trusted network.
-
-## Coming with plan 5 (building now, branch `plan-5-pocket-city`)
-
-- `gf surface serve --deployment <file>`: the room starts and follows the deployment's runs. A colleague types a
-  command, and everyone sees the real run.
-- The `pocket-city` tree: `/city <place>` maps and draws the place, and a second worker checks the picture. A person
-  approves at a gate, and the picture shows in the room.
-- Model-only credentials for sessions, which closes L-20. Until then a deployment should take only your own and your
-  colleagues' input. The `minimal` tree allows no outbound network, so that holds today.
-
-When plan 5 merges, part 3 of the migration prompt covers it.
+  - start it with `--host` on a network you trust, and give each person their own one-use invite (Invite member in
+    the Room, or `gf surface invite`), privately. It serves plain HTTP, so only on a trusted network. Never paste a
+    join link into a chat.
+- **Pocket City.** `/city <place>` in the room finds the place, maps it from OpenStreetMap, draws it with the Pocket
+  City kit, and has a second worker check the picture. A person answers the review gate with `publish`, `redraw` or
+  `reject`, and the picture shows in the room. Addresses and single homes are refused before anything is stored.
+  The kit is free for non-commercial use only (PolyForm Noncommercial): you cleared it for the sandbox as a stand-in,
+  to be swapped soon. See [pocket-city.md](pocket-city.md).
+- **Model-only credentials for sessions.** A session's own tools now hold credentials that can only call models, not
+  the runner's role: L-20 is resolved in code, pending sandbox check PC-3, which part 3 runs before any Pocket City
+  run. Until PC-3 passes, a deployment should take only your own and your colleagues' input, and Pocket City (which
+  reads the map services' answers) waits.
 
 ## If something fails
 

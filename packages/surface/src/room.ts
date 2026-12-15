@@ -4,12 +4,14 @@
 // ever reaches a run. A gate answer goes through the launcher, which lets exactly one answer win per gate opening.
 // A message may point at a spec rule, an event or an architecture node, but only one the resolver can find; the
 // resolver's label and build are stored, so the reference later says which build it was made on.
+// A command whose text looks like a home (a street address or coordinates) is refused before anything is stored, and
+// a chat message that looks like one is left out of every run's excerpt.
 // @anchor support: the room's messages, commands, gate answers and resolved references
 import { REFUSALS } from './auth.ts';
 import type { Person } from './auth.ts';
 import { ANSWER_UNMATCHED } from './ports.ts';
 import type { AnswerRequest, AnswerResult, ReferenceResolver, RoomReference, RunLauncher } from './ports.ts';
-import { excerptFor, toHandles } from './privacy.ts';
+import { ADDRESS_REFUSAL, EXCERPT_MAX, excerptFor, looksLikeAddress, toHandles } from './privacy.ts';
 import { Mutex } from './store.ts';
 import type { Collection } from './store.ts';
 
@@ -25,6 +27,11 @@ export interface RoomMessage {
   command?: { name: string; rest: string };
   run?: string;
   reference?: RoomReference;
+  /**
+   * A picture the run published (D-31), on the foreman's post for its `file.published` event: the file's name, the
+   * event's seq (the version the card shows) and the run's subject as text (handles, never names).
+   */
+  file?: { name: string; seq: number; label: string };
 }
 
 /**
@@ -45,6 +52,13 @@ export const ROOM_REFUSALS = {
   answerIsName:
     "This answer matches a member's name, so it was not recorded. Rename the gate's outputs in the tree, or choose a different answer.",
   blank: 'Write a message first.',
+  /** A command whose text looks like a street address or coordinates (P5-1). */
+  address: ADDRESS_REFUSAL,
+  /**
+   * A command whose text spans lines (N-1, ruling FW-3): a line of its own could end the heredoc a tree's skill writes
+   * the text with (pocket-city's find), so the text must be one line.
+   */
+  multiline: 'Put the place on one line.',
 } as const;
 
 /** A handle at the very start of a text, as a whole word. */
@@ -86,8 +100,9 @@ export class Room {
   /**
    * Posts `text` as `person`, and returns every message appended: theirs, then a system reply when it was a command.
    * A command starts its automation and never carries a reference. A plain message carries `opts.reference` only
-   * when the resolver finds it. A refusal (a person who is not here, a blank message, a reference the resolver
-   * cannot find) stores nothing.
+   * when the resolver finds it. A refusal (a person who is not here, a blank message, a command whose text looks like
+   * a home address or coordinates, a reference the resolver cannot find) stores nothing, starts nothing and tells no
+   * listener: it is the sender's reply only.
    */
   async post(person: Person, text: string, opts: { reference?: unknown } = {}): Promise<RoomMessage[] | { refused: string }> {
     const who = await this.active(person);
@@ -95,9 +110,13 @@ export class Room {
     if (typeof text !== 'string' || text.trim() === '') return { refused: ROOM_REFUSALS.blank };
     const author = { kind: 'person' as const, personId: who.id };
     const command = parseCommand(text);
+    // Before the message is stored or a run started: a refused address is never kept anywhere (P5-1).
+    if (command && looksLikeAddress(command.rest)) return { refused: ROOM_REFUSALS.address };
+    // Every command, /city among them: its text (trimmed by parseCommand) holds no line break.
+    if (command && /[\r\n]/.test(command.rest)) return { refused: ROOM_REFUSALS.multiline };
     if (command) {
       const mine = await this.append({ author, text, command });
-      return [mine, await this.start(who, command, mine.seq)];
+      return [mine, await this.start(who, command, mine)];
     }
     let reference: RoomReference | null = null;
     if (opts.reference !== undefined && opts.reference !== null) {
@@ -146,11 +165,18 @@ export class Room {
   /**
    * Posts `text` from the foreman of `run`. Given the `seq` of the event it reports, the post is made once per run and
    * seq: when one is stored already (by this process or an earlier one), that message is returned and nothing is added.
+   * `extra.file` makes the post a picture card (a published PNG).
    */
-  foremanPost(run: string, text: string, seq?: number): Promise<RoomMessage> {
-    if (seq === undefined) return this.append({ author: { kind: 'foreman', run }, text, run });
+  foremanPost(run: string, text: string, seq?: number, extra: { file?: RoomMessage['file'] } = {}): Promise<RoomMessage> {
+    const file = extra.file ? { file: { name: extra.file.name, seq: extra.file.seq, label: extra.file.label } } : {};
+    if (seq === undefined) return this.append({ author: { kind: 'foreman', run }, text, run, ...file });
     const same = (m: RoomMessage) => m.author.kind === 'foreman' && m.author.run === run && m.author.seq === seq;
-    return this.append({ author: { kind: 'foreman', run, seq }, text, run }, same);
+    return this.append({ author: { kind: 'foreman', run, seq }, text, run, ...file }, same);
+  }
+
+  /** Posts a notice from the surface itself (a system message), such as a deployment that cannot be reached. */
+  notice(text: string): Promise<RoomMessage> {
+    return this.system(text);
   }
 
   /** Calls `fn` with every message appended from now on, in seq order; the function returned stops it. */
@@ -170,12 +196,13 @@ export class Room {
 
   /**
    * Starts the automation `command` names, with the words after it and an excerpt of the messages before `seq`, all
-   * with names swapped for handles (revoked people's included), and posts the outcome as a system message. A launcher
+   * with names swapped for handles (revoked people's included) and with every message that looks like an address
+   * left out, and posts the outcome as a system message. A launcher
    * that throws gets the plain reply `Could not start /<name>. Try again.`
    */
-  private async start(who: Person, command: { name: string; rest: string }, seq: number): Promise<RoomMessage> {
+  private async start(who: Person, command: { name: string; rest: string }, mine: RoomMessage): Promise<RoomMessage> {
     try {
-      return await this.launch(who, command, seq);
+      return await this.launch(who, command, mine);
     } catch (e) {
       // The person's message is stored already: answer it plainly. The error's text stays out of the room and the
       // log, since it may quote the request.
@@ -184,7 +211,8 @@ export class Room {
     }
   }
 
-  private async launch(who: Person, command: { name: string; rest: string }, seq: number): Promise<RoomMessage> {
+  private async launch(who: Person, command: { name: string; rest: string }, mine: RoomMessage): Promise<RoomMessage> {
+    const seq = mine.seq;
     const commands = await this.launcher.commands();
     const match = commands.find((c) => c.command === command.name);
     if (!match) {
@@ -192,7 +220,13 @@ export class Room {
       return this.system(`No automation answers /${command.name}. ${known}`);
     }
     const everyone = await this.people.list();
-    const earlier = (await this.list()).filter((m) => m.seq < seq);
+    // Plain chat is stored as said, but an address said in it never crosses into a run (ruling T3-3). Walked from the
+    // newest back and stopped once the excerpt's message budget is full, so only messages that could enter are checked.
+    const history = (await this.list()).filter((m) => m.seq < seq);
+    const earlier: RoomMessage[] = [];
+    for (let i = history.length - 1; i >= 0 && earlier.length < EXCERPT_MAX.messages; i--) {
+      if (!looksLikeAddress(history[i]!.text)) earlier.unshift(history[i]!);
+    }
     const excerpt = excerptFor(earlier.map((m) => ({ author: m.author.kind === 'person' ? m.author.personId : m.author.kind, text: m.text })), everyone);
     const started = await this.launcher.start({
       tree: match.tree,
@@ -202,6 +236,7 @@ export class Room {
       excerpt,
       requester: who.handle,
       mode: match.mode,
+      message: { id: mine.id, time: mine.time },
     });
     if ('run' in started) return this.append({ author: { kind: 'system' }, text: `Started run ${started.run}: ${match.displayName}`, run: started.run });
     return this.system(started.refused);

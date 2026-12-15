@@ -94,15 +94,33 @@ const EVENT_NAMES: Partial<Record<EventKind, string>> = {
 /** A short plain name for the event's kind; a kind without one is its own name with dots as spaces. */
 export const eventTitle = (kind: string): string => EVENT_NAMES[kind as EventKind] ?? kind.split('.').join(' ');
 
+/** A handle (privacy.ts `HANDLE`, repeated here so this module stays free of imports the browser cannot load). */
+const HANDLE_ID = /^member-[a-z2-7]{6}$/;
+/** An approver's name as a deployment records a room answer: `<handle> via <principal>` (D-29, P5-5), or a bare handle. */
+const VIA_HANDLE = /^(member-[a-z2-7]{6})(?: via |$)/;
+/** The label of an approver who is no room member: an operator's own answer, named by no handle. */
+export const OPERATOR = 'operator';
+
+/**
+ * The handle an approver is shown as (ruling T6-5): its id when that is a handle (a local answer), else the handle its
+ * name starts with (`<handle> via <principal>`), else `operator`. An id that is not a handle (a deployment's IAM ARN)
+ * is never shown.
+ */
+export function approverHandle(v: unknown): string {
+  if (v === null || typeof v !== 'object') return OPERATOR;
+  const { id, name } = v as { id?: unknown; name?: unknown };
+  if (typeof id === 'string' && HANDLE_ID.test(id)) return id;
+  const m = typeof name === 'string' ? VIA_HANDLE.exec(name) : null;
+  return m ? m[1]! : OPERATOR;
+}
+
 const money = (v: unknown): string => `$${(typeof v === 'number' && Number.isFinite(v) ? v : 0).toFixed(2)}`;
 const plural = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`;
 const sentence = (...parts: (string | undefined)[]): string => parts.filter((x): x is string => x !== undefined && x !== '').join(' ');
-const handleOf = (v: unknown): string | undefined =>
-  v !== null && typeof v === 'object' ? nonEmpty((v as Record<string, unknown>).id) : undefined;
 
 /**
  * The inspector's sentence for one event, ported from the reference client's `explain`. It assumes no tree, and holds
- * handles, never names: a gate answer names its approver by the `id` the run recorded, which is a handle.
+ * handles, never names: a gate answer names its approver by handle (`approverHandle`), never by an id that is not one.
  */
 export function explain(e: RunEvent): string {
   const p = e.payload;
@@ -139,7 +157,7 @@ export function explain(e: RunEvent): string {
       case 'gate.opened':
         return sentence('The stage paused for a human decision.', s('reason'), s('outputs') && `Allowed answers are ${s('outputs')}.`);
       case 'gate.answered':
-        return sentence(`${handleOf(p.approver) ?? 'A member'} ${p.accepted === false ? 'attempted' : 'answered'} ${s('answer') ?? ''}.`, s('reason'));
+        return sentence(`${p.approver === undefined || p.approver === null ? 'A member' : approverHandle(p.approver)} ${p.accepted === false ? 'attempted' : 'answered'} ${s('answer') ?? ''}.`, s('reason'));
       case 'gate.skipped':
         return sentence(`Gate ${s('gate') ?? ''} did not open: its condition was judged not to hold.`, s('reason'));
       case 'tool.call':
@@ -232,6 +250,8 @@ const LIVE_PAYLOAD: Partial<Record<EventKind, readonly string[]>> = {
   'gate.answered': ['gate', 'accepted'],
   'move.rejected': ['tool', 'rule', 'message'],
   'spawn.refused': ['tool', 'rule', 'message'],
+  // An open run page shows a redrawn picture at its new version from the live event alone (D-31).
+  'file.published': ['name', 'contentType', 'sha256', 'stage'],
 };
 
 export function liveEvent(e: RunEvent): LiveEvent {

@@ -1,13 +1,10 @@
 // The Factory tab's Blueprint view, ported from Codex's atlas.js (`blueprint`, `plate`, `interactive`, `highlight`,
-// `label`, `path`, `defLink`, `heading`) and guide.js (`blueprints`, `drawing`, `result`). It lives in the Factory tab,
+// `label`, `path`, `defLink`, `heading`) and guide.js (`blueprints`). It lives in the Factory tab,
 // where the spec defines the blueprint (R-10), and links back to SPEC.md §5.3.
 // Fixes made in the port: every tree gets the same drawing, laid out from its walkthrough (Codex drew the review tree
 // and the city tree by hand and chose between them by command); a run's path is overlaid from its recorded path steps,
-// and only runs on the loaded tree commit are offered; a city sketch is drawn only from a recorded tool call whose
-// arguments hold a preset of exactly the expected shape (R-11), captioned with the call's own stand-in note and the
-// preset's name, never the city the person asked for. The sketch uses token colours through classes; the preset's
-// accent is used only as a fill attribute that is a six-digit hex colour, else the brand blue (a class) stands in.
-// @anchor support: the Factory tab's Blueprint view: the drawn route, the run overlay, the inspector and the recorded sketch
+// and only runs on the loaded tree commit are offered. A run's published picture is shown on its run page (D-31).
+// @anchor support: the Factory tab's Blueprint view: the drawn route, the run overlay and the inspector
 import type { RunDetail, RunSummary, RunTotals, walkthrough } from '@glass-factory/surface';
 import { RULE_TITLES } from '@glass-factory/surface/browser';
 import type { AppContext } from './app.ts';
@@ -57,151 +54,6 @@ export const stageOf = (entry: WalkEntry | undefined, key: string): WalkStage | 
 /** Codex's runDefinition: the walkthrough entry of the automation a run started, else the tree's first. */
 export const runDefinition = (walk: Walk, run?: Pick<RunSummary, 'automation'> | null): WalkEntry | undefined =>
   walk.find((w) => w.trigger.automation === run?.automation) ?? walk[0];
-
-// ---------------------------------------------------------------------------------------------------------------
-// The recorded sketch (R-11)
-
-export interface Drawing {
-  seq: number;
-  name: string;
-  river: string;
-  accent: string;
-  heights: number[][];
-}
-
-const isObj = (v: unknown): v is Record<string, unknown> => v !== null && typeof v === 'object' && !Array.isArray(v);
-const PRESET_KEYS = new Set(['id', 'name', 'river', 'accent', 'heights']);
-/** At most this many rows and columns of blocks, and storeys per block: the sketch's plot holds no more. */
-const ROWS = 4;
-const COLS = 6;
-const STOREYS = 16;
-const HEX = /^#[0-9a-f]{6}$/i;
-
-/** A preset of exactly the recorded shape: name, river, accent and heights (and its id); nothing else. */
-function presetOf(v: unknown): Omit<Drawing, 'seq'> | null {
-  if (!isObj(v) || Object.keys(v).some((k) => !PRESET_KEYS.has(k))) return null;
-  const { name, river, accent, heights, id } = v;
-  if (typeof name !== 'string' || typeof river !== 'string' || typeof accent !== 'string' || (id !== undefined && typeof id !== 'string')) return null;
-  if (!name.trim() || name.length > 80 || river.length > 80 || accent.length > 80) return null;
-  if (!Array.isArray(heights) || heights.length === 0 || heights.length > ROWS) return null;
-  for (const row of heights) {
-    if (!Array.isArray(row) || row.length === 0 || row.length > COLS) return null;
-    if (!row.every((n) => typeof n === 'number' && Number.isInteger(n) && n >= 0 && n <= STOREYS)) return null;
-  }
-  return { name, river, accent, heights: (heights as number[][]).map((r) => [...r]) };
-}
-
-const parse = (text: string): unknown => {
-  try {
-    return JSON.parse(text);
-  } catch {
-    return undefined;
-  }
-};
-
-interface Recorded {
-  drawing: Drawing;
-  /** The call's own note, when it recorded one (the scripted stand-in says what it is). */
-  note: string | null;
-}
-
-/** The newest tool card of the run whose arguments (or result) hold a preset of exactly the recorded shape. */
-function recorded(detail: RunDetail): Recorded | null {
-  for (const card of [...detail.tools].reverse()) {
-    if (card.truncated) continue;
-    for (const raw of [card.args, card.result]) {
-      const doc = parse(raw);
-      if (!isObj(doc)) continue;
-      const preset = presetOf(doc.preset);
-      if (!preset) continue;
-      const note = typeof doc.note === 'string' && doc.note.trim() && doc.note.length <= 400 ? doc.note.trim() : null;
-      return { drawing: { seq: card.seq, ...preset }, note };
-    }
-  }
-  return null;
-}
-
-/** The sketch a run recorded: the preset of its newest tool call that carries one of exactly the recorded shape. */
-export function drawingFrom(detail: RunDetail): Drawing | null {
-  return recorded(detail)?.drawing ?? null;
-}
-
-/** Codex's drawing: an isometric block of the preset's heights beside its river, coloured from tokens (style sheets). */
-export function drawing(d: Pick<Drawing, 'name' | 'river' | 'accent' | 'heights'>): SVGSVGElement {
-  const svg = vec('svg', { class: 'city-art', viewBox: '0 0 320 236', role: 'img', 'aria-label': `Sketch of the ${d.name} preset on the ${d.river}` });
-  const accent = HEX.test(d.accent) ? d.accent : null;
-  const point = (x: number, y: number, z = 0): [number, number] => [160 + (x - y) * 24, 85 + (x + y) * 12 - z];
-  const at = (p: [number, number]) => `${p[0].toFixed(1)},${p[1].toFixed(1)}`;
-  /** A face in a token class, or in the accent: as a fill attribute when it is a hex colour, else the brand class. */
-  const face = (cls: string, peak: boolean, ...points: [number, number, number?][]) => {
-    const attrs: Record<string, string> = { points: points.map(([x, y, z]) => at(point(x, y, z))).join(' ') };
-    if (peak && accent) attrs.fill = accent;
-    else attrs.class = peak ? 'city-accent' : cls;
-    svg.append(vec('polygon', attrs));
-  };
-  const tile = (x: number, y: number, w: number, h: number, z: number, cls: string, peak = false) =>
-    face(cls, peak, [x, y, z], [x + w, y, z], [x + w, y + h, z], [x, y + h, z]);
-  tile(0, 0, 6, 6, 0, 'city-ground');
-  tile(0, 2, 6, 2, 0, 'city-river');
-  for (const x of [1, 4.5]) {
-    tile(x, 2, 0.48, 2, 1, 'city-bridge');
-    tile(x, 2, 0.48, 2, 4, 'city-bridge-top');
-  }
-  const peak = Math.max(...d.heights.flat());
-  d.heights.forEach((row, i) =>
-    row.forEach((level, j) => {
-      const x = j + 0.1;
-      const y = i + (i < 2 ? 0.1 : 2.1);
-      const w = 0.8;
-      const h = level * 7;
-      tile(x, y, w, w, 0, level ? 'city-plot' : 'city-garden');
-      if (!level) {
-        for (const [u, v] of [[0.2, 0.2], [0.6, 0.5]] as const) {
-          const [cx, cy] = point(x + u, y + v, 6);
-          svg.append(vec('ellipse', { class: 'city-tree', cx: cx.toFixed(1), cy: cy.toFixed(1), rx: 5, ry: 8 }));
-        }
-        return;
-      }
-      const top = level === peak;
-      face('city-side', top, [x + w, y], [x + w, y + w], [x + w, y + w, h], [x + w, y, h]);
-      face('city-front', top, [x, y + w], [x + w, y + w], [x + w, y + w, h], [x, y + w, h]);
-      tile(x, y, w, w, h, 'city-roof', top);
-      for (let z = 3; z < h; z += 7)
-        for (let k = 0.13; k < 0.8; k += 0.24) {
-          const [cx, cy] = point(x + k, y + w, z);
-          svg.append(vec('rect', { class: top ? 'city-window-lit' : 'city-window', x: cx.toFixed(1), y: cy.toFixed(1), width: 2.5, height: 3 }));
-        }
-      if (top) {
-        // The mast is a thin bar, so the accent stays a fill.
-        const [cx, cy] = point(x + 0.4, y + 0.4, h);
-        const mast: Record<string, string | number> = { x: (cx - 1).toFixed(1), y: (cy - 18).toFixed(1), width: 2, height: 18 };
-        if (accent) mast.fill = accent;
-        else mast.class = 'city-accent';
-        svg.append(vec('rect', mast));
-      }
-    }),
-  );
-  return svg;
-}
-
-/** Codex's result: the recorded sketch with its caption, from the recorded call alone. It always carries the not-spec label (R-11). */
-export function result(run: RunSummary, rec: Recorded): HTMLElement {
-  const d = rec.drawing;
-  return el(
-    'figure',
-    { class: 'panel city-result', 'aria-label': `Recorded sketch · ${d.name}` },
-    drawing(d),
-    el(
-      'figcaption',
-      { class: 'read-copy' },
-      txt('micro', 'Recorded tool call'),
-      el('h2', {}, `${d.name} · ${d.river}`),
-      rec.note && el('p', {}, rec.note),
-      el('p', { class: 'small muted' }, `Drawn from the ${d.name} preset recorded in event ${d.seq}. Building heights are illustrative.`, ' ', scriptLabel()),
-      link(`Event ${d.seq} · the recorded call`, runPath(run.id, d.seq), 'text-link', 'runs'),
-    ),
-  );
-}
 
 // ---------------------------------------------------------------------------------------------------------------
 // The drawn blueprint
@@ -616,7 +468,6 @@ export function blueprintView(ctx: AppContext, tree: string, run?: string): HTML
     const legend = it('plate-legend');
     const inspector = el('aside', { class: 'inspector', 'aria-label': 'Blueprint point' });
     const lists = it('blueprint-lists');
-    const figure = it('blueprint-result');
     const notice = it('blueprint-notice');
     let current: { detail: RunDetail; visits: ReturnType<typeof visitsOf> } | null = null;
     // null until the runs are read: no run in the URL means the newest one.
@@ -684,8 +535,6 @@ export function blueprintView(ctx: AppContext, tree: string, run?: string): HTML
           s && link('View run', runPath(s.id), 'quiet-link'),
         ]),
       );
-      const rec = current ? recorded(current.detail) : null;
-      figure.replaceChildren(...(rec && current ? [result(current.detail.summary, rec)] : []));
     };
 
     const showRun = (id: string) => {
@@ -752,7 +601,6 @@ export function blueprintView(ctx: AppContext, tree: string, run?: string): HTML
         ),
         inspector,
       ),
-      figure,
       el('section', { class: 'panel blueprint-text', 'aria-labelledby': 'declared-routes' }, lists),
     );
     paint();

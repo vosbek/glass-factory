@@ -1,4 +1,5 @@
 import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { appendFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -6,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { main } from '../gf.ts';
 import '../commands.ts';
+import { treeIn, missing } from '../trees-checkout.ts';
 import { summarize, treeCommitOf } from './commands.ts';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -13,8 +15,10 @@ const GATE = path.join(ROOT, 'examples', 'trees', 'gate-demo');
 const GATE_SCRIPT = path.join(ROOT, 'examples', 'scripts', 'gate-approve.yaml');
 const ASK_SCRIPT = path.join(ROOT, 'examples', 'scripts', 'minimal-ask.yaml');
 const IDLE_SCRIPT = path.join(ROOT, 'packages', 'runtime', 'test', 'scripts', 'idle.yaml');
-// CI checks the trees repo out at ./trees; locally it sits next to this repo.
-const MINIMAL = [path.join(ROOT, 'trees', 'minimal'), path.resolve(ROOT, '..', 'glass-factory-trees', 'minimal')].find((p) => existsSync(p));
+// CI checks the trees repo out at ./trees; locally it sits next to this repo. With GF_TREES_DIR set it must be there.
+const MINIMAL_AT = treeIn(ROOT, 'minimal');
+const MINIMAL = MINIMAL_AT.dir;
+// The skip notice is given by a test, never at load: `vitest list` crashes on console output while it collects.
 
 // Each test spawns git and runs the engine several times; under a full parallel run (the infra synth, cdk-nag, the
 // bundle tests) 5 seconds is not enough (final review M-1).
@@ -72,7 +76,13 @@ const events = (state: string, id: string): Array<Record<string, unknown>> =>
   readFileSync(path.join(state, 'runs', id, 'events.jsonl'), 'utf8').trim().split('\n').map((l) => JSON.parse(l) as Record<string, unknown>);
 
 describe('gf run', () => {
-  it.skipIf(MINIMAL === undefined)('runs the minimal tree end to end: completed, exit 0, scripted lines marked', async () => {
+  it('says whether the trees checkout holds the minimal tree', () => {
+    if (MINIMAL === undefined && !MINIMAL_AT.required) console.warn(`gf run against the trees repo: skipped, ${missing('minimal', MINIMAL_AT)}.`);
+    expect(MINIMAL_AT.looked.length).toBeGreaterThan(0);
+  });
+
+  it.skipIf(MINIMAL === undefined && !MINIMAL_AT.required)('runs the minimal tree end to end: completed, exit 0, scripted lines marked', async () => {
+    expect(MINIMAL, missing('minimal', MINIMAL_AT)).toBeDefined();
     const state = stateDir();
     const r = await gf('run', '--tree', MINIMAL!, '--entry', 'chat/command', '--field', 'command=ask', '--text', 'hello', '--script', ASK_SCRIPT, '--state-dir', state);
     expect(r.code).toBe(0);
@@ -124,6 +134,31 @@ describe('gf run', () => {
     // the same session carries on after the answer
     expect(es.filter((e) => e.kind === 'session.started')).toHaveLength(1);
     expect(es.filter((e) => e.kind === 'session.resumed')).toHaveLength(1);
+  });
+
+  it('a script\'s file step publishes a run file: file.published in the run\'s events, the file at <state-dir>/runs/<id>/files/<name> (D-31)', async () => {
+    const state = stateDir();
+    const dir = stateDir();
+    const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 7, 7, 7]);
+    mkdirSync(path.join(dir, 'fixtures'));
+    writeFileSync(path.join(dir, 'fixtures', 'city.png'), png);
+    const script = path.join(dir, 'city.yaml');
+    // gate-approve's first turn, with a file step once the draft stage is dispatched.
+    writeFileSync(script, readFileSync(GATE_SCRIPT, 'utf8').replace(
+      '      - call: open_gate\n',
+      '      - file: { name: city.png, from: fixtures/city.png }\n      - call: open_gate\n',
+    ));
+    const run = await gf('run', '--tree', gateCopy(), '--entry', 'chat/command', '--field', 'command=review', '--script', script, '--state-dir', state);
+    expect(run.code).toBe(10);
+    const [id] = runIds(state);
+    const published = events(state, id!).filter((e) => e.kind === 'file.published');
+    expect(published).toHaveLength(1);
+    expect(published[0]).toMatchObject({
+      source: 'scripted', worker: 'foreman', stage: 'draft',
+      payload: { name: 'city.png', contentType: 'image/png', bytes: png.length, sha256: createHash('sha256').update(png).digest('hex'), stage: 'draft', worker: 'foreman' },
+    });
+    expect(readFileSync(path.join(state, 'runs', id!, 'files', 'city.png'))).toEqual(png);
+    expect(run.out).toMatch(/^\d+ file\.published \[scripted\] .*\(not spec semantics\)$/m);
   });
 
   it('gf answer returns 2 for operator errors: unknown run, wrong gate, answered gate', async () => {

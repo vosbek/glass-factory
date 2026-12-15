@@ -1,9 +1,11 @@
 import { InvalidToken, SendTaskSuccessCommand, SFNClient, TaskDoesNotExist, TaskTimedOut } from '@aws-sdk/client-sfn';
 import type { RunState } from '@glass-factory/runtime';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { mockClient } from 'aws-sdk-client-mock';
 import { describe, expect, it } from 'vitest';
 import { DynamoRunStore } from '../../src/index.ts';
-import { answerGateDepsFromEnv, approverOf, makeAnswerGate } from '../../src/lambdas/answer-gate.ts';
+import { answerGateDepsFromEnv, approverOf, makeAnswerGate, ROOM_HANDLE } from '../../src/lambdas/answer-gate.ts';
 import { makeAwaitGate } from '../../src/lambdas/await-gate.ts';
 import { gateTokenKey } from '../../src/lambdas/gate-tokens.ts';
 import { fakeBucket, fakeTable, OFFLINE } from '../fakes.ts';
@@ -91,6 +93,32 @@ describe('answer-gate', () => {
     expect(sent(r.sfnMock)).toHaveLength(1);
   });
 
+  it('an answer for a room member names them as approver via the principal, and the id stays the ARN (P5-5)', async () => {
+    const r = rig();
+    await waiting(r);
+    const res = parse(await r.post('run-1', 'draft', 'approval', { answer: 'Approve.', reason: 'reads well', for: 'member-anaaaa' }));
+    expect(res).toMatchObject({ status: 202, approver: { id: CALLER, name: 'member-anaaaa via dana.lee' } });
+    expect(JSON.parse(sent(r.sfnMock)[0]!.output!).approver).toEqual({ id: CALLER, name: 'member-anaaaa via dana.lee' });
+  });
+
+  it('refuses a for that is not a room handle with 400 gate.bad-for, before reading anything', async () => {
+    const r = rig();
+    await waiting(r);
+    // `ana-lima` is the plan's example; a room handle is `member-` and 6 base32 letters, so it is refused.
+    for (const bad of ['ana-lima', 'Ana Lima', 'member-ANAAAA', 'member-anaaa1', ' member-anaaaa', 'member-anaaaa\n', '', 7, null, ['member-anaaaa']]) {
+      expect(parse(await r.post('run-1', 'draft', 'approval', { answer: 'approve', reason: 'ok', for: bad }))).toMatchObject({ status: 400, error: 'gate.bad-for' });
+    }
+    expect(sent(r.sfnMock)).toHaveLength(0);
+    expect(r.loaded).toEqual([]);
+  });
+
+  it('mirrors the surface\'s handle pattern exactly', () => {
+    const privacy = readFileSync(fileURLToPath(new URL('../../../surface/src/privacy.ts', import.meta.url)), 'utf8');
+    const m = /^export const HANDLE = \/(.+)\/([a-z]*);$/m.exec(privacy);
+    expect(m).not.toBeNull();
+    expect([ROOM_HANDLE.source, ROOM_HANDLE.flags]).toEqual([m![1], m![2]]);
+  });
+
   it('names the approver by session, user or role from the principal ARN', () => {
     expect(approverOf('arn:aws:sts::000000000000:assumed-role/gf-approvers/dana.lee')).toEqual({ id: 'arn:aws:sts::000000000000:assumed-role/gf-approvers/dana.lee', name: 'dana.lee' });
     expect(approverOf('arn:aws:iam::000000000000:user/team/sam')).toMatchObject({ name: 'sam' });
@@ -143,6 +171,17 @@ describe('answer-gate', () => {
     await r.save(waitingRun('run-1', [{ stage: 'draft', gate: 'approval', openedAt: '2026-12-11T11:00:00.000Z' }]));
     expect(parse(await r.post('run-1', 'draft', 'approval', { answer: 'approve', reason: 'ok' }))).toMatchObject({ status: 409, error: 'gate.closed' });
     expect(sent(r.sfnMock)).toHaveLength(0);
+  });
+
+  it('refuses with 409 gate.answer-stale an openedAt that is not the open gate\'s, and takes the one that is (T6-4)', async () => {
+    const r = rig();
+    await waiting(r);
+    const opened = (await r.runs.load('run-1'))!.gates[0]!.openedAt!;
+    expect(parse(await r.post('run-1', 'draft', 'approval', { answer: 'approve', reason: 'ok', openedAt: '2026-12-11T09:00:00.000Z' }))).toMatchObject({ status: 409, error: 'gate.answer-stale' });
+    expect(parse(await r.post('run-1', 'draft', 'approval', { answer: 'approve', reason: 'ok', openedAt: 7 }))).toMatchObject({ status: 400, error: 'request.bad-body' });
+    expect(sent(r.sfnMock)).toHaveLength(0);
+    expect(parse(await r.post('run-1', 'draft', 'approval', { answer: 'approve', reason: 'ok', openedAt: opened })).status).toBe(202);
+    expect(sent(r.sfnMock)).toHaveLength(1);
   });
 
   it('validates against the stored run before sending: unknown run 404, gate not open 409, no reason 422, no caller 403, bad body 400', async () => {

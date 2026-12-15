@@ -1,6 +1,6 @@
-import { QueryCommand } from '@aws-sdk/lib-dynamodb';
+import { BatchGetCommand, GetCommand, QueryCommand } from '@aws-sdk/lib-dynamodb';
 import { describe, expect, it } from 'vitest';
-import { DynamoRunStore } from '../../src/index.ts';
+import { DynamoRunStore, S3RunFileStore } from '../../src/index.ts';
 import { makeRunsApi, parseConformance, runsApiDepsFromEnv } from '../../src/lambdas/runs-api.ts';
 import { fakeBucket, fakeTable } from '../fakes.ts';
 import { httpEvent, logs, waitingRun } from './support.ts';
@@ -14,9 +14,13 @@ function rig() {
   const runsTable = fakeTable('runs');
   const bucket = fakeBucket();
   const runs = new DynamoRunStore('runs', runsTable.client, { bucket: 'sessions', s3: bucket.client });
-  const api = makeRunsApi({ runs, runsTable: 'runs', eventsTable: 'events', doc: runsTable.client, conformance: parseConformance(JSON.stringify(CONFORMANCE)), log: logs().log });
-  return { runsTable, runs, api };
+  const files = new S3RunFileStore('sessions', bucket.client);
+  const api = makeRunsApi({ runs, files, runsTable: 'runs', eventsTable: 'events', doc: runsTable.client, conformance: parseConformance(JSON.stringify(CONFORMANCE)), log: logs().log });
+  return { runsTable, runs, api, files, bucket };
 }
+
+const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 9, 9]);
+const HTML = Buffer.from('<!doctype html><script>alert(document.cookie)</script>');
 
 const parse = (res: { statusCode: number; body: string }) => ({ status: res.statusCode, body: JSON.parse(res.body) });
 
@@ -135,5 +139,70 @@ describe('runs-api', () => {
   it('an unknown route is a 404 with the error shape', async () => {
     const { api } = rig();
     expect(parse(await api(httpEvent('DELETE /runs')))).toEqual({ status: 404, body: { error: 'request.not-found', message: expect.any(String) } });
+  });
+  it('GET /runs/{run}/files lists the run\'s files with their content type and size, from its own tree\'s prefix', async () => {
+    const { api, runs, files } = rig();
+    await runs.save({ ...waitingRun('r1', []), version: 1 });
+    await files.put('acme-tree', 'r1', 'city.png', PNG, 'image/png');
+    await files.put('acme-tree', 'r1', 'city.html', HTML, 'text/html; charset=utf-8');
+    await files.put('acme-tree', 'r2', 'other.png', PNG, 'image/png');
+    await files.put('other-tree', 'r1', 'leak.png', PNG, 'image/png');
+    expect(parse(await api(httpEvent('GET /runs/{run}/files', { path: { run: 'r1' } })))).toEqual({
+      status: 200,
+      body: { files: [{ name: 'city.html', contentType: 'text/html; charset=utf-8', bytes: HTML.length }, { name: 'city.png', contentType: 'image/png', bytes: PNG.length }] },
+    });
+    await runs.save({ ...waitingRun('r3', []), version: 1 });
+    expect(parse(await api(httpEvent('GET /runs/{run}/files', { path: { run: 'r3' } })))).toEqual({ status: 200, body: { files: [] } });
+    expect(parse(await api(httpEvent('GET /runs/{run}/files', { path: { run: 'nope' } })))).toMatchObject({ status: 404, body: { error: 'run.unknown' } });
+  });
+
+  it('GET /runs/{run}/files/{name} serves a PNG as base64 bytes with nosniff and a short private cache', async () => {
+    const { api, runs, files } = rig();
+    await runs.save({ ...waitingRun('r1', []), version: 1 });
+    await files.put('acme-tree', 'r1', 'city.png', PNG, 'image/png');
+    const res = await api(httpEvent('GET /runs/{run}/files/{name}', { path: { run: 'r1', name: 'city.png' } }));
+    expect(res).toEqual({
+      statusCode: 200, isBase64Encoded: true, body: PNG.toString('base64'),
+      headers: { 'content-type': 'image/png', 'x-content-type-options': 'nosniff', 'cache-control': 'private, max-age=300' },
+    });
+  });
+
+  it('GET /runs/{run}/files/{name} serves HTML only as a sandboxed download (Review Focus 2)', async () => {
+    const { api, runs, files } = rig();
+    await runs.save({ ...waitingRun('r1', []), version: 1 });
+    await files.put('acme-tree', 'r1', 'city.html', HTML, 'text/html; charset=utf-8');
+    const res = await api(httpEvent('GET /runs/{run}/files/{name}', { path: { run: 'r1', name: 'city.html' } }));
+    expect(res).toEqual({
+      statusCode: 200, isBase64Encoded: true, body: HTML.toString('base64'),
+      headers: {
+        'content-type': 'text/html; charset=utf-8', 'content-disposition': 'attachment; filename="city.html"',
+        'content-security-policy': 'sandbox', 'x-content-type-options': 'nosniff',
+      },
+    });
+  });
+
+  it('the file routes read only the run\'s tree, by a projected GetItem, never the whole state (M-6)', async () => {
+    const { api, runs, files, runsTable } = rig();
+    await runs.save({ ...waitingRun('r1', []), version: 1 });
+    await files.put('acme-tree', 'r1', 'city.png', PNG, 'image/png');
+    runsTable.mock.resetHistory();
+    expect((await api(httpEvent('GET /runs/{run}/files', { path: { run: 'r1' } }))).statusCode).toBe(200);
+    expect((await api(httpEvent('GET /runs/{run}/files/{name}', { path: { run: 'r1', name: 'city.png' } }))).statusCode).toBe(200);
+    expect(runsTable.mock.commandCalls(BatchGetCommand)).toEqual([]);
+    const gets = runsTable.mock.commandCalls(GetCommand).map((c) => c.args[0].input);
+    expect(gets).toHaveLength(2);
+    for (const g of gets) expect(g).toEqual({ TableName: 'runs', Key: { pk: 'RUN#r1' }, ProjectionExpression: '#t', ExpressionAttributeNames: { '#t': 'tree' } });
+  });
+
+  it('GET /runs/{run}/files/{name}: 404 files.not-found for a missing file or run, 400 files.bad-name for a name the regex refuses', async () => {
+    const { api, runs } = rig();
+    await runs.save({ ...waitingRun('r1', []), version: 1 });
+    expect(parse(await api(httpEvent('GET /runs/{run}/files/{name}', { path: { run: 'r1', name: 'city.png' } })))).toEqual({
+      status: 404, body: { error: 'files.not-found', message: expect.stringContaining('city.png') },
+    });
+    expect(parse(await api(httpEvent('GET /runs/{run}/files/{name}', { path: { run: 'nope', name: 'city.png' } })))).toMatchObject({ status: 404, body: { error: 'files.not-found' } });
+    for (const name of ['../x.png', 'X.PNG', '.png', 'city.svg', 'a%2Fb.png', 'x'.repeat(60) + '.png']) {
+      expect(parse(await api(httpEvent('GET /runs/{run}/files/{name}', { path: { run: 'r1', name } }))), name).toMatchObject({ status: 400, body: { error: 'files.bad-name' } });
+    }
   });
 });

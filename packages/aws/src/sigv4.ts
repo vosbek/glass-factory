@@ -1,6 +1,7 @@
 // SigV4 for the deployment's HTTP API (`gf-api`, IAM auth on every route but the hooks): a fetch that signs each
 // request for `execute-api` with credentials from the default chain of the machine it runs on (or a named profile).
-// Used by `gf smoke` on the deploy machine; no Lambda or container imports it (it is not in the package index).
+// Used by `gf smoke` and `gf surface serve --api` on the operator's machine; no Lambda or container imports it (it is
+// not in the package index).
 // @anchor support: signs HTTP API requests with SigV4 (execute-api) for the deploy machine's tools
 import { Sha256 } from '@aws-crypto/sha256-js';
 import { fromNodeProviderChain } from '@aws-sdk/credential-providers';
@@ -23,6 +24,11 @@ export interface FetchInit {
 export interface FetchAnswer {
   status: number;
   text(): Promise<string>;
+  /** The answer's headers and raw bytes, as the global fetch gives them (the surface's run file proxy reads both). */
+  headers?: { get(name: string): string | null };
+  arrayBuffer?(): Promise<ArrayBuffer>;
+  /** The body as a stream, so a reader can count it and cancel it early. */
+  body?: ReadableStream<Uint8Array> | null;
 }
 /** The part of `fetch` the tools use, so a test can pass a fake. */
 export type Fetch = (url: string, init: FetchInit) => Promise<FetchAnswer>;

@@ -1,13 +1,14 @@
 // The engine's dependencies for a local run: the scripted harness, the file run store and ledger under the state
 // directory, and the engine's own JSONL sink at <state-dir>/runs/<id>/events.jsonl. `gf run`, `gf answer` and
-// `gf resume` build them here, and so does the surface's local launcher, so both write runs the same way.
+// `gf resume` build them here, and so does the surface's local launcher, so both write runs the same way. A script's
+// file steps publish run files to <state-dir>/runs/<id>/files/ (D-31).
 // @anchor support: the engine dependencies of a local scripted run, shared by gf run and the surface's local launcher
 import { randomBytes } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { Tree } from '@glass-factory/tree';
-import { FileLedgerStore, FileRunStore, JsonlSink, Ledger, limitsFor, ScriptedHarness } from '@glass-factory/runtime';
+import { FileLedgerStore, FileRunStore, JsonlSink, Ledger, limitsFor, LocalRunFileStore, ScriptedHarness } from '@glass-factory/runtime';
 import type { EngineDeps, EventSink, LedgerPort, LedgerScope, Limits, Script } from '@glass-factory/runtime';
 import { parse } from 'yaml';
 import { treeCommitOf, git } from './tree-pin.ts';
@@ -102,7 +103,8 @@ export function depsFor(tree: Tree, treeDir: string, script: Script, stateDir: s
     treeCommit: treeCommitOf(treeDir),
     runtimeCommit: gitHead(ROOT) ?? 'local',
     specCommit: specCommit(),
-    harness: (host) => new ScriptedHarness(script, host),
+    // A script's file steps publish to <stateDir>/runs/<id>/files/ (D-31).
+    harness: (host, ctx) => new ScriptedHarness(script, host, { tree: tree.name, run: ctx.run, store: new LocalRunFileStore(stateDir), emit: ctx.emit }),
     store: new FileRunStore(path.join(stateDir, 'runs')),
     ledger: sharedLedger(stateDir, limits),
     limits,

@@ -56,6 +56,8 @@ const detail = (s: RunSummary, over: Partial<RunDetail> = {}): RunDetail => ({
   sessions: [{ worker: 'writer', session: 'sess-1', systemPrompt: 'You write.', turns: [ITEMS.turn], skills: ['copy'] }],
   tools: [{ seq: 2, tool: 'write_file', args: '{"path":"a.md"}', result: 'x'.repeat(2000), truncated: true, fullChars: 500000, ms: 12, costUsd: null, verdicts: [] }],
   gates: [{ stage: 'review', stageLabel: 'Review', gate: 'approval', prompt: 'Approve this change to the onboarding copy?', alternatives: ['approve', 'reject'], status: 'open', openedAt: '2026-12-14T09:05:00Z' }],
+  files: [],
+  subject: s.request,
   ...over,
 });
 
@@ -802,6 +804,90 @@ describe('runs', () => {
     const { root } = await openRun(6, { ...teachingRoutes('run-1', { 6: { event: event(6, { payload: { message: evil, text: evil } }), teaching: teaching() } }) });
     expect(inspectorEl().textContent).toContain(evil);
     expect(root.querySelector('img')).toBeNull();
+  });
+
+  // -------------------------------------------------------------------------------------------------------------
+  // The run's files (D-31)
+
+  const PICTURE = { name: 'city.png', contentType: 'image/png', bytes: 10035, sha256: 'a'.repeat(64), stage: 'draw', seq: 4 };
+  const PAGE = { name: 'city.html', contentType: 'text/html; charset=utf-8', bytes: 52000, sha256: 'b'.repeat(64), stage: 'draw', seq: 5 };
+  const pictureRun = (over: Partial<RunDetail> = {}) => ({ 'GET /api/runs/run-1': detail(summary({ request: `/city for ${ana.handle}` }), { files: [PICTURE, PAGE], subject: `Gion for ${ana.handle}`, ...over }) });
+  const filesEl = () => screen.getByRole('region', { name: 'Run files' });
+
+  it('a published PNG shows as a figure on the run page, from the file route, with its place in the alt text', async () => {
+    const { root } = await openRun(6, pictureRun());
+    const img = within(filesEl()).getByRole('img');
+    const src = new URL(img.getAttribute('src')!, 'http://surface.test');
+    expect(src.pathname).toBe('/api/runs/run-1/files/city.png');
+    // The latest version: a redraw publishes the same name again, so the event's seq keeps the browser from showing the old one.
+    expect(src.searchParams.get('v')).toBe('4');
+    // Names are shown, never handles; the subject is text.
+    expect(img.getAttribute('alt')).toBe('Pocket City drawing of Gion for Ana Lima');
+    // No layout shift: the box is sized before the picture arrives.
+    expect(img.getAttribute('width')).toBe('1200');
+    expect(img.getAttribute('height')).toBe('750');
+    expect(img.closest('figure')!.querySelector('figcaption')!.textContent).toContain('city.png');
+    expect(root.querySelectorAll('iframe, object, embed')).toHaveLength(0);
+  });
+
+  it('the HTML page is only a download, labelled as one, never framed', async () => {
+    const { root } = await openRun(6, pictureRun());
+    const download = within(filesEl()).getByRole('link', { name: 'Download the interactive page' });
+    expect(download.hasAttribute('download')).toBe(true);
+    const href = new URL(download.getAttribute('href')!, 'http://surface.test');
+    expect(href.pathname).toBe('/api/runs/run-1/files/city.html');
+    expect(href.searchParams.get('v')).toBe('5');
+    expect(root.querySelectorAll('iframe, object, embed')).toHaveLength(0);
+    expect(within(filesEl()).getAllByRole('img')).toHaveLength(1);
+  });
+
+  it('a run with no file shows no files region; a run with only a page shows its download alone', async () => {
+    await openRun(6);
+    expect(screen.queryByRole('region', { name: 'Run files' })).toBeNull();
+    document.body.replaceChildren();
+    await openRun(6, pictureRun({ files: [PAGE] }));
+    expect(within(filesEl()).queryByRole('img')).toBeNull();
+    expect(within(filesEl()).getByRole('link', { name: 'Download the interactive page' })).toBeTruthy();
+  });
+
+  it('a run id the file route cannot carry (a dot in it) shows no picture and no download, and the page never throws (T7-P)', async () => {
+    const id = 'run.9';
+    const { root } = await openRun(6, {
+      'GET /api/runs/run.9': detail(summary({ id, request: '/city Gion' }), { files: [PICTURE, PAGE], subject: 'Gion' }),
+      ...teachingRoutes(id),
+    }, id);
+    expect(root.querySelector('.timeline')).not.toBeNull();
+    expect(screen.queryByRole('region', { name: 'Run files' })?.querySelectorAll('img, a[download]') ?? []).toHaveLength(0);
+  });
+
+  it('a value from an event stays text: a subject with markup is the alt text, as written', async () => {
+    const evil = '<img src=x onerror=alert(1)>';
+    await openRun(6, pictureRun({ subject: evil }));
+    const imgs = within(filesEl()).getAllByRole('img');
+    expect(imgs).toHaveLength(1);
+    expect(imgs[0]!.getAttribute('alt')).toBe(`Pocket City drawing of ${evil}`);
+    expect(imgs[0]!.getAttribute('src')).not.toContain('x');
+  });
+
+  it('a redraw published live replaces the picture with its new version, with no read', async () => {
+    const { api, live } = await openRun(6, pictureRun());
+    const before = api.calls.length;
+    const img = within(filesEl()).getByRole('img');
+    live.emit({
+      type: 'event',
+      event: event(9, { kind: 'file.published', source: 'runtime', stage: 'draw', payload: { name: 'city.png', contentType: 'image/png', sha256: 'c'.repeat(64), stage: 'draw' } }),
+      item: item(9, { kind: 'file.published', source: 'runtime', stage: 'draw', title: 'Run file published', scripted: false }),
+    });
+    await waitFor(() => expect(new URL(within(filesEl()).getByRole('img').getAttribute('src')!, 'http://surface.test').searchParams.get('v')).toBe('9'));
+    // The same figure, its picture swapped: nothing around it moves.
+    expect(within(filesEl()).getByRole('img')).toBe(img);
+    expect(api.calls.length).toBe(before);
+  });
+
+  it('the files region holds no stat tile or big number (R-15)', async () => {
+    const { root } = await openRun(6, pictureRun());
+    expect(root.querySelectorAll('.stat, .tile, .kpi, .stat-tile, .metric')).toHaveLength(0);
+    expect(filesEl().querySelectorAll('h1, h2').length).toBeLessThanOrEqual(1);
   });
 
   it('an unknown run shows the server copy with a way back', async () => {

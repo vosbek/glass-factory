@@ -1,0 +1,30 @@
+# test/trees/engine-redraw: the drawer draws as a child stage; a person answers redraw at review; the drawer draws again.
+workers:
+  foreman:
+    - - call: enter_scope
+        args: { scope: /, verdicts: [], choice: 0, reason: The only start edge. }
+      - call: dispatch_stage
+        args: { stage: draw, reason: Draw first. }
+      - call: transition
+        args: { stage: draw, verdicts: [], choice: 0, reason: Drawn. }
+      - call: dispatch_stage
+        args: { stage: review, reason: Review it. }
+      - call: open_gate
+        args: { stage: review, gate: approve, reason: A person looks at the picture. }
+    - - call: transition
+        args:
+          stage: review
+          verdicts: [{ edge: 0, holds: false, reason: Not publish. }, { edge: 1, holds: true, reason: The approve gate answered redraw. }]
+          choice: 1
+          reason: Redraw it.
+      - call: dispatch_stage
+        args: { stage: draw, reason: Draw again. }
+      - call: transition
+        args: { stage: draw, verdicts: [], choice: 0, reason: Drawn again. }
+      - call: dispatch_stage
+        args: { stage: review, reason: Review it again. }
+      - call: open_gate
+        args: { stage: review, gate: approve, reason: A person looks at the new picture. }
+  drawer:
+    - - final: picture v1
+    - - final: picture v2

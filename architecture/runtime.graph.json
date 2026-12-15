@@ -435,6 +435,18 @@
       }
     },
     {
+      "id": "rt:aws:gf-agents/ModelOnlyRoleDB862DC9",
+      "kind": "aws",
+      "label": "gf-agents/ModelOnlyRoleDB862DC9",
+      "source": {
+        "file": ".glass/anchors-cdk.out/gf-agents.template.json"
+      },
+      "data": {
+        "type": "AWS::IAM::Role",
+        "anchor": "L-20"
+      }
+    },
+    {
       "id": "rt:aws:gf-agents/Runnergfminimallight44136fa3503c44474AA058FF",
       "kind": "aws",
       "label": "gf-agents/Runnergfminimallight44136fa3503c44474AA058FF",
@@ -696,6 +708,78 @@
       "data": {
         "type": "AWS::Lambda::Permission",
         "anchor": "support"
+      }
+    },
+    {
+      "id": "rt:aws:gf-api/ApiGETrunsrunfilesE1EF65AC",
+      "kind": "aws",
+      "label": "gf-api/ApiGETrunsrunfilesE1EF65AC",
+      "source": {
+        "file": ".glass/anchors-cdk.out/gf-api.template.json"
+      },
+      "data": {
+        "type": "AWS::ApiGatewayV2::Route",
+        "anchor": "D-31"
+      }
+    },
+    {
+      "id": "rt:aws:gf-api/ApiGETrunsrunfilesRunsApiGETrunsrunfiles4657B386",
+      "kind": "aws",
+      "label": "gf-api/ApiGETrunsrunfilesRunsApiGETrunsrunfiles4657B386",
+      "source": {
+        "file": ".glass/anchors-cdk.out/gf-api.template.json"
+      },
+      "data": {
+        "type": "AWS::ApiGatewayV2::Integration",
+        "anchor": "D-31"
+      }
+    },
+    {
+      "id": "rt:aws:gf-api/ApiGETrunsrunfilesRunsApiGETrunsrunfilesPermission5526F56C",
+      "kind": "aws",
+      "label": "gf-api/ApiGETrunsrunfilesRunsApiGETrunsrunfilesPermission5526F56C",
+      "source": {
+        "file": ".glass/anchors-cdk.out/gf-api.template.json"
+      },
+      "data": {
+        "type": "AWS::Lambda::Permission",
+        "anchor": "D-31"
+      }
+    },
+    {
+      "id": "rt:aws:gf-api/ApiGETrunsrunfilesname3867C5EE",
+      "kind": "aws",
+      "label": "gf-api/ApiGETrunsrunfilesname3867C5EE",
+      "source": {
+        "file": ".glass/anchors-cdk.out/gf-api.template.json"
+      },
+      "data": {
+        "type": "AWS::ApiGatewayV2::Route",
+        "anchor": "D-31"
+      }
+    },
+    {
+      "id": "rt:aws:gf-api/ApiGETrunsrunfilesnameRunsApiGETrunsrunfilesnameB9D9003D",
+      "kind": "aws",
+      "label": "gf-api/ApiGETrunsrunfilesnameRunsApiGETrunsrunfilesnameB9D9003D",
+      "source": {
+        "file": ".glass/anchors-cdk.out/gf-api.template.json"
+      },
+      "data": {
+        "type": "AWS::ApiGatewayV2::Integration",
+        "anchor": "D-31"
+      }
+    },
+    {
+      "id": "rt:aws:gf-api/ApiGETrunsrunfilesnameRunsApiGETrunsrunfilesnamePermission08F0220D",
+      "kind": "aws",
+      "label": "gf-api/ApiGETrunsrunfilesnameRunsApiGETrunsrunfilesnamePermission08F0220D",
+      "source": {
+        "file": ".glass/anchors-cdk.out/gf-api.template.json"
+      },
+      "data": {
+        "type": "AWS::Lambda::Permission",
+        "anchor": "D-31"
       }
     },
     {
@@ -2037,6 +2121,14 @@
       }
     },
     {
+      "id": "rt:module:packages/agent-host/src/agent-fs.ts",
+      "kind": "module",
+      "label": "packages/agent-host/src/agent-fs.ts",
+      "source": {
+        "file": "packages/agent-host/src/agent-fs.ts"
+      }
+    },
+    {
       "id": "rt:module:packages/agent-host/src/config.ts",
       "kind": "module",
       "label": "packages/agent-host/src/config.ts",
@@ -2066,6 +2158,22 @@
       "label": "packages/agent-host/src/main.ts",
       "source": {
         "file": "packages/agent-host/src/main.ts"
+      }
+    },
+    {
+      "id": "rt:module:packages/agent-host/src/model-credentials.ts",
+      "kind": "module",
+      "label": "packages/agent-host/src/model-credentials.ts",
+      "source": {
+        "file": "packages/agent-host/src/model-credentials.ts"
+      }
+    },
+    {
+      "id": "rt:module:packages/agent-host/src/run-files.ts",
+      "kind": "module",
+      "label": "packages/agent-host/src/run-files.ts",
+      "source": {
+        "file": "packages/agent-host/src/run-files.ts"
       }
     },
     {
@@ -2114,6 +2222,14 @@
       "label": "packages/agent-host/src/session-driver.ts",
       "source": {
         "file": "packages/agent-host/src/session-driver.ts"
+      }
+    },
+    {
+      "id": "rt:module:packages/agent-host/src/tree-cache.ts",
+      "kind": "module",
+      "label": "packages/agent-host/src/tree-cache.ts",
+      "source": {
+        "file": "packages/agent-host/src/tree-cache.ts"
       }
     },
     {
@@ -2274,6 +2390,14 @@
       "label": "packages/aws/src/models.ts",
       "source": {
         "file": "packages/aws/src/models.ts"
+      }
+    },
+    {
+      "id": "rt:module:packages/aws/src/run-files.ts",
+      "kind": "module",
+      "label": "packages/aws/src/run-files.ts",
+      "source": {
+        "file": "packages/aws/src/run-files.ts"
       }
     },
     {
@@ -2546,6 +2670,14 @@
       "label": "packages/runtime/src/pricing.ts",
       "source": {
         "file": "packages/runtime/src/pricing.ts"
+      }
+    },
+    {
+      "id": "rt:module:packages/runtime/src/run-files.ts",
+      "kind": "module",
+      "label": "packages/runtime/src/run-files.ts",
+      "source": {
+        "file": "packages/runtime/src/run-files.ts"
       }
     },
     {
@@ -3197,6 +3329,38 @@
       }
     },
     {
+      "id": "rt:module:tools/surface/aws-api.ts",
+      "kind": "module",
+      "label": "tools/surface/aws-api.ts",
+      "source": {
+        "file": "tools/surface/aws-api.ts"
+      }
+    },
+    {
+      "id": "rt:module:tools/surface/aws-launcher.ts",
+      "kind": "module",
+      "label": "tools/surface/aws-launcher.ts",
+      "source": {
+        "file": "tools/surface/aws-launcher.ts"
+      }
+    },
+    {
+      "id": "rt:module:tools/surface/aws-reader.ts",
+      "kind": "module",
+      "label": "tools/surface/aws-reader.ts",
+      "source": {
+        "file": "tools/surface/aws-reader.ts"
+      }
+    },
+    {
+      "id": "rt:module:tools/surface/aws-tailer.ts",
+      "kind": "module",
+      "label": "tools/surface/aws-tailer.ts",
+      "source": {
+        "file": "tools/surface/aws-tailer.ts"
+      }
+    },
+    {
       "id": "rt:module:tools/surface/code-index.ts",
       "kind": "module",
       "label": "tools/surface/code-index.ts",
@@ -3277,6 +3441,14 @@
       }
     },
     {
+      "id": "rt:module:tools/surface/stand-in-png.ts",
+      "kind": "module",
+      "label": "tools/surface/stand-in-png.ts",
+      "source": {
+        "file": "tools/surface/stand-in-png.ts"
+      }
+    },
+    {
       "id": "rt:module:tools/surface/tailer.ts",
       "kind": "module",
       "label": "tools/surface/tailer.ts",
@@ -3298,6 +3470,14 @@
       "label": "tools/tree/commands.ts",
       "source": {
         "file": "tools/tree/commands.ts"
+      }
+    },
+    {
+      "id": "rt:module:tools/trees-checkout.ts",
+      "kind": "module",
+      "label": "tools/trees-checkout.ts",
+      "source": {
+        "file": "tools/trees-checkout.ts"
       }
     },
     {
@@ -4005,6 +4185,86 @@
       }
     },
     {
+      "id": "rt:symbol:packages/agent-host/src/agent-fs.ts#AgentFs",
+      "kind": "symbol",
+      "label": "AgentFs",
+      "source": {
+        "file": "packages/agent-host/src/agent-fs.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/agent-host/src/agent-fs.ts#AgentOwner",
+      "kind": "symbol",
+      "label": "AgentOwner",
+      "source": {
+        "file": "packages/agent-host/src/agent-fs.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/agent-host/src/agent-fs.ts#SETPRIV",
+      "kind": "symbol",
+      "label": "SETPRIV",
+      "source": {
+        "file": "packages/agent-host/src/agent-fs.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/agent-host/src/agent-fs.ts#TOO_LARGE",
+      "kind": "symbol",
+      "label": "TOO_LARGE",
+      "source": {
+        "file": "packages/agent-host/src/agent-fs.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/agent-host/src/agent-fs.ts#agentLeaf",
+      "kind": "symbol",
+      "label": "agentLeaf",
+      "source": {
+        "file": "packages/agent-host/src/agent-fs.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/agent-host/src/agent-fs.ts#localAgentFs",
+      "kind": "symbol",
+      "label": "localAgentFs",
+      "source": {
+        "file": "packages/agent-host/src/agent-fs.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/agent-host/src/agent-fs.ts#noLinks",
+      "kind": "symbol",
+      "label": "noLinks",
+      "source": {
+        "file": "packages/agent-host/src/agent-fs.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/agent-host/src/agent-fs.ts#readAgentFile",
+      "kind": "symbol",
+      "label": "readAgentFile",
+      "source": {
+        "file": "packages/agent-host/src/agent-fs.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/agent-host/src/agent-fs.ts#setprivAgentFs",
+      "kind": "symbol",
+      "label": "setprivAgentFs",
+      "source": {
+        "file": "packages/agent-host/src/agent-fs.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/agent-host/src/agent-fs.ts#setprivArgs",
+      "kind": "symbol",
+      "label": "setprivArgs",
+      "source": {
+        "file": "packages/agent-host/src/agent-fs.ts"
+      }
+    },
+    {
       "id": "rt:symbol:packages/agent-host/src/config.ts#Caps",
       "kind": "symbol",
       "label": "Caps",
@@ -4149,6 +4409,150 @@
       }
     },
     {
+      "id": "rt:symbol:packages/agent-host/src/model-credentials.ts#MODEL_ASSUME_BACKOFF_MS",
+      "kind": "symbol",
+      "label": "MODEL_ASSUME_BACKOFF_MS",
+      "source": {
+        "file": "packages/agent-host/src/model-credentials.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/agent-host/src/model-credentials.ts#MODEL_CREDENTIALS_MS",
+      "kind": "symbol",
+      "label": "MODEL_CREDENTIALS_MS",
+      "source": {
+        "file": "packages/agent-host/src/model-credentials.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/agent-host/src/model-credentials.ts#MODEL_GATEWAY_ACTIONS",
+      "kind": "symbol",
+      "label": "MODEL_GATEWAY_ACTIONS",
+      "source": {
+        "file": "packages/agent-host/src/model-credentials.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/agent-host/src/model-credentials.ts#MODEL_ONLY_ACTIONS",
+      "kind": "symbol",
+      "label": "MODEL_ONLY_ACTIONS",
+      "source": {
+        "file": "packages/agent-host/src/model-credentials.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/agent-host/src/model-credentials.ts#MODEL_ROLE_SECONDS",
+      "kind": "symbol",
+      "label": "MODEL_ROLE_SECONDS",
+      "source": {
+        "file": "packages/agent-host/src/model-credentials.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/agent-host/src/model-credentials.ts#ModelCredentials",
+      "kind": "symbol",
+      "label": "ModelCredentials",
+      "source": {
+        "file": "packages/agent-host/src/model-credentials.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/agent-host/src/model-credentials.ts#ModelEnv",
+      "kind": "symbol",
+      "label": "ModelEnv",
+      "source": {
+        "file": "packages/agent-host/src/model-credentials.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/agent-host/src/model-credentials.ts#StsLike",
+      "kind": "symbol",
+      "label": "StsLike",
+      "source": {
+        "file": "packages/agent-host/src/model-credentials.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/agent-host/src/model-credentials.ts#modelSessionName",
+      "kind": "symbol",
+      "label": "modelSessionName",
+      "source": {
+        "file": "packages/agent-host/src/model-credentials.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/agent-host/src/run-files.ts#CollectAs",
+      "kind": "symbol",
+      "label": "CollectAs",
+      "source": {
+        "file": "packages/agent-host/src/run-files.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/agent-host/src/run-files.ts#GF_IN",
+      "kind": "symbol",
+      "label": "GF_IN",
+      "source": {
+        "file": "packages/agent-host/src/run-files.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/agent-host/src/run-files.ts#GF_OUT",
+      "kind": "symbol",
+      "label": "GF_OUT",
+      "source": {
+        "file": "packages/agent-host/src/run-files.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/agent-host/src/run-files.ts#GF_OUT_MAX_ENTRIES",
+      "kind": "symbol",
+      "label": "GF_OUT_MAX_ENTRIES",
+      "source": {
+        "file": "packages/agent-host/src/run-files.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/agent-host/src/run-files.ts#PlaceWarning",
+      "kind": "symbol",
+      "label": "PlaceWarning",
+      "source": {
+        "file": "packages/agent-host/src/run-files.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/agent-host/src/run-files.ts#SessionFiles",
+      "kind": "symbol",
+      "label": "SessionFiles",
+      "source": {
+        "file": "packages/agent-host/src/run-files.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/agent-host/src/run-files.ts#collectRunFile",
+      "kind": "symbol",
+      "label": "collectRunFile",
+      "source": {
+        "file": "packages/agent-host/src/run-files.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/agent-host/src/run-files.ts#collectRunFiles",
+      "kind": "symbol",
+      "label": "collectRunFiles",
+      "source": {
+        "file": "packages/agent-host/src/run-files.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/agent-host/src/run-files.ts#placeRunFiles",
+      "kind": "symbol",
+      "label": "placeRunFiles",
+      "source": {
+        "file": "packages/agent-host/src/run-files.ts"
+      }
+    },
+    {
       "id": "rt:symbol:packages/agent-host/src/runner-dockerfile.ts#AGENT_UID",
       "kind": "symbol",
       "label": "AGENT_UID",
@@ -4176,6 +4580,38 @@
       "id": "rt:symbol:packages/agent-host/src/runner-dockerfile.ts#BUNDLE_EXTERNALS",
       "kind": "symbol",
       "label": "BUNDLE_EXTERNALS",
+      "source": {
+        "file": "packages/agent-host/src/runner-dockerfile.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/agent-host/src/runner-dockerfile.ts#CREDS_ROOT",
+      "kind": "symbol",
+      "label": "CREDS_ROOT",
+      "source": {
+        "file": "packages/agent-host/src/runner-dockerfile.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/agent-host/src/runner-dockerfile.ts#GF_CLAUDE_PATH",
+      "kind": "symbol",
+      "label": "GF_CLAUDE_PATH",
+      "source": {
+        "file": "packages/agent-host/src/runner-dockerfile.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/agent-host/src/runner-dockerfile.ts#GF_CLAUDE_SCRIPT",
+      "kind": "symbol",
+      "label": "GF_CLAUDE_SCRIPT",
+      "source": {
+        "file": "packages/agent-host/src/runner-dockerfile.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/agent-host/src/runner-dockerfile.ts#GF_MODEL_CREDS_PATH",
+      "kind": "symbol",
+      "label": "GF_MODEL_CREDS_PATH",
       "source": {
         "file": "packages/agent-host/src/runner-dockerfile.ts"
       }
@@ -4213,9 +4649,65 @@
       }
     },
     {
+      "id": "rt:symbol:packages/agent-host/src/runner-dockerfile.ts#PLUGIN_ROOT",
+      "kind": "symbol",
+      "label": "PLUGIN_ROOT",
+      "source": {
+        "file": "packages/agent-host/src/runner-dockerfile.ts"
+      }
+    },
+    {
       "id": "rt:symbol:packages/agent-host/src/runner-dockerfile.ts#RunnerImage",
       "kind": "symbol",
       "label": "RunnerImage",
+      "source": {
+        "file": "packages/agent-host/src/runner-dockerfile.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/agent-host/src/runner-dockerfile.ts#SETPRIV_PATH",
+      "kind": "symbol",
+      "label": "SETPRIV_PATH",
+      "source": {
+        "file": "packages/agent-host/src/runner-dockerfile.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/agent-host/src/runner-dockerfile.ts#TREES_ROOT",
+      "kind": "symbol",
+      "label": "TREES_ROOT",
+      "source": {
+        "file": "packages/agent-host/src/runner-dockerfile.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/agent-host/src/runner-dockerfile.ts#UTIL_LINUX",
+      "kind": "symbol",
+      "label": "UTIL_LINUX",
+      "source": {
+        "file": "packages/agent-host/src/runner-dockerfile.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/agent-host/src/runner-dockerfile.ts#WORK_ROOT",
+      "kind": "symbol",
+      "label": "WORK_ROOT",
+      "source": {
+        "file": "packages/agent-host/src/runner-dockerfile.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/agent-host/src/runner-dockerfile.ts#bundledClaudeBin",
+      "kind": "symbol",
+      "label": "bundledClaudeBin",
+      "source": {
+        "file": "packages/agent-host/src/runner-dockerfile.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/agent-host/src/runner-dockerfile.ts#gfModelCredsScript",
+      "kind": "symbol",
+      "label": "gfModelCredsScript",
       "source": {
         "file": "packages/agent-host/src/runner-dockerfile.ts"
       }
@@ -4349,6 +4841,38 @@
       }
     },
     {
+      "id": "rt:symbol:packages/agent-host/src/tree-cache.ts#placeTree",
+      "kind": "symbol",
+      "label": "placeTree",
+      "source": {
+        "file": "packages/agent-host/src/tree-cache.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/agent-host/src/tree-cache.ts#treeDir",
+      "kind": "symbol",
+      "label": "treeDir",
+      "source": {
+        "file": "packages/agent-host/src/tree-cache.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/agent-host/src/worker.ts#MODEL_RENEW_MS",
+      "kind": "symbol",
+      "label": "MODEL_RENEW_MS",
+      "source": {
+        "file": "packages/agent-host/src/worker.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/agent-host/src/worker.ts#ModelCredentialsLike",
+      "kind": "symbol",
+      "label": "ModelCredentialsLike",
+      "source": {
+        "file": "packages/agent-host/src/worker.ts"
+      }
+    },
+    {
       "id": "rt:symbol:packages/agent-host/src/worker.ts#PAUSED_SESSION_MS",
       "kind": "symbol",
       "label": "PAUSED_SESSION_MS",
@@ -4464,6 +4988,14 @@
       "id": "rt:symbol:packages/aws/src/lambdas/answer-gate.ts#MAX_ANSWER_BYTES",
       "kind": "symbol",
       "label": "MAX_ANSWER_BYTES",
+      "source": {
+        "file": "packages/aws/src/lambdas/answer-gate.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/aws/src/lambdas/answer-gate.ts#ROOM_HANDLE",
+      "kind": "symbol",
+      "label": "ROOM_HANDLE",
       "source": {
         "file": "packages/aws/src/lambdas/answer-gate.ts"
       }
@@ -5045,6 +5577,14 @@
       }
     },
     {
+      "id": "rt:symbol:packages/aws/src/lambdas/runs-api.ts#RunFileReader",
+      "kind": "symbol",
+      "label": "RunFileReader",
+      "source": {
+        "file": "packages/aws/src/lambdas/runs-api.ts"
+      }
+    },
+    {
       "id": "rt:symbol:packages/aws/src/lambdas/runs-api.ts#RunsApiDeps",
       "kind": "symbol",
       "label": "RunsApiDeps",
@@ -5421,6 +5961,38 @@
       }
     },
     {
+      "id": "rt:symbol:packages/aws/src/run-files.ts#RunFileEntry",
+      "kind": "symbol",
+      "label": "RunFileEntry",
+      "source": {
+        "file": "packages/aws/src/run-files.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/aws/src/run-files.ts#S3RunFileStore",
+      "kind": "adapter",
+      "label": "S3RunFileStore",
+      "source": {
+        "file": "packages/aws/src/run-files.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/aws/src/run-files.ts#runFilesKey",
+      "kind": "symbol",
+      "label": "runFilesKey",
+      "source": {
+        "file": "packages/aws/src/run-files.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/aws/src/run-files.ts#runFilesPrefix",
+      "kind": "symbol",
+      "label": "runFilesPrefix",
+      "source": {
+        "file": "packages/aws/src/run-files.ts"
+      }
+    },
+    {
       "id": "rt:symbol:packages/aws/src/run-store.ts#DynamoRunStore",
       "kind": "adapter",
       "label": "DynamoRunStore",
@@ -5709,6 +6281,14 @@
       }
     },
     {
+      "id": "rt:symbol:packages/aws/src/tables.ts#FILES_PREFIX",
+      "kind": "symbol",
+      "label": "FILES_PREFIX",
+      "source": {
+        "file": "packages/aws/src/tables.ts"
+      }
+    },
+    {
       "id": "rt:symbol:packages/aws/src/tables.ts#IndexShape",
       "kind": "symbol",
       "label": "IndexShape",
@@ -5861,6 +6441,14 @@
       }
     },
     {
+      "id": "rt:symbol:packages/harness-claude/src/archive.ts#readTranscript",
+      "kind": "symbol",
+      "label": "readTranscript",
+      "source": {
+        "file": "packages/harness-claude/src/archive.ts"
+      }
+    },
+    {
       "id": "rt:symbol:packages/harness-claude/src/archive.ts#restoreTranscript",
       "kind": "symbol",
       "label": "restoreTranscript",
@@ -5936,6 +6524,22 @@
       "id": "rt:symbol:packages/harness-claude/src/env.ts#GATEWAY_URL",
       "kind": "symbol",
       "label": "GATEWAY_URL",
+      "source": {
+        "file": "packages/harness-claude/src/env.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/harness-claude/src/env.ts#HOST_KEEP",
+      "kind": "symbol",
+      "label": "HOST_KEEP",
+      "source": {
+        "file": "packages/harness-claude/src/env.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/harness-claude/src/env.ts#MODEL_PROFILE",
+      "kind": "symbol",
+      "label": "MODEL_PROFILE",
       "source": {
         "file": "packages/harness-claude/src/env.ts"
       }
@@ -6021,6 +6625,14 @@
       }
     },
     {
+      "id": "rt:symbol:packages/harness-claude/src/env.ts#claudeSessionEnv",
+      "kind": "symbol",
+      "label": "claudeSessionEnv",
+      "source": {
+        "file": "packages/harness-claude/src/env.ts"
+      }
+    },
+    {
       "id": "rt:symbol:packages/harness-claude/src/env.ts#configDir",
       "kind": "symbol",
       "label": "configDir",
@@ -6029,9 +6641,49 @@
       }
     },
     {
+      "id": "rt:symbol:packages/harness-claude/src/env.ts#credsDir",
+      "kind": "symbol",
+      "label": "credsDir",
+      "source": {
+        "file": "packages/harness-claude/src/env.ts"
+      }
+    },
+    {
       "id": "rt:symbol:packages/harness-claude/src/env.ts#effortFor",
       "kind": "symbol",
       "label": "effortFor",
+      "source": {
+        "file": "packages/harness-claude/src/env.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/harness-claude/src/env.ts#modelCredentialJson",
+      "kind": "symbol",
+      "label": "modelCredentialJson",
+      "source": {
+        "file": "packages/harness-claude/src/env.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/harness-claude/src/env.ts#modelFiles",
+      "kind": "symbol",
+      "label": "modelFiles",
+      "source": {
+        "file": "packages/harness-claude/src/env.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/harness-claude/src/env.ts#modelProfileConfig",
+      "kind": "symbol",
+      "label": "modelProfileConfig",
+      "source": {
+        "file": "packages/harness-claude/src/env.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/harness-claude/src/env.ts#modelProfileEnv",
+      "kind": "symbol",
+      "label": "modelProfileEnv",
       "source": {
         "file": "packages/harness-claude/src/env.ts"
       }
@@ -6373,6 +7025,22 @@
       }
     },
     {
+      "id": "rt:symbol:packages/runtime/src/engine.ts#GATE_ANSWER_END",
+      "kind": "symbol",
+      "label": "GATE_ANSWER_END",
+      "source": {
+        "file": "packages/runtime/src/engine.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/runtime/src/engine.ts#GATE_ANSWER_HEADER",
+      "kind": "symbol",
+      "label": "GATE_ANSWER_HEADER",
+      "source": {
+        "file": "packages/runtime/src/engine.ts"
+      }
+    },
+    {
       "id": "rt:symbol:packages/runtime/src/engine.ts#MOVES_NOTE",
       "kind": "symbol",
       "label": "MOVES_NOTE",
@@ -6424,6 +7092,14 @@
       "id": "rt:symbol:packages/runtime/src/engine.ts#expireRun",
       "kind": "symbol",
       "label": "expireRun",
+      "source": {
+        "file": "packages/runtime/src/engine.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/runtime/src/engine.ts#requesterBlock",
+      "kind": "symbol",
+      "label": "requesterBlock",
       "source": {
         "file": "packages/runtime/src/engine.ts"
       }
@@ -6781,6 +7457,14 @@
       }
     },
     {
+      "id": "rt:symbol:packages/runtime/src/harness/scripted.ts#ScriptFiles",
+      "kind": "symbol",
+      "label": "ScriptFiles",
+      "source": {
+        "file": "packages/runtime/src/harness/scripted.ts"
+      }
+    },
+    {
       "id": "rt:symbol:packages/runtime/src/harness/scripted.ts#ScriptStep",
       "kind": "symbol",
       "label": "ScriptStep",
@@ -7050,6 +7734,158 @@
       "label": "Pricing",
       "source": {
         "file": "packages/runtime/src/pricing.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/runtime/src/run-files.ts#LocalRunFileStore",
+      "kind": "adapter",
+      "label": "LocalRunFileStore",
+      "source": {
+        "file": "packages/runtime/src/run-files.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/runtime/src/run-files.ts#RUN_FILE_MAX_BYTES",
+      "kind": "symbol",
+      "label": "RUN_FILE_MAX_BYTES",
+      "source": {
+        "file": "packages/runtime/src/run-files.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/runtime/src/run-files.ts#RUN_FILE_MAX_COUNT",
+      "kind": "symbol",
+      "label": "RUN_FILE_MAX_COUNT",
+      "source": {
+        "file": "packages/runtime/src/run-files.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/runtime/src/run-files.ts#RUN_FILE_NAME",
+      "kind": "symbol",
+      "label": "RUN_FILE_NAME",
+      "source": {
+        "file": "packages/runtime/src/run-files.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/runtime/src/run-files.ts#RUN_FILE_SPEC",
+      "kind": "symbol",
+      "label": "RUN_FILE_SPEC",
+      "source": {
+        "file": "packages/runtime/src/run-files.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/runtime/src/run-files.ts#RUN_FILE_TYPES",
+      "kind": "symbol",
+      "label": "RUN_FILE_TYPES",
+      "source": {
+        "file": "packages/runtime/src/run-files.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/runtime/src/run-files.ts#RunFileAuthor",
+      "kind": "symbol",
+      "label": "RunFileAuthor",
+      "source": {
+        "file": "packages/runtime/src/run-files.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/runtime/src/run-files.ts#RunFileRefusal",
+      "kind": "symbol",
+      "label": "RunFileRefusal",
+      "source": {
+        "file": "packages/runtime/src/run-files.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/runtime/src/run-files.ts#RunFileStore",
+      "kind": "port",
+      "label": "RunFileStore",
+      "source": {
+        "file": "packages/runtime/src/run-files.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/runtime/src/run-files.ts#RunFiles",
+      "kind": "symbol",
+      "label": "RunFiles",
+      "source": {
+        "file": "packages/runtime/src/run-files.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/runtime/src/run-files.ts#countRefuses",
+      "kind": "symbol",
+      "label": "countRefuses",
+      "source": {
+        "file": "packages/runtime/src/run-files.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/runtime/src/run-files.ts#fileRefused",
+      "kind": "symbol",
+      "label": "fileRefused",
+      "source": {
+        "file": "packages/runtime/src/run-files.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/runtime/src/run-files.ts#isRunFileName",
+      "kind": "symbol",
+      "label": "isRunFileName",
+      "source": {
+        "file": "packages/runtime/src/run-files.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/runtime/src/run-files.ts#publishRunFile",
+      "kind": "symbol",
+      "label": "publishRunFile",
+      "source": {
+        "file": "packages/runtime/src/run-files.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/runtime/src/run-files.ts#runFileHeaders",
+      "kind": "symbol",
+      "label": "runFileHeaders",
+      "source": {
+        "file": "packages/runtime/src/run-files.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/runtime/src/run-files.ts#runFileProblem",
+      "kind": "symbol",
+      "label": "runFileProblem",
+      "source": {
+        "file": "packages/runtime/src/run-files.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/runtime/src/run-files.ts#runFileType",
+      "kind": "symbol",
+      "label": "runFileType",
+      "source": {
+        "file": "packages/runtime/src/run-files.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/runtime/src/run-files.ts#runFilesOf",
+      "kind": "symbol",
+      "label": "runFilesOf",
+      "source": {
+        "file": "packages/runtime/src/run-files.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/runtime/src/run-files.ts#sha256Hex",
+      "kind": "symbol",
+      "label": "sha256Hex",
+      "source": {
+        "file": "packages/runtime/src/run-files.ts"
       }
     },
     {
@@ -7389,14 +8225,6 @@
       }
     },
     {
-      "id": "rt:symbol:packages/surface-app/src/blueprint.ts#Drawing",
-      "kind": "symbol",
-      "label": "Drawing",
-      "source": {
-        "file": "packages/surface-app/src/blueprint.ts"
-      }
-    },
-    {
       "id": "rt:symbol:packages/surface-app/src/blueprint.ts#Walk",
       "kind": "symbol",
       "label": "Walk",
@@ -7437,33 +8265,9 @@
       }
     },
     {
-      "id": "rt:symbol:packages/surface-app/src/blueprint.ts#drawing",
-      "kind": "symbol",
-      "label": "drawing",
-      "source": {
-        "file": "packages/surface-app/src/blueprint.ts"
-      }
-    },
-    {
-      "id": "rt:symbol:packages/surface-app/src/blueprint.ts#drawingFrom",
-      "kind": "symbol",
-      "label": "drawingFrom",
-      "source": {
-        "file": "packages/surface-app/src/blueprint.ts"
-      }
-    },
-    {
       "id": "rt:symbol:packages/surface-app/src/blueprint.ts#relatedBlock",
       "kind": "symbol",
       "label": "relatedBlock",
-      "source": {
-        "file": "packages/surface-app/src/blueprint.ts"
-      }
-    },
-    {
-      "id": "rt:symbol:packages/surface-app/src/blueprint.ts#result",
-      "kind": "symbol",
-      "label": "result",
       "source": {
         "file": "packages/surface-app/src/blueprint.ts"
       }
@@ -8477,6 +9281,14 @@
       }
     },
     {
+      "id": "rt:symbol:packages/surface-app/src/ui.ts#PICTURE_BOX",
+      "kind": "symbol",
+      "label": "PICTURE_BOX",
+      "source": {
+        "file": "packages/surface-app/src/ui.ts"
+      }
+    },
+    {
       "id": "rt:symbol:packages/surface-app/src/ui.ts#Picker",
       "kind": "symbol",
       "label": "Picker",
@@ -8693,6 +9505,22 @@
       }
     },
     {
+      "id": "rt:symbol:packages/surface-app/src/ui.ts#isRunPage",
+      "kind": "symbol",
+      "label": "isRunPage",
+      "source": {
+        "file": "packages/surface-app/src/ui.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/ui.ts#isRunPicture",
+      "kind": "symbol",
+      "label": "isRunPicture",
+      "source": {
+        "file": "packages/surface-app/src/ui.ts"
+      }
+    },
+    {
       "id": "rt:symbol:packages/surface-app/src/ui.ts#it",
       "kind": "symbol",
       "label": "it",
@@ -8765,6 +9593,14 @@
       }
     },
     {
+      "id": "rt:symbol:packages/surface-app/src/ui.ts#pictureAlt",
+      "kind": "symbol",
+      "label": "pictureAlt",
+      "source": {
+        "file": "packages/surface-app/src/ui.ts"
+      }
+    },
+    {
       "id": "rt:symbol:packages/surface-app/src/ui.ts#pill",
       "kind": "symbol",
       "label": "pill",
@@ -8800,6 +9636,22 @@
       "id": "rt:symbol:packages/surface-app/src/ui.ts#referenceUrl",
       "kind": "symbol",
       "label": "referenceUrl",
+      "source": {
+        "file": "packages/surface-app/src/ui.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/ui.ts#runFileHref",
+      "kind": "symbol",
+      "label": "runFileHref",
+      "source": {
+        "file": "packages/surface-app/src/ui.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/ui.ts#runPicture",
+      "kind": "symbol",
+      "label": "runPicture",
       "source": {
         "file": "packages/surface-app/src/ui.ts"
       }
@@ -9389,6 +10241,14 @@
       }
     },
     {
+      "id": "rt:symbol:packages/surface/src/privacy.ts#ADDRESS_REFUSAL",
+      "kind": "symbol",
+      "label": "ADDRESS_REFUSAL",
+      "source": {
+        "file": "packages/surface/src/privacy.ts"
+      }
+    },
+    {
       "id": "rt:symbol:packages/surface/src/privacy.ts#EXCERPT_HEADER",
       "kind": "symbol",
       "label": "EXCERPT_HEADER",
@@ -9424,6 +10284,30 @@
       "id": "rt:symbol:packages/surface/src/privacy.ts#excerptFor",
       "kind": "symbol",
       "label": "excerptFor",
+      "source": {
+        "file": "packages/surface/src/privacy.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface/src/privacy.ts#forBrowser",
+      "kind": "symbol",
+      "label": "forBrowser",
+      "source": {
+        "file": "packages/surface/src/privacy.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface/src/privacy.ts#looksLikeAddress",
+      "kind": "symbol",
+      "label": "looksLikeAddress",
+      "source": {
+        "file": "packages/surface/src/privacy.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface/src/privacy.ts#maskArns",
+      "kind": "symbol",
+      "label": "maskArns",
       "source": {
         "file": "packages/surface/src/privacy.ts"
       }
@@ -9645,6 +10529,14 @@
       }
     },
     {
+      "id": "rt:symbol:packages/surface/src/views/runs.ts#RunFileView",
+      "kind": "symbol",
+      "label": "RunFileView",
+      "source": {
+        "file": "packages/surface/src/views/runs.ts"
+      }
+    },
+    {
       "id": "rt:symbol:packages/surface/src/views/runs.ts#SessionView",
       "kind": "symbol",
       "label": "SessionView",
@@ -9677,6 +10569,22 @@
       }
     },
     {
+      "id": "rt:symbol:packages/surface/src/views/runs.ts#runFiles",
+      "kind": "symbol",
+      "label": "runFiles",
+      "source": {
+        "file": "packages/surface/src/views/runs.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface/src/views/runs.ts#runSubject",
+      "kind": "symbol",
+      "label": "runSubject",
+      "source": {
+        "file": "packages/surface/src/views/runs.ts"
+      }
+    },
+    {
       "id": "rt:symbol:packages/surface/src/views/runs.ts#runSummaries",
       "kind": "symbol",
       "label": "runSummaries",
@@ -9701,9 +10609,25 @@
       }
     },
     {
+      "id": "rt:symbol:packages/surface/src/views/summary.ts#OPERATOR",
+      "kind": "symbol",
+      "label": "OPERATOR",
+      "source": {
+        "file": "packages/surface/src/views/summary.ts"
+      }
+    },
+    {
       "id": "rt:symbol:packages/surface/src/views/summary.ts#TimelineItem",
       "kind": "symbol",
       "label": "TimelineItem",
+      "source": {
+        "file": "packages/surface/src/views/summary.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface/src/views/summary.ts#approverHandle",
+      "kind": "symbol",
+      "label": "approverHandle",
       "source": {
         "file": "packages/surface/src/views/summary.ts"
       }
@@ -11533,6 +12457,222 @@
       }
     },
     {
+      "id": "rt:symbol:tools/surface/aws-api.ts#ApiReply",
+      "kind": "symbol",
+      "label": "ApiReply",
+      "source": {
+        "file": "tools/surface/aws-api.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/surface/aws-api.ts#CONCURRENCY",
+      "kind": "symbol",
+      "label": "CONCURRENCY",
+      "source": {
+        "file": "tools/surface/aws-api.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/surface/aws-api.ts#CredentialsRefused",
+      "kind": "symbol",
+      "label": "CredentialsRefused",
+      "source": {
+        "file": "tools/surface/aws-api.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/surface/aws-api.ts#DeploymentApi",
+      "kind": "symbol",
+      "label": "DeploymentApi",
+      "source": {
+        "file": "tools/surface/aws-api.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/surface/aws-api.ts#DeploymentApiOptions",
+      "kind": "symbol",
+      "label": "DeploymentApiOptions",
+      "source": {
+        "file": "tools/surface/aws-api.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/surface/aws-api.ts#REQUEST_MS",
+      "kind": "symbol",
+      "label": "REQUEST_MS",
+      "source": {
+        "file": "tools/surface/aws-api.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/surface/aws-api.ts#TooLarge",
+      "kind": "symbol",
+      "label": "TooLarge",
+      "source": {
+        "file": "tools/surface/aws-api.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/surface/aws-api.ts#Unreachable",
+      "kind": "symbol",
+      "label": "Unreachable",
+      "source": {
+        "file": "tools/surface/aws-api.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/surface/aws-api.ts#isObj",
+      "kind": "symbol",
+      "label": "isObj",
+      "source": {
+        "file": "tools/surface/aws-api.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/surface/aws-launcher.ts#AWS_LAUNCHER_COPY",
+      "kind": "symbol",
+      "label": "AWS_LAUNCHER_COPY",
+      "source": {
+        "file": "tools/surface/aws-launcher.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/surface/aws-launcher.ts#AwsLauncher",
+      "kind": "adapter",
+      "label": "AwsLauncher",
+      "source": {
+        "file": "tools/surface/aws-launcher.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/surface/aws-launcher.ts#AwsLauncherOptions",
+      "kind": "symbol",
+      "label": "AwsLauncherOptions",
+      "source": {
+        "file": "tools/surface/aws-launcher.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/surface/aws-launcher.ts#RETRY_MS",
+      "kind": "symbol",
+      "label": "RETRY_MS",
+      "source": {
+        "file": "tools/surface/aws-launcher.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/surface/aws-launcher.ts#START_DEADLINE_MS",
+      "kind": "symbol",
+      "label": "START_DEADLINE_MS",
+      "source": {
+        "file": "tools/surface/aws-launcher.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/surface/aws-launcher.ts#START_RETRIES",
+      "kind": "symbol",
+      "label": "START_RETRIES",
+      "source": {
+        "file": "tools/surface/aws-launcher.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/surface/aws-launcher.ts#idempotencyKey",
+      "kind": "symbol",
+      "label": "idempotencyKey",
+      "source": {
+        "file": "tools/surface/aws-launcher.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/surface/aws-reader.ts#AwsReader",
+      "kind": "adapter",
+      "label": "AwsReader",
+      "source": {
+        "file": "tools/surface/aws-reader.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/surface/aws-reader.ts#FIRST_LOADS",
+      "kind": "symbol",
+      "label": "FIRST_LOADS",
+      "source": {
+        "file": "tools/surface/aws-reader.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/surface/aws-reader.ts#LIST_PAGES",
+      "kind": "symbol",
+      "label": "LIST_PAGES",
+      "source": {
+        "file": "tools/surface/aws-reader.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/surface/aws-reader.ts#SETTLE_READS",
+      "kind": "symbol",
+      "label": "SETTLE_READS",
+      "source": {
+        "file": "tools/surface/aws-reader.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/surface/aws-tailer.ts#AwsTailer",
+      "kind": "symbol",
+      "label": "AwsTailer",
+      "source": {
+        "file": "tools/surface/aws-tailer.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/surface/aws-tailer.ts#BACKOFF_MAX_MS",
+      "kind": "symbol",
+      "label": "BACKOFF_MAX_MS",
+      "source": {
+        "file": "tools/surface/aws-tailer.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/surface/aws-tailer.ts#DEPLOYMENT_NOTICES",
+      "kind": "symbol",
+      "label": "DEPLOYMENT_NOTICES",
+      "source": {
+        "file": "tools/surface/aws-tailer.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/surface/aws-tailer.ts#DeploymentNotice",
+      "kind": "symbol",
+      "label": "DeploymentNotice",
+      "source": {
+        "file": "tools/surface/aws-tailer.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/surface/aws-tailer.ts#LIST_POLL_MS",
+      "kind": "symbol",
+      "label": "LIST_POLL_MS",
+      "source": {
+        "file": "tools/surface/aws-tailer.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/surface/aws-tailer.ts#NOTICE_AFTER",
+      "kind": "symbol",
+      "label": "NOTICE_AFTER",
+      "source": {
+        "file": "tools/surface/aws-tailer.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/surface/aws-tailer.ts#RUN_POLL_MS",
+      "kind": "symbol",
+      "label": "RUN_POLL_MS",
+      "source": {
+        "file": "tools/surface/aws-tailer.ts"
+      }
+    },
+    {
       "id": "rt:symbol:tools/surface/code-index.ts#CodeDefinition",
       "kind": "symbol",
       "label": "CodeDefinition",
@@ -11578,6 +12718,14 @@
       "label": "createCodeIndex",
       "source": {
         "file": "tools/surface/code-index.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/surface/commands.ts#DeploymentHooks",
+      "kind": "symbol",
+      "label": "DeploymentHooks",
+      "source": {
+        "file": "tools/surface/commands.ts"
       }
     },
     {
@@ -11805,6 +12953,14 @@
       }
     },
     {
+      "id": "rt:symbol:tools/surface/server.ts#QuickRunReader",
+      "kind": "port",
+      "label": "QuickRunReader",
+      "source": {
+        "file": "tools/surface/server.ts"
+      }
+    },
+    {
       "id": "rt:symbol:tools/surface/server.ts#REVALIDATE_FAILURES",
       "kind": "symbol",
       "label": "REVALIDATE_FAILURES",
@@ -11816,6 +12972,14 @@
       "id": "rt:symbol:tools/surface/server.ts#ROOM_TEXT_MAX",
       "kind": "symbol",
       "label": "ROOM_TEXT_MAX",
+      "source": {
+        "file": "tools/surface/server.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/surface/server.ts#RunFileSource",
+      "kind": "port",
+      "label": "RunFileSource",
       "source": {
         "file": "tools/surface/server.ts"
       }
@@ -11840,6 +13004,22 @@
       "id": "rt:symbol:tools/surface/server.ts#SurfaceServerOptions",
       "kind": "symbol",
       "label": "SurfaceServerOptions",
+      "source": {
+        "file": "tools/surface/server.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/surface/server.ts#SurfaceTailer",
+      "kind": "symbol",
+      "label": "SurfaceTailer",
+      "source": {
+        "file": "tools/surface/server.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/surface/server.ts#TailerNotice",
+      "kind": "symbol",
+      "label": "TailerNotice",
       "source": {
         "file": "tools/surface/server.ts"
       }
@@ -11938,6 +13118,78 @@
       "label": "sourceSnapshot",
       "source": {
         "file": "tools/surface/sources.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/surface/stand-in-png.ts#STAND_IN_LABEL",
+      "kind": "symbol",
+      "label": "STAND_IN_LABEL",
+      "source": {
+        "file": "tools/surface/stand-in-png.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/surface/stand-in-png.ts#STAND_IN_NOTE",
+      "kind": "symbol",
+      "label": "STAND_IN_NOTE",
+      "source": {
+        "file": "tools/surface/stand-in-png.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/surface/stand-in-png.ts#STAND_IN_PNG",
+      "kind": "symbol",
+      "label": "STAND_IN_PNG",
+      "source": {
+        "file": "tools/surface/stand-in-png.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/surface/stand-in-png.ts#STAND_IN_SIZE",
+      "kind": "symbol",
+      "label": "STAND_IN_SIZE",
+      "source": {
+        "file": "tools/surface/stand-in-png.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/surface/stand-in-png.ts#STAND_IN_TEXT",
+      "kind": "symbol",
+      "label": "STAND_IN_TEXT",
+      "source": {
+        "file": "tools/surface/stand-in-png.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/surface/stand-in-png.ts#crc32",
+      "kind": "symbol",
+      "label": "crc32",
+      "source": {
+        "file": "tools/surface/stand-in-png.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/surface/stand-in-png.ts#standInPixels",
+      "kind": "symbol",
+      "label": "standInPixels",
+      "source": {
+        "file": "tools/surface/stand-in-png.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/surface/stand-in-png.ts#standInPng",
+      "kind": "symbol",
+      "label": "standInPng",
+      "source": {
+        "file": "tools/surface/stand-in-png.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/surface/stand-in-png.ts#standInScanlines",
+      "kind": "symbol",
+      "label": "standInScanlines",
+      "source": {
+        "file": "tools/surface/stand-in-png.ts"
       }
     },
     {
@@ -12082,6 +13334,38 @@
       "label": "formatFinding",
       "source": {
         "file": "tools/tree/commands.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/trees-checkout.ts#TREES_ENV",
+      "kind": "symbol",
+      "label": "TREES_ENV",
+      "source": {
+        "file": "tools/trees-checkout.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/trees-checkout.ts#TreeLookup",
+      "kind": "symbol",
+      "label": "TreeLookup",
+      "source": {
+        "file": "tools/trees-checkout.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/trees-checkout.ts#missing",
+      "kind": "symbol",
+      "label": "missing",
+      "source": {
+        "file": "tools/trees-checkout.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/trees-checkout.ts#treeIn",
+      "kind": "symbol",
+      "label": "treeIn",
+      "source": {
+        "file": "tools/trees-checkout.ts"
       }
     },
     {
@@ -12813,6 +14097,11 @@
       "kind": "realizes"
     },
     {
+      "from": "rt:aws:gf-agents/ModelOnlyRoleDB862DC9",
+      "to": "spec:deviation:L-20",
+      "kind": "realizes"
+    },
+    {
       "from": "rt:aws:gf-agents/Runnergfminimallight44136fa3503c44474AA058FF",
       "to": "spec:statement:S-069",
       "kind": "carries"
@@ -12885,6 +14174,36 @@
     {
       "from": "rt:aws:gf-api/AnswerGate5AB5E56A",
       "to": "spec:deviation:D-7",
+      "kind": "realizes"
+    },
+    {
+      "from": "rt:aws:gf-api/ApiGETrunsrunfilesE1EF65AC",
+      "to": "spec:deviation:D-31",
+      "kind": "realizes"
+    },
+    {
+      "from": "rt:aws:gf-api/ApiGETrunsrunfilesRunsApiGETrunsrunfiles4657B386",
+      "to": "spec:deviation:D-31",
+      "kind": "realizes"
+    },
+    {
+      "from": "rt:aws:gf-api/ApiGETrunsrunfilesRunsApiGETrunsrunfilesPermission5526F56C",
+      "to": "spec:deviation:D-31",
+      "kind": "realizes"
+    },
+    {
+      "from": "rt:aws:gf-api/ApiGETrunsrunfilesname3867C5EE",
+      "to": "spec:deviation:D-31",
+      "kind": "realizes"
+    },
+    {
+      "from": "rt:aws:gf-api/ApiGETrunsrunfilesnameRunsApiGETrunsrunfilesnameB9D9003D",
+      "to": "spec:deviation:D-31",
+      "kind": "realizes"
+    },
+    {
+      "from": "rt:aws:gf-api/ApiGETrunsrunfilesnameRunsApiGETrunsrunfilesnamePermission08F0220D",
+      "to": "spec:deviation:D-31",
       "kind": "realizes"
     },
     {
@@ -13384,6 +14703,11 @@
     },
     {
       "from": "rt:module:infra/lib/agents-stack.ts",
+      "to": "rt:package:agent-host",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:infra/lib/agents-stack.ts",
       "to": "rt:package:aws",
       "kind": "imports"
     },
@@ -13399,7 +14723,17 @@
     },
     {
       "from": "rt:module:infra/lib/agents-stack.ts",
+      "to": "spec:deviation:D-31",
+      "kind": "realizes"
+    },
+    {
+      "from": "rt:module:infra/lib/agents-stack.ts",
       "to": "spec:deviation:L-13",
+      "kind": "realizes"
+    },
+    {
+      "from": "rt:module:infra/lib/agents-stack.ts",
+      "to": "spec:deviation:L-20",
       "kind": "realizes"
     },
     {
@@ -13888,6 +15222,11 @@
       "kind": "imports"
     },
     {
+      "from": "rt:module:infra/lib/models-stack.ts",
+      "to": "rt:package:agent-host",
+      "kind": "imports"
+    },
+    {
       "from": "rt:module:infra/lib/network.ts",
       "to": "rt:symbol:infra/lib/network.ts#EgressVpc",
       "kind": "contains"
@@ -13951,6 +15290,66 @@
       "from": "rt:module:infra/lib/schedules.ts",
       "to": "rt:symbol:infra/lib/schedules.ts#toScheduleExpression",
       "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/agent-host/src/agent-fs.ts",
+      "to": "rt:symbol:packages/agent-host/src/agent-fs.ts#AgentFs",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/agent-host/src/agent-fs.ts",
+      "to": "rt:symbol:packages/agent-host/src/agent-fs.ts#AgentOwner",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/agent-host/src/agent-fs.ts",
+      "to": "rt:symbol:packages/agent-host/src/agent-fs.ts#SETPRIV",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/agent-host/src/agent-fs.ts",
+      "to": "rt:symbol:packages/agent-host/src/agent-fs.ts#TOO_LARGE",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/agent-host/src/agent-fs.ts",
+      "to": "rt:symbol:packages/agent-host/src/agent-fs.ts#agentLeaf",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/agent-host/src/agent-fs.ts",
+      "to": "rt:symbol:packages/agent-host/src/agent-fs.ts#localAgentFs",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/agent-host/src/agent-fs.ts",
+      "to": "rt:symbol:packages/agent-host/src/agent-fs.ts#noLinks",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/agent-host/src/agent-fs.ts",
+      "to": "rt:symbol:packages/agent-host/src/agent-fs.ts#readAgentFile",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/agent-host/src/agent-fs.ts",
+      "to": "rt:symbol:packages/agent-host/src/agent-fs.ts#setprivAgentFs",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/agent-host/src/agent-fs.ts",
+      "to": "rt:symbol:packages/agent-host/src/agent-fs.ts#setprivArgs",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/agent-host/src/agent-fs.ts",
+      "to": "rt:module:packages/agent-host/src/runner-dockerfile.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/agent-host/src/agent-fs.ts",
+      "to": "spec:deviation:L-20",
+      "kind": "realizes"
     },
     {
       "from": "rt:module:packages/agent-host/src/config.ts",
@@ -14084,12 +15483,27 @@
     },
     {
       "from": "rt:module:packages/agent-host/src/index.ts",
+      "to": "rt:module:packages/agent-host/src/agent-fs.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/agent-host/src/index.ts",
       "to": "rt:module:packages/agent-host/src/config.ts",
       "kind": "imports"
     },
     {
       "from": "rt:module:packages/agent-host/src/index.ts",
       "to": "rt:module:packages/agent-host/src/driver-ops.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/agent-host/src/index.ts",
+      "to": "rt:module:packages/agent-host/src/model-credentials.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/agent-host/src/index.ts",
+      "to": "rt:module:packages/agent-host/src/run-files.ts",
       "kind": "imports"
     },
     {
@@ -14124,6 +15538,11 @@
     },
     {
       "from": "rt:module:packages/agent-host/src/index.ts",
+      "to": "rt:module:packages/agent-host/src/tree-cache.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/agent-host/src/index.ts",
       "to": "rt:module:packages/agent-host/src/worker.ts",
       "kind": "imports"
     },
@@ -14144,6 +15563,16 @@
     },
     {
       "from": "rt:module:packages/agent-host/src/main.ts",
+      "to": "rt:module:packages/agent-host/src/model-credentials.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/agent-host/src/main.ts",
+      "to": "rt:module:packages/agent-host/src/runner-dockerfile.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/agent-host/src/main.ts",
       "to": "rt:module:packages/agent-host/src/runner-hosts.ts",
       "kind": "imports"
     },
@@ -14155,6 +15584,11 @@
     {
       "from": "rt:module:packages/agent-host/src/main.ts",
       "to": "rt:module:packages/agent-host/src/server.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/agent-host/src/main.ts",
+      "to": "rt:module:packages/agent-host/src/tree-cache.ts",
       "kind": "imports"
     },
     {
@@ -14176,6 +15610,121 @@
       "from": "rt:module:packages/agent-host/src/main.ts",
       "to": "rt:package:tree",
       "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/agent-host/src/model-credentials.ts",
+      "to": "rt:symbol:packages/agent-host/src/model-credentials.ts#MODEL_ASSUME_BACKOFF_MS",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/agent-host/src/model-credentials.ts",
+      "to": "rt:symbol:packages/agent-host/src/model-credentials.ts#MODEL_CREDENTIALS_MS",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/agent-host/src/model-credentials.ts",
+      "to": "rt:symbol:packages/agent-host/src/model-credentials.ts#MODEL_GATEWAY_ACTIONS",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/agent-host/src/model-credentials.ts",
+      "to": "rt:symbol:packages/agent-host/src/model-credentials.ts#MODEL_ONLY_ACTIONS",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/agent-host/src/model-credentials.ts",
+      "to": "rt:symbol:packages/agent-host/src/model-credentials.ts#MODEL_ROLE_SECONDS",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/agent-host/src/model-credentials.ts",
+      "to": "rt:symbol:packages/agent-host/src/model-credentials.ts#ModelCredentials",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/agent-host/src/model-credentials.ts",
+      "to": "rt:symbol:packages/agent-host/src/model-credentials.ts#ModelEnv",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/agent-host/src/model-credentials.ts",
+      "to": "rt:symbol:packages/agent-host/src/model-credentials.ts#StsLike",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/agent-host/src/model-credentials.ts",
+      "to": "rt:symbol:packages/agent-host/src/model-credentials.ts#modelSessionName",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/agent-host/src/model-credentials.ts",
+      "to": "spec:deviation:L-20",
+      "kind": "realizes"
+    },
+    {
+      "from": "rt:module:packages/agent-host/src/run-files.ts",
+      "to": "rt:symbol:packages/agent-host/src/run-files.ts#CollectAs",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/agent-host/src/run-files.ts",
+      "to": "rt:symbol:packages/agent-host/src/run-files.ts#GF_IN",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/agent-host/src/run-files.ts",
+      "to": "rt:symbol:packages/agent-host/src/run-files.ts#GF_OUT",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/agent-host/src/run-files.ts",
+      "to": "rt:symbol:packages/agent-host/src/run-files.ts#GF_OUT_MAX_ENTRIES",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/agent-host/src/run-files.ts",
+      "to": "rt:symbol:packages/agent-host/src/run-files.ts#PlaceWarning",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/agent-host/src/run-files.ts",
+      "to": "rt:symbol:packages/agent-host/src/run-files.ts#SessionFiles",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/agent-host/src/run-files.ts",
+      "to": "rt:symbol:packages/agent-host/src/run-files.ts#collectRunFile",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/agent-host/src/run-files.ts",
+      "to": "rt:symbol:packages/agent-host/src/run-files.ts#collectRunFiles",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/agent-host/src/run-files.ts",
+      "to": "rt:symbol:packages/agent-host/src/run-files.ts#placeRunFiles",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/agent-host/src/run-files.ts",
+      "to": "rt:module:packages/agent-host/src/agent-fs.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/agent-host/src/run-files.ts",
+      "to": "rt:package:runtime",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/agent-host/src/run-files.ts",
+      "to": "spec:deviation:D-31",
+      "kind": "realizes"
+    },
+    {
+      "from": "rt:module:packages/agent-host/src/run-files.ts",
+      "to": "spec:deviation:L-20",
+      "kind": "realizes"
     },
     {
       "from": "rt:module:packages/agent-host/src/runner-dockerfile.ts",
@@ -14214,6 +15763,26 @@
     },
     {
       "from": "rt:module:packages/agent-host/src/runner-dockerfile.ts",
+      "to": "rt:symbol:packages/agent-host/src/runner-dockerfile.ts#CREDS_ROOT",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/agent-host/src/runner-dockerfile.ts",
+      "to": "rt:symbol:packages/agent-host/src/runner-dockerfile.ts#GF_CLAUDE_PATH",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/agent-host/src/runner-dockerfile.ts",
+      "to": "rt:symbol:packages/agent-host/src/runner-dockerfile.ts#GF_CLAUDE_SCRIPT",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/agent-host/src/runner-dockerfile.ts",
+      "to": "rt:symbol:packages/agent-host/src/runner-dockerfile.ts#GF_MODEL_CREDS_PATH",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/agent-host/src/runner-dockerfile.ts",
       "to": "rt:symbol:packages/agent-host/src/runner-dockerfile.ts#MANAGED_SETTINGS",
       "kind": "contains"
     },
@@ -14234,7 +15803,42 @@
     },
     {
       "from": "rt:module:packages/agent-host/src/runner-dockerfile.ts",
+      "to": "rt:symbol:packages/agent-host/src/runner-dockerfile.ts#PLUGIN_ROOT",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/agent-host/src/runner-dockerfile.ts",
       "to": "rt:symbol:packages/agent-host/src/runner-dockerfile.ts#RunnerImage",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/agent-host/src/runner-dockerfile.ts",
+      "to": "rt:symbol:packages/agent-host/src/runner-dockerfile.ts#SETPRIV_PATH",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/agent-host/src/runner-dockerfile.ts",
+      "to": "rt:symbol:packages/agent-host/src/runner-dockerfile.ts#TREES_ROOT",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/agent-host/src/runner-dockerfile.ts",
+      "to": "rt:symbol:packages/agent-host/src/runner-dockerfile.ts#UTIL_LINUX",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/agent-host/src/runner-dockerfile.ts",
+      "to": "rt:symbol:packages/agent-host/src/runner-dockerfile.ts#WORK_ROOT",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/agent-host/src/runner-dockerfile.ts",
+      "to": "rt:symbol:packages/agent-host/src/runner-dockerfile.ts#bundledClaudeBin",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/agent-host/src/runner-dockerfile.ts",
+      "to": "rt:symbol:packages/agent-host/src/runner-dockerfile.ts#gfModelCredsScript",
       "kind": "contains"
     },
     {
@@ -14245,6 +15849,11 @@
     {
       "from": "rt:module:packages/agent-host/src/runner-dockerfile.ts",
       "to": "spec:deviation:D-28",
+      "kind": "realizes"
+    },
+    {
+      "from": "rt:module:packages/agent-host/src/runner-dockerfile.ts",
+      "to": "spec:deviation:L-20",
       "kind": "realizes"
     },
     {
@@ -14364,8 +15973,38 @@
     },
     {
       "from": "rt:module:packages/agent-host/src/session-driver.ts",
+      "to": "rt:module:packages/agent-host/src/run-files.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/agent-host/src/session-driver.ts",
       "to": "rt:package:runtime",
       "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/agent-host/src/tree-cache.ts",
+      "to": "rt:symbol:packages/agent-host/src/tree-cache.ts#placeTree",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/agent-host/src/tree-cache.ts",
+      "to": "rt:symbol:packages/agent-host/src/tree-cache.ts#treeDir",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/agent-host/src/tree-cache.ts",
+      "to": "spec:deviation:L-20",
+      "kind": "realizes"
+    },
+    {
+      "from": "rt:module:packages/agent-host/src/worker.ts",
+      "to": "rt:symbol:packages/agent-host/src/worker.ts#MODEL_RENEW_MS",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/agent-host/src/worker.ts",
+      "to": "rt:symbol:packages/agent-host/src/worker.ts#ModelCredentialsLike",
+      "kind": "contains"
     },
     {
       "from": "rt:module:packages/agent-host/src/worker.ts",
@@ -14394,6 +16033,11 @@
     },
     {
       "from": "rt:module:packages/agent-host/src/worker.ts",
+      "to": "rt:module:packages/agent-host/src/run-files.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/agent-host/src/worker.ts",
       "to": "rt:module:packages/agent-host/src/session-driver.ts",
       "kind": "imports"
     },
@@ -14414,7 +16058,17 @@
     },
     {
       "from": "rt:module:packages/agent-host/src/worker.ts",
+      "to": "spec:deviation:D-31",
+      "kind": "realizes"
+    },
+    {
+      "from": "rt:module:packages/agent-host/src/worker.ts",
       "to": "spec:deviation:L-19",
+      "kind": "realizes"
+    },
+    {
+      "from": "rt:module:packages/agent-host/src/worker.ts",
+      "to": "spec:deviation:L-20",
       "kind": "realizes"
     },
     {
@@ -14489,6 +16143,11 @@
     },
     {
       "from": "rt:module:packages/aws/src/index.ts",
+      "to": "rt:module:packages/aws/src/run-files.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/aws/src/index.ts",
       "to": "rt:module:packages/aws/src/run-store.ts",
       "kind": "imports"
     },
@@ -14555,6 +16214,11 @@
     {
       "from": "rt:module:packages/aws/src/lambdas/answer-gate.ts",
       "to": "rt:symbol:packages/aws/src/lambdas/answer-gate.ts#MAX_ANSWER_BYTES",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/aws/src/lambdas/answer-gate.ts",
+      "to": "rt:symbol:packages/aws/src/lambdas/answer-gate.ts#ROOM_HANDLE",
       "kind": "contains"
     },
     {
@@ -15049,6 +16713,11 @@
     },
     {
       "from": "rt:module:packages/aws/src/lambdas/runs-api.ts",
+      "to": "rt:symbol:packages/aws/src/lambdas/runs-api.ts#RunFileReader",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/aws/src/lambdas/runs-api.ts",
       "to": "rt:symbol:packages/aws/src/lambdas/runs-api.ts#RunsApiDeps",
       "kind": "contains"
     },
@@ -15084,6 +16753,11 @@
     },
     {
       "from": "rt:module:packages/aws/src/lambdas/runs-api.ts",
+      "to": "rt:module:packages/aws/src/run-files.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/aws/src/lambdas/runs-api.ts",
       "to": "rt:module:packages/aws/src/run-store.ts",
       "kind": "imports"
     },
@@ -15096,6 +16770,11 @@
       "from": "rt:module:packages/aws/src/lambdas/runs-api.ts",
       "to": "rt:package:runtime",
       "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/aws/src/lambdas/runs-api.ts",
+      "to": "spec:deviation:D-31",
+      "kind": "realizes"
     },
     {
       "from": "rt:module:packages/aws/src/lambdas/schedule.ts",
@@ -15433,6 +17112,41 @@
       "kind": "realizes"
     },
     {
+      "from": "rt:module:packages/aws/src/run-files.ts",
+      "to": "rt:symbol:packages/aws/src/run-files.ts#RunFileEntry",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/aws/src/run-files.ts",
+      "to": "rt:symbol:packages/aws/src/run-files.ts#S3RunFileStore",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/aws/src/run-files.ts",
+      "to": "rt:symbol:packages/aws/src/run-files.ts#runFilesKey",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/aws/src/run-files.ts",
+      "to": "rt:symbol:packages/aws/src/run-files.ts#runFilesPrefix",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/aws/src/run-files.ts",
+      "to": "rt:module:packages/aws/src/tables.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/aws/src/run-files.ts",
+      "to": "rt:package:runtime",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/aws/src/run-files.ts",
+      "to": "spec:deviation:D-31",
+      "kind": "realizes"
+    },
+    {
       "from": "rt:module:packages/aws/src/run-store.ts",
       "to": "rt:symbol:packages/aws/src/run-store.ts#DynamoRunStore",
       "kind": "contains"
@@ -15669,6 +17383,11 @@
     },
     {
       "from": "rt:module:packages/aws/src/tables.ts",
+      "to": "rt:symbol:packages/aws/src/tables.ts#FILES_PREFIX",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/aws/src/tables.ts",
       "to": "rt:symbol:packages/aws/src/tables.ts#IndexShape",
       "kind": "contains"
     },
@@ -15769,8 +17488,18 @@
     },
     {
       "from": "rt:module:packages/harness-claude/src/archive.ts",
+      "to": "rt:symbol:packages/harness-claude/src/archive.ts#readTranscript",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/harness-claude/src/archive.ts",
       "to": "rt:symbol:packages/harness-claude/src/archive.ts#restoreTranscript",
       "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/harness-claude/src/archive.ts",
+      "to": "rt:package:agent-host",
+      "kind": "imports"
     },
     {
       "from": "rt:module:packages/harness-claude/src/driver.ts",
@@ -15863,6 +17592,16 @@
       "kind": "realizes"
     },
     {
+      "from": "rt:module:packages/harness-claude/src/driver.ts",
+      "to": "spec:deviation:D-31",
+      "kind": "realizes"
+    },
+    {
+      "from": "rt:module:packages/harness-claude/src/driver.ts",
+      "to": "spec:deviation:L-20",
+      "kind": "realizes"
+    },
+    {
       "from": "rt:module:packages/harness-claude/src/env.ts",
       "to": "spec:statement:S-029",
       "kind": "carries"
@@ -15880,6 +17619,16 @@
     {
       "from": "rt:module:packages/harness-claude/src/env.ts",
       "to": "rt:symbol:packages/harness-claude/src/env.ts#GATEWAY_URL",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/harness-claude/src/env.ts",
+      "to": "rt:symbol:packages/harness-claude/src/env.ts#HOST_KEEP",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/harness-claude/src/env.ts",
+      "to": "rt:symbol:packages/harness-claude/src/env.ts#MODEL_PROFILE",
       "kind": "contains"
     },
     {
@@ -15934,12 +17683,42 @@
     },
     {
       "from": "rt:module:packages/harness-claude/src/env.ts",
+      "to": "rt:symbol:packages/harness-claude/src/env.ts#claudeSessionEnv",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/harness-claude/src/env.ts",
       "to": "rt:symbol:packages/harness-claude/src/env.ts#configDir",
       "kind": "contains"
     },
     {
       "from": "rt:module:packages/harness-claude/src/env.ts",
+      "to": "rt:symbol:packages/harness-claude/src/env.ts#credsDir",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/harness-claude/src/env.ts",
       "to": "rt:symbol:packages/harness-claude/src/env.ts#effortFor",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/harness-claude/src/env.ts",
+      "to": "rt:symbol:packages/harness-claude/src/env.ts#modelCredentialJson",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/harness-claude/src/env.ts",
+      "to": "rt:symbol:packages/harness-claude/src/env.ts#modelFiles",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/harness-claude/src/env.ts",
+      "to": "rt:symbol:packages/harness-claude/src/env.ts#modelProfileConfig",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/harness-claude/src/env.ts",
+      "to": "rt:symbol:packages/harness-claude/src/env.ts#modelProfileEnv",
       "kind": "contains"
     },
     {
@@ -15969,6 +17748,11 @@
     },
     {
       "from": "rt:module:packages/harness-claude/src/env.ts",
+      "to": "rt:package:agent-host",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/harness-claude/src/env.ts",
       "to": "rt:package:runtime",
       "kind": "imports"
     },
@@ -15990,6 +17774,11 @@
     {
       "from": "rt:module:packages/harness-claude/src/env.ts",
       "to": "spec:deviation:L-16",
+      "kind": "realizes"
+    },
+    {
+      "from": "rt:module:packages/harness-claude/src/env.ts",
+      "to": "spec:deviation:L-20",
       "kind": "realizes"
     },
     {
@@ -16065,6 +17854,11 @@
     {
       "from": "rt:module:packages/harness-claude/src/index.ts",
       "to": "rt:module:packages/harness-claude/src/tools.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/harness-claude/src/index.ts",
+      "to": "rt:package:agent-host",
       "kind": "imports"
     },
     {
@@ -16379,6 +18173,16 @@
     },
     {
       "from": "rt:module:packages/runtime/src/engine.ts",
+      "to": "rt:symbol:packages/runtime/src/engine.ts#GATE_ANSWER_END",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/engine.ts",
+      "to": "rt:symbol:packages/runtime/src/engine.ts#GATE_ANSWER_HEADER",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/engine.ts",
       "to": "rt:symbol:packages/runtime/src/engine.ts#MOVES_NOTE",
       "kind": "contains"
     },
@@ -16410,6 +18214,11 @@
     {
       "from": "rt:module:packages/runtime/src/engine.ts",
       "to": "rt:symbol:packages/runtime/src/engine.ts#expireRun",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/engine.ts",
+      "to": "rt:symbol:packages/runtime/src/engine.ts#requesterBlock",
       "kind": "contains"
     },
     {
@@ -16535,6 +18344,16 @@
     {
       "from": "rt:module:packages/runtime/src/engine.ts",
       "to": "spec:deviation:D-22",
+      "kind": "realizes"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/engine.ts",
+      "to": "spec:deviation:D-31",
+      "kind": "realizes"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/engine.ts",
+      "to": "spec:deviation:D-32",
       "kind": "realizes"
     },
     {
@@ -16864,6 +18683,11 @@
     },
     {
       "from": "rt:module:packages/runtime/src/harness/scripted.ts",
+      "to": "rt:symbol:packages/runtime/src/harness/scripted.ts#ScriptFiles",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/harness/scripted.ts",
       "to": "rt:symbol:packages/runtime/src/harness/scripted.ts#ScriptStep",
       "kind": "contains"
     },
@@ -16884,13 +18708,28 @@
     },
     {
       "from": "rt:module:packages/runtime/src/harness/scripted.ts",
+      "to": "rt:module:packages/runtime/src/events/envelope.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/harness/scripted.ts",
       "to": "rt:module:packages/runtime/src/harness/port.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/harness/scripted.ts",
+      "to": "rt:module:packages/runtime/src/run-files.ts",
       "kind": "imports"
     },
     {
       "from": "rt:module:packages/runtime/src/harness/scripted.ts",
       "to": "rt:module:packages/runtime/src/session-spec.ts",
       "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/harness/scripted.ts",
+      "to": "spec:deviation:D-31",
+      "kind": "realizes"
     },
     {
       "from": "rt:module:packages/runtime/src/harness/scripted.ts",
@@ -17089,6 +18928,11 @@
     },
     {
       "from": "rt:module:packages/runtime/src/index.ts",
+      "to": "rt:module:packages/runtime/src/run-files.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/index.ts",
       "to": "rt:module:packages/runtime/src/run-state.ts",
       "kind": "imports"
     },
@@ -17210,6 +19054,111 @@
     {
       "from": "rt:module:packages/runtime/src/pricing.ts",
       "to": "spec:deviation:D-1",
+      "kind": "realizes"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/run-files.ts",
+      "to": "rt:symbol:packages/runtime/src/run-files.ts#LocalRunFileStore",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/run-files.ts",
+      "to": "rt:symbol:packages/runtime/src/run-files.ts#RUN_FILE_MAX_BYTES",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/run-files.ts",
+      "to": "rt:symbol:packages/runtime/src/run-files.ts#RUN_FILE_MAX_COUNT",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/run-files.ts",
+      "to": "rt:symbol:packages/runtime/src/run-files.ts#RUN_FILE_NAME",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/run-files.ts",
+      "to": "rt:symbol:packages/runtime/src/run-files.ts#RUN_FILE_SPEC",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/run-files.ts",
+      "to": "rt:symbol:packages/runtime/src/run-files.ts#RUN_FILE_TYPES",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/run-files.ts",
+      "to": "rt:symbol:packages/runtime/src/run-files.ts#RunFileAuthor",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/run-files.ts",
+      "to": "rt:symbol:packages/runtime/src/run-files.ts#RunFileRefusal",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/run-files.ts",
+      "to": "rt:symbol:packages/runtime/src/run-files.ts#RunFileStore",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/run-files.ts",
+      "to": "rt:symbol:packages/runtime/src/run-files.ts#RunFiles",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/run-files.ts",
+      "to": "rt:symbol:packages/runtime/src/run-files.ts#countRefuses",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/run-files.ts",
+      "to": "rt:symbol:packages/runtime/src/run-files.ts#fileRefused",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/run-files.ts",
+      "to": "rt:symbol:packages/runtime/src/run-files.ts#isRunFileName",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/run-files.ts",
+      "to": "rt:symbol:packages/runtime/src/run-files.ts#publishRunFile",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/run-files.ts",
+      "to": "rt:symbol:packages/runtime/src/run-files.ts#runFileHeaders",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/run-files.ts",
+      "to": "rt:symbol:packages/runtime/src/run-files.ts#runFileProblem",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/run-files.ts",
+      "to": "rt:symbol:packages/runtime/src/run-files.ts#runFileType",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/run-files.ts",
+      "to": "rt:symbol:packages/runtime/src/run-files.ts#runFilesOf",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/run-files.ts",
+      "to": "rt:symbol:packages/runtime/src/run-files.ts#sha256Hex",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/run-files.ts",
+      "to": "rt:module:packages/runtime/src/events/envelope.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/run-files.ts",
+      "to": "spec:deviation:D-31",
       "kind": "realizes"
     },
     {
@@ -17544,11 +19493,6 @@
     },
     {
       "from": "rt:module:packages/surface-app/src/blueprint.ts",
-      "to": "rt:symbol:packages/surface-app/src/blueprint.ts#Drawing",
-      "kind": "contains"
-    },
-    {
-      "from": "rt:module:packages/surface-app/src/blueprint.ts",
       "to": "rt:symbol:packages/surface-app/src/blueprint.ts#Walk",
       "kind": "contains"
     },
@@ -17574,22 +19518,7 @@
     },
     {
       "from": "rt:module:packages/surface-app/src/blueprint.ts",
-      "to": "rt:symbol:packages/surface-app/src/blueprint.ts#drawing",
-      "kind": "contains"
-    },
-    {
-      "from": "rt:module:packages/surface-app/src/blueprint.ts",
-      "to": "rt:symbol:packages/surface-app/src/blueprint.ts#drawingFrom",
-      "kind": "contains"
-    },
-    {
-      "from": "rt:module:packages/surface-app/src/blueprint.ts",
       "to": "rt:symbol:packages/surface-app/src/blueprint.ts#relatedBlock",
-      "kind": "contains"
-    },
-    {
-      "from": "rt:module:packages/surface-app/src/blueprint.ts",
-      "to": "rt:symbol:packages/surface-app/src/blueprint.ts#result",
       "kind": "contains"
     },
     {
@@ -18459,6 +20388,11 @@
     },
     {
       "from": "rt:module:packages/surface-app/src/ui.ts",
+      "to": "rt:symbol:packages/surface-app/src/ui.ts#PICTURE_BOX",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/ui.ts",
       "to": "rt:symbol:packages/surface-app/src/ui.ts#Picker",
       "kind": "contains"
     },
@@ -18594,6 +20528,16 @@
     },
     {
       "from": "rt:module:packages/surface-app/src/ui.ts",
+      "to": "rt:symbol:packages/surface-app/src/ui.ts#isRunPage",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/ui.ts",
+      "to": "rt:symbol:packages/surface-app/src/ui.ts#isRunPicture",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/ui.ts",
       "to": "rt:symbol:packages/surface-app/src/ui.ts#it",
       "kind": "contains"
     },
@@ -18639,6 +20583,11 @@
     },
     {
       "from": "rt:module:packages/surface-app/src/ui.ts",
+      "to": "rt:symbol:packages/surface-app/src/ui.ts#pictureAlt",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/ui.ts",
       "to": "rt:symbol:packages/surface-app/src/ui.ts#pill",
       "kind": "contains"
     },
@@ -18660,6 +20609,16 @@
     {
       "from": "rt:module:packages/surface-app/src/ui.ts",
       "to": "rt:symbol:packages/surface-app/src/ui.ts#referenceUrl",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/ui.ts",
+      "to": "rt:symbol:packages/surface-app/src/ui.ts#runFileHref",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/ui.ts",
+      "to": "rt:symbol:packages/surface-app/src/ui.ts#runPicture",
       "kind": "contains"
     },
     {
@@ -19214,6 +21173,11 @@
     },
     {
       "from": "rt:module:packages/surface/src/privacy.ts",
+      "to": "rt:symbol:packages/surface/src/privacy.ts#ADDRESS_REFUSAL",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface/src/privacy.ts",
       "to": "rt:symbol:packages/surface/src/privacy.ts#EXCERPT_HEADER",
       "kind": "contains"
     },
@@ -19239,6 +21203,21 @@
     },
     {
       "from": "rt:module:packages/surface/src/privacy.ts",
+      "to": "rt:symbol:packages/surface/src/privacy.ts#forBrowser",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface/src/privacy.ts",
+      "to": "rt:symbol:packages/surface/src/privacy.ts#looksLikeAddress",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface/src/privacy.ts",
+      "to": "rt:symbol:packages/surface/src/privacy.ts#maskArns",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface/src/privacy.ts",
       "to": "rt:symbol:packages/surface/src/privacy.ts#newHandle",
       "kind": "contains"
     },
@@ -19250,6 +21229,11 @@
     {
       "from": "rt:module:packages/surface/src/privacy.ts",
       "to": "rt:module:packages/surface/src/auth.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/surface/src/privacy.ts",
+      "to": "rt:module:packages/surface/src/views/summary.ts",
       "kind": "imports"
     },
     {
@@ -19434,6 +21418,11 @@
     },
     {
       "from": "rt:module:packages/surface/src/views/runs.ts",
+      "to": "rt:symbol:packages/surface/src/views/runs.ts#RunFileView",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface/src/views/runs.ts",
       "to": "rt:symbol:packages/surface/src/views/runs.ts#SessionView",
       "kind": "contains"
     },
@@ -19450,6 +21439,16 @@
     {
       "from": "rt:module:packages/surface/src/views/runs.ts",
       "to": "rt:symbol:packages/surface/src/views/runs.ts#runDetail",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface/src/views/runs.ts",
+      "to": "rt:symbol:packages/surface/src/views/runs.ts#runFiles",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface/src/views/runs.ts",
+      "to": "rt:symbol:packages/surface/src/views/runs.ts#runSubject",
       "kind": "contains"
     },
     {
@@ -19494,7 +21493,17 @@
     },
     {
       "from": "rt:module:packages/surface/src/views/summary.ts",
+      "to": "rt:symbol:packages/surface/src/views/summary.ts#OPERATOR",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface/src/views/summary.ts",
       "to": "rt:symbol:packages/surface/src/views/summary.ts#TimelineItem",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface/src/views/summary.ts",
+      "to": "rt:symbol:packages/surface/src/views/summary.ts#approverHandle",
       "kind": "contains"
     },
     {
@@ -21433,6 +23442,211 @@
       "kind": "imports"
     },
     {
+      "from": "rt:module:tools/surface/aws-api.ts",
+      "to": "rt:symbol:tools/surface/aws-api.ts#ApiReply",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/surface/aws-api.ts",
+      "to": "rt:symbol:tools/surface/aws-api.ts#CONCURRENCY",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/surface/aws-api.ts",
+      "to": "rt:symbol:tools/surface/aws-api.ts#CredentialsRefused",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/surface/aws-api.ts",
+      "to": "rt:symbol:tools/surface/aws-api.ts#DeploymentApi",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/surface/aws-api.ts",
+      "to": "rt:symbol:tools/surface/aws-api.ts#DeploymentApiOptions",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/surface/aws-api.ts",
+      "to": "rt:symbol:tools/surface/aws-api.ts#REQUEST_MS",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/surface/aws-api.ts",
+      "to": "rt:symbol:tools/surface/aws-api.ts#TooLarge",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/surface/aws-api.ts",
+      "to": "rt:symbol:tools/surface/aws-api.ts#Unreachable",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/surface/aws-api.ts",
+      "to": "rt:symbol:tools/surface/aws-api.ts#isObj",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/surface/aws-api.ts",
+      "to": "rt:package:aws",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:tools/surface/aws-launcher.ts",
+      "to": "rt:symbol:tools/surface/aws-launcher.ts#AWS_LAUNCHER_COPY",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/surface/aws-launcher.ts",
+      "to": "rt:symbol:tools/surface/aws-launcher.ts#AwsLauncher",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/surface/aws-launcher.ts",
+      "to": "rt:symbol:tools/surface/aws-launcher.ts#AwsLauncherOptions",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/surface/aws-launcher.ts",
+      "to": "rt:symbol:tools/surface/aws-launcher.ts#RETRY_MS",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/surface/aws-launcher.ts",
+      "to": "rt:symbol:tools/surface/aws-launcher.ts#START_DEADLINE_MS",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/surface/aws-launcher.ts",
+      "to": "rt:symbol:tools/surface/aws-launcher.ts#START_RETRIES",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/surface/aws-launcher.ts",
+      "to": "rt:symbol:tools/surface/aws-launcher.ts#idempotencyKey",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/surface/aws-launcher.ts",
+      "to": "rt:module:tools/surface/aws-api.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:tools/surface/aws-launcher.ts",
+      "to": "rt:module:tools/surface/file-reader.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:tools/surface/aws-launcher.ts",
+      "to": "rt:module:tools/surface/local-launcher.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:tools/surface/aws-launcher.ts",
+      "to": "rt:package:surface",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:tools/surface/aws-launcher.ts",
+      "to": "rt:package:tree",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:tools/surface/aws-reader.ts",
+      "to": "rt:symbol:tools/surface/aws-reader.ts#AwsReader",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/surface/aws-reader.ts",
+      "to": "rt:symbol:tools/surface/aws-reader.ts#FIRST_LOADS",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/surface/aws-reader.ts",
+      "to": "rt:symbol:tools/surface/aws-reader.ts#LIST_PAGES",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/surface/aws-reader.ts",
+      "to": "rt:symbol:tools/surface/aws-reader.ts#SETTLE_READS",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/surface/aws-reader.ts",
+      "to": "rt:module:tools/surface/aws-api.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:tools/surface/aws-reader.ts",
+      "to": "rt:module:tools/surface/file-reader.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:tools/surface/aws-reader.ts",
+      "to": "rt:module:tools/surface/server.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:tools/surface/aws-reader.ts",
+      "to": "rt:package:runtime",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:tools/surface/aws-reader.ts",
+      "to": "rt:package:surface",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:tools/surface/aws-tailer.ts",
+      "to": "rt:symbol:tools/surface/aws-tailer.ts#AwsTailer",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/surface/aws-tailer.ts",
+      "to": "rt:symbol:tools/surface/aws-tailer.ts#BACKOFF_MAX_MS",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/surface/aws-tailer.ts",
+      "to": "rt:symbol:tools/surface/aws-tailer.ts#DEPLOYMENT_NOTICES",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/surface/aws-tailer.ts",
+      "to": "rt:symbol:tools/surface/aws-tailer.ts#DeploymentNotice",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/surface/aws-tailer.ts",
+      "to": "rt:symbol:tools/surface/aws-tailer.ts#LIST_POLL_MS",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/surface/aws-tailer.ts",
+      "to": "rt:symbol:tools/surface/aws-tailer.ts#NOTICE_AFTER",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/surface/aws-tailer.ts",
+      "to": "rt:symbol:tools/surface/aws-tailer.ts#RUN_POLL_MS",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/surface/aws-tailer.ts",
+      "to": "rt:module:tools/surface/aws-api.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:tools/surface/aws-tailer.ts",
+      "to": "rt:module:tools/surface/aws-reader.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:tools/surface/aws-tailer.ts",
+      "to": "rt:package:runtime",
+      "kind": "imports"
+    },
+    {
       "from": "rt:module:tools/surface/code-index.ts",
       "to": "rt:symbol:tools/surface/code-index.ts#CodeDefinition",
       "kind": "contains"
@@ -21471,6 +23685,11 @@
       "from": "rt:module:tools/surface/code-index.ts",
       "to": "rt:package:surface",
       "kind": "imports"
+    },
+    {
+      "from": "rt:module:tools/surface/commands.ts",
+      "to": "rt:symbol:tools/surface/commands.ts#DeploymentHooks",
+      "kind": "contains"
     },
     {
       "from": "rt:module:tools/surface/commands.ts",
@@ -21529,6 +23748,26 @@
     },
     {
       "from": "rt:module:tools/surface/commands.ts",
+      "to": "rt:module:tools/surface/aws-api.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:tools/surface/commands.ts",
+      "to": "rt:module:tools/surface/aws-launcher.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:tools/surface/commands.ts",
+      "to": "rt:module:tools/surface/aws-reader.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:tools/surface/commands.ts",
+      "to": "rt:module:tools/surface/aws-tailer.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:tools/surface/commands.ts",
       "to": "rt:module:tools/surface/code-index.ts",
       "kind": "imports"
     },
@@ -21574,6 +23813,11 @@
     },
     {
       "from": "rt:module:tools/surface/commands.ts",
+      "to": "rt:package:aws",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:tools/surface/commands.ts",
       "to": "rt:package:runtime",
       "kind": "imports"
     },
@@ -21611,6 +23855,11 @@
       "from": "rt:module:tools/surface/file-reader.ts",
       "to": "rt:symbol:tools/surface/file-reader.ts#eventsIn",
       "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/surface/file-reader.ts",
+      "to": "rt:module:tools/surface/server.ts",
+      "kind": "imports"
     },
     {
       "from": "rt:module:tools/surface/file-reader.ts",
@@ -21799,12 +24048,22 @@
     },
     {
       "from": "rt:module:tools/surface/server.ts",
+      "to": "rt:symbol:tools/surface/server.ts#QuickRunReader",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/surface/server.ts",
       "to": "rt:symbol:tools/surface/server.ts#REVALIDATE_FAILURES",
       "kind": "contains"
     },
     {
       "from": "rt:module:tools/surface/server.ts",
       "to": "rt:symbol:tools/surface/server.ts#ROOM_TEXT_MAX",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/surface/server.ts",
+      "to": "rt:symbol:tools/surface/server.ts#RunFileSource",
       "kind": "contains"
     },
     {
@@ -21820,6 +24079,16 @@
     {
       "from": "rt:module:tools/surface/server.ts",
       "to": "rt:symbol:tools/surface/server.ts#SurfaceServerOptions",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/surface/server.ts",
+      "to": "rt:symbol:tools/surface/server.ts#SurfaceTailer",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/surface/server.ts",
+      "to": "rt:symbol:tools/surface/server.ts#TailerNotice",
       "kind": "contains"
     },
     {
@@ -21948,6 +24217,51 @@
       "kind": "imports"
     },
     {
+      "from": "rt:module:tools/surface/stand-in-png.ts",
+      "to": "rt:symbol:tools/surface/stand-in-png.ts#STAND_IN_LABEL",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/surface/stand-in-png.ts",
+      "to": "rt:symbol:tools/surface/stand-in-png.ts#STAND_IN_NOTE",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/surface/stand-in-png.ts",
+      "to": "rt:symbol:tools/surface/stand-in-png.ts#STAND_IN_PNG",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/surface/stand-in-png.ts",
+      "to": "rt:symbol:tools/surface/stand-in-png.ts#STAND_IN_SIZE",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/surface/stand-in-png.ts",
+      "to": "rt:symbol:tools/surface/stand-in-png.ts#STAND_IN_TEXT",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/surface/stand-in-png.ts",
+      "to": "rt:symbol:tools/surface/stand-in-png.ts#crc32",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/surface/stand-in-png.ts",
+      "to": "rt:symbol:tools/surface/stand-in-png.ts#standInPixels",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/surface/stand-in-png.ts",
+      "to": "rt:symbol:tools/surface/stand-in-png.ts#standInPng",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/surface/stand-in-png.ts",
+      "to": "rt:symbol:tools/surface/stand-in-png.ts#standInScanlines",
+      "kind": "contains"
+    },
+    {
       "from": "rt:module:tools/surface/tailer.ts",
       "to": "rt:symbol:tools/surface/tailer.ts#EventTailer",
       "kind": "contains"
@@ -22068,6 +24382,31 @@
       "kind": "imports"
     },
     {
+      "from": "rt:module:tools/trees-checkout.ts",
+      "to": "rt:symbol:tools/trees-checkout.ts#TREES_ENV",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/trees-checkout.ts",
+      "to": "rt:symbol:tools/trees-checkout.ts#TreeLookup",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/trees-checkout.ts",
+      "to": "rt:symbol:tools/trees-checkout.ts#missing",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/trees-checkout.ts",
+      "to": "rt:symbol:tools/trees-checkout.ts#treeIn",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:agent-host",
+      "to": "rt:module:packages/agent-host/src/agent-fs.ts",
+      "kind": "contains"
+    },
+    {
       "from": "rt:package:agent-host",
       "to": "rt:module:packages/agent-host/src/config.ts",
       "kind": "contains"
@@ -22085,6 +24424,16 @@
     {
       "from": "rt:package:agent-host",
       "to": "rt:module:packages/agent-host/src/main.ts",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:agent-host",
+      "to": "rt:module:packages/agent-host/src/model-credentials.ts",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:agent-host",
+      "to": "rt:module:packages/agent-host/src/run-files.ts",
       "kind": "contains"
     },
     {
@@ -22115,6 +24464,11 @@
     {
       "from": "rt:package:agent-host",
       "to": "rt:module:packages/agent-host/src/session-driver.ts",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:agent-host",
+      "to": "rt:module:packages/agent-host/src/tree-cache.ts",
       "kind": "contains"
     },
     {
@@ -22215,6 +24569,11 @@
     {
       "from": "rt:package:aws",
       "to": "rt:module:packages/aws/src/models.ts",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:aws",
+      "to": "rt:module:packages/aws/src/run-files.ts",
       "kind": "contains"
     },
     {
@@ -22484,6 +24843,11 @@
     },
     {
       "from": "rt:package:infra",
+      "to": "rt:aws:gf-agents/ModelOnlyRoleDB862DC9",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:infra",
       "to": "rt:aws:gf-agents/Runnergfminimallight44136fa3503c44474AA058FF",
       "kind": "contains"
     },
@@ -22590,6 +24954,36 @@
     {
       "from": "rt:package:infra",
       "to": "rt:aws:gf-api/ApiGETrunsruneventsRunsApiGETrunsruneventsPermissionE63637D5",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:infra",
+      "to": "rt:aws:gf-api/ApiGETrunsrunfilesE1EF65AC",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:infra",
+      "to": "rt:aws:gf-api/ApiGETrunsrunfilesRunsApiGETrunsrunfiles4657B386",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:infra",
+      "to": "rt:aws:gf-api/ApiGETrunsrunfilesRunsApiGETrunsrunfilesPermission5526F56C",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:infra",
+      "to": "rt:aws:gf-api/ApiGETrunsrunfilesname3867C5EE",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:infra",
+      "to": "rt:aws:gf-api/ApiGETrunsrunfilesnameRunsApiGETrunsrunfilesnameB9D9003D",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:infra",
+      "to": "rt:aws:gf-api/ApiGETrunsrunfilesnameRunsApiGETrunsrunfilesnamePermission08F0220D",
       "kind": "contains"
     },
     {
@@ -23164,6 +25558,11 @@
     },
     {
       "from": "rt:package:runtime",
+      "to": "rt:module:packages/runtime/src/run-files.ts",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:runtime",
       "to": "rt:module:packages/runtime/src/run-state.ts",
       "kind": "contains"
     },
@@ -23524,6 +25923,26 @@
     },
     {
       "from": "rt:package:tools",
+      "to": "rt:module:tools/surface/aws-api.ts",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:tools",
+      "to": "rt:module:tools/surface/aws-launcher.ts",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:tools",
+      "to": "rt:module:tools/surface/aws-reader.ts",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:tools",
+      "to": "rt:module:tools/surface/aws-tailer.ts",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:tools",
       "to": "rt:module:tools/surface/code-index.ts",
       "kind": "contains"
     },
@@ -23574,6 +25993,11 @@
     },
     {
       "from": "rt:package:tools",
+      "to": "rt:module:tools/surface/stand-in-png.ts",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:tools",
       "to": "rt:module:tools/surface/tailer.ts",
       "kind": "contains"
     },
@@ -23585,6 +26009,11 @@
     {
       "from": "rt:package:tools",
       "to": "rt:module:tools/tree/commands.ts",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:tools",
+      "to": "rt:module:tools/trees-checkout.ts",
       "kind": "contains"
     },
     {
@@ -23923,6 +26352,11 @@
       "kind": "implements"
     },
     {
+      "from": "rt:symbol:packages/aws/src/run-files.ts#S3RunFileStore",
+      "to": "rt:symbol:packages/runtime/src/run-files.ts#RunFileStore",
+      "kind": "implements"
+    },
+    {
       "from": "rt:symbol:packages/aws/src/run-store.ts#DynamoRunStore",
       "to": "rt:symbol:packages/runtime/src/store.ts#RunStore",
       "kind": "implements"
@@ -23988,6 +26422,11 @@
       "kind": "implements"
     },
     {
+      "from": "rt:symbol:packages/runtime/src/run-files.ts#LocalRunFileStore",
+      "to": "rt:symbol:packages/runtime/src/run-files.ts#RunFileStore",
+      "kind": "implements"
+    },
+    {
       "from": "rt:symbol:packages/runtime/src/store.ts#FileRunStore",
       "to": "rt:symbol:packages/runtime/src/store.ts#RunStore",
       "kind": "implements"
@@ -24013,8 +26452,28 @@
       "kind": "implements"
     },
     {
+      "from": "rt:symbol:tools/surface/aws-launcher.ts#AwsLauncher",
+      "to": "rt:symbol:packages/surface/src/ports.ts#RunLauncher",
+      "kind": "implements"
+    },
+    {
+      "from": "rt:symbol:tools/surface/aws-reader.ts#AwsReader",
+      "to": "rt:symbol:tools/surface/server.ts#QuickRunReader",
+      "kind": "implements"
+    },
+    {
+      "from": "rt:symbol:tools/surface/aws-reader.ts#AwsReader",
+      "to": "rt:symbol:tools/surface/server.ts#RunFileSource",
+      "kind": "implements"
+    },
+    {
       "from": "rt:symbol:tools/surface/file-reader.ts#FileRunReader",
       "to": "rt:symbol:packages/surface/src/ports.ts#RunReader",
+      "kind": "implements"
+    },
+    {
+      "from": "rt:symbol:tools/surface/file-reader.ts#FileRunReader",
+      "to": "rt:symbol:tools/surface/server.ts#RunFileSource",
       "kind": "implements"
     },
     {
