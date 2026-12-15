@@ -4,6 +4,8 @@ A faithful [Open Factory Spec](https://github.com/warpdotdev/open-factory-spec) 
 
 Design: [docs/design](docs/design/2026-12-11-glass-factory-design.md).
 
+To install it on your own AWS sandbox: [docs/start-here.md](docs/start-here.md).
+
 ## Development
 
 Node 22 or newer.
