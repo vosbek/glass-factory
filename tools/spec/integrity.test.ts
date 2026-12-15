@@ -3,7 +3,7 @@ import { appendFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync, existsSy
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { readPin, sha256, vendorPath, writePin } from './pin.ts';
+import { parseSchemaVersion, readPin, sha256, vendorPath, writePin } from './pin.ts';
 import { checkIntegrity } from './integrity.ts';
 
 const git = (cwd: string, ...a: string[]) =>
@@ -183,5 +183,26 @@ describe('carried from the Task 2 review', () => {
       expect(() => vendorPath(dir, bad), bad).toThrow(/outside|not a safe/);
     }
     expect(vendorPath(dir, 'docs/assets/x.png')).toBe(join(dir, 'docs', 'assets', 'x.png'));
+  });
+});
+
+describe('parseSchemaVersion', () => {
+  const V01 = '- Every Factory tree MUST declare `schemaVersion: "0.1"` in `factory.yaml`.';
+  // SPEC.md §1 at upstream cc7327b (v0.2.0), verbatim: it also names the historical "0.1", which is not the statement.
+  const V020 = '- Public revisions use [Semantic Versioning](https://semver.org/) starting with `0.2.0`. Every Factory tree that uses this revision MUST declare `schemaVersion: "0.2.0"` in `factory.yaml`. Tools MUST select the schema for the declared version. The historical [v0.1 specification and schemas](https://github.com/warpdotdev/open-factory-spec/tree/a2e08ab586c0c962b19a74cec89781c8bd6f88fa) use `"0.1"` and do not accept `hooks`.';
+
+  it('reads the v0.1 wording', () => {
+    expect(parseSchemaVersion(`# Spec\n\n## 1. Versioning\n\n${V01}\n`)).toBe('0.1');
+  });
+
+  it('reads the v0.2.0 wording, not the historical "0.1" on the same line', () => {
+    expect(parseSchemaVersion(`# Spec\n\n## 1. Versioning\n\n${V020}\n`)).toBe('0.2.0');
+  });
+
+  it('throws when there is no statement, including when only the historical mention is left', () => {
+    const none = /SPEC\.md has no `schemaVersion: "<version>"` statement/;
+    expect(() => parseSchemaVersion('# Spec\n\nNothing about versions here.\n')).toThrow(none);
+    expect(() => parseSchemaVersion('The historical v0.1 schemas use `"0.1"` and do not accept `hooks`.\n')).toThrow(none);
+    expect(() => parseSchemaVersion('Every Factory tree SHOULD declare `schemaVersion: "0.3"`.\n')).toThrow(none);
   });
 });
