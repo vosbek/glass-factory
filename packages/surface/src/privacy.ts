@@ -270,14 +270,23 @@ export function looksLikeAddress(text: string): boolean {
 // ---------------------------------------------------------------------------------------------------------------
 // What a browser may see of an approver (ruling T6-5)
 
-/** An ARN anywhere in a text: its partition, service, region and account go, its resource type stays. */
-const ARN = /arn:aws[a-z-]*:[A-Za-z0-9-]*:[A-Za-z0-9-]*:[0-9]*:([A-Za-z0-9-]+)?[^\s"'<>,;()[\]{}]*/g;
-const ARN_HEAD = /arn:aws[a-z-]*:/g;
+/**
+ * An ARN anywhere in a text, starting a word (no letter or digit just before `arn`, so "learn:aws" is not one; `_` is
+ * not a letter, so "role_arn:aws:…" still is): its partition, service, region and account go. Groups: the service, and
+ * the resource's type, which is there only when a `/` or `:` follows it (`role/…`, `function:…`, `table/…`).
+ */
+const ARN = /(?<![A-Za-z0-9])arn:aws[a-z-]*:([A-Za-z0-9-]*):[A-Za-z0-9-]*:[0-9]*:(?:([A-Za-z0-9-]+)(?=[/:]))?[^\s"'<>,;()[\]{}]*/g;
+const ARN_HEAD = /(?<![A-Za-z0-9])arn:aws[a-z-]*:/g;
 
-/** `text` with every ARN cut to `arn:…:<resource type>` (or `arn:…` when it has none). */
+/**
+ * `text` with every ARN cut to `arn:…:<resource type>`, or to `arn:…` when it has none: an S3 ARN (its resource is the
+ * bucket) or one whose resource is a bare name (an SNS topic, an SQS queue), which may carry the account.
+ */
 export function maskArns(text: string): string {
   if (!text.includes('arn:aws')) return text;
-  return text.replace(ARN, (_m, type: string | undefined) => (type ? `arn:…:${type}` : 'arn:…')).replace(ARN_HEAD, 'arn:…:');
+  return text
+    .replace(ARN, (_m, service: string, type: string | undefined) => (type && service !== 's3' ? `arn:…:${type}` : 'arn:…'))
+    .replace(ARN_HEAD, 'arn:…:');
 }
 
 /**
@@ -294,9 +303,8 @@ export function forBrowser<T>(value: T): T {
       const h = approverHandle(v);
       return { id: h, name: h };
     }
-    const out: Record<string, unknown> = {};
-    for (const [k, x] of Object.entries(v)) out[k] = walk(x, k);
-    return out;
+    // fromEntries defines each key as an own field, `__proto__` included: assigning it would set the copy's prototype.
+    return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, walk(x, k)]));
   };
   return walk(value, null) as T;
 }

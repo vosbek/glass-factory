@@ -311,9 +311,35 @@ describe('what a browser may see of an approver (T6-5)', () => {
   it('cuts every ARN to its resource type, wherever it sits in a text', () => {
     expect(maskArns(`denied for ${ARN} (retry)`)).toBe('denied for arn:…:role (retry)');
     expect(maskArns(`"${STS}"`)).toBe('"arn:…:assumed-role"');
-    expect(maskArns('arn:aws-us-gov:s3:::acme-bucket/key')).toBe('arn:…:acme-bucket');
+    // S3 ARNs have no resource type: the bucket is the resource, so nothing of it stays (T6-P).
+    expect(maskArns('arn:aws-us-gov:s3:::acme-bucket/key')).toBe('arn:…');
     expect(maskArns('nothing here')).toBe('nothing here');
     expect(maskArns(`${ARN} and ${STS}`)).not.toMatch(/111122223333|acme-operator|dana-session/);
+  });
+
+  it('an ARN with no resource type is cut to arn:… alone; one with a type keeps only the type (T6-P)', () => {
+    expect(maskArns('topic arn:aws:sns:us-east-1:111122223333:acme-alerts-111122223333 gone')).toBe('topic arn:… gone');
+    expect(maskArns('queue arn:aws:sqs:eu-west-1:111122223333:acme-queue')).toBe('queue arn:…');
+    expect(maskArns('arn:aws:s3:::acme-111122223333-bucket')).toBe('arn:…');
+    expect(maskArns('arn:aws:lambda:us-east-1:111122223333:function:acme-fn')).toBe('arn:…:function');
+    expect(maskArns('arn:aws:dynamodb:us-east-1:111122223333:table/acme-table')).toBe('arn:…:table');
+  });
+
+  it('an ARN is masked only where it starts a word: "learn:aws" or "yarn:aws-x" is not an ARN (T6-P)', () => {
+    expect(maskArns('learn:aws:iam::111122223333:role/x')).toBe('learn:aws:iam::111122223333:role/x');
+    expect(maskArns('yarn:aws-thing')).toBe('yarn:aws-thing');
+    expect(maskArns(`(${ARN})`)).toBe('(arn:…:role)');
+    expect(maskArns(`role_arn=${ARN}`)).toBe('role_arn=arn:…:role');
+    expect(maskArns(`role_${ARN}`)).not.toMatch(/111122223333/);
+  });
+
+  it('a `__proto__` key is copied as a plain field, masked, never set as the copy\'s prototype (T6-P)', () => {
+    const input = JSON.parse(`{"__proto__": {"note": "${ARN}", "approver": {"id": "${STS}", "name": "dana-session"}}, "b": 1}`) as Record<string, unknown>;
+    const out = forBrowser(input);
+    expect(Object.getPrototypeOf(out)).toBe(Object.prototype);
+    expect(Object.hasOwn(out, '__proto__')).toBe(true);
+    expect(JSON.parse(JSON.stringify(out))).toEqual(JSON.parse(`{"__proto__": {"note": "arn:…:role", "approver": {"id": "operator", "name": "operator"}}, "b": 1}`));
+    expect(JSON.stringify(out)).not.toMatch(/111122223333|dana-session/);
   });
 
   it('masks every approver and every ARN in an event or a state, deep, leaving the rest as it was', () => {
