@@ -9133,6 +9133,14 @@
       }
     },
     {
+      "id": "rt:symbol:packages/surface/src/factory.ts#OBJECT_ID",
+      "kind": "symbol",
+      "label": "OBJECT_ID",
+      "source": {
+        "file": "packages/surface/src/factory.ts"
+      }
+    },
+    {
       "id": "rt:symbol:packages/surface/src/factory.ts#TreeFile",
       "kind": "symbol",
       "label": "TreeFile",
@@ -18928,6 +18936,11 @@
       "from": "rt:module:packages/surface/src/correspondence.ts",
       "to": "rt:module:packages/surface/src/teaching.ts",
       "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/surface/src/factory.ts",
+      "to": "rt:symbol:packages/surface/src/factory.ts#OBJECT_ID",
+      "kind": "contains"
     },
     {
       "from": "rt:module:packages/surface/src/factory.ts",
