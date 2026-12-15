@@ -11861,14 +11861,6 @@
       }
     },
     {
-      "id": "rt:symbol:tools/surface/shots.ts#joinLeaks",
-      "kind": "symbol",
-      "label": "joinLeaks",
-      "source": {
-        "file": "tools/surface/shots.ts"
-      }
-    },
-    {
       "id": "rt:symbol:tools/surface/shots.ts#joinMasks",
       "kind": "symbol",
       "label": "joinMasks",
@@ -21867,11 +21859,6 @@
     {
       "from": "rt:module:tools/surface/shots.ts",
       "to": "rt:symbol:tools/surface/shots.ts#SHOT_WIDTHS",
-      "kind": "contains"
-    },
-    {
-      "from": "rt:module:tools/surface/shots.ts",
-      "to": "rt:symbol:tools/surface/shots.ts#joinLeaks",
       "kind": "contains"
     },
     {
