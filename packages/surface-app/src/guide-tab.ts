@@ -6,8 +6,7 @@
 import type { AppContext } from './app.ts';
 import type { Route } from './router.ts';
 import cityPicture from './assets/city.webp';
-import { FLOOR, LAYERS, OPEN, RECIPE } from './guide-art.ts';
-import type { Art } from './guide-art.ts';
+import artText from './guide-art.json?raw';
 import { AUDIENCES, DOCS, docBySlug, docTitle, guidePath, resolveLink } from './guide-docs.ts';
 import type { GuideDoc } from './guide-docs.ts';
 import { renderMarkdown } from './markdown.ts';
@@ -27,6 +26,16 @@ export const CONFORMANCE: readonly [status: string, label: string, count: number
 
 /** Where the overview's live links go. */
 export const LIVE = { recipe: '/factory/pocket-city', runs: '/runs', room: '/room', conformance: '/architecture/conformance' } as const;
+
+/**
+ * A drawing as data: [tag, attributes, ...children]. The four drawings (the factory floor, the recipe folder, the
+ * safety layers and the open recipe) are ported from the leader explainer into guide-art.json: they name the
+ * pocket-city tree's own stages and files, which is content, like the documents, not runtime code. On the navy plates
+ * their colours are fixed in both themes; on the page ground they are classes (gd-fill-*, gd-stroke-*) that
+ * guide-tab.css sets from DevPin tokens.
+ */
+export type Art = [string, Record<string, string>, ...(Art | string)[]];
+const { FLOOR, RECIPE, LAYERS, OPEN } = JSON.parse(artText) as Record<'FLOOR' | 'RECIPE' | 'LAYERS' | 'OPEN', Art>;
 
 /** Builds a drawing from its data. */
 function art([tag, attrs, ...kids]: Art): SVGElement {

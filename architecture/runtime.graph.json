@@ -2761,14 +2761,6 @@
       }
     },
     {
-      "id": "rt:module:packages/surface-app/src/guide-art.ts",
-      "kind": "module",
-      "label": "packages/surface-app/src/guide-art.ts",
-      "source": {
-        "file": "packages/surface-app/src/guide-art.ts"
-      }
-    },
-    {
       "id": "rt:module:packages/surface-app/src/guide-docs.ts",
       "kind": "module",
       "label": "packages/surface-app/src/guide-docs.ts",
@@ -8673,46 +8665,6 @@
       }
     },
     {
-      "id": "rt:symbol:packages/surface-app/src/guide-art.ts#Art",
-      "kind": "symbol",
-      "label": "Art",
-      "source": {
-        "file": "packages/surface-app/src/guide-art.ts"
-      }
-    },
-    {
-      "id": "rt:symbol:packages/surface-app/src/guide-art.ts#FLOOR",
-      "kind": "symbol",
-      "label": "FLOOR",
-      "source": {
-        "file": "packages/surface-app/src/guide-art.ts"
-      }
-    },
-    {
-      "id": "rt:symbol:packages/surface-app/src/guide-art.ts#LAYERS",
-      "kind": "symbol",
-      "label": "LAYERS",
-      "source": {
-        "file": "packages/surface-app/src/guide-art.ts"
-      }
-    },
-    {
-      "id": "rt:symbol:packages/surface-app/src/guide-art.ts#OPEN",
-      "kind": "symbol",
-      "label": "OPEN",
-      "source": {
-        "file": "packages/surface-app/src/guide-art.ts"
-      }
-    },
-    {
-      "id": "rt:symbol:packages/surface-app/src/guide-art.ts#RECIPE",
-      "kind": "symbol",
-      "label": "RECIPE",
-      "source": {
-        "file": "packages/surface-app/src/guide-art.ts"
-      }
-    },
-    {
       "id": "rt:symbol:packages/surface-app/src/guide-docs.ts#AUDIENCES",
       "kind": "symbol",
       "label": "AUDIENCES",
@@ -8774,6 +8726,14 @@
       "label": "resolveLink",
       "source": {
         "file": "packages/surface-app/src/guide-docs.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/guide-tab.ts#Art",
+      "kind": "symbol",
+      "label": "Art",
+      "source": {
+        "file": "packages/surface-app/src/guide-tab.ts"
       }
     },
     {
@@ -20103,31 +20063,6 @@
       "kind": "imports"
     },
     {
-      "from": "rt:module:packages/surface-app/src/guide-art.ts",
-      "to": "rt:symbol:packages/surface-app/src/guide-art.ts#Art",
-      "kind": "contains"
-    },
-    {
-      "from": "rt:module:packages/surface-app/src/guide-art.ts",
-      "to": "rt:symbol:packages/surface-app/src/guide-art.ts#FLOOR",
-      "kind": "contains"
-    },
-    {
-      "from": "rt:module:packages/surface-app/src/guide-art.ts",
-      "to": "rt:symbol:packages/surface-app/src/guide-art.ts#LAYERS",
-      "kind": "contains"
-    },
-    {
-      "from": "rt:module:packages/surface-app/src/guide-art.ts",
-      "to": "rt:symbol:packages/surface-app/src/guide-art.ts#OPEN",
-      "kind": "contains"
-    },
-    {
-      "from": "rt:module:packages/surface-app/src/guide-art.ts",
-      "to": "rt:symbol:packages/surface-app/src/guide-art.ts#RECIPE",
-      "kind": "contains"
-    },
-    {
       "from": "rt:module:packages/surface-app/src/guide-docs.ts",
       "to": "rt:symbol:packages/surface-app/src/guide-docs.ts#AUDIENCES",
       "kind": "contains"
@@ -20174,6 +20109,11 @@
     },
     {
       "from": "rt:module:packages/surface-app/src/guide-tab.ts",
+      "to": "rt:symbol:packages/surface-app/src/guide-tab.ts#Art",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/guide-tab.ts",
       "to": "rt:symbol:packages/surface-app/src/guide-tab.ts#CONFORMANCE",
       "kind": "contains"
     },
@@ -20215,11 +20155,6 @@
     {
       "from": "rt:module:packages/surface-app/src/guide-tab.ts",
       "to": "rt:module:packages/surface-app/src/app.ts",
-      "kind": "imports"
-    },
-    {
-      "from": "rt:module:packages/surface-app/src/guide-tab.ts",
-      "to": "rt:module:packages/surface-app/src/guide-art.ts",
       "kind": "imports"
     },
     {
@@ -26140,11 +26075,6 @@
     {
       "from": "rt:package:surface-app",
       "to": "rt:module:packages/surface-app/src/factory.ts",
-      "kind": "contains"
-    },
-    {
-      "from": "rt:package:surface-app",
-      "to": "rt:module:packages/surface-app/src/guide-art.ts",
       "kind": "contains"
     },
     {
