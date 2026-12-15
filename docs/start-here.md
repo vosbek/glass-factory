@@ -55,8 +55,7 @@ part 1, part 1 already imports it, and part 3 skips its update step.
 - **Pocket City.** `/city <place>` in the room finds the place, maps it from OpenStreetMap, draws it with the Pocket
   City kit, and has a second worker check the picture. A person answers the review gate with `publish`, `redraw` or
   `reject`, and the picture shows in the room. Addresses and single homes are refused before anything is stored.
-  The kit is free for non-commercial use only (PolyForm Noncommercial): you cleared it for the sandbox as a stand-in,
-  to be swapped soon. See [pocket-city.md](pocket-city.md).
+  See [pocket-city.md](pocket-city.md).
 - **Model-only credentials for sessions.** A session's own tools now hold credentials that can only call models, not
   the runner's role: L-20 is resolved in code, pending sandbox check PC-3, which part 3 runs before any Pocket City
   run. Until PC-3 passes, a deployment should take only your own and your colleagues' input, and Pocket City (which
