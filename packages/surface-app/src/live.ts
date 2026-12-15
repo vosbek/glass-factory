@@ -12,9 +12,11 @@ export type LiveMessage =
   | { type: 'run'; summary: RunSummary }
   | { type: 'cost'; meter: CostMeter }
   | { type: 'revision'; stale: boolean }
-  | { type: 'people' };
+  | { type: 'people' }
+  /** `gf surface serve --api` only: whether the deployment answers, in the tailer's plain copy (aws-tailer.ts). */
+  | { type: 'deployment'; reachable: boolean; message: string };
 
-export const LIVE_TYPES: readonly LiveMessage['type'][] = ['room', 'event', 'run', 'cost', 'revision', 'people'];
+export const LIVE_TYPES: readonly LiveMessage['type'][] = ['room', 'event', 'run', 'cost', 'revision', 'people', 'deployment'];
 /** The server's close code for a session that ended (tools/surface/server.ts SIGNED_OUT). */
 export const SIGNED_OUT = 4401;
 /** Seconds to wait before each reconnect; the last repeats. */
@@ -34,7 +36,7 @@ export interface Live {
   close(): void;
 }
 
-/** One message from the server, or null for anything that is not one of the six shapes. */
+/** One message from the server, or null for anything that is not one of the seven shapes. */
 export function parseLive(text: string): LiveMessage | null {
   let value: unknown;
   try {

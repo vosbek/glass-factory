@@ -370,6 +370,17 @@ describe('Room', () => {
     expect(heard).toHaveLength(3);
   });
 
+  it('a foreman post may carry a published picture, stored once per run and seq like any event post', async () => {
+    const { room } = await seeded();
+    const file = { name: 'city.png', seq: 39, label: 'Gion, Kyoto' };
+    const a = await room.foremanPost('run-7', 'Published city.png from stage draw.', 39, { file });
+    expect(a).toMatchObject({ author: { kind: 'foreman', run: 'run-7', seq: 39 }, run: 'run-7', file });
+    await room.foremanPost('run-7', 'Published city.png from stage draw.', 39, { file });
+    const redraw = await room.foremanPost('run-7', 'Published city.png from stage draw.', 60, { file: { ...file, seq: 60 } });
+    expect(redraw.file).toEqual({ ...file, seq: 60 });
+    expect((await room.list()).map((m) => m.file?.seq)).toEqual([39, 60]);
+  });
+
   it('onMessage sees every appended message until unsubscribed', async () => {
     const { room } = await seeded();
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);

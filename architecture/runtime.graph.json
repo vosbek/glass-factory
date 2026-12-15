@@ -8201,14 +8201,6 @@
       }
     },
     {
-      "id": "rt:symbol:packages/surface-app/src/blueprint.ts#Drawing",
-      "kind": "symbol",
-      "label": "Drawing",
-      "source": {
-        "file": "packages/surface-app/src/blueprint.ts"
-      }
-    },
-    {
       "id": "rt:symbol:packages/surface-app/src/blueprint.ts#Walk",
       "kind": "symbol",
       "label": "Walk",
@@ -8249,33 +8241,9 @@
       }
     },
     {
-      "id": "rt:symbol:packages/surface-app/src/blueprint.ts#drawing",
-      "kind": "symbol",
-      "label": "drawing",
-      "source": {
-        "file": "packages/surface-app/src/blueprint.ts"
-      }
-    },
-    {
-      "id": "rt:symbol:packages/surface-app/src/blueprint.ts#drawingFrom",
-      "kind": "symbol",
-      "label": "drawingFrom",
-      "source": {
-        "file": "packages/surface-app/src/blueprint.ts"
-      }
-    },
-    {
       "id": "rt:symbol:packages/surface-app/src/blueprint.ts#relatedBlock",
       "kind": "symbol",
       "label": "relatedBlock",
-      "source": {
-        "file": "packages/surface-app/src/blueprint.ts"
-      }
-    },
-    {
-      "id": "rt:symbol:packages/surface-app/src/blueprint.ts#result",
-      "kind": "symbol",
-      "label": "result",
       "source": {
         "file": "packages/surface-app/src/blueprint.ts"
       }
@@ -9289,6 +9257,14 @@
       }
     },
     {
+      "id": "rt:symbol:packages/surface-app/src/ui.ts#PICTURE_BOX",
+      "kind": "symbol",
+      "label": "PICTURE_BOX",
+      "source": {
+        "file": "packages/surface-app/src/ui.ts"
+      }
+    },
+    {
       "id": "rt:symbol:packages/surface-app/src/ui.ts#Picker",
       "kind": "symbol",
       "label": "Picker",
@@ -9505,6 +9481,22 @@
       }
     },
     {
+      "id": "rt:symbol:packages/surface-app/src/ui.ts#isRunPage",
+      "kind": "symbol",
+      "label": "isRunPage",
+      "source": {
+        "file": "packages/surface-app/src/ui.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/ui.ts#isRunPicture",
+      "kind": "symbol",
+      "label": "isRunPicture",
+      "source": {
+        "file": "packages/surface-app/src/ui.ts"
+      }
+    },
+    {
       "id": "rt:symbol:packages/surface-app/src/ui.ts#it",
       "kind": "symbol",
       "label": "it",
@@ -9577,6 +9569,14 @@
       }
     },
     {
+      "id": "rt:symbol:packages/surface-app/src/ui.ts#pictureAlt",
+      "kind": "symbol",
+      "label": "pictureAlt",
+      "source": {
+        "file": "packages/surface-app/src/ui.ts"
+      }
+    },
+    {
       "id": "rt:symbol:packages/surface-app/src/ui.ts#pill",
       "kind": "symbol",
       "label": "pill",
@@ -9612,6 +9612,22 @@
       "id": "rt:symbol:packages/surface-app/src/ui.ts#referenceUrl",
       "kind": "symbol",
       "label": "referenceUrl",
+      "source": {
+        "file": "packages/surface-app/src/ui.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/ui.ts#runFileHref",
+      "kind": "symbol",
+      "label": "runFileHref",
+      "source": {
+        "file": "packages/surface-app/src/ui.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/ui.ts#runPicture",
+      "kind": "symbol",
+      "label": "runPicture",
       "source": {
         "file": "packages/surface-app/src/ui.ts"
       }
@@ -10489,6 +10505,14 @@
       }
     },
     {
+      "id": "rt:symbol:packages/surface/src/views/runs.ts#RunFileView",
+      "kind": "symbol",
+      "label": "RunFileView",
+      "source": {
+        "file": "packages/surface/src/views/runs.ts"
+      }
+    },
+    {
       "id": "rt:symbol:packages/surface/src/views/runs.ts#SessionView",
       "kind": "symbol",
       "label": "SessionView",
@@ -10516,6 +10540,22 @@
       "id": "rt:symbol:packages/surface/src/views/runs.ts#runDetail",
       "kind": "symbol",
       "label": "runDetail",
+      "source": {
+        "file": "packages/surface/src/views/runs.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface/src/views/runs.ts#runFiles",
+      "kind": "symbol",
+      "label": "runFiles",
+      "source": {
+        "file": "packages/surface/src/views/runs.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface/src/views/runs.ts#runSubject",
+      "kind": "symbol",
+      "label": "runSubject",
       "source": {
         "file": "packages/surface/src/views/runs.ts"
       }
@@ -19409,11 +19449,6 @@
     },
     {
       "from": "rt:module:packages/surface-app/src/blueprint.ts",
-      "to": "rt:symbol:packages/surface-app/src/blueprint.ts#Drawing",
-      "kind": "contains"
-    },
-    {
-      "from": "rt:module:packages/surface-app/src/blueprint.ts",
       "to": "rt:symbol:packages/surface-app/src/blueprint.ts#Walk",
       "kind": "contains"
     },
@@ -19439,22 +19474,7 @@
     },
     {
       "from": "rt:module:packages/surface-app/src/blueprint.ts",
-      "to": "rt:symbol:packages/surface-app/src/blueprint.ts#drawing",
-      "kind": "contains"
-    },
-    {
-      "from": "rt:module:packages/surface-app/src/blueprint.ts",
-      "to": "rt:symbol:packages/surface-app/src/blueprint.ts#drawingFrom",
-      "kind": "contains"
-    },
-    {
-      "from": "rt:module:packages/surface-app/src/blueprint.ts",
       "to": "rt:symbol:packages/surface-app/src/blueprint.ts#relatedBlock",
-      "kind": "contains"
-    },
-    {
-      "from": "rt:module:packages/surface-app/src/blueprint.ts",
-      "to": "rt:symbol:packages/surface-app/src/blueprint.ts#result",
       "kind": "contains"
     },
     {
@@ -20324,6 +20344,11 @@
     },
     {
       "from": "rt:module:packages/surface-app/src/ui.ts",
+      "to": "rt:symbol:packages/surface-app/src/ui.ts#PICTURE_BOX",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/ui.ts",
       "to": "rt:symbol:packages/surface-app/src/ui.ts#Picker",
       "kind": "contains"
     },
@@ -20459,6 +20484,16 @@
     },
     {
       "from": "rt:module:packages/surface-app/src/ui.ts",
+      "to": "rt:symbol:packages/surface-app/src/ui.ts#isRunPage",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/ui.ts",
+      "to": "rt:symbol:packages/surface-app/src/ui.ts#isRunPicture",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/ui.ts",
       "to": "rt:symbol:packages/surface-app/src/ui.ts#it",
       "kind": "contains"
     },
@@ -20504,6 +20539,11 @@
     },
     {
       "from": "rt:module:packages/surface-app/src/ui.ts",
+      "to": "rt:symbol:packages/surface-app/src/ui.ts#pictureAlt",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/ui.ts",
       "to": "rt:symbol:packages/surface-app/src/ui.ts#pill",
       "kind": "contains"
     },
@@ -20525,6 +20565,16 @@
     {
       "from": "rt:module:packages/surface-app/src/ui.ts",
       "to": "rt:symbol:packages/surface-app/src/ui.ts#referenceUrl",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/ui.ts",
+      "to": "rt:symbol:packages/surface-app/src/ui.ts#runFileHref",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/ui.ts",
+      "to": "rt:symbol:packages/surface-app/src/ui.ts#runPicture",
       "kind": "contains"
     },
     {
@@ -21324,6 +21374,11 @@
     },
     {
       "from": "rt:module:packages/surface/src/views/runs.ts",
+      "to": "rt:symbol:packages/surface/src/views/runs.ts#RunFileView",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface/src/views/runs.ts",
       "to": "rt:symbol:packages/surface/src/views/runs.ts#SessionView",
       "kind": "contains"
     },
@@ -21340,6 +21395,16 @@
     {
       "from": "rt:module:packages/surface/src/views/runs.ts",
       "to": "rt:symbol:packages/surface/src/views/runs.ts#runDetail",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface/src/views/runs.ts",
+      "to": "rt:symbol:packages/surface/src/views/runs.ts#runFiles",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface/src/views/runs.ts",
+      "to": "rt:symbol:packages/surface/src/views/runs.ts#runSubject",
       "kind": "contains"
     },
     {

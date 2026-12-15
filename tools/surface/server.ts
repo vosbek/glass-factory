@@ -19,7 +19,7 @@ import path from 'node:path';
 import { isRunFileName, runFileHeaders } from '@glass-factory/runtime';
 import type { LedgerStore, Limits, RunEvent, RunState } from '@glass-factory/runtime';
 import {
-  activePeople, annotate, automationsByMode, costMeter, forBrowser, guideFor, liveEvent, REFUSALS, runDetail, runMatches, runSummaries, runTotals,
+  activePeople, annotate, automationsByMode, costMeter, forBrowser, guideFor, liveEvent, REFUSALS, runDetail, runMatches, runSubject, runSummaries, runTotals,
   SESSION_DAYS, teachingFor, timelineItem, treeFiles, treeHistory, walkthrough,
 } from '@glass-factory/surface';
 import type { Auth, Collection, Person, Role, Room, RoomMessage, RunContext, RunFilter, RunLauncher, RunReader, RunSummary, TreeFile } from '@glass-factory/surface';
@@ -239,8 +239,8 @@ export const REVALIDATE_FAILURES = 3;
 
 /** What a runs row shows that a live event can change: a summary is pushed again only when this does. */
 export const runPushKey = (s: RunSummary): string => JSON.stringify([s.status, s.openGates, s.answers, s.costUsd, s.path]);
-/** The events that make a foreman post in the room. */
-const FOREMAN_KINDS = new Set(['requester.asked', 'run.completed', 'run.stopped']);
+/** The events that make a foreman post in the room: a published PNG is a picture card (D-31). */
+const FOREMAN_KINDS = new Set(['requester.asked', 'run.completed', 'run.stopped', 'file.published']);
 
 export function createSurfaceServer(opts: SurfaceServerOptions): { server: http.Server; close(): Promise<void> } {
   const { room, auth, people, launcher, trees, ledger, limits, architecture, sources, codeIndex, revision } = opts;
@@ -386,6 +386,12 @@ export function createSurfaceServer(opts: SurfaceServerOptions): { server: http.
     if (e.kind === 'requester.asked' && typeof p.question === 'string' && p.question.trim() !== '') await room.foremanPost(e.run, p.question, e.seq);
     else if (e.kind === 'run.completed') await room.foremanPost(e.run, `Run ${e.run} completed.`, e.seq);
     else if (e.kind === 'run.stopped') await room.foremanPost(e.run, `Run ${e.run} stopped: ${typeof p.message === 'string' ? p.message : ''}`.trimEnd(), e.seq);
+    else if (e.kind === 'file.published' && typeof p.name === 'string' && isRunFileName(p.name) && p.name.endsWith('.png')) {
+      // One card per version: a redraw's event has its own seq. The page (HTML) gets none: it is a download on the run page.
+      const stage = typeof p.stage === 'string' && p.stage !== '' ? p.stage : e.stage;
+      const label = runSubject(await reader.events(e.run));
+      await room.foremanPost(e.run, `Published ${p.name}${stage ? ` from stage ${stage}` : ''}.`, e.seq, { file: { name: p.name, seq: e.seq, label } });
+    }
   }
 
   /** On start: the foreman posts of every event already on disk that the room does not hold yet. */

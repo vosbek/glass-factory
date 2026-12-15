@@ -50,6 +50,8 @@ describe('live', () => {
     expect(rooms).toEqual(['hi']);
     expect(stale).toEqual([true]);
     expect(parseLive('{"type":"people"}')).toEqual({ type: 'people' });
+    // The --api server's notice about its deployment (aws-tailer.ts) is a typed message too.
+    expect(parseLive('{"type":"deployment","reachable":false,"message":"Can\'t reach the deployment. Retrying."}')).toEqual({ type: 'deployment', reachable: false, message: "Can't reach the deployment. Retrying." });
     expect(parseLive('[]')).toBeNull();
   });
 

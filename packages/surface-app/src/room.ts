@@ -10,8 +10,8 @@ import { RULE_TITLES } from '@glass-factory/surface/browser';
 import type { AppContext } from './app.ts';
 import { filePath, nodePath, runPath } from './router.ts';
 import {
-  avatar, btn, code, dialog, discussion, el, errorState, factoryQuote, human, icon, invite, it, link, loading, modal, modeBadge, referenceInput,
-  NOT_SPEC, referenceUrl, scopeOf, scriptLabel, time, title, txt, who,
+  avatar, btn, code, dialog, discussion, el, errorState, factoryQuote, human, icon, invite, isRunPicture, it, link, loading, modal, modeBadge, pictureAlt,
+  referenceInput, NOT_SPEC, referenceUrl, runPicture, scopeOf, scriptLabel, time, title, txt, who,
 } from './ui.ts';
 import type { IconName, Scope } from './ui.ts';
 
@@ -566,12 +566,16 @@ function conversation(ctx: AppContext, scope: Scope, write: Composer): HTMLEleme
     const face = txt('');
     const name = el('strong', {});
     const words = el('p', {});
+    // A picture the run published (D-31): the foreman's card for one version of it, from the file route.
+    const file = m.file && m.run && isRunPicture(m.file.name) && Number.isSafeInteger(m.file.seq) && m.file.seq > 0 ? { ...m.file, run: m.run } : null;
+    const picture = file ? runPicture(ctx.state.people, file.run, file.name, file.seq, String(file.label ?? ''), 'room-picture-img') : null;
     const paint = () => {
       const author = authorName(ctx, m);
       const people = ctx.state.people;
       face.replaceChildren(avatar(author));
       name.textContent = author;
       words.replaceChildren(...(m.command ? [code(`/${m.command.name}`), m.command.rest ? ` ${human(people, m.command.rest)}` : ''] : [human(people, m.text)]));
+      if (file && picture) picture.setAttribute('alt', pictureAlt(people, file.run, String(file.label ?? '')));
     };
     paint();
     painters.push(paint);
@@ -583,6 +587,7 @@ function conversation(ctx: AppContext, scope: Scope, write: Composer): HTMLEleme
         'feed-copy',
         it('byline', name, txt('micro', `${time(m.time)} UTC`), slot),
         words,
+        picture && el('figure', { class: 'room-picture' }, picture),
         m.reference && referenceChip(m.reference),
         m.run && link('View run', runPath(m.run), 'quiet-link'),
       ),

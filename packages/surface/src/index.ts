@@ -15,8 +15,8 @@ export { CARD_MAX, callOf, eventTitle, explain, liveEvent, summarize, timelineIt
 export type { LiveEvent, TimelineItem } from './views/summary.ts';
 export { runMatches, runTotals } from './views/totals.ts';
 export type { RunFilter, RunSummary, RunTotals } from './views/totals.ts';
-export { DARK_NOTICE, runDetail, runSummaries, TIMELINE_PAGE } from './views/runs.ts';
-export type { DecisionView, GateCardView, RunContext, RunDetail, SessionView, ToolCard } from './views/runs.ts';
+export { DARK_NOTICE, runDetail, runFiles, runSubject, runSummaries, TIMELINE_PAGE } from './views/runs.ts';
+export type { DecisionView, GateCardView, RunContext, RunDetail, RunFileView, SessionView, ToolCard } from './views/runs.ts';
 export { costMeter } from './views/cost.ts';
 export type { CostMeter } from './views/cost.ts';
 export { COMPONENT_NODES, resolveSpecRef, resolveSymbol, teachingFor } from './teaching.ts';

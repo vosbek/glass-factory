@@ -27,6 +27,11 @@ export interface RoomMessage {
   command?: { name: string; rest: string };
   run?: string;
   reference?: RoomReference;
+  /**
+   * A picture the run published (D-31), on the foreman's post for its `file.published` event: the file's name, the
+   * event's seq (the version the card shows) and the run's subject as text (handles, never names).
+   */
+  file?: { name: string; seq: number; label: string };
 }
 
 /**
@@ -153,11 +158,13 @@ export class Room {
   /**
    * Posts `text` from the foreman of `run`. Given the `seq` of the event it reports, the post is made once per run and
    * seq: when one is stored already (by this process or an earlier one), that message is returned and nothing is added.
+   * `extra.file` makes the post a picture card (a published PNG).
    */
-  foremanPost(run: string, text: string, seq?: number): Promise<RoomMessage> {
-    if (seq === undefined) return this.append({ author: { kind: 'foreman', run }, text, run });
+  foremanPost(run: string, text: string, seq?: number, extra: { file?: RoomMessage['file'] } = {}): Promise<RoomMessage> {
+    const file = extra.file ? { file: { name: extra.file.name, seq: extra.file.seq, label: extra.file.label } } : {};
+    if (seq === undefined) return this.append({ author: { kind: 'foreman', run }, text, run, ...file });
     const same = (m: RoomMessage) => m.author.kind === 'foreman' && m.author.run === run && m.author.seq === seq;
-    return this.append({ author: { kind: 'foreman', run, seq }, text, run }, same);
+    return this.append({ author: { kind: 'foreman', run, seq }, text, run, ...file }, same);
   }
 
   /** Posts a notice from the surface itself (a system message), such as a deployment that cannot be reached. */

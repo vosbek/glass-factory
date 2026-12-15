@@ -50,6 +50,8 @@ const detail = (s: RunSummary, over: Partial<RunDetail> = {}): RunDetail => ({
   sessions: [],
   tools: [],
   gates: [{ stage: 'review', stageLabel: 'Review', gate: 'approval', prompt: 'Approve this change to the export page?', alternatives: ['approve', 'reject'], status: 'open', openedAt: '2026-12-14T10:05:00Z' }],
+  files: [],
+  subject: s.request,
   ...over,
 });
 
@@ -335,6 +337,39 @@ describe('room', () => {
     const region = document.getElementById('toast')!;
     expect(region.getAttribute('aria-live')).toBe('polite');
     expect(toast()).toBe('Sam Ortiz: Ready for review, Ana Lima.');
+  });
+
+  const pictureCard = (seq: number, run: string, label: string, pictureSeq: number) =>
+    msg(seq, { author: { kind: 'foreman', run, seq: pictureSeq }, run, text: 'Published city.png from stage draw.', file: { name: 'city.png', seq: pictureSeq, label } });
+
+  it('a published picture is a card in the room: the picture from the file route, and a link to its run', async () => {
+    await open({ 'GET /api/room?after=0': [msg(1), pictureCard(2, 'run-9', `Gion, for ${ana.handle}`, 39)] });
+    const card = feed().querySelectorAll<HTMLElement>('.feed-entry')[1]!;
+    const img = within(card).getByRole('img');
+    const src = new URL(img.getAttribute('src')!, 'http://surface.test');
+    expect(src.pathname).toBe('/api/runs/run-9/files/city.png');
+    expect(src.searchParams.get('v')).toBe('39');
+    expect(img.getAttribute('alt')).toBe('Pocket City drawing of Gion, for Ana Lima');
+    expect(img.getAttribute('width')).toBe('1200');
+    expect(img.getAttribute('height')).toBe('750');
+    expect(within(card).getByRole('link', { name: 'View run' }).getAttribute('href')).toBe('/runs/run-9');
+    expect(card.textContent).toContain('Foreman');
+    expect(feed().querySelectorAll('iframe, object, embed')).toHaveLength(0);
+  });
+
+  it('each version gets its own card; a card comes live; values from events stay text', async () => {
+    const evil = '<img src=x onerror=alert(1)>';
+    const { live } = await open({ 'GET /api/room?after=0': [pictureCard(1, 'run-9', 'Gion', 39)] });
+    live.emit({ type: 'room', message: pictureCard(2, 'run-9', evil, 60) });
+    await waitFor(() => expect(feed().querySelectorAll('img')).toHaveLength(2));
+    const imgs = [...feed().querySelectorAll('img')];
+    expect(imgs.map((i) => new URL(i.getAttribute('src')!, 'http://surface.test').searchParams.get('v'))).toEqual(['39', '60']);
+    expect(imgs[1]!.getAttribute('alt')).toBe(`Pocket City drawing of ${evil}`);
+    // A message that names no valid run file shows no picture.
+    live.emit({ type: 'room', message: msg(3, { author: { kind: 'foreman', run: 'run-9', seq: 61 }, run: 'run-9', text: 'odd', file: { name: '../x.png', seq: 61, label: '' } }) });
+    live.emit({ type: 'room', message: msg(4, { author: { kind: 'foreman', run: 'run-9', seq: 62 }, run: 'run-9', text: 'page', file: { name: 'city.html', seq: 62, label: '' } }) });
+    await waitFor(() => expect(feed().querySelectorAll('.feed-entry')).toHaveLength(4));
+    expect(feed().querySelectorAll('img')).toHaveLength(2);
   });
 
   it('empty room', async () => {

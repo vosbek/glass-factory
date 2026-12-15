@@ -2,9 +2,7 @@
 .read-tabs,
 .flow-entry,
 .work-choice,
-.route-line,
-.preset,
-.city-result {
+.route-line {
   display: flex;
   align-items: center;
   gap: 10px 16px;
@@ -134,32 +132,6 @@
   gap: 6px;
   flex-wrap: wrap;
   align-items: center;
-}
-.city-art {
-  width: min(270px, 100%);
-  display: block;
-  margin: auto;
-}
-.feed .city-art {
-  margin: 0;
-  width: min(190px, 100%);
-}
-.city-result {
-  margin: 0 0 16px;
-  padding: 0 15px;
-}
-.city-result .read-copy,
-.preset > div {
-  flex: 1 1 270px;
-  gap: 8px;
-  min-width: 0;
-}
-.preset {
-  border-top: 1px solid var(--border);
-  padding-top: 12px;
-}
-.preset .city-art {
-  width: min(210px, 100%);
 }
 .revision-warning:not(:empty) {
   padding: 8px 14px;
@@ -292,13 +264,6 @@
 }
 .city-blueprint .read-stage h3 {
   font-size: 15px;
-}
-.version-grid .city-result {
-  border: 0;
-  box-shadow: none;
-}
-.version-grid .city-result .read-copy {
-  padding-bottom: 16px;
 }
 .version-grid select {
   max-width: 100%;
@@ -614,56 +579,6 @@
   display: grid;
   gap: 4px;
   font-size: 13px;
-}
-.blueprint-result .city-result {
-  padding: 16px;
-  align-items: flex-start;
-}
-.city-result figcaption {
-  padding: 0;
-}
-.city-ground {
-  fill: var(--surface-200);
-}
-.city-river {
-  fill: var(--viz-2);
-}
-.city-bridge {
-  fill: var(--viz-4);
-}
-.city-bridge-top {
-  fill: var(--surface-100);
-}
-.city-plot {
-  fill: var(--viz-1);
-}
-.city-garden {
-  fill: var(--success-tint);
-}
-.city-tree {
-  fill: var(--gf-accent-2);
-}
-.city-side {
-  fill: var(--viz-3);
-}
-.city-front {
-  fill: var(--surface-100);
-  stroke: var(--viz-2);
-  stroke-width: 0.5;
-}
-.city-roof {
-  fill: var(--surface-0);
-  stroke: var(--viz-2);
-  stroke-width: 0.5;
-}
-.city-window {
-  fill: var(--viz-4);
-}
-.city-window-lit {
-  fill: var(--warning-tint);
-}
-.city-accent {
-  fill: var(--brand);
 }
 /* The plate's drawing keeps its natural size (its width and height attributes), so its text is drawn at size: a
  * wide tree scrolls in the plate instead of shrinking, and the narrow drawing (top to bottom) keeps to a column. */

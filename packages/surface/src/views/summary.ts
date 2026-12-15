@@ -250,6 +250,8 @@ const LIVE_PAYLOAD: Partial<Record<EventKind, readonly string[]>> = {
   'gate.answered': ['gate', 'accepted'],
   'move.rejected': ['tool', 'rule', 'message'],
   'spawn.refused': ['tool', 'rule', 'message'],
+  // An open run page shows a redrawn picture at its new version from the live event alone (D-31).
+  'file.published': ['name', 'contentType', 'sha256', 'stage'],
 };
 
 export function liveEvent(e: RunEvent): LiveEvent {

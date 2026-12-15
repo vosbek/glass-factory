@@ -32,6 +32,45 @@ const URL_KEYS = new Set(['href', 'src', 'action', 'formaction', 'xlink:href', '
 export const APP_ROUTES = ['/room', '/runs', '/factory', '/architecture', '/join'] as const;
 
 /**
+ * A run file (D-31) at one version, the only `/api` address an element may name: `/api/runs/<run>/files/<name>?v=<seq>`,
+ * the run id one path segment, the name a run file's name, and nothing else. The server sends a PNG unsniffed and HTML
+ * only as a sandboxed attachment, so a picture may be shown and a page only downloaded.
+ */
+const RUN_FILE_HREF = /^\/api\/runs\/[A-Za-z0-9][A-Za-z0-9_-]{0,63}\/files\/[a-z0-9][a-z0-9-]{0,40}\.(png|html)\?v=[1-9]\d{0,9}$/;
+
+/** A run file's name: a lower-case word, then `.png` or `.html` (the runtime's RUN_FILE_NAME). */
+const RUN_FILE_NAME = /^[a-z0-9][a-z0-9-]{0,40}\.(png|html)$/;
+/** True for the name of a run file that is a picture. */
+export const isRunPicture = (name: unknown): name is string => typeof name === 'string' && RUN_FILE_NAME.test(name) && name.endsWith('.png');
+/** True for the name of a run file that is a page (only ever downloaded). */
+export const isRunPage = (name: unknown): name is string => typeof name === 'string' && RUN_FILE_NAME.test(name) && name.endsWith('.html');
+
+/**
+ * The surface's route for a run file at the version the event `seq` published: a redraw publishes the same name again,
+ * so the seq keeps a browser from showing the picture it held before.
+ */
+export const runFileHref = (run: string, name: string, seq: number): string =>
+  `/api/runs/${encodeURIComponent(run)}/files/${encodeURIComponent(name)}?v=${seq}`;
+
+/**
+ * The box a run's picture is laid out in before it arrives, so nothing moves when it does: the kit's render and the
+ * local stand-in are both 1200 × 750. The style sheet keeps the ratio and fits the box to its column.
+ */
+export const PICTURE_BOX = { width: 1200, height: 750 } as const;
+
+/**
+ * A run's picture: the file route at its version, with the place the run was asked for (`subject`, with handles shown
+ * as names) as its alt text. Every value is set as an attribute, never as markup.
+ */
+export function runPicture(people: readonly PublicPerson[], run: string, name: string, seq: number, subject: string, cls = 'run-picture-img'): HTMLImageElement {
+  return el('img', { class: cls, src: runFileHref(run, name, seq), alt: pictureAlt(people, run, subject), width: PICTURE_BOX.width, height: PICTURE_BOX.height, decoding: 'async' });
+}
+
+/** A run picture's alt text: "Pocket City drawing of" the place, or of the run when it names none. */
+export const pictureAlt = (people: readonly PublicPerson[], run: string, subject: string): string =>
+  `Pocket City drawing of ${human(people, subject).trim() || `run ${run}`}`;
+
+/**
  * An in-app route path, a page of the pinned spec, or an upstream revision's page (SPEC_TREE and a 40-hex commit),
  * judged after the browser's own normalisation. Backslashes, whitespace and control characters are refused outright,
  * and so is any `.` or `..` path segment, written plainly or percent-encoded in any case (`%2e`, `%2E`, `%2f`),
@@ -56,6 +95,7 @@ export function safeHref(href: string): boolean {
   }
   if (href.startsWith('/')) {
     if (href.startsWith('//') || url.origin !== origin) return false;
+    if (href.startsWith('/api/')) return RUN_FILE_HREF.test(href) && url.pathname + url.search === href;
     return APP_ROUTES.some((route) => url.pathname === route || url.pathname.startsWith(`${route}/`));
   }
   if (href.startsWith(SPEC_TREE)) return /^[0-9a-f]{40}$/.test(href.slice(SPEC_TREE.length)) && url.href === href;
