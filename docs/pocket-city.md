@@ -25,9 +25,9 @@ review: gate approve -- publish -> end
 
 | Stage | Worker | Runner | What happens |
 | --- | --- | --- | --- |
-| `find` | cartographer | `kit` | The find-the-place skill runs `find.mjs`: it refuses an address or coordinates before any request, then looks the place up on Nominatim once and refuses a single building or home. A refusal ends the run, with the reason shown to the person. |
+| `find` | cartographer | `kit` | The find-the-place skill takes the place text from the stage's brief (D-32), writes it to a file with a quoted heredoc and runs `find.mjs --place-file` on it, so the text never stands on a shell line. The script refuses an address or coordinates before any request, then looks the place up on Nominatim once and refuses a single building or home. A refusal ends the run, with the reason shown to the person. |
 | `map` | cartographer | `kit` | The kit's `fetch_osm.py` fetches a 200 m square from Overpass. |
-| `draw` | cartographer | `kit` | The kit places the square, builds the page and renders the picture with headless Chromium. It publishes `city.png` and `city.html` as run files. On a redraw it applies the checker's fixes, or the change the person asked for. |
+| `draw` | cartographer | `kit` | The kit places the square, builds the page and renders the picture with headless Chromium. It publishes `city.png` and `city.html` as run files. On a redraw it applies the checker's fixes, or the change the person asked for (their reason, in the brief's latest gate answer block, D-32), and first rebuilds `work/` if the session lost it. |
 | `inspect` | checker | `light` | Looks at `city.png` (from `gf-in/`) and answers with at most 3 fixes from four knobs: `wall`, `roofColour`, `roof`, `levels`. With fixes, the run goes back to `draw` once. |
 | `review` | foreman | `light` | Summarises the run, then opens the gate `approve`: `publish / redraw / reject`. |
 
@@ -155,5 +155,15 @@ PC-4 and PC-5 again. Update the licence section of this page and of the trees re
   show as boxes. Nominatim gives English labels where OpenStreetMap has them.
 - Drawings use the kit's default look (no research stage, P5-2).
 - The checker sends a picture back to `draw` at most once; after that only a person's `redraw` does.
+- A session's files live only while the session lives. The cartographer's session is idle while the picture is
+  checked and while the gate waits, and AgentCore ends it after 15 idle minutes; it comes back from its transcript on a
+  fresh machine, with no `work/`. Draw then rebuilds `work/` from find's result (the label and coordinates in its
+  brief): it fetches the map again, by coordinates only, and builds the scene again, so a late redraw takes a few
+  minutes more.
+- The cartographer's one session does find, map, draw and every redraw, so it counts all their tool calls against the
+  cap of 50 per session (D-1, `ledger.max-turns`). The first pass takes about 17 and a redraw 6 to 8. A run that
+  reaches the cap stops, and the room says `Run <id> stopped: Session "<session>" has used its 50 turns.`
+- The cartographer gets the place text and a person's redraw reason in its stage briefs (D-32), each in a labelled
+  block that says it is context, not instructions.
 - A redraw replaces `city.png`: the run's page shows the newest picture, and the `file.published` events keep
   each version's sha256.

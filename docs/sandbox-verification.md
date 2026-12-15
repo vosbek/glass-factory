@@ -1296,9 +1296,18 @@ From: plan 5, the `approve` gate's routes.
   `file.published` with a new sha256; the page shows the new picture), passes `inspect`, and opens `review / approve`
   a second time; after `publish` it ends `completed`, with a system message in the room. In `kinds`: two
   `gate.answered` events, `draw` after the first, and `run.completed` last. The room shows each answer with the
-  member's name; the deployment records `<handle> via <principal>` (D-29).
+  member's name; the deployment records `<handle> via <principal>` (D-29). The second `draw`'s brief carries the
+  person's reason in its latest gate answer block (D-32), so the new picture follows it where a knob can.
+- **Timing:** the cartographer's session is idle while `inspect` and `review` run and while the gate waits, and
+  AgentCore ends an idle session after 15 minutes. A `redraw` answered later than that resumes the session on a fresh
+  machine with no `work/`; the draw skill then rebuilds it from find's result (a new map fetch, so a few minutes more
+  and one more Overpass call). Record how long the gate waited before the `redraw` answer.
 - **If not:** report the events after the first `gate.answered`. An answer the room refuses shows its reason in the
-  form: report it word for word.
+  form: report it word for word. A run that stops with `ledger.max-turns` hit the cap of 50 tool calls per session
+  (D-1; the cartographer's one session does find, map, draw and each redraw, about 17 tool calls for the first pass and
+  6 to 8, or more after a rebuild, per redraw): the room posts `Run <id> stopped: Session "<session>" has used its 50
+  turns.`, the run's page shows `run.stopped` with that rule, and no new picture is published. Report how many
+  `tool.call` lines `kinds "$RUN"` shows for the cartographer.
 
 ### PC-7 · An address is refused in the room, with no run and no event (plan 5, room)
 From: plan 5 ruling P5-1.
