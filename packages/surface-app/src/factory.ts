@@ -238,7 +238,6 @@ function walkthroughView(t: FactoryTree, scope: Scope, read: Reader, walk: Walk)
         ? el('p', {}, el('code', {}, `/${w.trigger.command}`), ` in the room starts the ${c?.displayName ?? w.trigger.automation} automation at `, el('code', {}, w.start), '.', c?.mode ? ` Mode: ${c.mode}.` : '')
         : el('p', {}, `No room command starts the ${w.trigger.automation} automation; it starts at `, el('code', {}, w.start), '.'),
       el('p', { class: 'small muted' }, 'The automation’s body is the run prompt. Text after the command travels with it as requester content.'),
-      relatedBlock(WALKTHROUGH_RULES.trigger),
     );
   });
   // Codex's reader linked each stage to its event in a recent run, and the run to its trace: the run the Blueprint
@@ -269,6 +268,8 @@ function walkthroughView(t: FactoryTree, scope: Scope, read: Reader, walk: Walk)
     it(
       'read-copy',
       triggers,
+      // One block for the trigger section, however many automations it lists.
+      relatedBlock(WALKTHROUGH_RULES.trigger),
       workers.map((w) => workerInstructions(t, scope, read, w)),
       heading,
       relatedBlock(stageRules),

@@ -199,7 +199,9 @@ describe('factory tab', () => {
     mount((ctx) => factoryPage(ctx, 'gate-demo'), { api: fakeApi(BASE) });
     const walk = await screen.findByRole('region', { name: 'Walkthrough' });
     const trigger = await within(walk).findByRole('region', { name: 'Trigger' });
-    const triggerRules = within(trigger).getByRole('group', { name: 'Related rules' });
+    // The trigger section's block follows its triggers (one block, however many automations there are).
+    const triggerRules = within(walk).getAllByRole('group', { name: 'Related rules' })[0]!;
+    expect(trigger.compareDocumentPosition(triggerRules) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(within(triggerRules).getByRole('link', { name: /^S-083 · / }).getAttribute('href')).toBe('/architecture/maps?node=spec%3Astatement%3AS-083');
     expect(triggerRules.textContent).toContain('Suggested reading, chosen by hand, not part of the definition.');
     // The stages share one block: S-062 and S-079 once each, never on a stage or gate row.
@@ -244,6 +246,14 @@ describe('factory tab', () => {
     // The row ends with its line link: nothing empty after it.
     expect(ship.querySelector('.flow-entry')!.lastElementChild!.textContent).toBe('Line 27');
     expect(walk.querySelectorAll('.flow-entry > :empty:not(svg)').length).toBe(0);
+  });
+
+  it('two automations share one S-083 Related block for the trigger section', async () => {
+    const two = [WALK[0]!, { ...WALK[0]!, trigger: { automation: 'ship', command: 'ship', file: 'automations/ship/automation.md' } }];
+    mount((ctx) => factoryPage(ctx, 'gate-demo'), { api: fakeApi({ ...BASE, '/api/factory/gate-demo/walkthrough': two }) });
+    const walk = await screen.findByRole('region', { name: 'Walkthrough' });
+    await within(walk).findByRole('region', { name: 'Trigger ship' });
+    expect(within(walk).getAllByRole('link', { name: /^S-083 · / })).toHaveLength(1);
   });
 
   it('with no run of this tree, the walkthrough shows no event or trace links', async () => {
