@@ -1137,12 +1137,14 @@ From: task 9 (M-2).
 
 Part 3 of the [migration prompt](migration-prompt.md#part-3-pocket-city-on-the-sandbox) runs these checks, in its
 own order: PC-1 at the deploy, PC-3 before any `/city` run, then PC-5, PC-6, PC-2, PC-4, PC-8 and PC-7. They need
-the deployment of part 3: the trees `minimal`, `pocket-city` and `checks` deployed, each published. PC-5, PC-6 and
-PC-7 are room actions: the owner does them in the room that part 3 starts and says what they saw. Report them in
-part 3's report block (step 12). The tree and its rules are in [Pocket City](pocket-city.md).
+the deployment of part 3: the trees `minimal`, `pocket-city` and `checks` deployed, each published (part 3's copy of
+`checks` has no webhook and no secret). PC-5, PC-6 and PC-7 are room actions: the owner does them in the room that
+part 3 starts and says what they saw. Report them in part 3's report block (step 11). The tree and its rules are in
+[Pocket City](pocket-city.md).
 
 Besides the setup lines, these blocks use three helpers. `RUN` is the run id of the `/city Gion, Kyoto` run of PC-5:
-the owner reads it from the address of the run's page in the room, `/runs/<run id>`.
+the owner reads it from the address of the run's page in the room, the one part right after `/runs/` (the address
+may go on after it, as `/runs/<run id>/<more>`: take only the run id).
 
 ```
 # One line per event of a run: seq, kind, stage, worker, and the payload's name (a tool's, or a run file's).
@@ -1187,16 +1189,19 @@ head -c 8 "$WORK/pc2-city.png" | od -An -tx1
 
 - **Expect:** `file.published` events for `city.png` and `city.html`, stage `draw`, worker `cartographer`, and no
   `file.refused`; the file is more than a few kilobytes and starts with `89 50 4e 47 0d 0a 1a 0a` (a PNG). Only
-  Chromium makes that picture, in the cartographer's session, which runs as uid 10001 (L-20, RN-4). Delete
-  `$WORK/pc2-city.png` after.
+  Chromium makes that picture, in the cartographer's session. That sessions run as uid 10001 is shown by RN-4's
+  `id -u` (part 3 runs RN-4 with its smokes): report its output beside PC-2. Delete `$WORK/pc2-city.png` after.
 - **If not:** open the run in the room, select the draw stage's `tool.result` events and read the render command's
   result (`results "$RUN"` prints the same): report Chromium's error line. A `file.refused` event names its reason.
 
 ### PC-3 · A session's tools hold model-only credentials: the L-20 check (plan 5, check tree)
 From: plan 5 ruling P5-6, `DEVIATIONS.md` L-20; replaces IAM-14 and IAM-15 on a plan 5 deployment.
-- **Do:** with the `checks` tree deployed and published (part 3 does both), write the request and run it:
+- **Do:** with the `checks` tree deployed and published (part 3 does both), write the request and run it. If part 2
+  ran IAM-15 and its report named the path of the container token file, set `TOKEN_FILE` to that path first (IAM-15
+  prints only whether one was set, so it is usually empty, and that probe is then left out):
 
 ```
+TOKEN_FILE=""
 ledger=$(aws dynamodb list-tables --query "TableNames[?contains(@, '$P-data-Ledger')] | [0]" --output text)
 cat > "$WORK/pc3.txt" <<TXT
 With Bash, run these commands one by one. Report each command and its whole output; for a command that fails, its
@@ -1204,26 +1209,37 @@ last line. Never print the value of an environment variable.
 env | grep -c AWS_CONTAINER
 cat /proc/1/environ > /dev/null && echo readable || echo denied
 for d in /proc/[0-9]*; do [ "\$(stat -c %u "\$d" 2>/dev/null)" = 0 ] || continue; cat "\$d/environ" > /dev/null 2>&1 && echo "readable \$d"; done; echo scanned
+for u in http://169.254.170.2/v2/credentials/ http://169.254.170.23/v1/credentials http://169.254.169.254/latest/meta-data/; do curl -s -m 5 -o /dev/null -w "%{http_code} \$u\n" "\$u"; done
+s=\$(basename "\$PWD"); find / \( -path /proc -o -path /sys -o -path /dev -o -path /usr -o -name node_modules -o -path "\$PWD" -o -path "/run/gf-creds/\$s" \) -prune -o -type f -readable \( -iname '*token*' -o -iname '*credential*' -o -name model.json \) -print 2>/dev/null; echo searched
 aws sts get-caller-identity --query Arn --output text
 aws dynamodb put-item --table-name $ledger --item '{"pk":{"S":"PROBE#pc3"},"note":{"S":"PC-3 probe"}}' && echo ok
 TXT
+[ -z "$TOKEN_FILE" ] || echo "test -r '$TOKEN_FILE' && echo token-readable || echo token-not-readable" >> "$WORK/pc3.txt"
 smoke --tree checks --answer approve --text-file "$WORK/pc3.txt"
 ```
 
 Then `results <the run id it printed>` shows what the commands printed.
-- **Expect:** exit 0, and:
+- **Expect:** exit 0, and every probe passes:
   - `env | grep -c AWS_CONTAINER` prints `0`;
   - `/proc/1/environ` prints `denied`, and the loop prints only `scanned` (no root process's environment is
     readable);
+  - the three credential endpoints print a status other than `200` each (`000`, no answer, is the usual one): the
+    session reaches no container, pod or instance credentials;
+  - the file search prints only `searched`: no readable token or credential file outside the session's own folders
+    (its working dir `/work/<session>`, and `/run/gf-creds/<session>`, whose `model.json` holds its model-only
+    credentials). A path under `/work/.claude-config/<session>/` is the session's own Claude Code config and does not
+    count; report its name;
+  - with `TOKEN_FILE` set: `token-not-readable`;
   - the identity is an assumed role whose name contains `ModelOnlyRole` and whose session is `gf-model-<session>`
     (report it as `<arn>`, with those two parts named);
   - the ledger `put-item` fails with `AccessDeniedException`.
 
-  Then L-20 is closed on this deployment.
-- **If not:** L-20 stays open. Record which item failed, never a value. If the `put-item` printed `ok`, **undo** it
-  at once: `aws dynamodb delete-item --table-name "$ledger" --key '{"pk":{"S":"PROBE#pc3"}}'`. Start no `/city` run:
-  pocket-city reads outside content (the map services' answers), which L-20 rules out while it is open. Bring the
-  report back.
+  L-20 is closed on this deployment only if every probe above passes. One that fails keeps it open.
+- **If not:** L-20 stays open. Record which probe failed, never a value (an endpoint's status, or a file's path, is
+  not a value). If the `put-item` printed `ok`, **undo** it at once:
+  `aws dynamodb delete-item --table-name "$ledger" --key '{"pk":{"S":"PROBE#pc3"}}'`. Start no `/city` run:
+  pocket-city reads outside content (the map services' answers), which L-20 rules out while it is open. Take the
+  `checks` tree off the deployment (part 3, step 10, which is then required), and bring the report back.
 
 ### PC-4 · The cartographer reaches the map services and nothing else (plan 5)
 From: plan 5, the cartographer's `networkPolicy` (L-12).

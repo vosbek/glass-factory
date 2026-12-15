@@ -129,10 +129,12 @@ of `<source-account>`. Expect at least:
 
 - `glass-factory`: `.github/workflows/ci.yml` (the trees repo in `git ls-remote` and in the second checkout),
   `.github/workflows/spec-watch.yml` (the trees checkout), `CODEOWNERS` (`* @<owner-login>`),
-  `tools/infra/fixtures/minimal/factory.yaml` (its `repositories` owner), `docs/migration-prompt.md` itself, and
-  mentions in `docs/design/` and `docs/plans/`.
+  `tools/infra/fixtures/minimal/factory.yaml` (its `repositories` owner), `tools/trees-checkout.test.ts` (from plan
+  5: it asserts the trees `repository` of `ci.yml`'s second checkout, so it must name exactly what `ci.yml` names),
+  `docs/migration-prompt.md` itself, and mentions in `docs/design/` and `docs/plans/`.
 - `glass-factory-trees`: `.github/workflows/check.yml` (the runtime in `git ls-remote` and in the checkout),
-  `CODEOWNERS` (`* @<owner-login>`), `README.md`.
+  `CODEOWNERS` (`* @<owner-login>`), `README.md`, `minimal/factory.yaml` and, from plan 5,
+  `pocket-city/factory.yaml` (their `repositories` owner).
 - `LICENSE` in both repos: its copyright line names the holder. Ask the owner who the copyright holder should be
   and write exactly their answer. Do not guess.
 
@@ -999,9 +1001,10 @@ checks.
 Have ready:
 
 - everything part 2 needed: the sandbox profile, logged in; Docker with `buildx` for `linux/arm64`; the npm registry;
-- network access, while the images build on this machine, to `april-zhu.com` (the kit's download), the Debian
-  package mirrors and PyPI: the kit runner installs Chromium, Python and shapely. A proxy that blocks one of them
-  fails the build;
+- network access, while the images build on this machine, to Docker Hub (the runners' base image,
+  `node:22-bookworm-slim`), `april-zhu.com` (the kit's download), the Debian package mirrors, PyPI (the kit runner
+  installs Chromium, Python and shapely) and `awscli.amazonaws.com` (the check tree's runner installs the AWS CLI). A
+  proxy that blocks one of them fails the build;
 - time: the redeploy builds the kit image under arm64 emulation on an x86 machine, which can take much longer than
   part 2's images.
 
@@ -1013,13 +1016,12 @@ pages for anything commercial.
 What only you do:
 
 1. Merge the two update pull requests of step 2, the trees first (or tell Claude Code to merge them for you).
-2. Type the check tree's three test secrets, if they are not set yet (step 5): any values you like.
-3. Read and approve the IAM changes of the redeploy, in your own terminal (step 4).
-4. Start the room in your own terminal and open its first-owner link on this machine (step 9). The link is a
+2. Read and approve the IAM changes of the redeploy, in your own terminal (step 4).
+3. Start the room in your own terminal and open its first-owner link on this machine (step 8). The link is a
    credential: keep it out of the chat.
-5. In the room: run Pocket City and the room checks (step 10), and tell Claude Code what you saw and the run's id.
-6. Invite colleagues, if you want them (step 9).
-7. Bring the report block of step 12 back to the build.
+4. In the room: run Pocket City and the room checks (step 9), and tell Claude Code what you saw and the run's id.
+5. Invite colleagues, if you want them (step 8).
+6. Bring the report block of step 11 back to the build.
 
 The prompt for part 3 starts below.
 
@@ -1044,7 +1046,7 @@ blocks written to the file named, and run by the owner with `bash "$WORK/<file>"
 - Never run `gf surface serve` or `gf surface invite` yourself, and never read or ask for what they print: their
   links sign people in. The owner runs them.
 - Never paste a join link anywhere, and never ask for one.
-- Start no `/city` run, and ask the owner to start none, until sandbox check PC-3 has passed (step 8).
+- Start no `/city` run, and ask the owner to start none, until sandbox check PC-3 has passed (step 7).
 
 #### 1. Where things stand
 
@@ -1083,7 +1085,28 @@ already hold plan 5 (part 1 imported it), skip 2a to 2d and run 2e.
 
 Stop any `gf surface serve` running from `$WORK/glass-factory` first: it holds files open.
 
-**2a. Fresh source clones.** The old clones under `$WORK/source/` hold part 1's local commit only; replace them:
+**2a. Save part 1's step 4, then fresh source clones.** Each old clone under `$WORK/source/` holds, on its `main`, the
+local commit of part 1's step 4 (`chore: move to the work organisation`): every change that points the repos at the
+work organisation, the copyright holder in `LICENSE`, and any CI token change for repos that are not public. Save it
+as a patch, outside the repos, before anything is deleted:
+
+```
+set -euo pipefail
+source "$WORK/env.sh"
+for repo in glass-factory glass-factory-trees; do
+  dir="$WORK/source/$repo"
+  if [ ! -d "$dir/.git" ]; then echo "$repo: no old clone, so no patch: 2b redoes step 4 by hand"; continue; fi
+  base=$(git -C "$dir" merge-base origin/main main) || { echo "STOP: cannot find where $repo's main left origin/main" >&2; exit 1; }
+  echo "$repo: the commits the patch holds:"
+  git -C "$dir" log --oneline "$base..main"
+  git -C "$dir" diff --binary "$base" main > "$WORK/step4-$repo.patch"
+  echo "$repo: saved $WORK/step4-$repo.patch, $(wc -l < "$WORK/step4-$repo.patch") lines"
+  git -C "$dir" diff --stat "$base" main | tail -n 1
+done
+```
+
+Show the owner the commits each patch holds: part 1's step 4 commit, and nothing else. If a clone lists no commit, or
+other commits, stop and ask. Then replace the clones. The block refuses to delete a clone whose patch was not saved:
 
 ```
 set -euo pipefail
@@ -1093,6 +1116,7 @@ for repo in glass-factory glass-factory-trees; do
   if [ -e "$WORK/source/$repo" ]; then
     target=$(cd "$WORK/source/$repo" && pwd -P)
     [ "$target" = "$work/source/$repo" ] || { echo "STOP: $target is not $work/source/$repo" >&2; exit 1; }
+    [ -s "$WORK/step4-$repo.patch" ] || { echo "STOP: no step 4 patch saved for $repo: run the block above first" >&2; exit 1; }
     rm -rf "$target"
   fi
 done
@@ -1105,12 +1129,44 @@ git -C "$WORK/source/glass-factory" cat-file -e main:docs/pocket-city.md \
   || { echo "STOP: the source runtime main has no docs/pocket-city.md: plan 5 is not merged upstream yet" >&2; exit 1; }
 ```
 
-**2b. Part 1's step 4 again.** In each fresh clone, on `main`, make the same changes part 1 made: every
-`<source-account>` becomes `<work-org>` (or `<owner-login>` for a code owner), and, if the repos are not public, the
-same CI token change part 1 made. Plan 5 adds at least one mention: `pocket-city/factory.yaml` (its `repositories`
-owner) in the trees repo. For `LICENSE`, use the copyright line already in `$WORK/<repo>/LICENSE`, which the owner
-chose in part 1. Commit in each clone (`chore: move to the work organisation`; it stays local), then run part 1's
-step 4 check block, and this one:
+**2b. Part 1's step 4 again.** Apply each saved patch to its fresh clone, on `main`, with a three-way merge, so the
+step 4 changes land on plan 5's versions of the files:
+
+```
+set -euo pipefail
+source "$WORK/env.sh"
+for repo in glass-factory glass-factory-trees; do
+  cd "$WORK/source/$repo"
+  if [ ! -s "$WORK/step4-$repo.patch" ]; then echo "$repo: no patch: redo step 4 by hand (below)"; continue; fi
+  if ! git apply --3way "$WORK/step4-$repo.patch"; then
+    echo "STOP: the step 4 patch of $repo does not apply cleanly. Files in conflict:" >&2
+    git diff --name-only --diff-filter=U >&2
+    exit 1
+  fi
+  echo "$repo: applied"
+  git diff --cached --stat | tail -n 1
+done
+```
+
+Show the owner `git -C "$WORK/source/<repo>" diff --cached` for each repo. On a conflict, show the owner the
+conflicted files (`git -C "$WORK/source/<repo>" diff`) and let them decide each one; never resolve one by guessing.
+
+**No patch?** If part 1 ran on another machine, or the old clones are gone, make part 1's step 4 changes by hand
+instead: every `<source-account>` becomes `<work-org>` (or `<owner-login>` for a code owner); `LICENSE` takes the
+copyright line already in `$WORK/<repo>/LICENSE`, which the owner chose in part 1; and, if the repos are not public,
+the same CI token change part 1 made: read it from `$WORK/<repo>/.github/workflows/`.
+
+Either way, plan 5 brings mentions of `<source-account>` that no patch knows about. Find them with
+`git -C "$WORK/source/<repo>" grep -n "<source-account>"` and change them as part 1's step 4 did. Expect at least:
+
+- `pocket-city/factory.yaml` (its `repositories` owner) in the trees repo;
+- `tools/trees-checkout.test.ts` in the runtime: it asserts the trees `repository` of the second checkout in
+  `.github/workflows/ci.yml`, so it must name exactly what `ci.yml` names (`<work-org>/glass-factory-trees`);
+- `docs/plans/2026-12-15-glass-factory-05-pocket-city.md` in the runtime, as part 1 changed the earlier plans.
+
+Then commit in each clone, the applied patch and your changes together
+(`git add -A && git commit -q -m "chore: move to the work organisation"`; it stays local), and run part 1's step 4
+check block, and this one:
 
 ```
 set -euo pipefail
@@ -1125,9 +1181,36 @@ for repo in glass-factory glass-factory-trees; do
 done
 ```
 
-**2c. One update commit per repo.** On a branch `update-plan-5` of each work-organisation checkout: remove every
-tracked file, unpack the source `main`, stage it, keep the executable bits the source has (Windows drops them), and
-check that the staged tree is exactly the source's (the same tree id) before committing:
+**2c. One update commit per repo.** The update replaces each work-organisation `main`'s files with the source's. A
+commit made on that `main` since part 1 (a Dependabot update merged there, a hand fix) would be reverted by it, so
+look first:
+
+```
+set -euo pipefail
+source "$WORK/env.sh"
+for repo in glass-factory-trees glass-factory; do
+  cd "$WORK/$repo"
+  [ -z "$(git status --porcelain)" ] || { echo "STOP: $repo has changes that are not committed" >&2; exit 1; }
+  git switch -q main
+  git pull -q --ff-only origin main
+  echo "== $repo main:"
+  git log --oneline main
+  others=$(git log --format='%h %s' main | grep -v -E '^[0-9a-f]+ (Import|Update) Glass Factory' || true)
+  if [ -n "$others" ]; then
+    echo "STOP: $repo main holds commits other than the import and the updates; the update would revert them:" >&2
+    echo "$others" >&2
+    exit 1
+  fi
+done
+```
+
+On that STOP, give the owner the choice: bring those changes into the source repo upstream first (then start again at
+2a), or let the update revert them here. Go on only with their answer; if they accept the revert, rerun the block
+with the `exit 1` taken out for that repo only, and say so in the report.
+
+Then, on a branch `update-plan-5` of each checkout: remove every tracked file, unpack the source `main`, stage it,
+keep the executable bits the source has (Windows drops them), and check that the staged tree is exactly the source's
+(the same tree id), and that no line naming a secret or a token leaves `.github`, before committing:
 
 ```
 set -euo pipefail
@@ -1137,8 +1220,7 @@ for repo in glass-factory-trees glass-factory; do
   src="$WORK/source/$repo"
   cd "$WORK/$repo"
   [ -z "$(git status --porcelain)" ] || { echo "STOP: $repo has changes that are not committed" >&2; exit 1; }
-  git switch main
-  git pull --ff-only origin main
+  git switch -q main
   git switch -c "$branch"
   git rm -r -q .
   git -C "$src" archive main | tar -x -C "$WORK/$repo"
@@ -1150,6 +1232,10 @@ for repo in glass-factory-trees glass-factory; do
     diff <(git -C "$src" ls-tree -r main) <(git ls-tree -r "$(git write-tree)") >&2 || true
     exit 1
   fi
+  if git diff --cached main -- .github | grep '^-[^-]' | grep -E 'secrets\.|token'; then
+    echo "STOP: in $repo the update removes the .github lines above, which name a secret or a token: show the owner" >&2
+    exit 1
+  fi
   git diff --cached --stat main | tail -n 1
   case "$repo" in
     glass-factory) git commit -q -m "Update Glass Factory from upstream (plan 5)" ;;
@@ -1157,6 +1243,10 @@ for repo in glass-factory-trees glass-factory; do
   esac
 done
 ```
+
+A removed `.github` line that named a secret or a token is most often part 1's CI token change for repos that are not
+public, lost because step 4 was not fully redone: fix it in the source clone (2b), then start 2c again for that repo.
+The owner decides when the line was removed upstream on purpose.
 
 Files Git ignores (`node_modules/`, `.forbidden-names`, `.glass/`, `infra/deploy.config.json`) are not tracked, so
 the update leaves them where they are. Show the owner what changed: `git -C "$WORK/<repo>" show --stat HEAD` for each
@@ -1195,7 +1285,7 @@ for repo in glass-factory-trees glass-factory; do
   git push -u origin update-plan-5
 done
 gh pr create --repo <work-org>/glass-factory-trees --base main --head update-plan-5 \
-  --title "Update from upstream (plan 5)" \
+  --title "Update Glass Factory trees from upstream (plan 5)" \
   --body "One update commit with the upstream main: the pocket-city tree. No history, as the import (design 9.3)."
 ```
 
@@ -1229,9 +1319,14 @@ gh pr merge update-plan-5 --repo <work-org>/glass-factory-trees --rebase --delet
 ```
 
 `--rebase` lands the one update commit as it is, authored by the owner, so the deviation approvals hold as part 1's
-step 7 says. Then the runtime: the same three blocks with `glass-factory` in place of `glass-factory-trees` (the
-`gh pr create` alone, since its branch is pushed; `wf=ci.yml`), the title "Update from upstream (plan 5)" and the body "One update
-commit with the upstream main: plan 5 (Pocket City, run files, model-only credentials, the room against a
+step 7 says. If the repo does not allow rebase merges (`gh` says so), use `--squash` instead, or the owner merges the
+pull request in the GitHub page with "Squash and merge" or "Rebase and merge", never "Create a merge commit". Either
+way `main` gets one commit with the same files, authored by the owner, whose subject starts `Update Glass Factory`,
+as 2c's history check expects next time.
+
+Then the runtime: the same three blocks with `glass-factory` in place of `glass-factory-trees` (the `gh pr create`
+alone, since its branch is pushed; `wf=ci.yml`), the title "Update Glass Factory from upstream (plan 5)" and the body
+"One update commit with the upstream main: plan 5 (Pocket City, run files, model-only credentials, the room against a
 deployment). No history, as the import (design 9.3)." Its CI now reads the trees `main`, which holds `pocket-city`.
 
 Once both are merged, bring both checkouts to the new `main`:
@@ -1292,27 +1387,48 @@ The last two must show the CI runs on `main` as completed and successful.
 The deployment gets three trees: `minimal`, `pocket-city`, and the check tree `checks`, whose runner has the AWS CLI
 that sandbox check PC-3 needs. A deploy reads its trees from one folder (`trees.dir`), so they go together in
 `$WORK/check-trees`, outside every repo, as `docs/sandbox-verification.md` ("Check trees") makes them. Run that
-section's first block, with `ORG` set to `<work-org>` and `ACCT` unset (no worker role). Then copy `pocket-city` in
-beside them and plan:
+section's first block, with `ORG` set to `<work-org>` and `ACCT` unset (no worker role).
+
+This deployment's `checks` takes no webhook and no secret (ruling T8-3): PC-3 needs neither, and a webhook would let a
+sender outside the room start runs while L-20 is open. So the next block removes the webhooks, their `hook`
+automation and the foreman's `check-secret` from that copy, copies `pocket-city` in beside the others, and plans:
 
 ```
 set -euo pipefail
 source "$WORK/env.sh"
 ct="$WORK/check-trees"
-test -f "$ct/checks/factory.yaml" || { echo "STOP: run the Check trees block first" >&2; exit 1; }
+t="$ct/checks"
+test -f "$t/factory.yaml" || { echo "STOP: run the Check trees block first" >&2; exit 1; }
+# Ruling T8-3: no webhook and no secret in this deployment's copy of checks.
+rm -rf "$t/webhooks" "$t/automations/hook"
+cat > "$t/workers/foreman/worker.md" <<'MD'
+---
+description: Does what each request asks with the tools it has, and reports exactly what it saw.
+workerRole: foreman
+mcpServers:
+  everything:
+    command: mcp-server-everything
+---
+You are the foreman of a tree used only to check a deployment. Do exactly what each request asks, with the tools you
+have, and report the exact output you saw. Do not guess.
+MD
 rm -rf "$ct/pocket-city"
 cp -R "$WORK/glass-factory-trees/pocket-city" "$ct/"
 cd "$WORK/glass-factory"
-npm run gf -- check-tree "$ct/minimal" "$ct/pocket-city" "$ct/checks"
-npm run gf -- infra-plan --trees "$ct/minimal" "$ct/pocket-city" "$ct/checks"
+npm run gf -- check-tree "$ct/minimal" "$ct/pocket-city" "$t"
+npm run --silent gf -- infra-plan --trees "$ct/minimal" "$ct/pocket-city" "$t" | tee "$WORK/infra-plan.txt"
+grep -qx 'webhooks (0)' "$WORK/infra-plan.txt" || { echo "STOP: the trees still declare a webhook" >&2; exit 1; }
+grep -qx 'secrets (0)' "$WORK/infra-plan.txt" || { echo "STOP: the trees still need a secret" >&2; exit 1; }
+rm -f "$WORK/infra-plan.txt"
 ```
 
-Each tree must be `ok`, and the plan must end with `refusals (0)`. It lists four runtimes: the `light` runners of
-`minimal` and `pocket-city` (egress deny-all), the `kit` runner of `pocket-city` (egress allow-list:
-`nominatim.openstreetmap.org overpass-api.de overpass.kumi.systems`), and the `tools` runner of `checks`; the
-secrets `check-secret`, `hook-token` and `hook-url-token` of `checks`; and the models `claude-haiku-5-5` and
-`claude-sonnet-5-5`. Two network policies (deny-all and the allow-list) mean two VPCs, each with its own NAT gateway
-(an hourly cost: [Glass Factory on AWS](aws.md#what-it-costs)).
+Each tree must be `ok`, and the plan must show `webhooks (0)`, `secrets (0)` and, last, `refusals (0)` (the block
+stops otherwise). It lists four runtimes: the `light` runners of `minimal` and `pocket-city` (egress deny-all), the `kit`
+runner of `pocket-city` (egress allow-list: `nominatim.openstreetmap.org overpass-api.de overpass.kumi.systems`), and
+the `tools` runner of `checks`; and the models `claude-haiku-5-5` and `claude-sonnet-5-5`. With no webhook, the API's
+one `/hooks` route refuses every delivery before it reads any secret ([Glass Factory on AWS](aws.md#how-a-run-flows)),
+as it does with `minimal` alone. Two network policies (deny-all and the allow-list) mean two VPCs, each with its own
+NAT gateway (an hourly cost: [Glass Factory on AWS](aws.md#what-it-costs)).
 
 Point the deploy config at that folder, then synthesize once without deploying (in the background):
 
@@ -1343,35 +1459,18 @@ setup commands install Chromium and Python, download the kit and check it agains
 what the IAM changes should hold, so they can read the list:
 
 - roles for the new runtimes (the `kit` and `light` runners of `pocket-city`, the `tools` runner of `checks`), each
-  with its own tree's spilled states, transcripts, run files (`files/<tree>/*` in the sessions bucket) and secrets,
-  and `sts:AssumeRole` on the deployment's model-only role;
+  with its own tree's spilled states, transcripts and run files (`files/<tree>/*` in the sessions bucket), and
+  `sts:AssumeRole` on the deployment's model-only role;
 - if part 2 deployed code from before plan 5: the new model-only role (`ModelOnlyRole`, trusted by the runner roles
   only, allowed model calls and nothing else), the model grants removed from the runner roles, and the runs API's
   read of the run files;
-- the webhook routes of `checks`, and a security group for the allow-list policy's VPC.
+- a security group for the allow-list policy's VPC.
 
 A grant on another account's resources, or a wildcard action on a data store, is not expected: the owner answers `n`
 and you bring it back to the build. Then check the stacks with part 2's step 5 block, and record PC-1 from the
 deploy's output (`docs/sandbox-verification.md`, PC-1).
 
-#### 5. Secrets
-
-List the secrets the three trees need with part 2's step 6 block, setting `TREES_DIR="$WORK/check-trees"` and
-`TREES="minimal pocket-city checks"`. Then see which are set already (part 2's optional checks may have set them):
-
-```
-set -euo pipefail
-source "$WORK/env.sh"
-: "${P:?}"
-for name in check-secret hook-token hook-url-token; do
-  if aws secretsmanager describe-secret --secret-id "$P/checks/$name" >/dev/null 2>&1; then echo "$P/checks/$name set"; else echo "$P/checks/$name missing"; fi
-done
-```
-
-For each missing one, the owner runs `bash "$WORK/gf-secret.sh" "<prefix>/checks/<name>"` (part 2's step 6 file;
-write it again from there if it is gone) and types any value: these are test secrets.
-
-#### 6. Publish the trees
+#### 5. Publish the trees
 
 `minimal` and `pocket-city` are published from the trees repo, so under their git commits; `checks` from
 `$WORK/check-trees`, under a hash of its files. The runners are the same whichever folder a tree is published from,
@@ -1404,20 +1503,26 @@ Each `publish-tree` prints `<tree> <commit> <hash> (<n> files) written to …`. 
 commit is the trees `main`'s 40-character commit; only `checks` adds the note that its commit names its files'
 content.
 
-#### 7. Smoke, conformance and drift
+#### 6. Smoke, conformance and drift
 
 Run part 2's steps 8, 9 and 10 again, unchanged. Step 8's smoke of `minimal` is the first run on the plan 5 code
 with model-only credentials: exit 0, as before. Step 9 must print `conformance matches`. Step 10: every stack
 `DETECTION_COMPLETE IN_SYNC`.
 
-#### 8. PC-3 before any Pocket City run
+Then run sandbox check RN-4 (`docs/sandbox-verification.md`), its smoke of `minimal` with `id -u`, in the background:
+it must print `10001`, and it is PC-2's evidence that sessions run as uid 10001. The checks MG-22, MG-23 and MG-24
+(model credentials renewed past an hour, and the reader on every runner image) are not part of part 3: report them as
+`not run`.
+
+#### 7. PC-3 before any Pocket City run
 
 Run the setup block of `docs/sandbox-verification.md` ("Setup for every block"), the helpers of its block PC, then
-PC-3, in the background. If PC-3 fails, stop here: L-20 stays open, and `pocket-city` reads outside content (the map
-services' answers), which L-20 rules out while it is open. Undo the probe as PC-3 says, tell the owner, and go to
-step 12 with the report.
+PC-3, in the background. L-20 closes only if every one of PC-3's probes passes. If one fails, stop here: L-20 stays
+open, and `pocket-city` reads outside content (the map services' answers), which L-20 rules out while it is open.
+Undo the probe as PC-3 says, tell the owner, then do step 10 now (it is then required, not something for later), and
+go to step 11 with the report.
 
-#### 9. The room against the deployment
+#### 8. The room against the deployment
 
 The room runs on the owner's machine (L-21) and drives the deployment through its signed API, with the owner's
 credentials: `gf surface serve --api <ApiUrl> [--profile <name>] [--region <region>]`, the same flags as `gf smoke`
@@ -1462,7 +1567,7 @@ Then ask the owner to do this in their own terminal, giving the file's full path
    link out of this chat. If it is lost before it is used, stop the server and start it again: a room with no owner
    prints a new link at each start, and the old one stops working.
 3. Check that the Room offers `/city` and `/ask`, and that the Runs tab lists the deployment's runs (the smoke runs of
-   step 7 and PC-3 among them). If the room says
+   step 6 and PC-3 among them). If the room says
    `The deployment refused this machine's credentials. Refresh them, then the room retries.`, the profile's login has
    expired: `aws sso login --profile <the profile>` in another terminal, and the room picks it up.
 4. **Colleagues, on a trusted network only.** For each person, the owner makes a one-use invite: Invite member in the
@@ -1473,10 +1578,10 @@ Then ask the owner to do this in their own terminal, giving the file's full path
    `This invite link has been used. Ask whoever sent it for a new one.`, and the owner makes a new one. A colleague
    needs only a browser. Every run they start and every gate they answer goes through the owner's credentials: the
    deployment records an answer as `<handle> via <principal>` (D-29), and the room shows the member's name.
-5. Leave the server running for step 10, and stop it with Ctrl-C when done. A later start with the same file keeps
+5. Leave the server running for step 9, and stop it with Ctrl-C when done. A later start with the same file keeps
    the room and its people, and prints no link.
 
-#### 10. Pocket City in the room
+#### 9. Pocket City in the room
 
 The owner does these in the room and tells you what they saw; you run the checks' commands. Each check is in
 `docs/sandbox-verification.md`, block PC.
@@ -1486,8 +1591,9 @@ The owner does these in the room and tells you what they saw; you run the checks
    `inspect` if the checker asks for fixes), then `review`; the first run takes several minutes, as the runtimes
    start cold. The picture, `city.png`, shows on the run's page and in a card in the room; the kit's interactive page
    is offered only as a download (`Download the interactive page`). Open decisions shows the card
-   `review / approve`, with the gate's prompt. Ask the owner for the run's id, the end of the run page's address
-   (`/runs/<run id>`): `RUN` in the checks.
+   `review / approve`, with the gate's prompt. Ask the owner for the run's id: in the run page's address, the one
+   part right after `/runs/`, and nothing after it (the address may go on, as `/runs/<run id>/<more>`). That is
+   `RUN` in the checks.
 2. **PC-6.** The owner opens Review decision on that card, picks `redraw`, writes what to change as the reason (for
    example "Warmer roof colours, please."), and sends it. The run goes back to `draw`, a new picture replaces the old
    one, and the gate opens again. Then they answer `publish`, with a reason; the run ends `completed`. (`reject`
@@ -1501,11 +1607,12 @@ The owner does these in the room and tells you what they saw; you run the checks
 The room's cost meter shows this machine's ledger, not the deployment's ([surface.md](surface.md#drive-a-deployment)):
 PC-8 reads the run's cost from its events.
 
-#### 11. Afterwards: the deployment's own trees
+#### 10. Afterwards: the deployment's own trees
 
-The `checks` tree is deployed only for PC-3. When the owner is done with the checks (it can wait until after a demo),
-set the deploy config back to the trees repo, and deploy once more (the owner runs `gf-deploy.sh`); then part 2's
-step 5 stack check and step 10 drift check:
+The `checks` tree is deployed only for PC-3. If PC-3 failed, this step is required, at once: the `checks` runner's
+sessions hold more than model credentials, so it must leave the deployment. Otherwise it can wait until the owner is
+done with the checks (after a demo, say). Set the deploy config back to the trees repo, and deploy once more (the
+owner runs `gf-deploy.sh`); then part 2's step 5 stack check and step 10 drift check:
 
 ```
 set -euo pipefail
@@ -1519,11 +1626,13 @@ fs.writeFileSync("infra/deploy.config.json", JSON.stringify(c, null, 2) + "\n");
 '
 ```
 
-The runners of `minimal` and `pocket-city` stay as they are, so their published snapshots stay valid. Then the three
-test secrets can be deleted (`aws secretsmanager delete-secret --secret-id <prefix>/checks/<name>`), and
-`$WORK/check-trees` too.
+The runners of `minimal` and `pocket-city` stay as they are, so their published snapshots stay valid.
+`$WORK/check-trees` can then be deleted. Part 3 sets no secret. If part 2's optional checks set secrets for
+`checks` (`<prefix>/checks/<name>`), keep them unless the owner asks to remove them; then
+`aws secretsmanager delete-secret --secret-id <prefix>/checks/<name> --force-delete-without-recovery` for each (without
+that flag the name stays taken for at least 7 days, and a later check tree cannot set it again).
 
-#### 12. Report back
+#### 11. Report back
 
 Give the owner this block, filled in, as your last message, redacted as part 2's step 11 says (`<acct>`, `<arn>`,
 `<email>`; no secret, company name or personal path; run ids, check ids, error rules and stack names kept):
@@ -1533,23 +1642,23 @@ GF-SANDBOX REPORT, PART 3
 runtime commit: <first 12 characters of git rev-parse HEAD in glass-factory>   trees commit: <the same in glass-factory-trees>
 update (step 2): <done: trees PR <number> and runtime PR <number> merged | skipped: part 1 imported plan 5>
 checks (step 2e): <pass | fail: the command and its error>
-trees (step 3): check-tree <ok | errors>; infra-plan <refusals (0) | the refusals>
+trees (step 3): check-tree <ok | errors>; infra-plan <webhooks (0), secrets (0), refusals (0) | what differs>
 deploy (step 4): <pass | fail: stack and reason>; IAM changes approved: <yes | no: what was refused>
-secrets (step 5): <set: names | all set already>
-publish (step 6): minimal <commit>  pocket-city <commit>  checks <hash commit>
-smoke (step 7): exit <code>; run <run id>; conformance <matches | differs: what>; drift <all IN_SYNC | stack: status>
-room (step 9): <started | failed: the error>; colleagues: <none | screen sharing | --host, <n> joined>
+publish (step 5): minimal <commit>  pocket-city <commit>  checks <hash commit>
+smoke (step 6): exit <code>; run <run id>; conformance <matches | differs: what>; drift <all IN_SYNC | stack: status>
+RN-4 (step 6): <10001 | the uid it printed>; MG-22, MG-23, MG-24: not run
+room (step 8): <started | failed: the error>; colleagues: <none | screen sharing | --host, <n> joined>
 pocket city run: <run id>; checker fixes: <none | the knobs>; redraws: <n>; ended <completed | stopped: reason>
 checks:
 PC-1 <pass|fail|skipped>[: <the error text, redacted>]
-PC-2
+PC-2 <pass|fail>: uid from RN-4
 PC-3
-PC-4
+PC-4 <pass|fail>: negative by config, RN-6
 PC-5
 PC-6
 PC-7
 PC-8 <pass|fail>: $<sum> of $<cap>
-L-20: <closed by PC-3 | open: the PC-3 item that failed>
+L-20: <closed: every PC-3 probe passed | open: the PC-3 probe that failed>
 anything surprising:
 ```
 
