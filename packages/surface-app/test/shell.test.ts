@@ -59,12 +59,12 @@ describe('shell', () => {
     history.replaceState(null, '', '/');
   });
 
-  it('four tabs, in order, with aria-current on the active one', async () => {
+  it('five tabs, in order, with aria-current on the active one', async () => {
     const { user } = await start(ana, {}, '/runs/run-1');
     const nav = screen.getByRole('navigation', { name: 'Workspace' });
     const tabs = within(nav).getAllByRole('link');
-    expect(tabs.map((t) => t.textContent)).toEqual(['Room', 'Runs', 'Factory', 'Architecture']);
-    expect(tabs.map((t) => t.getAttribute('href'))).toEqual(['/room', '/runs', '/factory', '/architecture']);
+    expect(tabs.map((t) => t.textContent)).toEqual(['Room', 'Runs', 'Factory', 'Architecture', 'Guide']);
+    expect(tabs.map((t) => t.getAttribute('href'))).toEqual(['/room', '/runs', '/factory', '/architecture', '/guide']);
     expect(tabs.filter((t) => t.getAttribute('aria-current') === 'page').map((t) => t.textContent)).toEqual(['Runs']);
     await user.click(tabs[2]!);
     expect(location.pathname).toBe('/factory');

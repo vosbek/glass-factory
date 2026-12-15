@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
 const SRC = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../src');
-const SHEETS = ['style.css', 'trace.css', 'compare.css', 'guide.css'];
+const SHEETS = ['style.css', 'trace.css', 'compare.css', 'guide.css', 'guide-tab.css'];
 const GF = ['--gf-accent-2', '--gf-accent-2-ink', '--gf-accent-2-pale', '--gf-accent-2-bright', '--gf-title-1', '--gf-title-2', '--gf-title-3'];
 
 const read = (file: string) => readFileSync(path.join(SRC, file), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');

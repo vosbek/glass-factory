@@ -23,6 +23,8 @@ const PATTERNS: { path: string; only?: Record<string, readonly string[] | RegExp
   { path: '/factory/:tree/:view', only: { view: FACTORY_VIEWS } },
   { path: '/architecture' },
   { path: '/architecture/:view', only: { view: ARCHITECTURE_VIEWS } },
+  { path: '/guide' },
+  { path: '/guide/:doc', only: { doc: /^[a-z][a-z0-9-]{0,63}$/ } },
   { path: '/join/:token' },
 ];
 

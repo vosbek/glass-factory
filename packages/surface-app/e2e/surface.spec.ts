@@ -454,6 +454,49 @@ test('the seeded picture shows in the room and on its run page, with no console 
   expect(errors).toEqual([]);
 });
 
+test('the Guide is a tab of its own, the room points to it, and every document reads in the app', async () => {
+  await visit(owner, '/room');
+  await expect(owner.getByRole('heading', { name: 'Shared room', exact: true })).toBeVisible();
+  const tabs = owner.getByRole('navigation', { name: 'Workspace' });
+  const tabsAt = await tabs.boundingBox();
+  const guide = tabs.getByRole('link', { name: 'Guide', exact: true });
+  await expect(guide).toHaveAttribute('href', '/guide');
+  await expect(guide).not.toHaveAttribute('aria-current', 'page');
+
+  // "New here?" in the room's header opens the overview, with the Guide tab current and the tab row where it was.
+  await owner.getByRole('link', { name: 'New here?', exact: true }).click();
+  await expect(owner).toHaveURL(`${server.url}/guide`);
+  await expect(guide).toHaveAttribute('aria-current', 'page');
+  await expect(owner.getByRole('heading', { level: 1, name: 'Guide', exact: true })).toBeVisible();
+  expect(await tabs.boundingBox()).toEqual(tabsAt);
+  // The live links go to the real screens, and the picture loads.
+  await expect(owner.getByRole('link', { name: 'Watch a real job' }).first()).toHaveAttribute('href', '/runs');
+  await expect(owner.getByRole('link', { name: 'See the real recipe' }).first()).toHaveAttribute('href', '/factory/pocket-city');
+  const picture = owner.getByRole('img', { name: /illustrated isometric city block of Gion/ });
+  await picture.scrollIntoViewIfNeeded();
+  await expect.poll(() => picture.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth)).toBeGreaterThan(0);
+
+  // A document from the Guides list: its heading, a contents list, and a link to another document that stays in the app.
+  const guides = owner.getByRole('region', { name: 'Guides' });
+  await guides.getByRole('link', { name: 'Start here: Glass Factory on your work AWS sandbox' }).click();
+  await expect(owner).toHaveURL(`${server.url}/guide/start-here`);
+  await expect(owner.getByRole('heading', { level: 1, name: /^Start here/ })).toBeVisible();
+  await expect(guide).toHaveAttribute('aria-current', 'page');
+  expect(await tabs.boundingBox()).toEqual(tabsAt);
+  await owner.getByRole('article').getByRole('link', { name: 'migration-prompt.md' }).first().click();
+  await expect(owner).toHaveURL(`${server.url}/guide/migration-prompt`);
+  await expect(owner.getByRole('heading', { level: 1, name: /^Migration prompt/ })).toBeVisible();
+  await expect(owner.getByRole('navigation', { name: 'Contents' }).getByRole('link').first()).toBeVisible();
+  // A wide code block scrolls inside its own box, never the page.
+  const wide = await owner.evaluate(() => [...document.querySelectorAll('pre.doc-code')].some((p) => p.scrollWidth > p.clientWidth));
+  expect(wide).toBe(true);
+  expect(await owner.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
+
+  // An unknown document is a not-found state inside the tab.
+  await visit(owner, '/guide/no-such-guide');
+  await expect(owner.getByRole('heading', { name: 'This guide could not be found.' })).toBeVisible();
+});
+
 test('every screen fits', async () => {
   const screens: [string, string][] = [
     ['room', '/room'],
@@ -467,17 +510,27 @@ test('every screen fits', async () => {
     ['architecture outline', '/architecture/outline'],
     ['architecture conformance', '/architecture/conformance'],
     ['architecture versions', '/architecture/versions'],
+    ['guide', '/guide'],
+    ['guide document', '/guide/migration-prompt'],
   ];
   const overflow: string[] = [];
+  const moved: string[] = [];
+  const tabs = owner.getByRole('navigation', { name: 'Workspace' });
   for (const width of WIDTHS) {
     await owner.setViewportSize({ width, height: 900 });
+    let row: { y: number; height: number } | null = null;
     for (const [name, to] of screens) {
       await visit(owner, to);
       await settled(owner);
       const wide = await owner.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
       if (wide > 0) overflow.push(`${name} at ${width}: ${wide}px`);
+      // The tab row stays at the same height and place on every screen (R-15).
+      const box = (await tabs.boundingBox())!;
+      row ??= { y: box.y, height: box.height };
+      if (box.y !== row.y || box.height !== row.height) moved.push(`${name} at ${width}: ${JSON.stringify(box)}`);
     }
   }
   await owner.setViewportSize({ width: 1440, height: 900 });
   expect(overflow).toEqual([]);
+  expect(moved).toEqual([]);
 });

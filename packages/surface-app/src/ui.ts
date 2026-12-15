@@ -29,7 +29,10 @@ export const SPEC_TREE = SPEC_URL.replace(/blob\/[0-9a-f]{40}\/$/, 'tree/');
 const URL_KEYS = new Set(['href', 'src', 'action', 'formaction', 'xlink:href', 'srcdoc']);
 
 /** The app's own routes: the only same-origin paths a link may name. */
-export const APP_ROUTES = ['/room', '/runs', '/factory', '/architecture', '/join'] as const;
+export const APP_ROUTES = ['/room', '/runs', '/factory', '/architecture', '/guide', '/join'] as const;
+
+/** This repository's files on GitHub at main: where the Guide sends a document's link to a file it does not show. */
+export const REPO_URL = 'https://github.com/vosbek/glass-factory/blob/main/';
 
 /**
  * A run file (D-31) at one version, the only `/api` address an element may name: `/api/runs/<run>/files/<name>?v=<seq>`,
@@ -103,6 +106,7 @@ export function safeHref(href: string): boolean {
     return APP_ROUTES.some((route) => url.pathname === route || url.pathname.startsWith(`${route}/`));
   }
   if (href.startsWith(SPEC_TREE)) return /^[0-9a-f]{40}$/.test(href.slice(SPEC_TREE.length)) && url.href === href;
+  if (href.startsWith(REPO_URL)) return url.href.startsWith(REPO_URL);
   return href.startsWith(SPEC_URL) && url.href.startsWith(SPEC_URL);
 }
 
@@ -210,7 +214,7 @@ export const btn = (label: Child, fn: (event: MouseEvent) => void, cls = 'button
 /** A link to an in-app path or to the pinned spec URL; anything else throws. */
 export function link(label: Child, href: string, cls = 'text-link', glyph?: IconName): HTMLAnchorElement {
   if (!safeHref(href)) throw new Error(`not an in-app or pinned spec address: ${href}`);
-  const external = href.startsWith(SPEC_URL);
+  const external = href.startsWith(SPEC_URL) || href.startsWith(REPO_URL);
   return el('a', { class: cls, href, rel: external ? 'noopener noreferrer' : null }, glyph && icon(glyph, 16), label);
 }
 
