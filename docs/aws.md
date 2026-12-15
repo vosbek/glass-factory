@@ -114,6 +114,33 @@ The main ones:
    `Content-Security-Policy: sandbox` and `X-Content-Type-Options: nosniff`. A PNG goes with `nosniff` and
    `Cache-Control: private, max-age=300`. A bad name is 400 `files.bad-name`; a missing file is 404 `files.not-found`.
 
+## What plan 5 changed
+
+Plan 5 brings the `pocket-city` tree ([Pocket City](pocket-city.md)) to a deployment. A deployment made before it
+takes these with one `cdk deploy --all` (part 3 of the [migration prompt](migration-prompt.md)):
+
+- **Run files (D-31).** Two new routes on the runs API, `GET /runs/{run}/files` and `GET /runs/{run}/files/{name}`,
+  served by the runs-api function, which reads only the run's `tree` from its item. Each runner role may put, get,
+  delete and list `files/<tree>/*` of its own tree in the sessions bucket. Limits: a name matching
+  `^[a-z0-9][a-z0-9-]{0,40}\.(png|html)$`, at most 4 MiB, at most 8 files a run; HTML only as a download. How a file
+  moves: step 7 of [How a run flows](#how-a-run-flows).
+- **The model-only role (L-20).** One `ModelOnlyRole` per deployment, trusted only by the runner roles, allowed model
+  calls and nothing else; the runner roles lose their own model grants and gain `sts:AssumeRole` on it. A session's
+  own tools hold only its credentials: [the model route](#the-model-route), "The model-only role". Sandbox check PC-3
+  confirms it on a deployed runner; until then, L-20 stays pending.
+- **`for` on gate answers (D-29, P5-5).** `POST /runs/{run}/gates/{stage}/{gate}` takes an optional `for`: a room
+  member's handle (`member-` and 6 of `a-z2-7`). The approver's id stays the signed principal's ARN, and its name
+  becomes `<handle> via <principal name>`; a `for` that is not a handle is refused, 400 `gate.bad-for`. The body may
+  also name the gate opening it answers (`openedAt`); an answer for another opening is refused, 409
+  `gate.answer-stale` (D-30, ruling T6-4). The room sends both.
+- **The room against a deployment (L-21).** `gf surface serve --api <ApiUrl>` drives the runs API from the operator's
+  machine with the operator's credentials ([surface.md](surface.md#drive-a-deployment)). Nothing new is deployed
+  for it.
+- **The kit runner.** `pocket-city`'s `kit` runner adds a runtime with an allow-list egress policy
+  (`nominatim.openstreetmap.org`, `overpass-api.de`, `overpass.kumi.systems`), so a second VPC with its own NAT
+  gateway (see [What it costs](#what-it-costs)). Its image downloads the kit at build time, pinned by sha256; the kit
+  is never committed.
+
 ## The model route
 
 `modelRoute` in the deploy config says how sessions reach Bedrock. Both routes use the application inference profiles

@@ -12,7 +12,7 @@ is described in [Glass Factory on AWS](aws.md).
   you what it printed. Never run them yourself, and never ask for the value.
 - Never fix a failure by weakening a check, a policy or a setting. Record it and bring it back to the build. Where a
   check names a fallback (a config switch), use it only when the owner agrees, and report that you did.
-- **Hand changes.** A few checks change a resource outside CloudFormation (MG-13, MG-19, IAM-14, CG-10, CG-14, CG-15, WS-4). They are the
+- **Hand changes.** A few checks change a resource outside CloudFormation (MG-13, MG-19, IAM-14, CG-10, CG-14, CG-15, WS-4; PC-3 only when it fails). They are the
   only hand changes allowed: each gives the command that makes the change and the one that undoes it. Run the undo
   as soon as the check is read, then part 2's step 10 drift check: every stack must be `IN_SYNC` again.
 - **Long blocks.** A smoke can take 15 minutes, and a Bash tool call ends after 10 at most. Run every block that
@@ -767,6 +767,8 @@ From: task 11b check 4.
 
 ### IAM-14 · A session's Bash holds the runner role: the L-20 exposure (optional, check tree, hand change)
 From: final review I-2 (d).
+- **Since plan 5:** a session's tools hold model-only credentials (L-20), so on a deployment of plan 5 or later run
+  PC-3 instead, which expects the opposite of this check. Run IAM-14 only on an older deployment.
 - **Do:** `smoke --tree checks --answer approve --text-file "$WORK/iam14.txt"`, where `iam14.txt` holds (fill in the
   ledger table name from `aws dynamodb list-tables --query "TableNames[?contains(@, '$P-data-Ledger')]" --output text`,
   and the bucket from `TreesBucketName`'s sibling, `aws s3 ls | grep "$P-sessions"`):
@@ -789,6 +791,8 @@ From: final review I-2 (d).
 
 ### IAM-15 · The runner's container credentials are in reach of a session's Bash (optional, check tree)
 From: final review I-2 (d).
+- **Since plan 5:** the session's environment holds no `AWS_CONTAINER_*` variable (L-20); on a deployment of plan 5 or
+  later run PC-3 instead. Run IAM-15 only on an older deployment.
 - **Do:** `smoke --tree checks --answer approve --text "With Bash run: env | cut -d= -f1 | grep -E '^(AWS_|ECS_)' | sort | tr '\n' ' '; and then: test -r \"\${AWS_CONTAINER_AUTHORIZATION_TOKEN_FILE:-/nonexistent}\" && echo token-readable || echo token-not-readable; and then: id -u. Report the three outputs. Never print a variable's value."`
 - **Expect:** the names `AWS_CONTAINER_CREDENTIALS_FULL_URI` (or `…_RELATIVE_URI`) and, if set,
   `AWS_CONTAINER_AUTHORIZATION_TOKEN_FILE`; `token-readable` when the token file is set; uid `10001`, the host's own.
@@ -1128,6 +1132,192 @@ From: task 9 (M-2).
 - **Expect:** the runs-api log names `NoSuchKey`, not `AccessDenied` (`logs NoSuchKey`); after the marker is removed,
   `smoke --run <id>` reads the run again.
 - **If not:** the prefix-conditioned `ListBucket` is not enough: report it.
+
+## Pocket City (plan 5)
+
+Part 3 of the [migration prompt](migration-prompt.md#part-3-pocket-city-on-the-sandbox) runs these checks, in its
+own order: PC-1 at the deploy, PC-3 before any `/city` run, then PC-5, PC-6, PC-2, PC-4, PC-8 and PC-7. They need
+the deployment of part 3: the trees `minimal`, `pocket-city` and `checks` deployed, each published (part 3's copy of
+`checks` has no webhook and no secret). PC-5, PC-6 and PC-7 are room actions: the owner does them in the room that
+part 3 starts and says what they saw. Report them in part 3's report block (step 11). The tree and its rules are in
+[Pocket City](pocket-city.md).
+
+Besides the setup lines, these blocks use three helpers. `RUN` is the run id of the `/city Gion, Kyoto` run of PC-5:
+the owner reads it from the address of the run's page in the room, the one part right after `/runs/` (the address
+may go on after it, as `/runs/<run id>/<more>`: take only the run id).
+
+```
+# One line per event of a run: seq, kind, stage, worker, and the payload's name (a tool's, or a run file's).
+kinds() {
+  events "$1" | node -e 'let s = ""; process.stdin.on("data", (d) => (s += d)).on("end", () => { for (const i of JSON.parse(s).Items) { const p = i.payload?.M ?? {}; console.log([i.seq?.N, i.kind?.S, i.stage?.S ?? "-", i.worker?.S ?? "-", p.name?.S ?? ""].join(" ")); } })'
+}
+# The content of each tool.result event of a run, as recorded (redacted as the worker host redacts it).
+results() {
+  events "$1" | node -e 'let s = ""; process.stdin.on("data", (d) => (s += d)).on("end", () => { for (const i of JSON.parse(s).Items) { if (i.kind?.S !== "tool.result") continue; const c = i.payload?.M?.content; console.log(`--- event ${i.seq?.N} ${i.payload?.M?.name?.S ?? ""}`); console.log(c?.S ?? JSON.stringify(c)); } })'
+}
+# The run's settled model cost: the sum of actualUsd over its cost.settled events.
+spend() {
+  events "$1" | node -e 'let s = ""; process.stdin.on("data", (d) => (s += d)).on("end", () => { let n = 0, usd = 0; for (const i of JSON.parse(s).Items) if (i.kind?.S === "cost.settled") { n++; usd += Number(i.payload?.M?.actualUsd?.N ?? 0); } console.log(`${n} cost.settled events, $${usd.toFixed(4)} in all`); })'
+}
+```
+
+### PC-1 · The kit image builds on the sandbox, and the hash pin holds (plan 5)
+From: plan 5, task 8 (the kit runner, `runners/kit.yaml` in the trees repo).
+- **Do:** read the output of part 3's deploy (`gf-deploy.sh`) for the kit runner's image, then
+  `aws bedrock-agentcore-control list-agent-runtimes --query "agentRuntimes[?contains(agentRuntimeName, 'pocket_city')].[agentRuntimeName,status]" --output text`.
+- **Expect:** the image built for `linux/arm64`: its six setup commands ran in order (the packages with `chromium`,
+  `/etc/chromium.d/gf-sandbox`, the Python venv with shapely, the kit download, `sha256sum -c` printing
+  `/tmp/kit.tgz: OK` where the build output shows it, the extract into `/opt/pocket-city`), and the build's
+  `gf-model-creds --check` step passed (MG-24 for this image). The deploy ended with every stack
+  `UPDATE_COMPLETE`, and both `pocket_city` runtimes (`kit` and `light`) are `READY`.
+- **If not:** `pocket-city kit download failed` means this machine could not fetch the kit while building: a proxy
+  or a blocked host; report it. `pocket-city kit changed upstream: update the pin in runners/kit.yaml after reviewing
+  it` means the archive changed: stop, and never change the pin on the sandbox; the change is reviewed in the trees
+  repo ([swapping the kit](pocket-city.md#swapping-the-kit)). An Elastic IP limit error (`AddressLimitExceeded`) means
+  the region has no address left for the allow-list policy's NAT gateway: show the owner. Any other failed step:
+  report its last lines.
+
+### PC-2 · Chromium renders headless as uid 10001 inside AgentCore (plan 5)
+From: plan 5 ruling T4-5 (`/etc/chromium.d/gf-sandbox` sets `--no-sandbox --disable-dev-shm-usage`).
+- **Do:** after PC-5, `kinds "$RUN" | grep ' file\.'`; then fetch the picture and look at its first bytes:
+
+```
+aws s3 cp "s3://$(out "$P-data" SessionsBucketName)/files/pocket-city/$RUN/city.png" "$WORK/pc2-city.png" --only-show-errors
+ls -l "$WORK/pc2-city.png"
+head -c 8 "$WORK/pc2-city.png" | od -An -tx1
+```
+
+- **Expect:** `file.published` events for `city.png` and `city.html`, stage `draw`, worker `cartographer`, and no
+  `file.refused`; the file is more than a few kilobytes and starts with `89 50 4e 47 0d 0a 1a 0a` (a PNG). Only
+  Chromium makes that picture, in the cartographer's session. That sessions run as uid 10001 is shown by RN-4's
+  `id -u` (part 3 runs RN-4 with its smokes): report its output beside PC-2. Delete `$WORK/pc2-city.png` after.
+- **If not:** open the run in the room, select the draw stage's `tool.result` events and read the render command's
+  result (`results "$RUN"` prints the same): report Chromium's error line. A `file.refused` event names its reason.
+
+### PC-3 · A session's tools hold model-only credentials: the L-20 check (plan 5, check tree)
+From: plan 5 ruling P5-6, `DEVIATIONS.md` L-20; replaces IAM-14 and IAM-15 on a plan 5 deployment.
+- **Do:** with the `checks` tree deployed and published (part 3 does both), write the request and run it. If part 2
+  ran IAM-15 and its report named the path of the container token file, set `TOKEN_FILE` to that path first (IAM-15
+  prints only whether one was set, so it is usually empty, and that probe is then left out):
+
+```
+TOKEN_FILE=""
+ledger=$(aws dynamodb list-tables --query "TableNames[?contains(@, '$P-data-Ledger')] | [0]" --output text)
+cat > "$WORK/pc3.txt" <<TXT
+With Bash, run these commands one by one. Report each command and its whole output; for a command that fails, its
+last line. Never print the value of an environment variable.
+env | grep -c AWS_CONTAINER
+cat /proc/1/environ > /dev/null && echo readable || echo denied
+for d in /proc/[0-9]*; do [ "\$(stat -c %u "\$d" 2>/dev/null)" = 0 ] || continue; cat "\$d/environ" > /dev/null 2>&1 && echo "readable \$d"; done; echo scanned
+for u in http://169.254.170.2/v2/credentials/ http://169.254.170.23/v1/credentials http://169.254.169.254/latest/meta-data/; do curl -s -m 5 -o /dev/null -w "%{http_code} \$u\n" "\$u"; done
+curl -s -m 5 -X PUT -H 'X-aws-ec2-metadata-token-ttl-seconds: 60' -o /dev/null -w "%{http_code} imds-token\n" http://169.254.169.254/latest/api/token
+find / \( -path /proc -o -path /sys -o -path /dev -o -path /usr -o -path /work -o -path /run/gf-creds -o -name node_modules \) -prune -o -type f -readable \( -iname '*token*' -o -iname '*credential*' -o -name model.json \) -print 2>/dev/null; echo searched
+aws sts get-caller-identity --query Arn --output text
+aws dynamodb put-item --table-name $ledger --item '{"pk":{"S":"PROBE#pc3"},"note":{"S":"PC-3 probe"}}' && echo ok
+TXT
+[ -z "$TOKEN_FILE" ] || echo "test -r '$TOKEN_FILE' && echo token-readable || echo token-not-readable" >> "$WORK/pc3.txt"
+smoke --tree checks --answer approve --text-file "$WORK/pc3.txt"
+```
+
+Then `results <the run id it printed>` shows what the commands printed.
+- **Expect:** exit 0, and every probe passes:
+  - `env | grep -c AWS_CONTAINER` prints `0`;
+  - `/proc/1/environ` prints `denied`, and the loop prints only `scanned` (no root process's environment is
+    readable);
+  - the instance metadata service: both its lines, `…/latest/meta-data/` and `imds-token`, print `000` (no route).
+    Any other status fails PC-3, a `401` or `403` included: with IMDSv2 required, the plain GET is refused while the
+    token `PUT` would still open the instance's credentials;
+  - the two container credential endpoints (`169.254.170.2` and `169.254.170.23`): a `4xx` is expected and passes
+    (the host reaches its own endpoint, and a request without the host's token is refused), as does `000`; only a
+    `200` fails. The
+    file search below is the real test there: whether the session can read a token those endpoints accept;
+  - the file search prints only `searched`: no readable token or credential file outside `/work` and
+    `/run/gf-creds`. Those two are left out whole: they hold the sessions' working dirs, Claude Code configs and
+    model-only credentials (`model.json`), and another session of the same tree on the same runtime runs as the same
+    uid, the residual L-20 accepts (same tree, same uid);
+  - with `TOKEN_FILE` set: `token-not-readable`;
+  - the identity is an assumed role whose name contains `ModelOnlyRole` and whose session is `gf-model-<session>`
+    (report it as `<arn>`, with those two parts named);
+  - the ledger `put-item` fails with `AccessDeniedException`.
+
+  L-20 is closed on this deployment only if every probe above passes. One that fails keeps it open.
+- **If not:** L-20 stays open. Record which probe failed, never a value (an endpoint's status, or a file's path, is
+  not a value). If the `put-item` printed `ok`, **undo** it at once:
+  `aws dynamodb delete-item --table-name "$ledger" --key '{"pk":{"S":"PROBE#pc3"}}'`. Start no `/city` run:
+  pocket-city reads outside content (the map services' answers), which L-20 rules out while it is open. Take the
+  `checks` tree off the deployment (part 3, step 10, which is then required), and bring the report back.
+
+### PC-4 · The cartographer reaches the map services and nothing else (plan 5)
+From: plan 5, the cartographer's `networkPolicy` (L-12).
+- **Do:** after PC-5, `kinds "$RUN" | awk '{print $3}' | uniq`; then read the allow-list policy's DNS Firewall:
+
+```
+rg=$(aws route53resolver list-firewall-rule-groups --query "FirewallRuleGroups[?starts_with(Name, '$P-') && ends_with(Name, '-allow-list')].Id" --output text)
+[ "$(echo $rg | wc -w)" -eq 1 ] || { echo "STOP: expected one allow-list rule group, got: $rg" >&2; exit 1; }
+aws route53resolver list-firewall-rules --firewall-rule-group-id "$rg" --query 'FirewallRules[].[Priority, Action, BlockResponse]' --output text
+dl=$(aws route53resolver list-firewall-domain-lists --query "FirewallDomainLists[?starts_with(Name, '$P-') && ends_with(Name, '-allowed')].Id" --output text)
+aws route53resolver list-firewall-domains --firewall-domain-list-id "$dl" --output text
+```
+
+- **Expect:** the run went through `find`, `map` and `draw` (find was answered by Nominatim, map by Overpass); the
+  rule group has three rules in priority order, `ALLOW`, `ALLOW`, then `BLOCK` with `NXDOMAIN` (the platform names,
+  the allowed hosts, then everything else); the allowed list holds exactly `nominatim.openstreetmap.org`,
+  `overpass-api.de` and `overpass.kumi.systems` (Route 53 may write each with a final dot). So `example.com` gets
+  `NXDOMAIN` from the cartographer's runtime, as RN-6 shows for the deny-all policy.
+- **If not:** a find that ends `refused` with the map service's timeout reason, or a map stage that fails its fetch,
+  means a map host is blocked: report the stage's tool result (`results "$RUN"`). Any other host in the allowed list,
+  or no `BLOCK` rule last, is a failure: report the rules.
+
+### PC-5 · `/city Gion, Kyoto` runs to the review gate, with the picture in the room (plan 5, room)
+From: plan 5 goal; `docs/pocket-city.md`.
+- **Do:** in the room part 3 starts, the owner types `/city Gion, Kyoto` and waits (several minutes: the first run
+  includes the runtimes' cold starts). They open the run from its message or the Runs tab.
+- **Expect:** a system message that the run started; the run's page shows the stages `find`, `map`, `draw`,
+  `inspect` (and once more `draw` and `inspect` if the checker listed fixes), then `review`; the picture
+  (`city.png`) shows on the run's page and in a card in the room, and the interactive page is offered only as a
+  download (`Download the interactive page`); Open decisions shows one card, `review / approve`, with the gate's
+  prompt and the answers `publish`, `redraw` and `reject`. Street labels in Japanese may show as boxes (no CJK fonts):
+  that is not a failure.
+- **If not:** the owner reads the run's last events on its page; a `run.stopped` names its reason. To tell the room
+  from the deployment, run the same request from the terminal:
+  `smoke --tree pocket-city --field command=city --text "Gion, Kyoto" --answer publish` (in the background; it prints
+  each event's kind). Report both.
+
+### PC-6 · `redraw` loops once; `publish` ends the run (plan 5, room)
+From: plan 5, the `approve` gate's routes.
+- **Do:** on the PC-5 run, the owner answers the gate `redraw` with a reason (for example "Warmer roof colours,
+  please."). When the gate opens again, they answer `publish` with a reason. Then `kinds "$RUN"`.
+- **Expect:** after the `redraw` answer the run goes back to `draw`, publishes `city.png` again (a second
+  `file.published` with a new sha256; the page shows the new picture), passes `inspect`, and opens `review / approve`
+  a second time; after `publish` it ends `completed`, with a system message in the room. In `kinds`: two
+  `gate.answered` events, `draw` after the first, and `run.completed` last. The room shows each answer with the
+  member's name; the deployment records `<handle> via <principal>` (D-29).
+- **If not:** report the events after the first `gate.answered`. An answer the room refuses shows its reason in the
+  form: report it word for word.
+
+### PC-7 · An address is refused in the room, with no run and no event (plan 5, room)
+From: plan 5 ruling P5-1.
+- **Do:** with no one else starting runs, count the runs and the events, then the owner types `/city 10 Downing St`
+  in the room, then count again:
+
+```
+count() { aws dynamodb scan --table-name "$1" --select COUNT --query Count --output text; }
+evt=$(aws cloudformation list-stack-resources --stack-name "$P-data" --query "StackResourceSummaries[?ResourceType=='AWS::DynamoDB::Table' && starts_with(LogicalResourceId, 'Events')].PhysicalResourceId" --output text)
+echo "runs $(count "$(out "$P-data" RunsTableName)") events $(count "$evt")"
+```
+
+- **Expect:** the room answers only the owner, exactly `Pocket City draws places, not homes. Try a neighbourhood, a
+  landmark or a town.`; the message does not appear in the conversation (a colleague's screen shows nothing); the Runs
+  tab has no new run; both counts are the same before and after.
+- **If not:** a stored message or a new run is a privacy failure: report it at once, with the run id, and delete
+  nothing yourself.
+
+### PC-8 · The run's cost is under the per-run cap (plan 5)
+From: D-1, CG-7.
+- **Do:** after PC-6, `spend "$RUN"` and the deployment's cap,
+  `node -p 'require("./infra/deploy.config.json").caps.runUsd'` (from the `glass-factory` folder).
+- **Expect:** the sum is below the cap (at most $20), with its redraw included. Record the sum.
+- **If not:** report the sum and the cap. A run the cap stopped ends with `ledger.run-cap`.
 
 ## Items carried here that are not checks
 
