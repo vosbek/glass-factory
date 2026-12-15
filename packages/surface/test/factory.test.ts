@@ -82,14 +82,14 @@ describe('factory model', () => {
     git('add', '.');
     git('commit', '-q', '-m', 'Start the tree');
     fs.writeFileSync(path.join(dir, 'factory.yaml'), 'name: b\n');
-    git('commit', '-q', '-am', 'Tighten review gate (#12)', '-m', 'The gate now asks for a reason.', '-m', 'Co-authored-by: Sam Ortiz <sam@example.test>\nSigned-off-by: Ana Lima <ana@example.test>');
+    git('commit', '-q', '-am', 'Tighten review gate (#12)', '-m', 'The gate now asks for a reason.\nPaired-by: Kim Moss', '-m', 'Co-authored-by: Sam\n  Ortiz\nSigned-off-by: Ana Lima <ana@example.test>\nReviewed-by : Lee Park\nAcked-by:Jo Dee');
     const h = treeHistory(dir);
     expect(h).toHaveLength(2);
     expect(h[0]).toMatchObject({ subject: 'Tighten review gate (#12)', body: 'The gate now asks for a reason.', pr: 12 });
     // No git author name is read or sent (R-4, owner's Q5): the room shows its own names, never git's.
     expect(Object.keys(h[0]!).sort()).toEqual(['body', 'date', 'pr', 'sha', 'subject']);
     // Nor do the body's trailers, which carry names and emails.
-    for (const gone of ['Ana Lima', 'Sam Ortiz', 'sam@example.test', 'ana@example.test', 'Co-authored-by', 'Signed-off-by']) expect(JSON.stringify(h)).not.toContain(gone);
+    for (const gone of ['Ana Lima', 'Sam', 'Ortiz', 'ana@example.test', 'Lee Park', 'Jo Dee', 'Kim Moss', 'Co-authored-by', 'Signed-off-by']) expect(JSON.stringify(h)).not.toContain(gone);
     expect(h[0]!.sha).toMatch(/^[0-9a-f]{40}$/);
     expect(h[0]!.date).toMatch(/^\d{4}-\d{2}-\d{2}T/);
     expect(h[1]).toMatchObject({ subject: 'Start the tree', body: '', pr: null });

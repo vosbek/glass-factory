@@ -29,6 +29,23 @@ describe('commitBody', () => {
     for (const gone of ['Sam Ortiz', 'sam@example.test', 'Ana Lima', 'Lee', 'Pat', 'Signed-off-by', 'Co-authored-by']) expect(out).not.toContain(gone);
   });
 
+  it('drops a credit line anywhere, however it is spaced, and the folded lines that continue it', () => {
+    const cases: [string, string, string[]][] = [
+      ['Why it changed.\n\nReviewed-by : Lee Park', 'Why it changed.', ['Lee Park', 'Reviewed']],
+      ['Why it changed.\n\nReviewed-by:Lee Park', 'Why it changed.', ['Lee Park', 'Reviewed']],
+      ['Why it changed.\n\nCo-authored-by: Sam\n  Ortiz\nSigned-off-by: Ana Lima', 'Why it changed.', ['Sam', 'Ortiz', 'Ana Lima']],
+      // A credit in a middle paragraph is dropped too; the paragraph's other text stays.
+      ['First part.\n\nPaired with the team.\nCo-authored-by: Sam Ortiz\n\nLast part.', 'First part.\n\nPaired with the team.\n\nLast part.', ['Sam Ortiz', 'Co-authored']],
+      // A folded line after a dropped trailer in the final paragraph goes with it.
+      ['Why.\n\nCC: Lee\n Park', 'Why.', ['Lee', 'Park']],
+    ];
+    for (const [body, kept, gone] of cases) {
+      const out = commitBody(body);
+      expect(out).toBe(kept);
+      for (const g of gone) expect(out).not.toContain(g);
+    }
+  });
+
   it('strips only trailer-shaped lines of the final paragraph, keeps the rest, and leaves an empty body empty', () => {
     expect(commitBody('Ordinary words only.')).toBe('Ordinary words only.');
     // A "Token: value" line earlier in the body is ordinary text; in the final paragraph it is a trailer.

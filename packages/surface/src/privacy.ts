@@ -4,20 +4,32 @@
 import { randomBytes } from 'node:crypto';
 import type { Person } from './auth.ts';
 
-/** A git trailer line: `Token-With-Dashes: value` (Co-authored-by, Signed-off-by, Reviewed-by and the like). */
-const TRAILER = /^[A-Za-z0-9][A-Za-z0-9-]*:\s/;
+/** A credit line anywhere in a body: `Token-by: value`, however it is spaced (Co-authored-by, Reviewed-by : Lee). */
+const CREDIT = /^[A-Za-z0-9][A-Za-z0-9-]*-by\s*:/i;
+/** A git trailer line, `Token: value`, which the final paragraph may hold (Claude-Session, CC, Fixes and the like). */
+const TRAILER = /^[A-Za-z0-9][A-Za-z0-9-]*\s*:/;
 /** An email in angle brackets, as a trailer or a credit line carries one. */
 const EMAIL = /<[^<>\s]+@[^<>\s]+>/;
 
 /**
- * A commit body as the surface may show it (R-4, Q5): every trailer line of the final paragraph dropped, then any line
- * left that holds an email in angle brackets. The names and emails in a body's credits never reach the browser.
+ * A commit body as the surface may show it (R-4, Q5): every credit line (`…-by:`) in any paragraph, every trailer
+ * line of the final paragraph, any line with an email in angle brackets, and the folded lines (starting with
+ * whitespace) that continue a dropped line. The names and emails in a body's credits never reach the browser.
  */
 export function commitBody(body: string): string {
-  const paragraphs = body.replace(/\r\n?/g, '\n').trim().split(/\n\s*\n/);
+  const paragraphs = body.replace(/\r\n?/g, '\n').trim().split(/\n[ \t]*\n/);
   const last = paragraphs.length - 1;
   return paragraphs
-    .map((p, i) => p.split('\n').filter((line) => !(i === last && TRAILER.test(line.trim())) && !EMAIL.test(line)).join('\n').trim())
+    .map((p, i) => {
+      const kept: string[] = [];
+      let dropping = false;
+      for (const line of p.split('\n')) {
+        if (dropping && /^\s/.test(line)) continue;
+        dropping = CREDIT.test(line) || (i === last && TRAILER.test(line)) || EMAIL.test(line);
+        if (!dropping) kept.push(line);
+      }
+      return kept.join('\n').trim();
+    })
     .filter((p) => p !== '')
     .join('\n\n');
 }
