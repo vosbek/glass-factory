@@ -233,6 +233,19 @@ describe('factory tab', () => {
     expect(within(ship).getByRole('link', { name: 'Event #7' }).getAttribute('href')).toBe('/runs/run-0/7');
   });
 
+  it('a stage the run has not reached, and a tree with no run, leave no empty slot in the row', async () => {
+    const waiting = summary({ id: 'run-0', status: 'waiting', openGates: 1 });
+    const partial = detail(waiting, { path: [{ kind: 'request', key: 'request', label: 'Request', seq: 1 }, { kind: 'stage', key: 'draft', label: 'Draft the change', seq: 2 }] });
+    const api = fakeApi({ ...BASE, '/api/runs?tree=gate-demo': { runs: [waiting], totals: runTotals([waiting]) }, '/api/runs/run-0': partial });
+    mount((ctx) => factoryPage(ctx, 'gate-demo'), { api });
+    const walk = await screen.findByRole('region', { name: 'Walkthrough' });
+    await within(walk).findByRole('link', { name: 'Event #2' });
+    const ship = within(walk).getByRole('article', { name: 'Ship' });
+    // The row ends with its line link: nothing empty after it.
+    expect(ship.querySelector('.flow-entry')!.lastElementChild!.textContent).toBe('Line 27');
+    expect(walk.querySelectorAll('.flow-entry > :empty:not(svg)').length).toBe(0);
+  });
+
   it('with no run of this tree, the walkthrough shows no event or trace links', async () => {
     const api = fakeApi({ ...BASE, '/api/runs?tree=gate-demo': { runs: [], totals: runTotals([]) } });
     mount((ctx) => factoryPage(ctx, 'gate-demo'), { api });

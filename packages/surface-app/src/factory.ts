@@ -158,20 +158,22 @@ const lineLink = (tree: string, line: number | null, what: string): HTMLAnchorEl
 const fileLink = (t: FactoryTree, file: string, label?: string): HTMLElement =>
   t.files.some((f) => f.path === file) ? link(label ?? file, filePath(t.name, file), 'text-link', 'file') : txt('small muted', `${label ?? file} is not in this tree`);
 
-function stageArticle(t: FactoryTree, s: WalkStage, eventSlot: HTMLElement): HTMLElement {
+/** A stage of the walkthrough. Its first row goes into `rows` by stage key, so an event link can join it later. */
+function stageArticle(t: FactoryTree, s: WalkStage, rows: Map<string, HTMLElement>): HTMLElement {
   const worker = `workers/${s.worker}/worker.md`;
+  const row = it(
+    'flow-entry',
+    el('h3', { id: `stage-${s.key}`.replace(/[^\w-]/g, '-') }, s.label),
+    // The key is the stage's identity (S-082); a label that is the key already shows it.
+    s.label !== s.key && el('code', {}, s.key),
+    s.worker ? (t.files.some((f) => f.path === worker) ? link(s.worker, filePath(t.name, worker), 'text-link', 'user') : txt('small', s.worker)) : txt('small muted', 'No worker named'),
+    lineLink(t.name, s.line, `stage ${s.key}`),
+  );
+  rows.set(s.key, row);
   return el(
     'article',
     { class: 'read-stage', 'aria-labelledby': `stage-${s.key}`.replace(/[^\w-]/g, '-') },
-    it(
-      'flow-entry',
-      el('h3', { id: `stage-${s.key}`.replace(/[^\w-]/g, '-') }, s.label),
-      // The key is the stage's identity (S-082); a label that is the key already shows it.
-      s.label !== s.key && el('code', {}, s.key),
-      s.worker ? (t.files.some((f) => f.path === worker) ? link(s.worker, filePath(t.name, worker), 'text-link', 'user') : txt('small', s.worker)) : txt('small muted', 'No worker named'),
-      lineLink(t.name, s.line, `stage ${s.key}`),
-      eventSlot,
-    ),
+    row,
     s.description && el('p', { class: 'small muted' }, s.description),
     el('p', {}, s.prompt || 'This stage has no prompt.'),
     s.gates.map((g) =>
@@ -241,8 +243,9 @@ function walkthroughView(t: FactoryTree, scope: Scope, read: Reader, walk: Walk)
   });
   // Codex's reader linked each stage to its event in a recent run, and the run to its trace: the run the Blueprint
   // traces by default (D3), read once; a stage the run has not reached gets no link.
-  const slots = new Map(stages.map((s) => [s.key, el('span', { class: 'walk-event' })]));
-  const trace = el('span', { class: 'walk-trace' });
+  // A link joins its row only once it exists, so a stage the run has not reached keeps no empty slot.
+  const rows = new Map<string, HTMLElement>();
+  const heading = it('flow-entry walk-heading', el('h3', {}, 'Stages in declared order'));
   read<{ runs: RunSummary[] }>(runsQuery({ tree: t.name }))
     .then((r) => defaultRun(r.runs.filter((s) => s.tree === t.name && !s.historical)))
     .then((id) => (id ? read<RunDetail>(`/api/runs/${enc(id)}`) : null))
@@ -250,10 +253,10 @@ function walkthroughView(t: FactoryTree, scope: Scope, read: Reader, walk: Walk)
       (d) => {
         if (!d || !scope.alive() || d.summary.historical || d.summary.tree !== t.name) return;
         const id = d.summary.id;
-        trace.replaceChildren(link(`Trace ${id}`, `${viewPath(t.name, 'blueprint')}?run=${enc(id)}`, 'text-link', 'flow'));
-        for (const [key, slot] of slots) {
+        heading.append(link(`Trace ${id}`, `${viewPath(t.name, 'blueprint')}?run=${enc(id)}`, 'text-link', 'flow'));
+        for (const [key, row] of rows) {
           const step = d.path.find((p) => p.kind === 'stage' && p.key === key);
-          if (step) slot.replaceChildren(link(`Event #${step.seq}`, runPath(id, step.seq), 'quiet-link'));
+          if (step) row.append(link(`Event #${step.seq}`, runPath(id, step.seq), 'quiet-link'));
         }
       },
       () => undefined,
@@ -267,9 +270,9 @@ function walkthroughView(t: FactoryTree, scope: Scope, read: Reader, walk: Walk)
       'read-copy',
       triggers,
       workers.map((w) => workerInstructions(t, scope, read, w)),
-      it('flow-entry walk-heading', el('h3', {}, 'Stages in declared order'), trace),
+      heading,
       relatedBlock(stageRules),
-      el('div', { class: 'walk-stages' }, stages.map((s) => stageArticle(t, s, slots.get(s.key)!))),
+      el('div', { class: 'walk-stages' }, stages.map((s) => stageArticle(t, s, rows))),
       el('p', { class: 'small muted' }, 'The walkthrough reads the loaded definition. Events show what actually happened.'),
     ),
   );
