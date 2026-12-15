@@ -37,9 +37,13 @@ export function git(clone: string, args: string[]): Buffer {
   return execFileSync('git', ['-C', clone, ...args], { maxBuffer: 256 * 1024 * 1024 });
 }
 
-/** Parse the `schemaVersion: "x"` statement SPEC.md makes about factory.yaml. */
+/**
+ * Parse the `schemaVersion: "x"` statement SPEC.md makes about factory.yaml. v0.1 says "Every Factory tree MUST
+ * declare"; v0.2.0 says "Every Factory tree that uses this revision MUST declare". Only those two forms match, so
+ * the historical "use `"0.1"`" mention in v0.2.0 is never read as the version.
+ */
 export function parseSchemaVersion(spec: string): string {
-  const m = /Every Factory tree MUST declare `schemaVersion: "([^"]+)"`/.exec(spec);
+  const m = /Every Factory tree (?:that uses this revision )?MUST declare `schemaVersion: "([^"]+)"`/.exec(spec);
   if (!m) throw new Error('SPEC.md has no `schemaVersion: "<version>"` statement');
   return m[1]!;
 }
