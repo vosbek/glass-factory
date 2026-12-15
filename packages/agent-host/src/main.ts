@@ -25,7 +25,7 @@ import { capLimits, loadConfig } from './config.ts';
 import type { HostConfig } from './config.ts';
 import { DriverOps, guardProcess } from './driver-ops.ts';
 import { ModelCredentials, modelSessionName } from './model-credentials.ts';
-import { AGENT_UID, bundledClaudeBin, GF_CLAUDE_PATH } from './runner-dockerfile.ts';
+import { AGENT_UID, bundledClaudeBin, CREDS_ROOT, GF_CLAUDE_PATH, PLUGIN_ROOT } from './runner-dockerfile.ts';
 import { runnerHosts } from './runner-hosts.ts';
 import { runnerOps } from './runner-ops.ts';
 import { createServer, HOST, PORT } from './server.ts';
@@ -146,11 +146,14 @@ async function runner(cfg: HostConfig, aws: Aws): Promise<HostHandlers> {
       const driver = new ClaudeSessionDriver({
         query, models, provisioned: cfg.models, archive, workdir: cfg.workdir, region: cfg.region, treeDir: dir, secrets: (names) => secrets.values(names),
         roleCreds: workerRoleCreds(sts, tree), clock, executable, agentUser: { uid: AGENT_UID, gid: AGENT_UID },
+        // The skills plugins and the model credentials in root-owned dirs the agent reads and cannot change (L-20).
+        pluginRoot: PLUGIN_ROOT, credsRoot: CREDS_ROOT,
       });
       return new WorkerHost({
         driver, hooks: () => [fenceHook(tree), egressHook()], ledger: new Ledger(ledgerStore, capLimits(limitsFor(tree).limits, cfg.caps), clock),
         secrets: () => secrets.all(), clock,
-        // Each session's model calls are signed by a role session of the model-only role, its own, renewed before each step (L-20).
+        // Each session's model calls are signed by a role session of the model-only role, its own, renewed before each step
+        // and during a long one, and read by Claude Code through its gf-model profile's credential_process (L-20).
         modelCredentials: (session) => new ModelCredentials({ sts, roleArn: modelRoleArn, sessionName: modelSessionName(session) }),
       });
     },

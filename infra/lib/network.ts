@@ -7,7 +7,7 @@
 //
 // What a deny-all runner can still reach, exactly:
 // - by name, the platform names only: the regional endpoints of the Bedrock control plane, Bedrock runtime (on the
-//   direct model route only: on the gateway route, D-25, the runner's role cannot invoke Bedrock, and its model calls
+//   direct model route only: on the gateway route, D-25, no runner role can invoke Bedrock, and sessions' model calls
 //   go to the gateway), AgentCore (and every `*.gateway.bedrock-agentcore` name of the region, the model gateway's
 //   included), DynamoDB, SSM, Secrets Manager, STS (also global), Logs,
 //   S3 (path style and every `*.s3` bucket name of the region), ECR's API and this account's registry. Names under

@@ -1,6 +1,6 @@
 import { AssumeRoleCommand } from '@aws-sdk/client-sts';
-import { describe, expect, it } from 'vitest';
-import { MODEL_CREDENTIALS_MS, MODEL_ONLY_ACTIONS, MODEL_ROLE_SECONDS, ModelCredentials, modelSessionName } from '../src/index.ts';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { MODEL_ASSUME_BACKOFF_MS, MODEL_CREDENTIALS_MS, MODEL_GATEWAY_ACTIONS, MODEL_ONLY_ACTIONS, MODEL_ROLE_SECONDS, ModelCredentials, modelSessionName } from '../src/index.ts';
 import type { StsLike } from '../src/index.ts';
 
 const ROLE = 'arn:aws:iam::111122223333:role/gf-model-only';
@@ -15,18 +15,19 @@ function fakeSts(fail?: Error) {
       calls.push({ ...cmd.input });
       if (fail !== undefined) throw fail;
       n += 1;
-      return { Credentials: { AccessKeyId: `ASIAMODEL000${n}`, SecretAccessKey: `model-secret-000${n}`, SessionToken: `model-token-000${n}`, Expiration: new Date(0) } };
+      return { Credentials: { AccessKeyId: `ASIAMODEL000${n}`, SecretAccessKey: `model-secret-000${n}`, SessionToken: `model-token-000${n}`, Expiration: new Date(Date.UTC(2026, 11, 11, 11, 0, 0)) } };
     },
   };
   return { sts, calls };
 }
 
 describe('ModelCredentials', () => {
-  it('the first env() assumes the model-only role for an hour and gives the four variables a session signs model calls with', async () => {
+  it('the first env() assumes the model-only role for an hour and gives the credentials a session signs model calls with, and when they expire', async () => {
     const { sts, calls } = fakeSts();
     const creds = new ModelCredentials({ sts, roleArn: ROLE, sessionName: 'gf-model-sess-1', now: () => 0 });
     expect(await creds.env()).toEqual({
       AWS_ACCESS_KEY_ID: 'ASIAMODEL0001', AWS_SECRET_ACCESS_KEY: 'model-secret-0001', AWS_SESSION_TOKEN: 'model-token-0001', AWS_REGION: 'us-east-1',
+      AWS_CREDENTIAL_EXPIRATION: '2026-12-11T11:00:00.000Z',
     });
     expect(calls).toEqual([{ RoleArn: ROLE, RoleSessionName: 'gf-model-sess-1', DurationSeconds: 3600 }]);
     expect(MODEL_ROLE_SECONDS).toBe(3600);
@@ -83,7 +84,55 @@ describe('ModelCredentials', () => {
     expect(modelSessionName('x'.repeat(100))).toHaveLength(64);
   });
 
-  it('MODEL_ONLY_ACTIONS are the three model actions', () => {
+  it('MODEL_ONLY_ACTIONS are the three model actions; MODEL_GATEWAY_ACTIONS invoke the gateway and read profiles, never a model', () => {
     expect(MODEL_ONLY_ACTIONS).toEqual(['bedrock:InvokeModel', 'bedrock:InvokeModelWithResponseStream', 'bedrock:GetInferenceProfile']);
+    expect(MODEL_GATEWAY_ACTIONS).toEqual(['bedrock-agentcore:InvokeGateway', 'bedrock:GetInferenceProfile']);
+  });
+
+  describe('AssumeRole retries (T1-4)', () => {
+    afterEach(() => vi.useRealTimers());
+    const failing = (errors: unknown[]) => {
+      const calls: number[] = [];
+      const sts: StsLike = {
+        config: { region: async () => 'us-east-1' },
+        async send() {
+          calls.push(Date.now());
+          const e = errors.shift();
+          if (e !== undefined) throw e;
+          return { Credentials: { AccessKeyId: 'ASIAMODEL0009', SecretAccessKey: 'model-secret-0009', SessionToken: 'model-token-0009' } };
+        },
+      };
+      return { sts, calls };
+    };
+    const named = (name: string, status?: number) => Object.assign(new Error(name), { name, ...(status === undefined ? {} : { $metadata: { httpStatusCode: status } }) });
+
+    it('throttling or a 5xx is tried again after 200 ms, then 800 ms: three attempts in all', async () => {
+      vi.useFakeTimers({ now: 0 });
+      expect(MODEL_ASSUME_BACKOFF_MS).toEqual([200, 800]);
+      const { sts, calls } = failing([named('ThrottlingException', 400), named('InternalFailure', 503)]);
+      const got = new ModelCredentials({ sts, roleArn: ROLE, sessionName: 's' }).env();
+      await vi.advanceTimersByTimeAsync(199);
+      expect(calls).toEqual([0]);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(calls).toEqual([0, 200]);
+      await vi.advanceTimersByTimeAsync(800);
+      expect(calls).toEqual([0, 200, 1000]);
+      // No Expiration from STS: an hour from the assumption.
+      expect(await got).toMatchObject({ AWS_ACCESS_KEY_ID: 'ASIAMODEL0009', AWS_CREDENTIAL_EXPIRATION: '1970-01-01T01:00:00.000Z' });
+    });
+
+    it('a third failure gives up; so does the first error that is neither throttling nor a 5xx', async () => {
+      vi.useFakeTimers({ now: 0 });
+      const three = failing([named('Throttling'), named('Throttling'), named('Throttling'), named('Throttling')]);
+      const got = new ModelCredentials({ sts: three.sts, roleArn: ROLE, sessionName: 's' }).env().then(() => null, (e: unknown) => e as Error);
+      await vi.advanceTimersByTimeAsync(1000);
+      expect((await got)?.message).toBe('model credentials unavailable: the model-only role could not be assumed (Throttling)');
+      expect(three.calls).toEqual([0, 200, 1000]);
+      for (const e of [named('AccessDenied', 403), named('ExpiredToken', 400), new Error('socket hang up')]) {
+        const once = failing([e]);
+        await expect(new ModelCredentials({ sts: once.sts, roleArn: ROLE, sessionName: 's' }).env()).rejects.toThrow(/^model credentials unavailable/);
+        expect(once.calls).toHaveLength(1);
+      }
+    });
   });
 });

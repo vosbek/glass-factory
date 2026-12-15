@@ -1,6 +1,6 @@
 // The worker host: the runner side of the step protocol. It holds live sessions in memory, steps them on each request,
 // and runs their own tools behind the hooks; the events of those hooks go back to the driver in the step's response.
-// @anchor deviation D-2 D-1 L-19 L-20: a session's own tool calls on its worker host pass the leak, fence and egress hooks (D-2) and the ledger's per-session turn count (D-1); a newer engine's step takes a session over by its epoch (L-19); each session gets model-only credentials, renewed before each step (L-20)
+// @anchor deviation D-2 D-1 L-19 L-20: a session's own tool calls on its worker host pass the leak, fence and egress hooks (D-2) and the ledger's per-session turn count (D-1); a newer engine's step takes a session over by its epoch (L-19); each session gets model-only credentials, renewed before each step and every 15 minutes of a long one (L-20)
 import { leakHook, ledgerHook, redact, STEP_TIMEOUT_MS, StepFailed, tapHook, wrapHost } from '@glass-factory/runtime';
 import type { EventInput, Hook, HookContext, LedgerPort, SessionSpec, StepRequest, StepResponse, ToolCall, ToolHost, ToolResult } from '@glass-factory/runtime';
 import type { LiveSession, SessionDriver } from './session-driver.ts';
@@ -21,10 +21,24 @@ export const PAUSED_SESSION_MS = 4 * STEP_TIMEOUT_MS;
  */
 export const TURN_STEP_CAP = 64;
 
-/** A session's model-only credentials (`ModelCredentials`): asked when the session opens and before each step. */
+/**
+ * A session's model-only credentials (`ModelCredentials`): asked when the session opens, before each step, and during
+ * a step every `MODEL_RENEW_MS`. `AWS_CREDENTIAL_EXPIRATION`, when given, is when they expire (ISO 8601).
+ */
 export interface ModelCredentialsLike {
   env(): Promise<Record<string, string>>;
 }
+
+/**
+ * How often a step in progress renews its session's model credentials (L-20): a turn can outlast them, and Claude
+ * Code's AWS SDK reads the renewed ones from the session's credential_process file. Sooner when those the session holds
+ * are due for renewal first (5 minutes before they expire, as `ModelCredentials` hands out new ones).
+ */
+export const MODEL_RENEW_MS = 15 * 60 * 1000;
+/** The least wait between two renewals in a step: credentials already due are not asked for in a loop. */
+const MODEL_RENEW_MIN_MS = 30 * 1000;
+/** How long before their expiration credentials are due for renewal (`ModelCredentials` hands out none older). */
+const MODEL_DUE_MS = 5 * 60 * 1000;
 
 /** The variables of model credentials that are secret: the region is not. */
 const MODEL_SECRET_KEYS = ['AWS_ACCESS_KEY_ID', 'AWS_SECRET_ACCESS_KEY', 'AWS_SESSION_TOKEN'];
@@ -91,6 +105,13 @@ const stale = (session: string, epoch: number, current: number): StepFailed =>
 /** Adds the values the session injected that the slot's redaction list lacks, in place: the hooks read this same array. */
 function syncSecrets(slot: Slot): void {
   for (const v of slot.live?.secretValues?.() ?? []) if (!slot.secrets.includes(v)) slot.secrets.push(v);
+}
+
+/** The wait before the next renewal in a step: `MODEL_RENEW_MS`, or until the credentials are due, whichever is sooner. */
+function nextRenewal(model: Record<string, string> | undefined, now: number): number {
+  const exp = Date.parse(model?.AWS_CREDENTIAL_EXPIRATION ?? '');
+  if (Number.isNaN(exp)) return MODEL_RENEW_MS;
+  return Math.min(MODEL_RENEW_MS, Math.max(MODEL_RENEW_MIN_MS, exp - MODEL_DUE_MS - now + 1000));
 }
 
 /** Adds model credentials to a redaction list, in place: the key id, the secret and the token, never the region. */
@@ -198,6 +219,7 @@ export class WorkerHost {
     // slot.events may already hold events of an own tool that ran on after the last step returned (an agent's
     // parallel tool calls): they go out with this step.
     let res: StepResponse;
+    let renewing: { stop(): Promise<void> } | undefined;
     try {
       // What expires is renewed first (the model credentials, role credentials), and its new values are redacted before
       // any tool runs.
@@ -207,6 +229,8 @@ export class WorkerHost {
         await slot.live!.renew(model);
         syncSecrets(slot);
       }
+      // A step can run longer than its credentials last: they are renewed while it runs, too.
+      renewing = this.renewDuring(slot, model);
       res = await slot.live!.step(req.input);
       // A runtime call whose input holds a secret value is refused here and never forwarded: its arguments are what
       // the driver would run, so they are never rewritten. The session gets a tool error and goes on in this step.
@@ -222,7 +246,9 @@ export class WorkerHost {
         if (slot.steps > TURN_STEP_CAP) throw new Error(`step.cap: session "${req.session}" took ${TURN_STEP_CAP} steps in one turn; its turn ends here`);
         res = await slot.live!.step({ kind: 'tool-result', result: { id: res.call.id, ok: false, content: answer.content } });
       }
+      await renewing?.stop();
     } catch (err) {
+      await renewing?.stop();
       // It drops the slot it stepped, never a newer one.
       if (this.sessions.get(req.session) === slot) this.drop(req.session, slot);
       // A driver's own events on a failed step (the model calls before it) go out with the error, redacted like any.
@@ -235,6 +261,46 @@ export class WorkerHost {
     slot.paused = res.kind === 'tool-call';
     slot.lastUsed = this.o.clock().getTime();
     return { ...this.scrub(slot, res), events: this.take(slot, res.events) };
+  }
+
+  /**
+   * Renews the session's model credentials while a step runs (L-20): every `MODEL_RENEW_MS`, or sooner when those it
+   * holds are due, each renewal redacted before the session has it. A renewal that fails leaves the session on the
+   * credentials it holds (they last 5 minutes past their due time at least); the next tick, or the next step's renewal,
+   * tries again, and a step's renewal that fails fails that step. `stop` ends it, after any renewal in flight.
+   */
+  private renewDuring(slot: Slot, first: Record<string, string> | undefined): { stop(): Promise<void> } | undefined {
+    const live = slot.live!;
+    if (slot.model === null || live.renew === undefined) return undefined;
+    const creds = slot.model;
+    let stopped = false;
+    let timer: NodeJS.Timeout | undefined;
+    let inflight: Promise<void> = Promise.resolve();
+    const schedule = (model: Record<string, string> | undefined): void => {
+      if (stopped) return;
+      timer = setTimeout(() => {
+        inflight = (async () => {
+          let next = model;
+          try {
+            next = await creds.env();
+            addModelSecrets(slot.secrets, next);
+            await live.renew!(next);
+            syncSecrets(slot);
+          } catch {
+            // Kept on the credentials it holds; tried again below.
+          }
+          schedule(next);
+        })();
+      }, nextRenewal(model, this.o.clock().getTime()));
+    };
+    schedule(first);
+    return {
+      stop: async () => {
+        stopped = true;
+        clearTimeout(timer);
+        await inflight;
+      },
+    };
   }
 
   /**

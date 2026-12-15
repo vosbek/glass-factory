@@ -3,19 +3,24 @@
 // `result` message). Own tools run inside Claude Code behind the worker host's hooks (hooks.ts); models are Bedrock
 // application inference profiles (env.ts); transcripts outlive the host through the archive (archive.ts). Each model
 // call Claude Code answers is reported as a `model.call` event with the step that saw it (D-25).
-// @anchor deviation D-22 D-25 D-27 D-28 L-20: the Claude Agent SDK session driver behind the step protocol, with no settings sources, the skills in a plugin per session, the worker role renewed into the gf-worker profile, model-only credentials that restart Claude Code at a turn's start when renewed, the session's files owned by the agent's user, each model call as a model.call event, and a gateway's unknown operation as a harness error
+// @anchor deviation D-22 D-25 D-27 D-28 L-20: the Claude Agent SDK session driver behind the step protocol, with no settings sources, the skills in a root-owned plugin per session, the worker role renewed into the gf-worker profile, model-only credentials in a host-kept credential_process file, the agent's dirs handled never through a link, each model call as a model.call event, and a gateway's unknown operation as a harness error
 import { randomUUID } from 'node:crypto';
-import { lchown, mkdir, readdir, rename, rm, writeFile } from 'node:fs/promises';
-import { dirname, join } from 'node:path';
+import { mkdir, rename, rm, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
 import type { Options, Query, query as sdkQuery, SDKMessage, SDKResultMessage, SDKUserMessage } from '@anthropic-ai/claude-agent-sdk';
 import { PAUSED_SESSION_MS } from '@glass-factory/agent-host';
 import type { LiveSession, SessionContext, SessionDriver, StepInput } from '@glass-factory/agent-host';
 import type { Hook } from '@glass-factory/runtime';
 import { STEP_TIMEOUT_MS, StepFailed } from '@glass-factory/runtime';
 import type { EventInput, SessionSpec, SessionState, StepResponse, ToolCall, ToolDef, ToolHost, ToolResult, TurnOutcome } from '@glass-factory/runtime';
-import { findTranscript, restoreTranscript } from './archive.ts';
+import { agentLeaf, localAgentFs, setprivAgentFs } from './agent-fs.ts';
+import type { AgentFs, AgentOwner } from './agent-fs.ts';
+import { findTranscript, readTranscript, restoreTranscript } from './archive.ts';
 import type { SessionArchive } from './archive.ts';
-import { awsFiles, claudeSessionEnv, configDir, effortFor, pluginDir, projectDirName, ROLE_RENEW_MS, TIER_MODELS, workerProfileFiles } from './env.ts';
+import {
+  claudeSessionEnv, configDir, credsDir, effortFor, modelCredentialJson, modelFiles, modelProfileConfig, pluginDir, projectDirName, ROLE_RENEW_MS, TIER_MODELS,
+  workerProfileFiles,
+} from './env.ts';
 import type { ModelResolver, ModelRoute, RoleCreds, Tier } from './env.ts';
 import { configDirFence, OwnToolBridge, sessionHooks } from './hooks.ts';
 import type { SessionHooks } from './hooks.ts';
@@ -94,33 +99,24 @@ export interface ClaudeSessionDriverOptions {
    */
   executable?: { path: string; bin: string };
   /**
-   * The user Claude Code runs as, when it is not the host's (L-20): the session's working dir, its config dir (its
-   * transcripts) and its gf-worker profile files are given to it; its plugin dir (its skills) stays the host's, read-only
-   * to it. Default: none (Claude Code runs as the host).
+   * The user Claude Code runs as, when it is not the host's (L-20). The host makes the session's working dir and its
+   * config dir (its transcripts, its gf-worker profile) and gives each, alone, to that user (`agentLeaf`); every later
+   * write or delete in them runs as that user (`agentFs`), and a transcript is read only as that user's own regular file.
+   * The plugin dir (its skills) and the model credentials stay the host's, read-only to it. Default: none (Claude Code
+   * runs as the host).
    */
   agentUser?: { uid: number; gid: number };
-  /** Changes a path's owner, not following a link. Default: `lchown`. */
+  /** Changes a directory's owner, not following a link. Default: `lchown`. */
   chown?: (path: string, uid: number, gid: number) => Promise<void>;
-}
-
-/** Who a session's files are given to, and how: null when Claude Code runs as the host. */
-type Owner = { uid: number; gid: number; chown: (path: string, uid: number, gid: number) => Promise<void> } | null;
-
-/** Gives a path, and everything under a directory, to the owner; links are changed themselves, never followed. */
-async function giveTree(owner: Owner, path: string): Promise<void> {
-  if (owner === null) return;
-  await owner.chown(path, owner.uid, owner.gid);
-  let entries;
-  try {
-    entries = await readdir(path, { withFileTypes: true });
-  } catch {
-    return;
-  }
-  for (const e of entries) {
-    const p = join(path, e.name);
-    if (e.isDirectory()) await giveTree(owner, p);
-    else await owner.chown(p, owner.uid, owner.gid);
-  }
+  /** The writes and deletes in the agent's dirs. Default: as `agentUser` through setpriv, else in-process. */
+  agentFs?: AgentFs;
+  /** Where each session's skills plugin is made (`pluginDir`): root-owned in a runner. Default: `<workdir>/.gf-plugins`. */
+  pluginRoot?: string;
+  /**
+   * Where each session's model-only profile is kept (`credsDir`, L-20): root-owned, mode 0755, its files 0644. Default:
+   * `<workdir>/.gf-creds`.
+   */
+  credsRoot?: string;
 }
 
 /**
@@ -176,32 +172,35 @@ function dataOf(state: SessionState): ClaudeSessionData {
   return { sdkSessionId: d.sdkSessionId, archiveKey: d.archiveKey, transcript: d.transcript, usd: d.usd, reported: (reported as string[]).slice(-REPORTED_KEPT) };
 }
 
-/**
- * Empties the session's config dir but for its transcripts (`projects/`): what an agent may have written there (a
- * settings file, agents, hooks) never reaches the next run of the session. The driver then writes only the worker
- * profile there; the skills go to the session's plugin dir.
- */
-async function resetConfigDir(config: string): Promise<void> {
-  await mkdir(config, { recursive: true });
-  for (const name of await readdir(config)) if (name !== 'projects') await rm(join(config, name), { recursive: true, force: true });
-}
-
 /** The values of role credentials a tool could print: each is redacted. */
 const credValues = (c: RoleCreds): string[] => [c.accessKeyId, c.secretAccessKey, c.sessionToken];
 
-/** True when every variable of `want` has the same value in `have`. */
-const sameValues = (have: Record<string, string | undefined> | null, want: Record<string, string>): boolean =>
-  have !== null && Object.entries(want).every(([k, v]) => have[k] === v);
+const utf8 = (s: string): Uint8Array => new TextEncoder().encode(s);
 
 /**
- * Writes a file whole or not at all: a temporary file with mode 0600 beside it, given to the owner, renamed over it. The
- * file is never the host's for a moment once in place, and never another's while it is not.
+ * Writes the session's gf-worker profile (D-27) in its config dir, through `fs` (as the agent's user in a runner): its
+ * credentials and config files (`aws/`, mode 0700; files 0600), each replaced whole, so a tool reading the profile while
+ * it is renewed sees the old credentials or the new ones, never a part of either.
  */
-async function writeAtomic(file: string, body: string, owner: Owner): Promise<void> {
+async function writeWorkerProfile(fs: AgentFs, config: string, creds: RoleCreds, region: string): Promise<void> {
+  const body = workerProfileFiles(creds, region);
+  await fs.write(config, 'aws/credentials', utf8(body.credentials));
+  await fs.write(config, 'aws/config', utf8(body.config));
+}
+
+/** Deletes the session's gf-worker profile files (its role credentials): on close, and when an open fails. */
+async function removeWorkerProfile(fs: AgentFs, config: string): Promise<void> {
+  await fs.remove(config, 'aws');
+}
+
+/**
+ * Writes a file of the host's own, in a directory only the host writes, whole or not at all: a temporary file beside
+ * it (mode `mode`), renamed over it. A reader sees the old content or the new, never a part.
+ */
+async function writeHostFile(file: string, body: string, mode: number): Promise<void> {
   const tmp = `${file}.${randomUUID()}.tmp`;
   try {
-    await writeFile(tmp, body, { mode: 0o600, flag: 'wx' });
-    if (owner !== null) await owner.chown(tmp, owner.uid, owner.gid);
+    await writeFile(tmp, body, { mode, flag: 'wx' });
     await rename(tmp, file);
   } catch (err) {
     await rm(tmp, { force: true });
@@ -209,23 +208,23 @@ async function writeAtomic(file: string, body: string, owner: Owner): Promise<vo
   }
 }
 
-/**
- * Writes the session's gf-worker profile (D-27): its credentials and config files, each replaced atomically, so a tool
- * reading the profile while it is renewed sees the old credentials or the new ones, never a part of either. With an
- * agent user, its directory (mode 0700) and files (mode 0600) are that user's: its tools read them, nobody else.
- */
-async function writeWorkerProfile(config: string, creds: RoleCreds, region: string, owner: Owner): Promise<void> {
-  const files = awsFiles(config);
-  const body = workerProfileFiles(creds, region);
-  await mkdir(dirname(files.credentials), { recursive: true, mode: 0o700 });
-  if (owner !== null) await owner.chown(dirname(files.credentials), owner.uid, owner.gid);
-  await writeAtomic(files.credentials, body.credentials, owner);
-  await writeAtomic(files.config, body.config, owner);
+/** A session's model-only profile (L-20): the host's directory of its files, and the region of model calls. */
+interface ModelProfile {
+  dir: string;
+  region: string;
 }
 
-/** Deletes the session's gf-worker profile files (its role credentials): on close, and when an open fails. */
-async function removeWorkerProfile(config: string): Promise<void> {
-  await rm(dirname(awsFiles(config).credentials), { recursive: true, force: true });
+/**
+ * Writes the model-only profile's files: the credentials (`model.json`, the process-credentials format) and the config
+ * file whose gf-model profile reads them by `credential_process`. The directory is the host's (mode 0755) and the files
+ * are 0644: the agent reads them, never writes them. Each is replaced whole, so Claude Code's AWS SDK, which runs the
+ * `credential_process` again when the credentials it holds near their expiration, reads the old ones or the new ones.
+ */
+async function writeModelProfile(p: ModelProfile, model: Record<string, string>, worker: boolean | null): Promise<void> {
+  const files = modelFiles(p.dir);
+  await mkdir(p.dir, { recursive: true, mode: 0o755 });
+  await writeHostFile(files.json, modelCredentialJson(model), 0o644);
+  if (worker !== null) await writeHostFile(files.config, modelProfileConfig(p.dir, p.region, worker), 0o644);
 }
 
 export class ClaudeSessionDriver implements SessionDriver {
@@ -253,28 +252,36 @@ export class ClaudeSessionDriver implements SessionDriver {
     const who = { session: id, run: ctx?.run ?? null };
     const creds = await roleCreds?.(spec, who);
     const tiers = await tierRoutes(this.o.models, this.o.provisioned);
+    const model: ModelProfile | null = ctx?.model === undefined
+      ? null
+      : { dir: credsDir(this.o.credsRoot ?? join(this.o.workdir, '.gf-creds'), id), region: ctx.model.AWS_REGION ?? this.o.region };
     const env = claudeSessionEnv(spec, route, secrets, creds, {
       workdir: this.o.workdir, region: this.o.region, session: id, tiers,
       ...(this.o.extraEnv ? { extraEnv: this.o.extraEnv } : {}), ...(this.o.baseEnv ? { base: this.o.baseEnv } : {}),
-      ...(ctx?.model === undefined ? {} : { model: ctx.model }), ...(this.o.executable === undefined ? {} : { claudeBin: this.o.executable.bin }),
+      ...(model === null ? {} : { model }), ...(this.o.executable === undefined ? {} : { claudeBin: this.o.executable.bin }),
     });
-    const owner: Owner = this.o.agentUser === undefined ? null : { ...this.o.agentUser, chown: this.o.chown ?? lchown };
+    const user = this.o.agentUser;
+    const owner: AgentOwner | null = user === undefined ? null : { ...user, ...(this.o.chown === undefined ? {} : { chown: this.o.chown }) };
+    const fs = this.o.agentFs ?? (user === undefined ? localAgentFs : setprivAgentFs(user));
     const servers = treeMcpServers(spec.mcpServers);
     const cwd = join(this.o.workdir, projectDirName(id));
     const config = configDir(this.o.workdir, id);
-    const plugin = pluginDir(this.o.workdir, id);
-    await mkdir(cwd, { recursive: true });
-    await giveTree(owner, cwd);
-    await resetConfigDir(config);
+    const plugin = pluginDir(this.o.pluginRoot ?? join(this.o.workdir, '.gf-plugins'), id);
+    // The working dir and the config dir are the agent's, each alone: their parents stay the host's (L-20).
+    await agentLeaf(cwd, owner);
+    await agentLeaf(config, owner);
+    // What an earlier run left in the config dir (a settings file, agents, hooks, a link) never reaches this one; the
+    // transcript comes back from the archive, written as the agent's user.
+    await fs.clear(config);
     const skills = await placeSkillsPlugin(spec.skills, this.o.treeDir ?? this.o.workdir, plugin);
     try {
-      if (creds !== undefined) await writeWorkerProfile(config, creds, this.o.region, owner);
-      if (saved.archiveKey !== null && saved.transcript !== null) await restoreTranscript(this.o.archive, saved.archiveKey, config, saved.transcript);
-      // Claude Code, as the agent's user, writes its transcripts here; the restored one is the host's until now.
-      await giveTree(owner, config);
+      if (model !== null) await writeModelProfile(model, ctx!.model!, creds !== undefined);
+      if (creds !== undefined) await writeWorkerProfile(fs, config, creds, this.o.region);
+      if (saved.archiveKey !== null && saved.transcript !== null) await restoreTranscript(this.o.archive, saved.archiveKey, config, saved.transcript, fs);
     } catch (err) {
-      // A session that never opened leaves no role credentials behind.
-      await removeWorkerProfile(config);
+      // A session that never opened leaves no credentials behind.
+      await removeWorkerProfile(fs, config).catch(() => undefined);
+      if (model !== null) await rm(model.dir, { recursive: true, force: true });
       throw err;
     }
     const options: Options = {
@@ -300,14 +307,15 @@ export class ClaudeSessionDriver implements SessionDriver {
     byProfile.set(profileOf(route), spec.harness.model);
     return new ClaudeLiveSession(id, spec.worker, {
       models: { own: { logical: spec.harness.model, profile: profileOf(route) }, byProfile },
-      query: this.o.query, options, servers, archive: this.o.archive, configDir: config, saved,
+      query: this.o.query, options, servers, archive: this.o.archive, configDir: config, saved, fs, uid: user?.uid ?? null,
+      model: model === null ? null : { profile: model, last: modelCredentialJson(ctx!.model!) },
       timeoutMs: this.o.runtimeToolTimeoutMs ?? PAUSED_SESSION_MS, stepTimeoutMs: this.o.stepTimeoutMs ?? STEP_TIMEOUT_MS - 60_000,
       bridge: this.bridge, sandboxHost, fence: configDirFence(config, cwd, [plugin]),
       // What the session's tools can read in their environment: the host redacts these too.
       injected: [...spec.secrets.map((n) => env[n]!), ...(creds ? credValues(creds) : [])],
       role: creds === undefined || roleCreds === undefined
         ? null
-        : { creds, renew: () => roleCreds(spec, who), write: (c) => writeWorkerProfile(config, c, this.o.region, owner), clock: this.o.clock ?? (() => new Date()) },
+        : { creds, renew: () => roleCreds(spec, who), write: (c) => writeWorkerProfile(fs, config, c, this.o.region), clock: this.o.clock ?? (() => new Date()) },
     });
   }
 
@@ -376,6 +384,11 @@ interface SessionDeps {
   servers: Record<string, NonNullable<Options['mcpServers']>[string]>;
   archive: SessionArchive;
   configDir: string;
+  /** The writes and deletes in the agent's dirs, and the agent's uid (null: the host's own), its transcript's owner. */
+  fs: AgentFs;
+  uid: number | null;
+  /** The model-only profile, and the credentials last written to it; null when the session has none. */
+  model: { profile: ModelProfile; last: string } | null;
   saved: ClaudeSessionData;
   timeoutMs: number;
   stepTimeoutMs: number;
@@ -389,9 +402,7 @@ interface SessionDeps {
 
 class ClaudeLiveSession implements LiveSession {
   private q: Query | null = null;
-  /** The model credentials the running Claude Code was started with (L-20); null before it starts or without any. */
-  private qModel: Record<string, string | undefined> | null = null;
-  private input = new Input();
+  private readonly input = new Input();
   private readonly events = new Channel<Event>();
   private readonly hooks: SessionHooks;
   private saved: ClaudeSessionData;
@@ -454,7 +465,9 @@ class ClaudeLiveSession implements LiveSession {
     if (this.sdkSessionId !== null) {
       const transcript = await findTranscript(this.d.configDir, this.sdkSessionId);
       if (transcript === null) throw new Error(`session.no-transcript: Claude Code wrote no transcript for session "${this.id}"`);
-      const archiveKey = await this.d.archive.put(this.id, join(this.d.configDir, ...transcript.split('/')));
+      // Only the agent's own regular file, never through a link (L-20).
+      const body = await readTranscript(this.d.configDir, transcript, this.d.uid);
+      const archiveKey = await this.d.archive.put(this.id, transcript.slice(transcript.lastIndexOf('/') + 1), body);
       this.saved = { ...this.saved, sdkSessionId: this.sdkSessionId, archiveKey, transcript };
     }
     return { id: this.id, worker: this.worker, harnessType: HARNESS_TYPE, data: { ...this.saved, reported: [...this.reported] } };
@@ -467,16 +480,19 @@ class ClaudeLiveSession implements LiveSession {
   /**
    * Renews the role credentials when they expire within `ROLE_RENEW_MS` (S-046): assumes the role again and rewrites
    * the gf-worker profile. Earlier values stay in `secretValues()`, so an old value a tool printed is still redacted.
-   * Then takes the model credentials as they are now (L-20): Claude Code reads its environment once, when it starts, so
-   * when they changed it is restarted on its transcript with them, at the start of a turn (never during one: a turn
-   * finishes on the credentials it started with, which last 5 minutes past their renewal at least).
+   * Then writes the model credentials as they are now to the model-only profile when they changed (L-20): Claude Code's
+   * AWS SDK reads them again by the profile's `credential_process` when those it holds near their expiration, so the
+   * running Claude Code, even mid-turn, signs with the new ones and is never restarted for them.
    */
   async renew(model?: Record<string, string>): Promise<void> {
     if (this.closed) return;
     await this.renewRole();
-    if (model === undefined) return;
-    this.d.options = { ...this.d.options, env: { ...this.d.options.env, ...model } };
-    if (this.q !== null && this.turn === null && !sameValues(this.qModel, model)) this.restart();
+    const m = this.d.model;
+    if (model === undefined || m === null) return;
+    const next = modelCredentialJson(model);
+    if (next === m.last) return;
+    await writeModelProfile(m.profile, model, null);
+    m.last = next;
   }
 
   private async renewRole(): Promise<void> {
@@ -488,21 +504,6 @@ class ClaudeLiveSession implements LiveSession {
     for (const v of credValues(next)) if (!this.d.injected.includes(v)) this.d.injected.push(v);
     await role.write(next);
     role.creds = next;
-  }
-
-  /**
-   * Ends the running Claude Code between two turns, so the next turn starts a new one on the same transcript (`resume`)
-   * with the current options. Its own end is not the session's: what it still sends is dropped.
-   */
-  private restart(): void {
-    const q = this.q!;
-    this.q = null;
-    this.qModel = null;
-    this.offered = '[]';
-    this.input.end();
-    this.input = new Input();
-    q.close();
-    if (this.sdkSessionId !== null) this.d.options = { ...this.d.options, resume: this.sdkSessionId };
   }
 
   policyHooks(): Hook[] {
@@ -521,7 +522,11 @@ class ClaudeLiveSession implements LiveSession {
     try {
       await this.hooks.settle();
     } finally {
-      await removeWorkerProfile(this.d.configDir);
+      try {
+        await removeWorkerProfile(this.d.fs, this.d.configDir);
+      } finally {
+        if (this.d.model !== null) await rm(this.d.model.profile.dir, { recursive: true, force: true });
+      }
     }
   }
 
@@ -598,21 +603,15 @@ class ClaudeLiveSession implements LiveSession {
       return;
     }
     this.q = this.d.query({ prompt: this.input, options: { ...this.d.options, mcpServers: servers, hooks: this.hooks.hooks } });
-    this.qModel = { ...this.d.options.env };
     void this.pump(this.q);
   }
 
-  /** Reads a Claude Code's messages into the session's events while it is the session's own (`restart` replaces it). */
   private async pump(q: Query): Promise<void> {
-    const own = () => this.q === q;
     try {
-      for await (const message of q) {
-        if (!own()) return;
-        this.events.push(message.type === 'result' ? { kind: 'message', message, open: this.hooks.open() } : { kind: 'message', message });
-      }
-      if (own()) this.events.push({ kind: 'end' });
+      for await (const message of q) this.events.push(message.type === 'result' ? { kind: 'message', message, open: this.hooks.open() } : { kind: 'message', message });
+      this.events.push({ kind: 'end' });
     } catch (error) {
-      if (own()) this.events.push({ kind: 'error', error });
+      this.events.push({ kind: 'error', error });
     }
   }
 

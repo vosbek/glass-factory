@@ -9,8 +9,9 @@ export type StepInput = StepRequest['input'];
 export interface SessionContext {
   run: string;
   /**
-   * The model-only credentials the session's agent signs its model calls with (L-20), as environment variables; none:
-   * the agent uses the ambient credentials (a local run).
+   * The model-only credentials the session's agent signs its model calls with (L-20), by the names of the AWS
+   * variables (`ModelEnv`, with `AWS_CREDENTIAL_EXPIRATION`); the harness keeps them where the agent's AWS SDK reads
+   * them (a credential_process file), never in its environment. None: the agent uses the ambient credentials (a local run).
    */
   model?: Record<string, string>;
 }
@@ -30,9 +31,10 @@ export interface LiveSession {
    */
   secretValues?(): string[];
   /**
-   * Renews what the session holds that expires (role credentials). The host calls it before each step, with the
-   * session's model credentials as they are now when it has them (`SessionContext.model`), then reads `secretValues()`
-   * again, so renewed values are redacted from that step on. A failure fails the step.
+   * Renews what the session holds that expires (role credentials, model credentials). The host calls it before each
+   * step, and every `MODEL_RENEW_MS` while a step runs, with the session's model credentials as they are now when it
+   * has them (`SessionContext.model`), then reads `secretValues()` again, so renewed values are redacted from then on.
+   * A failure before a step fails the step; one during a step leaves the session on what it holds.
    */
   renew?(model?: Record<string, string>): Promise<void>;
   /** Policy hooks the session brings (a fence on its own config): the host runs them after the tree's hooks. */

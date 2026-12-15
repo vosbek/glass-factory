@@ -441,6 +441,25 @@ From: task 9 (M-3); [Glass Factory on AWS](aws.md), "Removing a model".
   succeed, and drift is `IN_SYNC` after.
 - **If not:** report each deploy's outcome and the stack it failed on.
 
+### MG-21 · A restarted Claude Code's cost includes the earlier turns (core)
+From: task 1 of plan 5, fix round 1 (M-7).
+- **Do:** run a two-turn smoke whose session resumes on a new Claude Code process between the turns (after the
+  runtime session's idle end, or on another runner host), and read each turn's `total_cost_usd` in the runtime log.
+- **Expect:** a restarted Claude Code process's `total_cost_usd` includes the earlier turns (else the D-1 meter
+  under-counts).
+- **If not:** report both totals; the harness's delta then bills only the turns since the restart (MG-6 at the CLI).
+
+### MG-22 · A long turn picks up renewed model credentials (core)
+From: task 1 of plan 5, fix round 1 (I-2, L-20).
+- **Do:** run a smoke whose one turn lasts past an hour (`smoke --tree minimal --text "For 70 minutes, every 5 minutes, run date with Bash and reply with the time. Then reply done."`).
+  Meanwhile watch `/run/gf-creds/<session>/model.json` change (its `Expiration`), from the runtime's shell if one is
+  open to you, or in the runtime log's renewals.
+- **Expect:** exit 0; no `ExpiredToken` or `security token included in the request is expired` in the runtime log
+  (`logs ExpiredToken`): Claude Code's AWS SDK ran the gf-model profile's `credential_process` again and signed with
+  the renewed credentials, with no restart.
+- **If not:** report the first expired call's time against the file's `Expiration`; Claude Code then caches its
+  credentials past their expiration, and a turn longer than an hour fails its model calls (L-20).
+
 ## Runtimes and network
 
 ### RN-1 · AgentCore Runtime runs this deployment (core)

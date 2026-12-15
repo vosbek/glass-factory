@@ -53,6 +53,12 @@ const endpointOf = (b: Built, service: string): Props => {
 const policyResources = (e: Props): string[] => ((e.PolicyDocument as { Statement: Props[] }).Statement).flatMap((st) => [st.Resource].flat().map(text));
 /** A rule's domains: its list's `Domains`, by the list's logical id in `FirewallDomainListId`. */
 const domainsOf = (b: Built, rule: Props): string[] => domainLists(b)[((rule.FirewallDomainListId as { 'Fn::GetAtt': string[] })['Fn::GetAtt'])[0]!]!;
+type ModelRole = { id: string; trust: Props[]; statements: Props[] };
+/** The model-only role (L-20): its trust and its inline statements. */
+const modelRoles = (b: Built): ModelRole[] => ofType(b.agents, 'AWS::IAM::Role').filter(([id]) => id.startsWith('ModelOnlyRole')).map(([id, r]) => {
+  const p = r.Properties as { AssumeRolePolicyDocument: { Statement: Props[] }; Policies?: Array<{ PolicyDocument: { Statement: Props[] } }> };
+  return { id, trust: p.AssumeRolePolicyDocument.Statement, statements: (p.Policies ?? []).flatMap((x) => x.PolicyDocument.Statement) };
+});
 const policies = (b: Built) => ofType(b.agents, 'AWS::IAM::Policy').map(([, r]) => r.Properties as { Roles: { Ref: string }[]; PolicyDocument: { Statement: Props[] } });
 /** Every statement of the policies attached to a runtime's role. */
 const statementsOf = (b: Built, rt: Props): Props[] => {
@@ -307,14 +313,13 @@ describe('agents stack', () => {
     const rst = statementsOf(b, runner);
     expect(rst.flatMap(actionsOf).filter((a) => /^bedrock:Invoke/.test(a) || a === 'bedrock:*' || a === '*')).toEqual([]);
     expect(rst.filter((s) => JSON.stringify(s.Resource).includes('foundation-model'))).toEqual([]);
-    // In their place: invoke the deployment's one gateway, by an ARN built from its name (a gateway id is its name, a
+    // Nor the gateway, nor a profile (T1-3): the host makes no model call; its sessions sign theirs with the model-only role.
+    expect(rst.flatMap(actionsOf).filter((a) => a.startsWith('bedrock:') || a === 'bedrock-agentcore:InvokeGateway')).toEqual([]);
+    // That role invokes the deployment's one gateway, by an ARN built from its name (a gateway id is its name, a
     // hyphen and 10 characters), never imported from the models stack.
-    const gw = rst.find((s) => s.Sid === 'ModelGateway')!;
+    const gw = modelRoles(b)[0]!.statements.find((s) => s.Sid === 'ModelGateway')!;
     expect(actionsOf(gw)).toEqual(['bedrock-agentcore:InvokeGateway']);
     expect([gw.Resource].flat().map(text)).toEqual(['arn:<AWS::Partition>:bedrock-agentcore:us-east-1:<AWS::AccountId>:gateway/gf-models-??????????']);
-    // Claude Code still reads its profiles' details from the Bedrock control plane.
-    const info = rst.find((s) => s.Sid === 'ModelProfiles')!;
-    expect(actionsOf(info)).toEqual(['bedrock:GetInferenceProfile']);
     // The DNS firewall resolves the gateway's host, and not Bedrock runtime, which the role can no longer call.
     const ordered = [...rulesOf(b)[0]!].sort((x, y) => (x.Priority as number) - (y.Priority as number));
     expect(sorted(domainsOf(b, ordered[0]!))).toEqual(PLATFORM);
@@ -338,6 +343,7 @@ describe('agents stack', () => {
     const ordered = [...rulesOf(b)[0]!].sort((x, y) => (x.Priority as number) - (y.Priority as number));
     expect(sorted(domainsOf(b, ordered[0]!))).toEqual(PLATFORM_DIRECT);
     expect(statementsOf(b, runner).flatMap(actionsOf)).not.toContain('bedrock-agentcore:InvokeGateway');
+    expect(modelRoles(b)[0]!.statements.flatMap(actionsOf)).not.toContain('bedrock-agentcore:InvokeGateway');
   });
 
   it('IAM is scoped to the stack resources: spill listing by prefix, secrets by prefix, models by profile; the driver invokes runners and answers task tokens', () => {
@@ -362,13 +368,16 @@ describe('agents stack', () => {
     const transcripts = rst.find((s) => s.Sid === 'Transcripts')!;
     expect([transcripts.Resource].flat().map(text)).toEqual(['arn:<AWS::Partition>:s3:::gf-sessions-<AWS::AccountId>-us-east-1/transcripts/minimal/*']);
     expect(statementsOf(b, driver).find((s) => s.Sid === 'Transcripts')).toBeUndefined();
-    const invoke = rst.find((s) => actionsOf(s).includes('bedrock:InvokeModel') && JSON.stringify(s.Resource).includes('Fn::ImportValue'))!;
+    // No model grant on the runner (T1-3): the model-only role holds them, by profile (its own test below).
+    expect(rst.flatMap(actionsOf).filter((a) => a.startsWith('bedrock:') || a === 'bedrock-agentcore:InvokeGateway')).toEqual([]);
+    const mst = modelRoles(b)[0]!.statements;
+    const invoke = mst.find((s) => actionsOf(s).includes('bedrock:InvokeModel') && JSON.stringify(s.Resource).includes('Fn::ImportValue'))!;
     expect(actionsOf(invoke).sort()).toEqual(['bedrock:GetInferenceProfile', 'bedrock:InvokeModel', 'bedrock:InvokeModelWithResponseStream']);
     // Foundation models and the source system profiles only through our own profiles (a single-valued key: StringEquals).
-    const through = rst.find((s) => s.Sid === 'ModelsThroughProfiles')!;
+    const through = mst.find((s) => s.Sid === 'ModelsThroughProfiles')!;
     expect([through.Resource].flat().map(text)).toContain('arn:<AWS::Partition>:bedrock:*::foundation-model/*');
     expect(through.Condition).toEqual({ StringEquals: { 'bedrock:InferenceProfileArn': invoke.Resource } });
-    expect(rst.filter((s) => JSON.stringify(s.Resource).includes('foundation-model'))).toEqual([through]);
+    expect(rst.filter((s) => JSON.stringify(s.Resource).includes('foundation-model'))).toEqual([]);
     // The model parameters, each by name: no wildcard.
     const params = JSON.stringify(rst.find((s) => actionsOf(s).includes('ssm:GetParameter'))!.Resource);
     for (const p of ['claude-haiku-5-5', 'claude-opus-5-5', 'claude-sonnet-5-5', 'route']) expect(params).toContain(`:parameter/gf/models/${p}"`);
@@ -409,11 +418,6 @@ describe('agents stack', () => {
 });
 
 describe('the model-only role (L-20)', () => {
-  type Role = { id: string; trust: Props[]; statements: Props[] };
-  const modelRoles = (b: Built): Role[] => ofType(b.agents, 'AWS::IAM::Role').filter(([id]) => id.startsWith('ModelOnlyRole')).map(([id, r]) => {
-    const p = r.Properties as { AssumeRolePolicyDocument: { Statement: Props[] }; Policies?: Array<{ PolicyDocument: { Statement: Props[] } }> };
-    return { id, trust: p.AssumeRolePolicyDocument.Statement, statements: (p.Policies ?? []).flatMap((x) => x.PolicyDocument.Statement) };
-  });
   const roleIdOf = (rt: Props): string => (rt.RoleArn as { 'Fn::GetAtt': string[] })['Fn::GetAtt'][0]!;
   const two = () => planOf([runtime({ runner: 'one', policy: null }), runtime({ runner: 'two', policy: null })]);
 
@@ -446,17 +450,22 @@ describe('the model-only role (L-20)', () => {
     expect(role!.statements.map((s) => s.Sid).sort()).toEqual(['ModelProfiles', 'ModelsThroughProfiles']);
   });
 
-  it('on the gateway route it also allows bedrock-agentcore:InvokeGateway, on the deployment\'s gateway only', () => {
+  it('on the gateway route it allows exactly bedrock-agentcore:InvokeGateway on the deployment\'s gateway and bedrock:GetInferenceProfile on its profiles: no InvokeModel', () => {
     const b = build(minimalPlan());
     const [role] = modelRoles(b);
     const actions = [...new Set(role!.statements.flatMap(actionsOf))].sort();
-    expect(actions).toEqual([...MODEL_ONLY_ACTIONS, ...MODEL_GATEWAY_ACTIONS].sort());
-    expect(MODEL_GATEWAY_ACTIONS).toEqual(['bedrock-agentcore:InvokeGateway']);
+    expect(actions).toEqual([...MODEL_GATEWAY_ACTIONS].sort());
+    expect(MODEL_GATEWAY_ACTIONS).toEqual(['bedrock-agentcore:InvokeGateway', 'bedrock:GetInferenceProfile']);
+    expect(actions.filter((a) => a.startsWith('bedrock:Invoke'))).toEqual([]);
+    expect(role!.statements.map((s) => s.Sid).sort()).toEqual(['ModelGateway', 'ModelProfiles']);
     const gw = role!.statements.find((s) => s.Sid === 'ModelGateway')!;
     expect(actionsOf(gw)).toEqual(['bedrock-agentcore:InvokeGateway']);
-    // The same grant the runner role holds (D-25): by the gateway's ARN pattern.
-    const runner = runtimeNamed(b, runtimeName('gf', 'minimal-light-44136fa3'));
-    expect(gw.Resource).toEqual(statementsOf(b, runner).find((s) => s.Sid === 'ModelGateway')!.Resource);
+    // By the gateway's ARN pattern (D-25), never an export.
+    expect([gw.Resource].flat().map(text)).toEqual(['arn:<AWS::Partition>:bedrock-agentcore:us-east-1:<AWS::AccountId>:gateway/gf-models-??????????']);
+    const profiles = role!.statements.find((s) => s.Sid === 'ModelProfiles')!;
+    expect(actionsOf(profiles)).toEqual(['bedrock:GetInferenceProfile']);
+    for (const r of [profiles.Resource].flat()) expect(JSON.stringify(r)).toMatch(/Fn::ImportValue.*Profile.*InferenceProfileArn/);
+    expect(role!.statements.filter((s) => JSON.stringify(s.Resource).includes('foundation-model'))).toEqual([]);
   });
 
   it('each runner role may sts:AssumeRole on it, and nothing else is new; the runner gets its ARN as GF_MODEL_ROLE_ARN; the driver neither', () => {
@@ -469,10 +478,11 @@ describe('the model-only role (L-20)', () => {
       const st = statementsOf(b, rt);
       const grant = st.filter((s) => JSON.stringify(s.Resource).includes(role!.id));
       expect(grant).toEqual([{ Sid: 'ModelOnlyRole', Effect: 'Allow', Action: 'sts:AssumeRole', Resource: arn }]);
-      // The runner's statements are those it had before (the AgentCore construct's, the image pull's, ours), and this one.
+      // The runner's statements: the AgentCore construct's, the image pull's, ours, and this one. No model grant (T1-3):
+      // no ModelGateway, ModelProfiles or ModelsThroughProfiles.
       expect(st.map((s) => s.Sid ?? `(${actionsOf(s).join(' ')})`).sort()).toEqual([
-        '(ecr:BatchCheckLayerAvailability ecr:GetDownloadUrlForLayer ecr:BatchGetImage)', '(ecr:GetAuthorizationToken)', 'CloudWatchMetrics', 'DataKey', 'DescribeLogGroups', 'GetAgentAccessToken', 'LedgerItems', 'LogGroupAccess', 'LogStreamAccess', 'ModelGateway',
-        'ModelOnlyRole', 'ModelParameters', 'ModelProfiles', 'RunItems', 'SpillListing', 'SpillObjects', 'Transcripts', 'TreeSecrets', 'TreeSecretsBatch',
+        '(ecr:BatchCheckLayerAvailability ecr:GetDownloadUrlForLayer ecr:BatchGetImage)', '(ecr:GetAuthorizationToken)', 'CloudWatchMetrics', 'DataKey', 'DescribeLogGroups', 'GetAgentAccessToken', 'LedgerItems', 'LogGroupAccess', 'LogStreamAccess',
+        'ModelOnlyRole', 'ModelParameters', 'RunItems', 'SpillListing', 'SpillObjects', 'Transcripts', 'TreeSecrets', 'TreeSecretsBatch',
         'TreeSnapshots', 'WorkerRoleTags', 'WorkerRoles', 'XRayAccess',
       ].sort());
       expect((rt.EnvironmentVariables as Props).GF_MODEL_ROLE_ARN).toEqual(arn);

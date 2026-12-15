@@ -2369,6 +2369,14 @@
       }
     },
     {
+      "id": "rt:module:packages/harness-claude/src/agent-fs.ts",
+      "kind": "module",
+      "label": "packages/harness-claude/src/agent-fs.ts",
+      "source": {
+        "file": "packages/harness-claude/src/agent-fs.ts"
+      }
+    },
+    {
       "id": "rt:module:packages/harness-claude/src/archive.ts",
       "kind": "module",
       "label": "packages/harness-claude/src/archive.ts",
@@ -4169,6 +4177,14 @@
       }
     },
     {
+      "id": "rt:symbol:packages/agent-host/src/model-credentials.ts#MODEL_ASSUME_BACKOFF_MS",
+      "kind": "symbol",
+      "label": "MODEL_ASSUME_BACKOFF_MS",
+      "source": {
+        "file": "packages/agent-host/src/model-credentials.ts"
+      }
+    },
+    {
       "id": "rt:symbol:packages/agent-host/src/model-credentials.ts#MODEL_CREDENTIALS_MS",
       "kind": "symbol",
       "label": "MODEL_CREDENTIALS_MS",
@@ -4265,6 +4281,14 @@
       }
     },
     {
+      "id": "rt:symbol:packages/agent-host/src/runner-dockerfile.ts#CREDS_ROOT",
+      "kind": "symbol",
+      "label": "CREDS_ROOT",
+      "source": {
+        "file": "packages/agent-host/src/runner-dockerfile.ts"
+      }
+    },
+    {
       "id": "rt:symbol:packages/agent-host/src/runner-dockerfile.ts#GF_CLAUDE_PATH",
       "kind": "symbol",
       "label": "GF_CLAUDE_PATH",
@@ -4313,6 +4337,14 @@
       }
     },
     {
+      "id": "rt:symbol:packages/agent-host/src/runner-dockerfile.ts#PLUGIN_ROOT",
+      "kind": "symbol",
+      "label": "PLUGIN_ROOT",
+      "source": {
+        "file": "packages/agent-host/src/runner-dockerfile.ts"
+      }
+    },
+    {
       "id": "rt:symbol:packages/agent-host/src/runner-dockerfile.ts#RunnerImage",
       "kind": "symbol",
       "label": "RunnerImage",
@@ -4321,9 +4353,25 @@
       }
     },
     {
+      "id": "rt:symbol:packages/agent-host/src/runner-dockerfile.ts#SETPRIV_PATH",
+      "kind": "symbol",
+      "label": "SETPRIV_PATH",
+      "source": {
+        "file": "packages/agent-host/src/runner-dockerfile.ts"
+      }
+    },
+    {
       "id": "rt:symbol:packages/agent-host/src/runner-dockerfile.ts#UTIL_LINUX",
       "kind": "symbol",
       "label": "UTIL_LINUX",
+      "source": {
+        "file": "packages/agent-host/src/runner-dockerfile.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/agent-host/src/runner-dockerfile.ts#WORK_ROOT",
+      "kind": "symbol",
+      "label": "WORK_ROOT",
       "source": {
         "file": "packages/agent-host/src/runner-dockerfile.ts"
       }
@@ -4462,6 +4510,14 @@
       "label": "StepInput",
       "source": {
         "file": "packages/agent-host/src/session-driver.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/agent-host/src/worker.ts#MODEL_RENEW_MS",
+      "kind": "symbol",
+      "label": "MODEL_RENEW_MS",
+      "source": {
+        "file": "packages/agent-host/src/worker.ts"
       }
     },
     {
@@ -5969,6 +6025,70 @@
       }
     },
     {
+      "id": "rt:symbol:packages/harness-claude/src/agent-fs.ts#AgentFs",
+      "kind": "symbol",
+      "label": "AgentFs",
+      "source": {
+        "file": "packages/harness-claude/src/agent-fs.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/harness-claude/src/agent-fs.ts#AgentOwner",
+      "kind": "symbol",
+      "label": "AgentOwner",
+      "source": {
+        "file": "packages/harness-claude/src/agent-fs.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/harness-claude/src/agent-fs.ts#SETPRIV",
+      "kind": "symbol",
+      "label": "SETPRIV",
+      "source": {
+        "file": "packages/harness-claude/src/agent-fs.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/harness-claude/src/agent-fs.ts#agentLeaf",
+      "kind": "symbol",
+      "label": "agentLeaf",
+      "source": {
+        "file": "packages/harness-claude/src/agent-fs.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/harness-claude/src/agent-fs.ts#localAgentFs",
+      "kind": "symbol",
+      "label": "localAgentFs",
+      "source": {
+        "file": "packages/harness-claude/src/agent-fs.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/harness-claude/src/agent-fs.ts#readAgentFile",
+      "kind": "symbol",
+      "label": "readAgentFile",
+      "source": {
+        "file": "packages/harness-claude/src/agent-fs.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/harness-claude/src/agent-fs.ts#setprivAgentFs",
+      "kind": "symbol",
+      "label": "setprivAgentFs",
+      "source": {
+        "file": "packages/harness-claude/src/agent-fs.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/harness-claude/src/agent-fs.ts#setprivArgs",
+      "kind": "symbol",
+      "label": "setprivArgs",
+      "source": {
+        "file": "packages/harness-claude/src/agent-fs.ts"
+      }
+    },
+    {
       "id": "rt:symbol:packages/harness-claude/src/archive.ts#SessionArchive",
       "kind": "port",
       "label": "SessionArchive",
@@ -5980,6 +6100,14 @@
       "id": "rt:symbol:packages/harness-claude/src/archive.ts#findTranscript",
       "kind": "symbol",
       "label": "findTranscript",
+      "source": {
+        "file": "packages/harness-claude/src/archive.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/harness-claude/src/archive.ts#readTranscript",
+      "kind": "symbol",
+      "label": "readTranscript",
       "source": {
         "file": "packages/harness-claude/src/archive.ts"
       }
@@ -6068,6 +6196,14 @@
       "id": "rt:symbol:packages/harness-claude/src/env.ts#HOST_KEEP",
       "kind": "symbol",
       "label": "HOST_KEEP",
+      "source": {
+        "file": "packages/harness-claude/src/env.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/harness-claude/src/env.ts#MODEL_PROFILE",
+      "kind": "symbol",
+      "label": "MODEL_PROFILE",
       "source": {
         "file": "packages/harness-claude/src/env.ts"
       }
@@ -6169,9 +6305,49 @@
       }
     },
     {
+      "id": "rt:symbol:packages/harness-claude/src/env.ts#credsDir",
+      "kind": "symbol",
+      "label": "credsDir",
+      "source": {
+        "file": "packages/harness-claude/src/env.ts"
+      }
+    },
+    {
       "id": "rt:symbol:packages/harness-claude/src/env.ts#effortFor",
       "kind": "symbol",
       "label": "effortFor",
+      "source": {
+        "file": "packages/harness-claude/src/env.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/harness-claude/src/env.ts#modelCredentialJson",
+      "kind": "symbol",
+      "label": "modelCredentialJson",
+      "source": {
+        "file": "packages/harness-claude/src/env.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/harness-claude/src/env.ts#modelFiles",
+      "kind": "symbol",
+      "label": "modelFiles",
+      "source": {
+        "file": "packages/harness-claude/src/env.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/harness-claude/src/env.ts#modelProfileConfig",
+      "kind": "symbol",
+      "label": "modelProfileConfig",
+      "source": {
+        "file": "packages/harness-claude/src/env.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/harness-claude/src/env.ts#modelProfileEnv",
+      "kind": "symbol",
+      "label": "modelProfileEnv",
       "source": {
         "file": "packages/harness-claude/src/env.ts"
       }
@@ -14354,6 +14530,11 @@
     },
     {
       "from": "rt:module:packages/agent-host/src/model-credentials.ts",
+      "to": "rt:symbol:packages/agent-host/src/model-credentials.ts#MODEL_ASSUME_BACKOFF_MS",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/agent-host/src/model-credentials.ts",
       "to": "rt:symbol:packages/agent-host/src/model-credentials.ts#MODEL_CREDENTIALS_MS",
       "kind": "contains"
     },
@@ -14434,6 +14615,11 @@
     },
     {
       "from": "rt:module:packages/agent-host/src/runner-dockerfile.ts",
+      "to": "rt:symbol:packages/agent-host/src/runner-dockerfile.ts#CREDS_ROOT",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/agent-host/src/runner-dockerfile.ts",
       "to": "rt:symbol:packages/agent-host/src/runner-dockerfile.ts#GF_CLAUDE_PATH",
       "kind": "contains"
     },
@@ -14464,12 +14650,27 @@
     },
     {
       "from": "rt:module:packages/agent-host/src/runner-dockerfile.ts",
+      "to": "rt:symbol:packages/agent-host/src/runner-dockerfile.ts#PLUGIN_ROOT",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/agent-host/src/runner-dockerfile.ts",
       "to": "rt:symbol:packages/agent-host/src/runner-dockerfile.ts#RunnerImage",
       "kind": "contains"
     },
     {
       "from": "rt:module:packages/agent-host/src/runner-dockerfile.ts",
+      "to": "rt:symbol:packages/agent-host/src/runner-dockerfile.ts#SETPRIV_PATH",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/agent-host/src/runner-dockerfile.ts",
       "to": "rt:symbol:packages/agent-host/src/runner-dockerfile.ts#UTIL_LINUX",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/agent-host/src/runner-dockerfile.ts",
+      "to": "rt:symbol:packages/agent-host/src/runner-dockerfile.ts#WORK_ROOT",
       "kind": "contains"
     },
     {
@@ -14611,6 +14812,11 @@
       "from": "rt:module:packages/agent-host/src/session-driver.ts",
       "to": "rt:package:runtime",
       "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/agent-host/src/worker.ts",
+      "to": "rt:symbol:packages/agent-host/src/worker.ts#MODEL_RENEW_MS",
+      "kind": "contains"
     },
     {
       "from": "rt:module:packages/agent-host/src/worker.ts",
@@ -16013,6 +16219,56 @@
       "kind": "contains"
     },
     {
+      "from": "rt:module:packages/harness-claude/src/agent-fs.ts",
+      "to": "rt:symbol:packages/harness-claude/src/agent-fs.ts#AgentFs",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/harness-claude/src/agent-fs.ts",
+      "to": "rt:symbol:packages/harness-claude/src/agent-fs.ts#AgentOwner",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/harness-claude/src/agent-fs.ts",
+      "to": "rt:symbol:packages/harness-claude/src/agent-fs.ts#SETPRIV",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/harness-claude/src/agent-fs.ts",
+      "to": "rt:symbol:packages/harness-claude/src/agent-fs.ts#agentLeaf",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/harness-claude/src/agent-fs.ts",
+      "to": "rt:symbol:packages/harness-claude/src/agent-fs.ts#localAgentFs",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/harness-claude/src/agent-fs.ts",
+      "to": "rt:symbol:packages/harness-claude/src/agent-fs.ts#readAgentFile",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/harness-claude/src/agent-fs.ts",
+      "to": "rt:symbol:packages/harness-claude/src/agent-fs.ts#setprivAgentFs",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/harness-claude/src/agent-fs.ts",
+      "to": "rt:symbol:packages/harness-claude/src/agent-fs.ts#setprivArgs",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/harness-claude/src/agent-fs.ts",
+      "to": "rt:package:agent-host",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/harness-claude/src/agent-fs.ts",
+      "to": "spec:deviation:L-20",
+      "kind": "realizes"
+    },
+    {
       "from": "rt:module:packages/harness-claude/src/archive.ts",
       "to": "rt:symbol:packages/harness-claude/src/archive.ts#SessionArchive",
       "kind": "contains"
@@ -16024,8 +16280,18 @@
     },
     {
       "from": "rt:module:packages/harness-claude/src/archive.ts",
+      "to": "rt:symbol:packages/harness-claude/src/archive.ts#readTranscript",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/harness-claude/src/archive.ts",
       "to": "rt:symbol:packages/harness-claude/src/archive.ts#restoreTranscript",
       "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/harness-claude/src/archive.ts",
+      "to": "rt:module:packages/harness-claude/src/agent-fs.ts",
+      "kind": "imports"
     },
     {
       "from": "rt:module:packages/harness-claude/src/driver.ts",
@@ -16061,6 +16327,11 @@
       "from": "rt:module:packages/harness-claude/src/driver.ts",
       "to": "rt:symbol:packages/harness-claude/src/driver.ts#tierRoutes",
       "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/harness-claude/src/driver.ts",
+      "to": "rt:module:packages/harness-claude/src/agent-fs.ts",
+      "kind": "imports"
     },
     {
       "from": "rt:module:packages/harness-claude/src/driver.ts",
@@ -16149,6 +16420,11 @@
     },
     {
       "from": "rt:module:packages/harness-claude/src/env.ts",
+      "to": "rt:symbol:packages/harness-claude/src/env.ts#MODEL_PROFILE",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/harness-claude/src/env.ts",
       "to": "rt:symbol:packages/harness-claude/src/env.ts#ModelResolver",
       "kind": "contains"
     },
@@ -16209,7 +16485,32 @@
     },
     {
       "from": "rt:module:packages/harness-claude/src/env.ts",
+      "to": "rt:symbol:packages/harness-claude/src/env.ts#credsDir",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/harness-claude/src/env.ts",
       "to": "rt:symbol:packages/harness-claude/src/env.ts#effortFor",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/harness-claude/src/env.ts",
+      "to": "rt:symbol:packages/harness-claude/src/env.ts#modelCredentialJson",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/harness-claude/src/env.ts",
+      "to": "rt:symbol:packages/harness-claude/src/env.ts#modelFiles",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/harness-claude/src/env.ts",
+      "to": "rt:symbol:packages/harness-claude/src/env.ts#modelProfileConfig",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/harness-claude/src/env.ts",
+      "to": "rt:symbol:packages/harness-claude/src/env.ts#modelProfileEnv",
       "kind": "contains"
     },
     {
@@ -16306,6 +16607,11 @@
       "from": "rt:module:packages/harness-claude/src/hooks.ts",
       "to": "spec:deviation:L-17",
       "kind": "realizes"
+    },
+    {
+      "from": "rt:module:packages/harness-claude/src/index.ts",
+      "to": "rt:module:packages/harness-claude/src/agent-fs.ts",
+      "kind": "imports"
     },
     {
       "from": "rt:module:packages/harness-claude/src/index.ts",
@@ -22540,6 +22846,11 @@
     {
       "from": "rt:package:aws",
       "to": "rt:module:packages/aws/src/trees.ts",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:harness-claude",
+      "to": "rt:module:packages/harness-claude/src/agent-fs.ts",
       "kind": "contains"
     },
     {

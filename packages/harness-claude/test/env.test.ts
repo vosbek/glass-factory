@@ -1,7 +1,7 @@
 import { join } from 'node:path';
 import type { SessionSpec } from '@glass-factory/runtime';
 import { describe, expect, it } from 'vitest';
-import { claudeSessionEnv, effortFor, reservedSecretName, sessionEnv, workerProfileFiles } from '../src/index.ts';
+import { claudeSessionEnv, effortFor, modelCredentialJson, modelProfileConfig, modelProfileEnv, reservedSecretName, sessionEnv, workerProfileFiles } from '../src/index.ts';
 import type { EnvHost, ModelRoute } from '../src/index.ts';
 
 // Stand-ins for profile ARNs: the code never checks more than the `arn:` prefix, so tests use no real ARN shape.
@@ -199,10 +199,13 @@ const HOST_ENV = {
   LANG: 'C.UTF-8',
   TZ: 'UTC',
 };
-const MODEL = { AWS_ACCESS_KEY_ID: 'ASIAMODEL0001', AWS_SECRET_ACCESS_KEY: 'model-secret-0001', AWS_SESSION_TOKEN: 'model-token-0001', AWS_REGION: 'us-east-1' };
+// The model-only profile (L-20): the host's directory of its files, and the region of model calls.
+const PROFILE = { dir: '/run/gf-creds/s', region: 'us-east-1' };
+const MODEL = modelProfileEnv(PROFILE);
 
 describe('sessionEnv, the allow-list of a model-only session', () => {
-  it('keeps only PATH, HOME, LANG and TZ of the host, then the extras, then the model credentials', () => {
+  it('keeps only PATH, HOME, LANG and TZ of the host, then the extras, then the model-only profile\'s variables', () => {
+    expect(MODEL).toEqual({ AWS_CONFIG_FILE: join('/run/gf-creds/s', 'config'), AWS_PROFILE: 'gf-model', AWS_REGION: 'us-east-1' });
     const env = sessionEnv(HOST_ENV, MODEL, { CLAUDE_CODE_USE_BEDROCK: '1', GF_CLAUDE_BIN: '/opt/gf/claude' });
     expect(env).toEqual({
       PATH: '/opt/node/bin:/usr/bin', HOME: '/home/agent', LANG: 'C.UTF-8', TZ: 'UTC',
@@ -217,10 +220,11 @@ describe('sessionEnv, the allow-list of a model-only session', () => {
     expect(Object.values(env)).not.toContain('host');
     expect(Object.values(env)).not.toContain('host-secret');
     expect(Object.values(env)).not.toContain('container-token-0001');
-    expect(env).not.toHaveProperty('AWS_PROFILE');
+    expect(env.AWS_PROFILE).toBe('gf-model');
     expect(env).not.toHaveProperty('GF_TABLES');
     expect(env).not.toHaveProperty('NODE_OPTIONS');
-    // The model credentials are the only AWS keys a session signs with; the harness's own file variables stay.
+    // No AWS key at all: the session signs through the model-only profile; the harness's own file variables stay.
+    for (const k of ['AWS_ACCESS_KEY_ID', 'AWS_SECRET_ACCESS_KEY', 'AWS_SESSION_TOKEN']) expect(env, k).not.toHaveProperty(k);
     expect(env).toMatchObject({ ...MODEL, AWS_SHARED_CREDENTIALS_FILE: '/work/.claude-config/s/aws/credentials' });
   });
 
@@ -230,10 +234,12 @@ describe('sessionEnv, the allow-list of a model-only session', () => {
 
   it('claudeSessionEnv with model credentials builds on the allow-list: no container credentials, no host keys, model calls signed by the model-only role', () => {
     const creds = { accessKeyId: 'ASIAWORKER0001', secretAccessKey: 'worker-secret-0001', sessionToken: 'worker-token-0001' };
-    const env = claudeSessionEnv(spec(), route, { NPM_READ_TOKEN: 'tok-1234' }, creds, host({ base: HOST_ENV, model: MODEL, claudeBin: '/opt/gf/node_modules/x/claude' }));
+    const env = claudeSessionEnv(spec(), route, { NPM_READ_TOKEN: 'tok-1234' }, creds, host({ base: HOST_ENV, model: PROFILE, claudeBin: '/opt/gf/node_modules/x/claude' }));
     expect(Object.keys(env).filter((k) => k.startsWith('AWS_CONTAINER_'))).toEqual([]);
     expect(env).not.toHaveProperty('GF_TABLES');
-    expect(env).not.toHaveProperty('AWS_PROFILE');
+    for (const k of ['AWS_ACCESS_KEY_ID', 'AWS_SECRET_ACCESS_KEY', 'AWS_SESSION_TOKEN', 'AWS_DEFAULT_PROFILE']) expect(env, k).not.toHaveProperty(k);
+    // The gf-model profile is selected, its config file the session's (it names gf-worker's region too).
+    expect(env).toMatchObject({ AWS_PROFILE: 'gf-model', AWS_CONFIG_FILE: join('/run/gf-creds/s', 'config'), AWS_REGION: 'us-east-1' });
     expect(env).toMatchObject({
       ...MODEL, PATH: HOST_ENV.PATH, HOME: '/home/agent', NPM_READ_TOKEN: 'tok-1234', CLAUDE_CODE_USE_BEDROCK: '1',
       ANTHROPIC_MODEL: 'arn:test:profile/sonnet', GF_CLAUDE_BIN: '/opt/gf/node_modules/x/claude', GF_WORKER_AWS_PROFILE: 'gf-worker',
@@ -241,6 +247,20 @@ describe('sessionEnv, the allow-list of a model-only session', () => {
     // The worker role stays in its profile file (D-27), never in the variables.
     expect(Object.values(env).join('\n')).not.toMatch(/worker-secret|ASIAWORKER/);
     expect(reservedSecretName('GF_CLAUDE_BIN')).toBe(true);
+  });
+
+  it('the gf-model profile reads the host\'s file by credential_process; the file is the process-credentials format', () => {
+    expect(modelProfileConfig('/run/gf-creds/s', 'us-east-1', false)).toBe(`[profile gf-model]\nregion = us-east-1\ncredential_process = /usr/bin/cat ${join('/run/gf-creds/s', 'model.json')}\n`);
+    expect(modelProfileConfig('/run/gf-creds/s', 'us-east-1', true)).toBe(
+      `[profile gf-model]\nregion = us-east-1\ncredential_process = /usr/bin/cat ${join('/run/gf-creds/s', 'model.json')}\n\n[profile gf-worker]\nregion = us-east-1\n`,
+    );
+    // The SDKs run credential_process through a shell: a directory with a space, a quote or a `;` is refused.
+    for (const dir of ['/run/gf creds/s', '/run/gf-creds/s;id', "/run/'x"]) expect(() => modelProfileConfig(dir, 'us-east-1', false), dir).toThrow(/^harness\.model-credentials/);
+    const vars = { AWS_ACCESS_KEY_ID: 'ASIAMODEL0001', AWS_SECRET_ACCESS_KEY: 'model-secret-0001', AWS_SESSION_TOKEN: 'model-token-0001', AWS_REGION: 'us-east-1', AWS_CREDENTIAL_EXPIRATION: '2026-12-11T11:00:00Z' };
+    expect(JSON.parse(modelCredentialJson(vars))).toEqual({
+      Version: 1, AccessKeyId: 'ASIAMODEL0001', SecretAccessKey: 'model-secret-0001', SessionToken: 'model-token-0001', Expiration: '2026-12-11T11:00:00.000Z',
+    });
+    expect(() => modelCredentialJson({ ...vars, AWS_CREDENTIAL_EXPIRATION: '' })).toThrow(/^harness\.model-credentials/);
   });
 });
 

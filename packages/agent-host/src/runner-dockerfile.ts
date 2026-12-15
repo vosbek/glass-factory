@@ -1,7 +1,8 @@
 // The image of one runner on AgentCore Runtime: the runner's own image and platform (S-092, S-098), its setup commands
 // (S-096), a pinned Node 22 binary and the agent-host bundle, Claude Code's managed settings, and the agent's user, which
-// Claude Code and its tools run as through the gf-claude wrapper while the host stays root (L-20).
-// @anchor deviation D-28 L-20: renders the Dockerfile of a runner's AgentCore runtime from the runner's image, arch and setup commands, with Claude Code's managed settings and the setpriv wrapper that runs Claude Code as the agent's user
+// Claude Code and its tools run as through the gf-claude wrapper while the host stays root (L-20), with the host's own
+// directories (the work root, the skills plugins, the model credentials) root-owned.
+// @anchor deviation D-28 L-20: renders the Dockerfile of a runner's AgentCore runtime from the runner's image, arch and setup commands, with Claude Code's managed settings, root-owned host dirs, and the setpriv wrapper that runs Claude Code as the agent's user
 import { createRequire } from 'node:module';
 
 /** The Node 22 release the runner images carry, and the sha256 of its Linux tarball per arch (nodejs.org SHASUMS256.txt). */
@@ -24,17 +25,30 @@ export const AGENT_USER = 'agent';
 export const AGENT_UID = 10001;
 
 /**
+ * The root of the session dirs (`GF_WORKDIR`): root-owned, mode 0755. The host makes each session's working dir and
+ * Claude Code config dir in it and gives each, alone, to the agent's user; the agent can make nothing beside them.
+ */
+export const WORK_ROOT = '/work';
+/** Where the host makes each session's skills plugin: root-owned, mode 0755, read-only to the agent (L-20). */
+export const PLUGIN_ROOT = '/var/lib/gf/plugins';
+/** Where the host keeps each session's model-only profile (its credential_process file): root-owned, mode 0755 (L-20). */
+export const CREDS_ROOT = '/run/gf-creds';
+
+/**
  * The wrapper the Agent SDK launches in place of its bundled Claude Code (`pathToClaudeCodeExecutable`): it runs the
  * binary `GF_CLAUDE_BIN` names as the agent's user and group, with no supplementary groups and no way to gain
  * privileges back (`--no-new-privs`), so Claude Code and every tool it starts are uid 10001 while the host is root.
- * The SDK spawns a path without a JavaScript extension directly, with the session's environment.
+ * `setpriv` is named by its absolute path, which the image build checks (`UTIL_LINUX`): no `PATH` lookup. The SDK
+ * spawns a path without a JavaScript extension directly, with the session's environment.
  */
 export const GF_CLAUDE_PATH = '/usr/local/bin/gf-claude';
-export const GF_CLAUDE_SCRIPT = `exec setpriv --reuid=${AGENT_UID} --regid=${AGENT_UID} --clear-groups --no-new-privs -- "$GF_CLAUDE_BIN" "$@"`;
+export const SETPRIV_PATH = '/usr/bin/setpriv';
+export const GF_CLAUDE_SCRIPT = `exec ${SETPRIV_PATH} --reuid=${AGENT_UID} --regid=${AGENT_UID} --clear-groups --no-new-privs -- "$GF_CLAUDE_BIN" "$@"`;
 
 /**
  * Installs util-linux, which has `setpriv`, with whichever package manager the runner's image has, and fails the build
- * when `setpriv` is still missing. On Alpine, `setpriv` is a package of its own.
+ * unless `/usr/bin/setpriv` is there and runs (an image that has it only as `/bin/setpriv` gets a link to it). On
+ * Alpine, `setpriv` is a package of its own.
  */
 export const UTIL_LINUX = [
   'if command -v apt-get >/dev/null 2>&1; then apt-get update && apt-get install -y --no-install-recommends util-linux && rm -rf /var/lib/apt/lists/*;',
@@ -42,7 +56,7 @@ export const UTIL_LINUX = [
   'elif command -v dnf >/dev/null 2>&1; then dnf install -y util-linux;',
   'elif command -v microdnf >/dev/null 2>&1; then microdnf install -y util-linux;',
   'elif command -v yum >/dev/null 2>&1; then yum install -y util-linux; fi',
-  '&& command -v setpriv >/dev/null',
+  `&& { test -x ${SETPRIV_PATH} || ln -s /bin/setpriv ${SETPRIV_PATH}; } && ${SETPRIV_PATH} --version >/dev/null`,
 ].join(' ');
 
 /**
@@ -106,8 +120,10 @@ const PLATFORM = { aarch64: { docker: 'linux/arm64', node: 'arm64' }, x86_64: { 
  * through `/bin/sh -c`, so any character in a command (a quote, a newline) reaches the shell as written. Setup commands
  * run as root (whatever user the runner's image ends on), before the agent's user exists. The image runs the host as
  * root, with the image's own entrypoint cleared; Claude Code and its tools run as the agent's user through the
- * gf-claude wrapper, so they cannot read the host's environment (`/proc/<pid>/environ` is its owner's, mode 0400) or
- * files, or signal it (L-20). Nothing secret is written into the image.
+ * gf-claude wrapper, so they cannot read the host's environment (`/proc/<pid>/environ` is its owner's, mode 0400),
+ * write a file or directory the host owns, or signal it (L-20). They can read what is world-readable: the image, the
+ * tree checkout, the skills plugins, and the model-only credentials of the container's sessions. `/work`,
+ * `/var/lib/gf/plugins` and `/run/gf-creds` are root-owned, mode 0755. Nothing secret is written into the image.
  */
 export function renderRunnerDockerfile(runner: RunnerImage): string {
   const p = (PLATFORM as Record<string, (typeof PLATFORM)[keyof typeof PLATFORM]>)[runner.arch];
@@ -138,18 +154,18 @@ export function renderRunnerDockerfile(runner: RunnerImage): string {
     'COPY --from=gf /opt/gf /opt/gf',
     "# Claude Code's managed settings, root-owned and read-only to the agent: settings an agent plants cannot add hooks or MCP servers.",
     `RUN mkdir -p ${dir} && printf '%s\\n' '${settings}' > ${MANAGED_SETTINGS_PATH} && chown -R root:root ${dir} && chmod 0755 ${dir} && chmod 0644 ${MANAGED_SETTINGS_PATH}`,
-    '# The agent runs as a user of its own: Claude Code refuses bypassPermissions as root.',
+    '# The agent runs as a user of its own (Claude Code refuses bypassPermissions as root); the host\'s dirs stay root\'s, mode 0755 (L-20).',
     `RUN if command -v useradd >/dev/null 2>&1; then useradd --uid ${AGENT_UID} --user-group --create-home --home-dir /home/${AGENT_USER} --shell /bin/sh ${AGENT_USER}; ` +
       `else addgroup -g ${AGENT_UID} ${AGENT_USER} && adduser -D -u ${AGENT_UID} -G ${AGENT_USER} -h /home/${AGENT_USER} -s /bin/sh ${AGENT_USER}; fi ` +
-      `&& mkdir -p /work && chown ${AGENT_USER}:${AGENT_USER} /work`,
-    '# util-linux for setpriv, which drops Claude Code and its tools to the agent\'s user (L-20).',
+      `&& mkdir -p ${WORK_ROOT} ${PLUGIN_ROOT} ${CREDS_ROOT} && chown root:root ${WORK_ROOT} /var/lib/gf ${PLUGIN_ROOT} ${CREDS_ROOT} && chmod 0755 ${WORK_ROOT} /var/lib/gf ${PLUGIN_ROOT} ${CREDS_ROOT}`,
+    '# util-linux for /usr/bin/setpriv, which drops Claude Code, its tools and the host\'s writes in the agent\'s dirs to the agent\'s user (L-20).',
     `RUN ${UTIL_LINUX}`,
     '# Claude Code, and every tool it starts, runs as the agent\'s user through this wrapper (the SDK\'s pathToClaudeCodeExecutable), never as root.',
     `RUN mkdir -p /usr/local/bin && printf '%s\\n' '#!/bin/sh' '${GF_CLAUDE_SCRIPT}' > ${GF_CLAUDE_PATH} && chown root:root ${GF_CLAUDE_PATH} && chmod 0755 ${GF_CLAUDE_PATH}`,
-    `ENV PATH=/opt/node/bin:$PATH NODE_ENV=production HOME=/home/${AGENT_USER} GF_WORKDIR=/work`,
-    '# The host stays root: a session\'s tools, as the agent\'s user, cannot read its environment (/proc/<pid>/environ) or signal it.',
+    `ENV PATH=/opt/node/bin:$PATH NODE_ENV=production HOME=/home/${AGENT_USER} GF_WORKDIR=${WORK_ROOT}`,
+    '# The host stays root: a session\'s tools, as the agent\'s user, cannot read its environment (/proc/<pid>/environ), write its files or signal it.',
     'USER root',
-    'WORKDIR /work',
+    `WORKDIR ${WORK_ROOT}`,
     'EXPOSE 8080',
     'ENTRYPOINT []',
     'CMD ["node","/opt/gf/main.js"]',

@@ -1,8 +1,9 @@
 // What a Claude Code session is given: its effort level (S-029), and its environment. Bedrock only, through
 // application inference profiles; credentials come from the ambient environment (S-030) or, in a deployment, the
-// model-only role (L-20), with the worker's assumed role (S-046) as a profile, and declared secrets are set as variables
-// of the same name (S-041), never written to a file.
-// @anchor deviation D-24 D-25 D-27 L-16 L-20: the Claude session's effort level and environment: Bedrock profile ARNs directly or through the model gateway, timeouts, secrets, role credentials as the gf-worker profile, and in a deployment an allow-list with the model-only credentials
+// model-only role (L-20) as the selected gf-model profile, whose credential_process reads the host's file of them, with
+// the worker's assumed role (S-046) as the gf-worker profile, and declared secrets are set as variables of the same
+// name (S-041), never written to a file.
+// @anchor deviation D-24 D-25 D-27 L-16 L-20: the Claude session's effort level and environment: Bedrock profile ARNs directly or through the model gateway, timeouts, secrets, role credentials as the gf-worker profile, and in a deployment an allow-list with the model-only gf-model profile
 import { join } from 'node:path';
 import type { EffortLevel } from '@anthropic-ai/claude-agent-sdk';
 import type { SessionSpec } from '@glass-factory/runtime';
@@ -51,10 +52,12 @@ export interface EnvHost {
   /** The ambient environment. Default: `process.env`. */
   base?: Record<string, string | undefined>;
   /**
-   * The model-only credentials (L-20): when set, the ambient environment passes through `sessionEnv`'s allow-list, and
-   * these are the only AWS credentials of the session. Unset: the ambient environment is kept (a local run).
+   * The model-only profile (L-20): `dir`, the host's directory of its files (`modelFiles`), and `region`, the region of
+   * model calls. When set, the ambient environment passes through `sessionEnv`'s allow-list, and the gf-model profile,
+   * whose credential_process reads the model-only credentials the host keeps fresh, is the session's only AWS
+   * credentials. Unset: the ambient environment is kept (a local run).
    */
-  model?: Record<string, string>;
+  model?: { dir: string; region: string };
   /** The Claude Code binary the gf-claude wrapper runs as the agent's user (`GF_CLAUDE_BIN`); unset when there is no wrapper. */
   claudeBin?: string;
 }
@@ -106,9 +109,10 @@ export const HOST_KEEP: readonly string[] = ['PATH', 'HOME', 'LANG', 'TZ'];
 
 /**
  * The environment of a model-only session (L-20), an allow-list: `PATH`, `HOME`, `LANG` and `TZ` of `base` (each only
- * when set), then `extra`, then the model credentials `model`. No `AWS_CONTAINER_*` variable and no AWS credential
- * variable comes from `base` or `extra`: the session's only AWS credentials are the model-only role's, so neither the
- * host's container credentials nor its own keys reach the session's tools.
+ * when set), then `extra`, then `model`, the variables that select the model-only profile (`modelProfileEnv`). No
+ * `AWS_CONTAINER_*` variable and no AWS key variable comes from `base` or `extra`: the session's only AWS credentials
+ * are the model-only role's, read through its profile, so neither the host's container credentials nor its own keys
+ * reach the session's tools.
  */
 export function sessionEnv(base: NodeJS.ProcessEnv, model: Record<string, string>, extra: Record<string, string>): Record<string, string> {
   const env: Record<string, string> = {};
@@ -131,6 +135,44 @@ export function reservedSecretName(name: string): boolean {
 
 /** The named profile that holds the worker role's credentials, for the worker's own tools (`--profile gf-worker`). */
 export const WORKER_PROFILE = 'gf-worker';
+
+/** The named profile of the model-only role (L-20): the session's selected profile (`AWS_PROFILE`). */
+export const MODEL_PROFILE = 'gf-model';
+
+/** The directory of a session's model-only profile under the host's root of them (`/run/gf-creds` in a runner). */
+export const credsDir = (root: string, session: string): string => join(root, projectDirName(session));
+
+/** The files of a model-only profile: the credentials in the process format, and the config file selecting them. */
+export const modelFiles = (dir: string): { json: string; config: string } => ({ json: join(dir, 'model.json'), config: join(dir, 'config') });
+
+/** A path the config file names its `credential_process` by: the AWS SDKs run that line through a shell. */
+const PLAIN_PATH = /^[\w/.:\\-]+$/;
+
+/**
+ * The AWS config file of a model-only session (L-20): the gf-model profile, whose `credential_process` prints the
+ * model-only credentials the host keeps in `dir` (`/usr/bin/cat`, by absolute path), with the region of model calls;
+ * and, when the worker has a role, the gf-worker profile's region (its keys stay in the credentials file, D-27).
+ */
+export function modelProfileConfig(dir: string, region: string, worker: boolean): string {
+  if (!PLAIN_PATH.test(dir) || !/^[a-z0-9-]+$/.test(region)) throw new Error('harness.model-credentials: the model profile\'s directory or region has a character a config file cannot hold');
+  return `[profile ${MODEL_PROFILE}]\nregion = ${region}\ncredential_process = /usr/bin/cat ${modelFiles(dir).json}\n`
+    + (worker ? `\n[profile ${WORKER_PROFILE}]\nregion = ${region}\n` : '');
+}
+
+/**
+ * The model-only credentials in the process-credentials format the AWS SDKs read from a `credential_process`: version
+ * 1, the key id, secret, token and expiration. `model` holds them as the variables `ModelCredentials` hands out.
+ */
+export function modelCredentialJson(model: Record<string, string>): string {
+  const [id, secret, token, expiration] = ['AWS_ACCESS_KEY_ID', 'AWS_SECRET_ACCESS_KEY', 'AWS_SESSION_TOKEN', 'AWS_CREDENTIAL_EXPIRATION'].map((k) => model[k]);
+  if (!id || !secret || !token || !expiration || Number.isNaN(Date.parse(expiration))) throw new Error('harness.model-credentials: the model-only credentials lack a key id, secret, token or expiration');
+  return `${JSON.stringify({ Version: 1, AccessKeyId: id, SecretAccessKey: secret, SessionToken: token, Expiration: new Date(expiration).toISOString() })}\n`;
+}
+
+/** The variables that select a model-only profile (L-20): its config file, the profile, the region of model calls. */
+export const modelProfileEnv = (model: { dir: string; region: string }): Record<string, string> => ({
+  AWS_CONFIG_FILE: modelFiles(model.dir).config, AWS_PROFILE: MODEL_PROFILE, AWS_REGION: model.region,
+});
 
 /** The session's AWS credentials and config files, in its config dir. */
 export const awsFiles = (config: string): { credentials: string; config: string } => ({
@@ -190,14 +232,18 @@ export const projectDirName = (session: string): string => session.replace(/[^A-
  */
 export const configDir = (workdir: string, session: string): string => join(workdir, '.claude-config', projectDirName(session));
 
-/** The session's own local plugin, outside its config dir: the only way its skills reach it. */
-export const pluginDir = (workdir: string, session: string): string => join(workdir, '.gf-plugins', projectDirName(session));
+/**
+ * The session's own local plugin under `root`, outside its config dir: the only way its skills reach it. A runner's
+ * root is `/var/lib/gf/plugins`, root-owned and read-only to the agent, which cannot rename or replace it (L-20); a
+ * local run's is `<workdir>/.gf-plugins`.
+ */
+export const pluginDir = (root: string, session: string): string => join(root, projectDirName(session));
 
 /**
  * The session's environment (`options.env` replaces the subprocess environment, so this is all of it): the ambient
  * environment, then the request defaults, then `extraEnv`, then the declared secrets, then what the harness sets
  * itself (Bedrock, profile ARNs, config dir, role credentials). With model credentials (`host.model`, L-20), the
- * ambient environment passes through `sessionEnv`'s allow-list and the model credentials come last. Keys in `NEVER` are
+ * ambient environment passes through `sessionEnv`'s allow-list and the model-only profile is the one selected. Keys in `NEVER` are
  * removed whatever their source.
  */
 export function claudeSessionEnv(
@@ -260,7 +306,8 @@ export function claudeSessionEnv(
     for (const [k, v] of Object.entries(layer)) if (v !== undefined) env[k] = v;
   }
   const base = host.base ?? process.env;
-  if (host.model !== undefined) env = sessionEnv(base, host.model, env);
+  const modelEnv = host.model === undefined ? undefined : modelProfileEnv(host.model);
+  if (modelEnv !== undefined) env = sessionEnv(base, modelEnv, env);
   else {
     const ambient: Record<string, string> = {};
     for (const [k, v] of Object.entries(base)) if (v !== undefined) ambient[k] = v;
@@ -270,5 +317,7 @@ export function claudeSessionEnv(
   if (session.gateway !== null) Object.assign(env, gatewayEnv(session.gateway));
   // With the worker profile in place, no ambient or configured profile may stay selected: Bedrock signs with the runtime role.
   if (roleCreds !== undefined) for (const k of ['AWS_PROFILE', 'AWS_DEFAULT_PROFILE']) delete env[k];
+  // With a model-only profile, it is the one selected, and the config file is its own (it names gf-worker's region too).
+  if (modelEnv !== undefined) Object.assign(env, modelEnv);
   return env;
 }

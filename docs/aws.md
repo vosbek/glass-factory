@@ -43,8 +43,8 @@ The main ones:
 | Resource | Carries |
 |---|---|
 | Runner runtimes | S-069, S-092, S-093, S-096, S-098; one runtime per runner and policy (D-22); memory only, up to 8 vCPU and 32 GB (L-13) |
-| Runner roles | S-041 (secrets by name); S-046 (assume the tree's tagged worker role, D-27: [worker roles](aws-worker-roles.md)); spilled states and transcripts of the runner's own tree only; held by the host only, never the session's tools (L-20, pending sandbox check PC-3) |
-| Model-only role | L-20: assumed per session by the runners; model calls only, the session's only AWS credentials |
+| Runner roles | S-041 (secrets by name); S-046 (assume the tree's tagged worker role, D-27: [worker roles](aws-worker-roles.md)); spilled states and transcripts of the runner's own tree only; no model grant; held by the host only, never the session's tools (L-20, pending sandbox check PC-3) |
+| Model-only role | L-20: assumed per session by the runners; model calls only (through the gateway on the gateway route), the session's only AWS credentials, read by credential_process |
 | Egress VPC, DNS Firewall | S-042, S-044; names, not addresses (L-12) |
 | Model gateway, its target and token limit | D-25 (every model call through one gateway, no cross-model fallback) |
 | Driver runtime | D-1 (caps and limits), D-22 (the step protocol) |
@@ -111,9 +111,9 @@ profile, which would bypass ours).
   the gateway answers 403). Its one inference target, `bedrock-profiles`, forwards Bedrock InvokeModel (and its stream)
   and the Anthropic messages API (provider path `/anthropic/v1/messages`) to Bedrock runtime, signed by the gateway's
   own role, which may invoke this deployment's profiles, and their source models only through them: the target's model
-  list does not limit anything by itself. Runner roles may invoke the gateway (`bedrock-agentcore:InvokeGateway`, on
-  the ARN pattern of its name, `gateway/<prefix>-models-??????????`: a gateway id is its name, a hyphen and 10
-  characters) and not Bedrock, and a VPC runner
+  list does not limit anything by itself. The model-only role (below) may invoke the gateway
+  (`bedrock-agentcore:InvokeGateway`, on the ARN pattern of its name, `gateway/<prefix>-models-??????????`: a gateway id
+  is its name, a hyphen and 10 characters) and read the profiles, and not invoke Bedrock; a VPC runner
   resolves the gateway's name (`*.gateway.bedrock-agentcore.<region>.amazonaws.com`), not Bedrock runtime's. One
   target and no routing rule: no cross-model fallback, so a worker's declared model is never swapped; a profile copied
   from a `global.` profile fails over between regions for the same model. The target passes at most
@@ -138,20 +138,26 @@ profile, which would bypass ours).
   it back to false and deploy again.
 - **The model-only role (L-20).** Claude Code never signs model calls with the runner's role. Each session assumes
   `ModelOnlyRole` (one per deployment, trusted by the runner roles only, its ARN in each runner's `GF_MODEL_ROLE_ARN`)
-  as a role session of its own, `gf-model-<session>`, for an hour; the worker host asks for it before each step and
-  assumes it again once it is 55 minutes old, and the harness restarts Claude Code on its transcript at the next turn
-  with the new credentials. The role's inline policy allows `bedrock:InvokeModel`, `bedrock:InvokeModelWithResponseStream`
-  and `bedrock:GetInferenceProfile` on this deployment's profiles (their models only through them), plus
-  `bedrock-agentcore:InvokeGateway` on the gateway on the gateway route, and nothing else. They are the session's only
-  AWS credentials: its environment keeps only `PATH`, `HOME`, `LANG` and `TZ` of the host, so no `AWS_CONTAINER_*`
+  as a role session of its own, `gf-model-<session>`, for an hour (AssumeRole tried up to three times on throttling or a
+  5xx). The host keeps its credentials in `/run/gf-creds/<session>/model.json` (root-owned, the file mode 0644), which
+  the session's `gf-model` profile reads by `credential_process`; it renews them when the session opens, before each
+  step, and every 15 minutes of a long step, once they are 55 minutes old, so a turn longer than an hour goes on with
+  new ones (sandbox check MG-22) and Claude Code is never restarted for them. The runner roles hold no model grant of
+  their own. The role's inline policy allows, on the direct route, `bedrock:InvokeModel`,
+  `bedrock:InvokeModelWithResponseStream` and `bedrock:GetInferenceProfile` on this deployment's profiles (their models
+  only through them); on the gateway route, `bedrock-agentcore:InvokeGateway` on the gateway and
+  `bedrock:GetInferenceProfile` on the profiles; nothing else. They are the session's only AWS credentials: its
+  environment keeps only `PATH`, `HOME`, `LANG` and `TZ` of the host and holds no AWS key, so no `AWS_CONTAINER_*`
   variable reaches it, and Claude Code and its tools run as `agent` (uid 10001) through the `setpriv` wrapper
-  `/usr/local/bin/gf-claude` while the host runs as root. A session's tools can still make model calls with them,
-  outside the ledger, and on the gateway route reach Bedrock directly too. Sandbox check PC-3 confirms that no tool
-  reaches the runner's role.
+  `/usr/local/bin/gf-claude` while the host runs as root. `/work`, `/var/lib/gf/plugins` and `/run/gf-creds` are
+  root-owned; the host gives the agent only each session's working and config dirs, and writes in them as the agent,
+  never through a link. A session's tools can still make model calls with the model-only credentials, outside the
+  ledger (on the gateway route only through the gateway), and read those of the container's other sessions, of the
+  same tree. Sandbox check PC-3 confirms that no tool reaches the runner's role.
 - **Switching routes** is one `cdk deploy --all` either way: `gf-agents` imports only the profiles' ARNs from
   `gf-models`, which both routes keep, never the gateway's.
-- **`direct`**. Sessions call Bedrock runtime themselves; runner roles invoke the profiles (and their source models,
-  only through them), and a VPC runner resolves `bedrock-runtime.<region>.amazonaws.com`. No gateway and no
+- **`direct`**. Sessions call Bedrock runtime themselves; the model-only role invokes the profiles (and their source
+  models, only through them), and a VPC runner resolves `bedrock-runtime.<region>.amazonaws.com`. No gateway and no
   gateway records; the harness's `model.call` events are the same.
 
 ## What it costs

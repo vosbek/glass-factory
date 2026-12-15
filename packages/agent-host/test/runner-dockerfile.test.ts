@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import {
-  AGENT_UID, BUILDER_IMAGE, bundledClaudeBin, BUNDLE_EXTERNALS, GF_CLAUDE_PATH, GF_CLAUDE_SCRIPT, MANAGED_SETTINGS, MANAGED_SETTINGS_PATH, NODE_SHA256, NODE_VERSION,
+  AGENT_UID, BUILDER_IMAGE, bundledClaudeBin, BUNDLE_EXTERNALS, CREDS_ROOT, GF_CLAUDE_PATH, GF_CLAUDE_SCRIPT, PLUGIN_ROOT, WORK_ROOT, MANAGED_SETTINGS, MANAGED_SETTINGS_PATH, NODE_SHA256, NODE_VERSION,
   renderRunnerDockerfile, UTIL_LINUX,
 } from '../src/index.ts';
 
@@ -37,14 +37,14 @@ COPY --from=gf /opt/node /opt/node
 COPY --from=gf /opt/gf /opt/gf
 # Claude Code's managed settings, root-owned and read-only to the agent: settings an agent plants cannot add hooks or MCP servers.
 RUN mkdir -p /etc/claude-code && printf '%s\\n' '{"allowManagedHooksOnly":true,"enableAllProjectMcpServers":false,"strictPluginOnlyCustomization":["skills","agents"]}' > /etc/claude-code/managed-settings.json && chown -R root:root /etc/claude-code && chmod 0755 /etc/claude-code && chmod 0644 /etc/claude-code/managed-settings.json
-# The agent runs as a user of its own: Claude Code refuses bypassPermissions as root.
-RUN if command -v useradd >/dev/null 2>&1; then useradd --uid 10001 --user-group --create-home --home-dir /home/agent --shell /bin/sh agent; else addgroup -g 10001 agent && adduser -D -u 10001 -G agent -h /home/agent -s /bin/sh agent; fi && mkdir -p /work && chown agent:agent /work
-# util-linux for setpriv, which drops Claude Code and its tools to the agent's user (L-20).
+# The agent runs as a user of its own (Claude Code refuses bypassPermissions as root); the host's dirs stay root's, mode 0755 (L-20).
+RUN if command -v useradd >/dev/null 2>&1; then useradd --uid 10001 --user-group --create-home --home-dir /home/agent --shell /bin/sh agent; else addgroup -g 10001 agent && adduser -D -u 10001 -G agent -h /home/agent -s /bin/sh agent; fi && mkdir -p /work /var/lib/gf/plugins /run/gf-creds && chown root:root /work /var/lib/gf /var/lib/gf/plugins /run/gf-creds && chmod 0755 /work /var/lib/gf /var/lib/gf/plugins /run/gf-creds
+# util-linux for /usr/bin/setpriv, which drops Claude Code, its tools and the host's writes in the agent's dirs to the agent's user (L-20).
 RUN ${UTIL_LINUX}
 # Claude Code, and every tool it starts, runs as the agent's user through this wrapper (the SDK's pathToClaudeCodeExecutable), never as root.
 RUN mkdir -p /usr/local/bin && printf '%s\\n' '#!/bin/sh' '${GF_CLAUDE_SCRIPT}' > /usr/local/bin/gf-claude && chown root:root /usr/local/bin/gf-claude && chmod 0755 /usr/local/bin/gf-claude
 ENV PATH=/opt/node/bin:$PATH NODE_ENV=production HOME=/home/agent GF_WORKDIR=/work
-# The host stays root: a session's tools, as the agent's user, cannot read its environment (/proc/<pid>/environ) or signal it.
+# The host stays root: a session's tools, as the agent's user, cannot read its environment (/proc/<pid>/environ), write its files or signal it.
 USER root
 WORKDIR /work
 EXPOSE 8080
@@ -85,7 +85,8 @@ CMD ["node","/opt/gf/main.js"]
     expect(users).not.toContain('USER agent');
     // The wrapper: root-owned, mode 0755, and its body drops to uid and gid 10001 with no supplementary groups and no new privileges.
     expect(GF_CLAUDE_PATH).toBe('/usr/local/bin/gf-claude');
-    expect(GF_CLAUDE_SCRIPT).toBe('exec setpriv --reuid=10001 --regid=10001 --clear-groups --no-new-privs -- "$GF_CLAUDE_BIN" "$@"');
+    // setpriv by its absolute path (M-4): no PATH lookup.
+    expect(GF_CLAUDE_SCRIPT).toBe('exec /usr/bin/setpriv --reuid=10001 --regid=10001 --clear-groups --no-new-privs -- "$GF_CLAUDE_BIN" "$@"');
     const wrapper = out.split('\n').find((l) => l.includes(`> ${GF_CLAUDE_PATH}`))!;
     expect(wrapper).toBe(`RUN mkdir -p /usr/local/bin && printf '%s\\n' '#!/bin/sh' '${GF_CLAUDE_SCRIPT}' > /usr/local/bin/gf-claude && chown root:root /usr/local/bin/gf-claude && chmod 0755 /usr/local/bin/gf-claude`);
     // setpriv comes from util-linux, installed after the setup commands and before the wrapper, and the build fails without it.
@@ -94,7 +95,11 @@ CMD ["node","/opt/gf/main.js"]
     expect(install).toBeLessThan(out.split('\n').indexOf(wrapper));
     expect(UTIL_LINUX).toContain('apt-get install -y --no-install-recommends util-linux');
     expect(UTIL_LINUX).toContain('apk add --no-cache util-linux');
-    expect(UTIL_LINUX).toMatch(/command -v setpriv >\/dev\/null$/);
+    // The build checks /usr/bin/setpriv is there and runs (linked from /bin/setpriv on an image that has only that).
+    expect(UTIL_LINUX).toMatch(/&& \{ test -x \/usr\/bin\/setpriv \|\| ln -s \/bin\/setpriv \/usr\/bin\/setpriv; \} && \/usr\/bin\/setpriv --version >\/dev\/null$/);
+    // The work root, the plugins and the model credentials are root's, mode 0755: the agent makes nothing beside its own dirs.
+    expect([WORK_ROOT, PLUGIN_ROOT, CREDS_ROOT]).toEqual(['/work', '/var/lib/gf/plugins', '/run/gf-creds']);
+    expect(out).not.toMatch(/chown agent/);
     const instructions = out.split('\n').filter((l) => !l.startsWith('#')).join('\n');
     expect(instructions).not.toMatch(/AWS_|SECRET|TOKEN|PASSWORD|API_KEY|CREDENTIAL/i);
   });
