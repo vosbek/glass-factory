@@ -60,10 +60,14 @@ export const PICTURE_BOX = { width: 1200, height: 750 } as const;
 
 /**
  * A run's picture: the file route at its version, with the place the run was asked for (`subject`, with handles shown
- * as names) as its alt text. Every value is set as an attribute, never as markup.
+ * as names) as its alt text. Every value is set as an attribute, never as markup. Null when the route would not pass
+ * `safeHref` (a run id outside the file route's pattern, such as one with a dot): the caller shows no picture, and
+ * never throws (T7-P).
  */
-export function runPicture(people: readonly PublicPerson[], run: string, name: string, seq: number, subject: string, cls = 'run-picture-img'): HTMLImageElement {
-  return el('img', { class: cls, src: runFileHref(run, name, seq), alt: pictureAlt(people, run, subject), width: PICTURE_BOX.width, height: PICTURE_BOX.height, decoding: 'async' });
+export function runPicture(people: readonly PublicPerson[], run: string, name: string, seq: number, subject: string, cls = 'run-picture-img'): HTMLImageElement | null {
+  const src = runFileHref(run, name, seq);
+  if (!safeHref(src)) return null;
+  return el('img', { class: cls, src, alt: pictureAlt(people, run, subject), width: PICTURE_BOX.width, height: PICTURE_BOX.height, decoding: 'async' });
 }
 
 /** A run picture's alt text: "Pocket City drawing of" the place, or of the run when it names none. */

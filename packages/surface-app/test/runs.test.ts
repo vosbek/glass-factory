@@ -850,6 +850,16 @@ describe('runs', () => {
     expect(within(filesEl()).getByRole('link', { name: 'Download the interactive page' })).toBeTruthy();
   });
 
+  it('a run id the file route cannot carry (a dot in it) shows no picture and no download, and the page never throws (T7-P)', async () => {
+    const id = 'run.9';
+    const { root } = await openRun(6, {
+      'GET /api/runs/run.9': detail(summary({ id, request: '/city Gion' }), { files: [PICTURE, PAGE], subject: 'Gion' }),
+      ...teachingRoutes(id),
+    }, id);
+    expect(root.querySelector('.timeline')).not.toBeNull();
+    expect(screen.queryByRole('region', { name: 'Run files' })?.querySelectorAll('img, a[download]') ?? []).toHaveLength(0);
+  });
+
   it('a value from an event stays text: a subject with markup is the alt text, as written', async () => {
     const evil = '<img src=x onerror=alert(1)>';
     await openRun(6, pictureRun({ subject: evil }));

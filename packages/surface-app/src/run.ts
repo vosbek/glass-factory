@@ -14,7 +14,7 @@ import { filePath, nodePath, parse, runPath } from './router.ts';
 import type { Route } from './router.ts';
 import { HISTORICAL, runsPage, runStatus, scriptLabel, when } from './runs.ts';
 import {
-  btn, code, discuss, el, errorState, factoryQuote, human, icon, isRunPage, isRunPicture, it, link, loading, modal, modeBadge, money, runFileHref, runPicture, scopeOf,
+  btn, code, discuss, el, errorState, factoryQuote, human, icon, isRunPage, isRunPicture, it, link, loading, modal, modeBadge, money, runFileHref, runPicture, safeHref, scopeOf,
   sourceButton, time, title, txt, who,
 } from './ui.ts';
 import type { IconName, Scope } from './ui.ts';
@@ -322,20 +322,25 @@ function runView(ctx: AppContext, scope: Scope, first: RunDetail, initial: numbe
       const key = JSON.stringify([f.seq, f.stage, d.subject, people.map((p) => [p.handle, p.name])]);
       const held = figures.get(f.name);
       if (held && held.key === key) continue;
+      const next = runPicture(people, id, f.name, f.seq, d.subject);
+      // A run id the file route cannot carry: no picture, and nothing thrown (T7-P).
+      if (next === null) {
+        figures.delete(f.name);
+        continue;
+      }
       if (held) {
         // A new version, or a name shown differently: the same figure, its picture and caption replaced in place.
-        const next = runPicture(people, id, f.name, f.seq, d.subject);
         held.img.setAttribute('src', next.getAttribute('src')!);
         held.img.setAttribute('alt', next.getAttribute('alt')!);
         held.caption.replaceChildren(...captionOf(f));
         held.key = key;
         continue;
       }
-      const img = runPicture(people, id, f.name, f.seq, d.subject);
       const caption = el('figcaption', { class: 'small muted' }, ...captionOf(f));
-      figures.set(f.name, { node: el('figure', { class: 'run-picture' }, img, caption), img, caption, key });
+      figures.set(f.name, { node: el('figure', { class: 'run-picture' }, next, caption), img: next, caption, key });
     }
-    const downloads = files.filter((f) => isRunPage(f.name));
+    // Only a page whose file route passes safeHref is offered (T7-P): a run id outside the route's pattern gets none.
+    const downloads = files.filter((f) => isRunPage(f.name) && safeHref(runFileHref(id, f.name, f.seq)));
     const nextPages = JSON.stringify(downloads.map((f) => [f.name, f.seq]));
     if (nextPages !== pagesKey) {
       pagesKey = nextPages;

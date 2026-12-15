@@ -372,6 +372,17 @@ describe('room', () => {
     expect(feed().querySelectorAll('img')).toHaveLength(2);
   });
 
+  it('a picture card whose run id would make an unsafe file route shows only its View run link, and the room never throws (T7-P)', async () => {
+    const { live } = await open({ 'GET /api/room?after=0': [msg(1), pictureCard(2, 'run.9', 'Gion', 39)] });
+    await waitFor(() => expect(feed().querySelectorAll('.feed-entry')).toHaveLength(2));
+    const card = feed().querySelectorAll<HTMLElement>('.feed-entry')[1]!;
+    expect(card.querySelectorAll('img, figure')).toHaveLength(0);
+    expect(within(card).getByRole('link', { name: 'View run' }).getAttribute('href')).toBe('/runs/run.9');
+    // A good card after it still draws: the feed went on.
+    live.emit({ type: 'room', message: pictureCard(3, 'run-9', 'Gion', 40) });
+    await waitFor(() => expect(feed().querySelectorAll('img')).toHaveLength(1));
+  });
+
   it('empty room', async () => {
     await open({ 'GET /api/room?after=0': [] });
     expect(within(feed()).getByText('No messages yet. Type / to start an automation.')).toBeTruthy();
