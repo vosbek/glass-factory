@@ -1,4 +1,4 @@
-// The app shell, ported from Codex's app.js (R-14): the top bar with the product name, four tabs and the person menu,
+// The app shell, ported from Codex's app.js (R-14): the top bar with the product name, five tabs and the person menu,
 // the context bar under it, the stale notice, the join page and boot. The transport is the Task 6 routes and the live
 // WebSocket; navigation is the History API. Nothing re-renders the page on a live update: each part patches its own
 // nodes when the state it shows changes.
@@ -32,21 +32,23 @@ export type Screen = (ctx: AppContext, r: Route) => HTMLElement;
 export const STALE_NOTICE = 'The files behind this room changed. Restart the surface to load them.';
 export const SCRIPTED_LABEL = 'Scripted workers · simulated costs · not spec semantics';
 
-type Tab = 'room' | 'runs' | 'factory' | 'architecture';
+type Tab = 'room' | 'runs' | 'factory' | 'architecture' | 'guide';
 const nav: readonly [Tab, string, IconName][] = [
   ['room', 'Room', 'room'],
   ['runs', 'Runs', 'runs'],
   ['factory', 'Factory', 'factory'],
   ['architecture', 'Architecture', 'architecture'],
+  ['guide', 'Guide', 'book'],
 ];
 const SUBTITLES: Record<Tab, string> = {
   room: 'Start work, answer gates and talk it through with the room.',
   runs: 'Every run of this room, with its path, events and cost.',
   factory: 'Choose a type of work, follow its stages and inspect the source that defines them.',
   architecture: 'The spec and this runtime, side by side, with their conformance.',
+  guide: 'What Glass Factory is, in plain words, and every guide to install and run it.',
 };
 
-/** The screens of the four tabs; a tab without one shows its heading and an empty state. */
+/** The screens of the five tabs; a tab without one shows its heading and an empty state. */
 export const screens: Partial<Record<Tab, Screen>> = {};
 
 const tabOf = (r: Route): Tab | null => {
@@ -71,9 +73,9 @@ export function budget(ctx: AppContext): [string, string][] {
   ];
 }
 
-/** The top bar: the product name, the four tabs and the person menu. */
+/** The top bar: the product name, the five tabs and the person menu. */
 export function topBar(ctx: AppContext): HTMLElement {
-  const links = nav.map(([id, label, glyph]) => el('a', { href: `/${id}`, 'data-tab': id }, icon(glyph, 16), label));
+  const links = nav.map(([id, label, glyph]) => el('a', { href: `/${id}`, 'data-tab': id }, icon(glyph, 16), txt('nav-label', label)));
   const markActive = (r: Route) => {
     const active = tabOf(r);
     for (const a of links) {

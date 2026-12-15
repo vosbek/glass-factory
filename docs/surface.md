@@ -4,7 +4,15 @@ The surface is a web app for a small team. People talk in a room, start a factor
 gates a run opens, and then look at what the run did and at the spec and code behind it. It runs on one machine: with
 scripted runs in place of a model (L-9), or driving a deployment's runs through its signed API (`--api`, L-21).
 
-It has four tabs: Room, Runs, Factory and Architecture.
+It has five tabs: Room, Runs, Factory, Architecture and Guide. The room is the landing page; its header has a
+"New here?" button that opens the Guide.
+
+The Guide tab (`/guide`) explains Glass Factory in plain words, for business readers and engineers alike: the factory
+floor, the recipe folder, one job from request to picture, the safety layers, how closely we follow the spec, where the
+project stands, and a glossary. It links to the real screens (the pocket-city recipe on the Factory tab, the Runs
+tab) rather than showing samples. It also lists every guide of the repository, grouped as "Use and understand" and
+"Install and operate", and shows each one in the app at `/guide/<slug>`, with a table of contents for long ones. The
+Markdown files stay where they are: the app build reads them, so each build shows the documents of its own commit.
 
 ## Run it
 

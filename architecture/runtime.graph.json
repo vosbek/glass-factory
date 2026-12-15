@@ -2761,6 +2761,22 @@
       }
     },
     {
+      "id": "rt:module:packages/surface-app/src/guide-docs.ts",
+      "kind": "module",
+      "label": "packages/surface-app/src/guide-docs.ts",
+      "source": {
+        "file": "packages/surface-app/src/guide-docs.ts"
+      }
+    },
+    {
+      "id": "rt:module:packages/surface-app/src/guide-tab.ts",
+      "kind": "module",
+      "label": "packages/surface-app/src/guide-tab.ts",
+      "source": {
+        "file": "packages/surface-app/src/guide-tab.ts"
+      }
+    },
+    {
       "id": "rt:module:packages/surface-app/src/live.ts",
       "kind": "module",
       "label": "packages/surface-app/src/live.ts",
@@ -2782,6 +2798,14 @@
       "label": "packages/surface-app/src/map-type.ts",
       "source": {
         "file": "packages/surface-app/src/map-type.ts"
+      }
+    },
+    {
+      "id": "rt:module:packages/surface-app/src/markdown.ts",
+      "kind": "module",
+      "label": "packages/surface-app/src/markdown.ts",
+      "source": {
+        "file": "packages/surface-app/src/markdown.ts"
       }
     },
     {
@@ -8641,6 +8665,142 @@
       }
     },
     {
+      "id": "rt:symbol:packages/surface-app/src/guide-docs.ts#AUDIENCES",
+      "kind": "symbol",
+      "label": "AUDIENCES",
+      "source": {
+        "file": "packages/surface-app/src/guide-docs.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/guide-docs.ts#Audience",
+      "kind": "symbol",
+      "label": "Audience",
+      "source": {
+        "file": "packages/surface-app/src/guide-docs.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/guide-docs.ts#DOCS",
+      "kind": "symbol",
+      "label": "DOCS",
+      "source": {
+        "file": "packages/surface-app/src/guide-docs.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/guide-docs.ts#GuideDoc",
+      "kind": "symbol",
+      "label": "GuideDoc",
+      "source": {
+        "file": "packages/surface-app/src/guide-docs.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/guide-docs.ts#docBySlug",
+      "kind": "symbol",
+      "label": "docBySlug",
+      "source": {
+        "file": "packages/surface-app/src/guide-docs.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/guide-docs.ts#docTitle",
+      "kind": "symbol",
+      "label": "docTitle",
+      "source": {
+        "file": "packages/surface-app/src/guide-docs.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/guide-docs.ts#guidePath",
+      "kind": "symbol",
+      "label": "guidePath",
+      "source": {
+        "file": "packages/surface-app/src/guide-docs.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/guide-docs.ts#resolveLink",
+      "kind": "symbol",
+      "label": "resolveLink",
+      "source": {
+        "file": "packages/surface-app/src/guide-docs.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/guide-tab.ts#Art",
+      "kind": "symbol",
+      "label": "Art",
+      "source": {
+        "file": "packages/surface-app/src/guide-tab.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/guide-tab.ts#CONFORMANCE",
+      "kind": "symbol",
+      "label": "CONFORMANCE",
+      "source": {
+        "file": "packages/surface-app/src/guide-tab.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/guide-tab.ts#GUIDE_SUBTITLE",
+      "kind": "symbol",
+      "label": "GUIDE_SUBTITLE",
+      "source": {
+        "file": "packages/surface-app/src/guide-tab.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/guide-tab.ts#LIVE",
+      "kind": "symbol",
+      "label": "LIVE",
+      "source": {
+        "file": "packages/surface-app/src/guide-tab.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/guide-tab.ts#conformanceBar",
+      "kind": "symbol",
+      "label": "conformanceBar",
+      "source": {
+        "file": "packages/surface-app/src/guide-tab.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/guide-tab.ts#docPage",
+      "kind": "symbol",
+      "label": "docPage",
+      "source": {
+        "file": "packages/surface-app/src/guide-tab.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/guide-tab.ts#guideTab",
+      "kind": "symbol",
+      "label": "guideTab",
+      "source": {
+        "file": "packages/surface-app/src/guide-tab.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/guide-tab.ts#guidesList",
+      "kind": "symbol",
+      "label": "guidesList",
+      "source": {
+        "file": "packages/surface-app/src/guide-tab.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/guide-tab.ts#overview",
+      "kind": "symbol",
+      "label": "overview",
+      "source": {
+        "file": "packages/surface-app/src/guide-tab.ts"
+      }
+    },
+    {
       "id": "rt:symbol:packages/surface-app/src/live.ts#BACKOFF_S",
       "kind": "symbol",
       "label": "BACKOFF_S",
@@ -8718,6 +8878,54 @@
       "label": "textWidth",
       "source": {
         "file": "packages/surface-app/src/map-type.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/markdown.ts#Heading",
+      "kind": "symbol",
+      "label": "Heading",
+      "source": {
+        "file": "packages/surface-app/src/markdown.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/markdown.ts#MarkdownOptions",
+      "kind": "symbol",
+      "label": "MarkdownOptions",
+      "source": {
+        "file": "packages/surface-app/src/markdown.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/markdown.ts#Rendered",
+      "kind": "symbol",
+      "label": "Rendered",
+      "source": {
+        "file": "packages/surface-app/src/markdown.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/markdown.ts#plain",
+      "kind": "symbol",
+      "label": "plain",
+      "source": {
+        "file": "packages/surface-app/src/markdown.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/markdown.ts#renderMarkdown",
+      "kind": "symbol",
+      "label": "renderMarkdown",
+      "source": {
+        "file": "packages/surface-app/src/markdown.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/markdown.ts#slugify",
+      "kind": "symbol",
+      "label": "slugify",
+      "source": {
+        "file": "packages/surface-app/src/markdown.ts"
       }
     },
     {
@@ -9300,6 +9508,14 @@
       "id": "rt:symbol:packages/surface-app/src/ui.ts#PickerChoice",
       "kind": "symbol",
       "label": "PickerChoice",
+      "source": {
+        "file": "packages/surface-app/src/ui.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface-app/src/ui.ts#REPO_URL",
+      "kind": "symbol",
+      "label": "REPO_URL",
       "source": {
         "file": "packages/surface-app/src/ui.ts"
       }
@@ -19847,6 +20063,121 @@
       "kind": "imports"
     },
     {
+      "from": "rt:module:packages/surface-app/src/guide-docs.ts",
+      "to": "rt:symbol:packages/surface-app/src/guide-docs.ts#AUDIENCES",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/guide-docs.ts",
+      "to": "rt:symbol:packages/surface-app/src/guide-docs.ts#Audience",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/guide-docs.ts",
+      "to": "rt:symbol:packages/surface-app/src/guide-docs.ts#DOCS",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/guide-docs.ts",
+      "to": "rt:symbol:packages/surface-app/src/guide-docs.ts#GuideDoc",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/guide-docs.ts",
+      "to": "rt:symbol:packages/surface-app/src/guide-docs.ts#docBySlug",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/guide-docs.ts",
+      "to": "rt:symbol:packages/surface-app/src/guide-docs.ts#docTitle",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/guide-docs.ts",
+      "to": "rt:symbol:packages/surface-app/src/guide-docs.ts#guidePath",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/guide-docs.ts",
+      "to": "rt:symbol:packages/surface-app/src/guide-docs.ts#resolveLink",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/guide-docs.ts",
+      "to": "rt:module:packages/surface-app/src/ui.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/guide-tab.ts",
+      "to": "rt:symbol:packages/surface-app/src/guide-tab.ts#Art",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/guide-tab.ts",
+      "to": "rt:symbol:packages/surface-app/src/guide-tab.ts#CONFORMANCE",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/guide-tab.ts",
+      "to": "rt:symbol:packages/surface-app/src/guide-tab.ts#GUIDE_SUBTITLE",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/guide-tab.ts",
+      "to": "rt:symbol:packages/surface-app/src/guide-tab.ts#LIVE",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/guide-tab.ts",
+      "to": "rt:symbol:packages/surface-app/src/guide-tab.ts#conformanceBar",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/guide-tab.ts",
+      "to": "rt:symbol:packages/surface-app/src/guide-tab.ts#docPage",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/guide-tab.ts",
+      "to": "rt:symbol:packages/surface-app/src/guide-tab.ts#guideTab",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/guide-tab.ts",
+      "to": "rt:symbol:packages/surface-app/src/guide-tab.ts#guidesList",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/guide-tab.ts",
+      "to": "rt:symbol:packages/surface-app/src/guide-tab.ts#overview",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/guide-tab.ts",
+      "to": "rt:module:packages/surface-app/src/app.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/guide-tab.ts",
+      "to": "rt:module:packages/surface-app/src/guide-docs.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/guide-tab.ts",
+      "to": "rt:module:packages/surface-app/src/markdown.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/guide-tab.ts",
+      "to": "rt:module:packages/surface-app/src/router.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/guide-tab.ts",
+      "to": "rt:module:packages/surface-app/src/ui.ts",
+      "kind": "imports"
+    },
+    {
       "from": "rt:module:packages/surface-app/src/live.ts",
       "to": "rt:symbol:packages/surface-app/src/live.ts#BACKOFF_S",
       "kind": "contains"
@@ -19908,6 +20239,11 @@
     },
     {
       "from": "rt:module:packages/surface-app/src/main.ts",
+      "to": "rt:module:packages/surface-app/src/guide-tab.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/main.ts",
       "to": "rt:module:packages/surface-app/src/room.ts",
       "kind": "imports"
     },
@@ -19925,6 +20261,41 @@
       "from": "rt:module:packages/surface-app/src/map-type.ts",
       "to": "rt:symbol:packages/surface-app/src/map-type.ts#textWidth",
       "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/markdown.ts",
+      "to": "rt:symbol:packages/surface-app/src/markdown.ts#Heading",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/markdown.ts",
+      "to": "rt:symbol:packages/surface-app/src/markdown.ts#MarkdownOptions",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/markdown.ts",
+      "to": "rt:symbol:packages/surface-app/src/markdown.ts#Rendered",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/markdown.ts",
+      "to": "rt:symbol:packages/surface-app/src/markdown.ts#plain",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/markdown.ts",
+      "to": "rt:symbol:packages/surface-app/src/markdown.ts#renderMarkdown",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/markdown.ts",
+      "to": "rt:symbol:packages/surface-app/src/markdown.ts#slugify",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/markdown.ts",
+      "to": "rt:module:packages/surface-app/src/ui.ts",
+      "kind": "imports"
     },
     {
       "from": "rt:module:packages/surface-app/src/room.ts",
@@ -20399,6 +20770,11 @@
     {
       "from": "rt:module:packages/surface-app/src/ui.ts",
       "to": "rt:symbol:packages/surface-app/src/ui.ts#PickerChoice",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface-app/src/ui.ts",
+      "to": "rt:symbol:packages/surface-app/src/ui.ts#REPO_URL",
       "kind": "contains"
     },
     {
@@ -25703,6 +26079,16 @@
     },
     {
       "from": "rt:package:surface-app",
+      "to": "rt:module:packages/surface-app/src/guide-docs.ts",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:surface-app",
+      "to": "rt:module:packages/surface-app/src/guide-tab.ts",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:surface-app",
       "to": "rt:module:packages/surface-app/src/live.ts",
       "kind": "contains"
     },
@@ -25714,6 +26100,11 @@
     {
       "from": "rt:package:surface-app",
       "to": "rt:module:packages/surface-app/src/map-type.ts",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:surface-app",
+      "to": "rt:module:packages/surface-app/src/markdown.ts",
       "kind": "contains"
     },
     {

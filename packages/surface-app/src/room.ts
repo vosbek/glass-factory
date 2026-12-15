@@ -880,7 +880,12 @@ export function room(ctx: AppContext): HTMLElement {
     title(
       'Shared room',
       'Share a message, start a factory run or answer a pending decision.',
-      it('trace-actions', btn('Trace a review', () => void tour(ctx, reads), 'button', 'flow'), owner && btn('Invite member', () => invite(ctx), 'button', 'people')),
+      it(
+        'trace-actions',
+        link('New here?', '/guide', 'button', 'book'),
+        btn('Trace a review', () => void tour(ctx, reads), 'button', 'flow'),
+        owner && btn('Invite member', () => invite(ctx), 'button', 'people'),
+      ),
     ),
     it(
       'room-grid',

@@ -7,9 +7,11 @@ import './style.css';
 import './trace.css';
 import './compare.css';
 import './guide.css';
+import './guide-tab.css';
 import { boot, screens } from './app.ts';
 import { architectureTab } from './architecture.ts';
 import { factoryTab } from './factory.ts';
+import { guideTab } from './guide-tab.ts';
 import { room } from './room.ts';
 import { runsTab } from './run.ts';
 
@@ -17,4 +19,5 @@ screens.room = room;
 screens.runs = runsTab;
 screens.factory = factoryTab;
 screens.architecture = architectureTab;
+screens.guide = guideTab;
 void boot(document.body);

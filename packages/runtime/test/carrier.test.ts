@@ -393,13 +393,14 @@ describe('blueprint moves on a factory without a blueprint', () => {
 });
 
 describe('gateAlternatives — linear-time on hostile outputs (CodeQL js/polynomial-redos)', () => {
-  it('parses a 100k-char run of spaces and "!" in under 100 ms', () => {
+  it('parses a 100k-char run of spaces and "!" in under 1 s', () => {
     for (const unit of [' ', '!', ' !', '( ', '(']) {
       const hostile = `a${unit.repeat(100_000 / unit.length)}`;
       const start = performance.now();
       gateAlternatives(hostile);
       gateAlternatives(`${hostile} or ${hostile}`);
-      expect(performance.now() - start).toBeLessThan(100);
+      // 1 s, not 100 ms: shared CI runners took over 100 ms, and a quadratic regex at 100k characters takes many seconds.
+      expect(performance.now() - start).toBeLessThan(1000);
     }
   });
 });
