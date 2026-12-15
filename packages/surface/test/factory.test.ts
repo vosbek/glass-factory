@@ -5,7 +5,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
 import { loadTree } from '@glass-factory/tree';
-import { annotate, automationsByMode, modeOf, treeFiles, treeHistory, walkthrough } from '../src/index.ts';
+import { annotate, automationsByMode, modeOf, OBJECT_ID, treeFiles, treeHistory, walkthrough } from '../src/index.ts';
 import type { GraphLike, TreeFile } from '../src/index.ts';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -95,6 +95,20 @@ describe('factory model', () => {
     expect(h[1]).toMatchObject({ subject: 'Start the tree', body: '', pr: null });
     // Not a repository: no history, no error.
     expect(treeHistory(temp())).toEqual([]);
+  });
+
+  it('history skips a malformed record: a body holding the record separator yields no record with a bad sha', () => {
+    const dir = temp();
+    const git = (...args: string[]) => execFileSync('git', ['-c', 'user.name=Ana Lima', '-c', 'user.email=ana@example.test', '-c', 'commit.gpgsign=false', ...args], { cwd: dir, stdio: 'pipe' });
+    git('init', '-q');
+    fs.writeFileSync(path.join(dir, 'factory.yaml'), 'name: a\n');
+    git('add', '.');
+    git('commit', '-q', '-m', 'Start the tree');
+    fs.writeFileSync(path.join(dir, 'factory.yaml'), 'name: b\n');
+    git('commit', '-q', '-am', 'Odd body', '-m', 'before\x1eafter\x1ftext');
+    const h = treeHistory(dir);
+    expect(h.map((c) => c.subject)).toEqual(['Odd body', 'Start the tree']);
+    for (const c of h) expect(c.sha).toMatch(OBJECT_ID);
   });
 
   it('skips hidden files and folders, which every member could otherwise read', () => {

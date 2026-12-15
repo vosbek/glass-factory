@@ -23,5 +23,5 @@ export { EXAMPLE_ORDER, GUIDED_REVIEW, guideFor, LINK_NOTES, PACKAGE_TITLES, PRI
 export type { GuideStep } from './guide.ts';
 export { correspondence } from './correspondence.ts';
 export type { Trace } from './correspondence.ts';
-export { annotate, automationsByMode, modeOf, treeFiles, treeHistory, walkthrough } from './factory.ts';
+export { annotate, automationsByMode, modeOf, OBJECT_ID, treeFiles, treeHistory, walkthrough } from './factory.ts';
 export type { TreeFile } from './factory.ts';

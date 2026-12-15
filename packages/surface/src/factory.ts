@@ -313,6 +313,9 @@ export function walkthrough(tree: Tree, files: TreeFile[]): {
 
 // ---- History and modes -------------------------------------------------------------------------------------------
 
+/** A git object id: SHA-1 (40 hex) or SHA-256 (64 hex). A history record whose id is not one is malformed. */
+export const OBJECT_ID = /^[0-9a-f]{40}(?:[0-9a-f]{24})?$/;
+
 /** At most this many commits of history are read. */
 const MAX_HISTORY = 200;
 
@@ -338,13 +341,15 @@ export function treeHistory(root: string): { sha: string; date: string; subject:
     .split('\x1e')
     .map((r) => r.replace(/^\n/, ''))
     .filter((r) => r.trim() !== '')
-    .slice(0, MAX_HISTORY)
-    .map((r) => {
+    .flatMap((r) => {
       const [sha = '', date = '', subject = '', body = ''] = r.split('\x1f');
+      // A body holding the separator splits its record: a piece without a valid object id is skipped.
+      if (!OBJECT_ID.test(sha)) return [];
       const pr = /\(#(\d+)\)/.exec(subject);
       // The body without its trailers (Co-authored-by and the like) or any emailed credit line (commitBody).
-      return { sha, date, subject, body: commitBody(body), pr: pr ? Number(pr[1]) : null };
-    });
+      return [{ sha, date, subject, body: commitBody(body), pr: pr ? Number(pr[1]) : null }];
+    })
+    .slice(0, MAX_HISTORY);
 }
 
 const MODES = new Set(['supervised', 'twilight', 'dark']);

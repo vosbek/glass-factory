@@ -8,7 +8,7 @@
 import { execFileSync } from 'node:child_process';
 import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
-import { commitBody } from '@glass-factory/surface';
+import { commitBody, OBJECT_ID } from '@glass-factory/surface';
 import type { GraphLike } from '@glass-factory/surface';
 import YAML from 'yaml';
 import { checkIntegrity } from '../spec/integrity.ts';
@@ -27,7 +27,6 @@ export const SPEC_WATCH = '.github/workflows/spec-watch.yml';
 export const APPLICATION = ['package.json', 'packages', 'tools', 'architecture', 'conformance'];
 /** A pin report's name: the UTC date the watch ran and the upstream commit it compared against. */
 export const REPORT_NAME = /^(\d{4}-\d{2}-\d{2})-([a-f0-9]+)\.md$/;
-const OBJECT_ID = /^[0-9a-f]{40}(?:[0-9a-f]{24})?$/;
 
 /** A git in `repo`: `execFileSync('git', args)`, never a shell, with a 16 MB output buffer. */
 export function localGit(repo: string): Git {
