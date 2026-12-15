@@ -6,6 +6,8 @@ Design: [docs/design](docs/design/2026-12-11-glass-factory-design.md).
 
 To install it on your own AWS sandbox: [docs/start-here.md](docs/start-here.md).
 
+Pocket City, the tree that draws a place and stops at a review gate, and its safety rules and licence: [docs/pocket-city.md](docs/pocket-city.md).
+
 ## Development
 
 Node 22 or newer.
