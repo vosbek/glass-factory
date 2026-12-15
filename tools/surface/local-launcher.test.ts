@@ -2,6 +2,7 @@ import { cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, wri
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { loadScript } from '@glass-factory/runtime';
 import type { RunEvent, RunState } from '@glass-factory/runtime';
 import { ANSWER_UNMATCHED, HANDLE, MemoryCollection, Room, ROOM_REFUSALS } from '@glass-factory/surface';
 import type { AnswerRequest, Person, RoomMessage, StartRequest } from '@glass-factory/surface';
@@ -253,6 +254,16 @@ describe('LocalLauncher', () => {
     expect(stateOf(stateDir, run).status).toBe('waiting');
     expect(stateOf(stateDir, run).gates).toMatchObject([{ stage: 'draft', gate: 'approval', status: 'open' }]);
     expect(readFileSync(path.join(runDir(stateDir, run), 'events.jsonl'), 'utf8')).toBe(before);
+  });
+
+  it('the three pocket-city scripts share turn 0 and every worker but the foreman, so any answer replays the same run', () => {
+    const [base, ...variants] = ['city.yaml', 'city@publish.yaml', 'city@redraw.yaml'].map((f) => loadScript(path.join(SCRIPTS, 'pocket-city', f)));
+    expect(base!.workers.foreman![0]!.length).toBeGreaterThan(0);
+    for (const v of variants) {
+      expect(v.workers.foreman![0]).toEqual(base!.workers.foreman![0]);
+      expect(Object.keys(v.workers).sort()).toEqual(Object.keys(base!.workers).sort());
+      for (const w of Object.keys(base!.workers).filter((k) => k !== 'foreman')) expect(v.workers[w], w).toEqual(base!.workers[w]);
+    }
   });
 
   it('the pocket-city stand-in publishes city.png at draw and waits at the review gate; publish ends it', async () => {

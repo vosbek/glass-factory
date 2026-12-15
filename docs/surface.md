@@ -203,10 +203,13 @@ whatever place was asked for, with a banner that says it is a scripted stand-in 
 `/api/runs/<run>/files/city.png` reads it. `tools/surface/stand-in-png.ts` draws it in plain Node; run
 `npx tsx tools/surface/stand-in-png.ts` to write it again, and a test checks the committed file against it.
 
-Two tests keep the stand-in in step with the trees repo when it is checked out (at `./trees` or
-`../glass-factory-trees`), and skip with a message when it is not: the stand-in's stage names, edges, gate names and
-outputs must equal `pocket-city`'s, and `find.mjs`'s copy of the address detector must agree with the room's
-`looksLikeAddress` on one shared case list (`tools/surface/pocket-city-drift.test.ts`).
+Two tests keep the stand-in in step with the trees repo (`tools/surface/pocket-city-drift.test.ts`): the stand-in's
+stage names, edges (with their `when` text), gate names and outputs must equal `pocket-city`'s, and `find.mjs`'s copy
+of the address detector must agree with the room's `looksLikeAddress` on one shared case list. They look for the trees
+repo at `./trees`, then `../glass-factory-trees`, and skip with a message when it is not there, so `npm test` passes
+without it. With `GF_TREES_DIR` set (a path, relative to this repo or absolute) they look only there and fail when the
+tree is missing. CI sets it in its "tests against trees" step, after it checks the trees repo out at `./trees`; that
+step also runs the minimal tree end to end (`tools/run/commands.test.ts`).
 
 ## Privacy
 

@@ -3473,6 +3473,14 @@
       }
     },
     {
+      "id": "rt:module:tools/trees-checkout.ts",
+      "kind": "module",
+      "label": "tools/trees-checkout.ts",
+      "source": {
+        "file": "tools/trees-checkout.ts"
+      }
+    },
+    {
       "id": "rt:package:agent-host",
       "kind": "package",
       "label": "agent-host",
@@ -13262,6 +13270,38 @@
       "label": "formatFinding",
       "source": {
         "file": "tools/tree/commands.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/trees-checkout.ts#TREES_ENV",
+      "kind": "symbol",
+      "label": "TREES_ENV",
+      "source": {
+        "file": "tools/trees-checkout.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/trees-checkout.ts#TreeLookup",
+      "kind": "symbol",
+      "label": "TreeLookup",
+      "source": {
+        "file": "tools/trees-checkout.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/trees-checkout.ts#missing",
+      "kind": "symbol",
+      "label": "missing",
+      "source": {
+        "file": "tools/trees-checkout.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/trees-checkout.ts#treeIn",
+      "kind": "symbol",
+      "label": "treeIn",
+      "source": {
+        "file": "tools/trees-checkout.ts"
       }
     },
     {
@@ -24233,6 +24273,26 @@
       "kind": "imports"
     },
     {
+      "from": "rt:module:tools/trees-checkout.ts",
+      "to": "rt:symbol:tools/trees-checkout.ts#TREES_ENV",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/trees-checkout.ts",
+      "to": "rt:symbol:tools/trees-checkout.ts#TreeLookup",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/trees-checkout.ts",
+      "to": "rt:symbol:tools/trees-checkout.ts#missing",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/trees-checkout.ts",
+      "to": "rt:symbol:tools/trees-checkout.ts#treeIn",
+      "kind": "contains"
+    },
+    {
       "from": "rt:package:agent-host",
       "to": "rt:module:packages/agent-host/src/agent-fs.ts",
       "kind": "contains"
@@ -25840,6 +25900,11 @@
     {
       "from": "rt:package:tools",
       "to": "rt:module:tools/tree/commands.ts",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:tools",
+      "to": "rt:module:tools/trees-checkout.ts",
       "kind": "contains"
     },
     {

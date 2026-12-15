@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { main } from '../gf.ts';
 import '../commands.ts';
+import { treeIn, missing } from '../trees-checkout.ts';
 import { summarize, treeCommitOf } from './commands.ts';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -14,8 +15,10 @@ const GATE = path.join(ROOT, 'examples', 'trees', 'gate-demo');
 const GATE_SCRIPT = path.join(ROOT, 'examples', 'scripts', 'gate-approve.yaml');
 const ASK_SCRIPT = path.join(ROOT, 'examples', 'scripts', 'minimal-ask.yaml');
 const IDLE_SCRIPT = path.join(ROOT, 'packages', 'runtime', 'test', 'scripts', 'idle.yaml');
-// CI checks the trees repo out at ./trees; locally it sits next to this repo.
-const MINIMAL = [path.join(ROOT, 'trees', 'minimal'), path.resolve(ROOT, '..', 'glass-factory-trees', 'minimal')].find((p) => existsSync(p));
+// CI checks the trees repo out at ./trees; locally it sits next to this repo. With GF_TREES_DIR set it must be there.
+const MINIMAL_AT = treeIn(ROOT, 'minimal');
+const MINIMAL = MINIMAL_AT.dir;
+if (MINIMAL === undefined && !MINIMAL_AT.required) console.warn(`gf run against the trees repo: skipped, ${missing('minimal', MINIMAL_AT)}.`);
 
 // Each test spawns git and runs the engine several times; under a full parallel run (the infra synth, cdk-nag, the
 // bundle tests) 5 seconds is not enough (final review M-1).
@@ -73,7 +76,8 @@ const events = (state: string, id: string): Array<Record<string, unknown>> =>
   readFileSync(path.join(state, 'runs', id, 'events.jsonl'), 'utf8').trim().split('\n').map((l) => JSON.parse(l) as Record<string, unknown>);
 
 describe('gf run', () => {
-  it.skipIf(MINIMAL === undefined)('runs the minimal tree end to end: completed, exit 0, scripted lines marked', async () => {
+  it.skipIf(MINIMAL === undefined && !MINIMAL_AT.required)('runs the minimal tree end to end: completed, exit 0, scripted lines marked', async () => {
+    expect(MINIMAL, missing('minimal', MINIMAL_AT)).toBeDefined();
     const state = stateDir();
     const r = await gf('run', '--tree', MINIMAL!, '--entry', 'chat/command', '--field', 'command=ask', '--text', 'hello', '--script', ASK_SCRIPT, '--state-dir', state);
     expect(r.code).toBe(0);

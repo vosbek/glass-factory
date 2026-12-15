@@ -103,7 +103,8 @@ export function standInPixels(): Uint8Array {
 
   // A fixed scatter of heights: the same town on every run.
   let seed = 7;
-  const rand = (): number => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
+  // A 31-bit LCG in exact integer arithmetic (Math.imul), so no product loses bits to floating point.
+  const rand = (): number => (seed = ((Math.imul(seed, 1103515245) + 12345) >>> 0) & 0x7fffffff) / 2147483648;
   for (let d = 0; d <= 2 * (N - 1); d++) {
     for (let i = 0; i < N; i++) {
       const j = d - i;

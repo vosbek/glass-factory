@@ -1,7 +1,8 @@
 // Two drift guards between this repo and the trees repo's pocket-city, which this repo cannot import at build time:
 // - the local stand-in, examples/trees/city-demo (ruling PF-2), keeps pocket-city's stages, edges, gate and outputs;
 // - find.mjs's copy of the address detector (ruling PF-1) agrees with looksLikeAddress on one shared case list (T4-4).
-// Each runs only where the trees repo is checked out (./trees in CI, ../glass-factory-trees locally), and says so when not.
+// Each runs where the trees repo is checked out (./trees in CI, ../glass-factory-trees locally) and is skipped, with a
+// notice, when it is not; with GF_TREES_DIR set (CI's step after the trees checkout) a missing tree fails instead.
 import { existsSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -9,43 +10,60 @@ import { gateAlternatives } from '@glass-factory/runtime';
 import { looksLikeAddress } from '@glass-factory/surface';
 import { loadTree } from '@glass-factory/tree';
 import { describe, expect, it } from 'vitest';
+import { missing, treeIn } from '../trees-checkout.ts';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const STAND_IN = path.join(ROOT, 'examples', 'trees', 'city-demo');
-// CI checks the trees repo out at ./trees; locally it sits next to this repo.
-const POCKET_CITY = [path.join(ROOT, 'trees', 'pocket-city'), path.resolve(ROOT, '..', 'glass-factory-trees', 'pocket-city')].find((p) => existsSync(p));
+const LOOKUP = treeIn(ROOT, 'pocket-city');
+const POCKET_CITY = LOOKUP.dir;
 /** find.mjs where the tree keeps it (with its skill), or where the plan first put it. */
-const FIND = POCKET_CITY === undefined
-  ? undefined
-  : [path.join(POCKET_CITY, 'workers', 'cartographer', 'skills', 'find-the-place', 'scripts', 'find.mjs'), path.join(POCKET_CITY, 'scripts', 'find.mjs')].find((p) => existsSync(p));
-const ABSENT = 'the trees repo is not checked out at ./trees or ../glass-factory-trees, so pocket-city cannot be compared';
+const FIND_AT = POCKET_CITY === undefined
+  ? []
+  : [path.join(POCKET_CITY, 'workers', 'cartographer', 'skills', 'find-the-place', 'scripts', 'find.mjs'), path.join(POCKET_CITY, 'scripts', 'find.mjs')];
+const FIND = FIND_AT.find((p) => existsSync(p));
+/** Skip only when the trees repo may be absent; with GF_TREES_DIR set, run, and fail on what is missing. */
+const SKIP_TREE = POCKET_CITY === undefined && !LOOKUP.required;
+const SKIP_FIND = FIND === undefined && !LOOKUP.required;
 
-if (POCKET_CITY === undefined) console.warn(`pocket-city drift: skipped, ${ABSENT}.`);
-else if (FIND === undefined) console.warn(`pocket-city drift: the address detector check is skipped, ${POCKET_CITY} has no find.mjs.`);
+if (SKIP_TREE) console.warn(`pocket-city drift: skipped, ${missing('pocket-city', LOOKUP)}.`);
+else if (SKIP_FIND) console.warn(`pocket-city drift: the address detector check is skipped, ${POCKET_CITY} has no find.mjs.`);
 
 type Edge = string | { stage: string; when?: string };
-interface RawStage { worker: string; to?: string | Edge[]; gates?: Record<string, { outputs?: string }> }
+interface RawGate { when?: string; outputs?: string }
+interface RawStage { worker: string; to?: string | Edge[]; gates?: Record<string, RawGate> }
 
-/** What the stand-in must keep of a blueprint: the start, and each stage's worker, edges in order, gates and their outputs. */
+/**
+ * What the stand-in must keep of a blueprint: the start, and each stage's worker; its edges in order, each with its
+ * target and its `when` text; its gates in order, each with its `when`, its outputs as written (descriptions and all)
+ * and the alternatives the carrier reads from them.
+ */
 function blueprintShape(dir: string) {
   const bp = loadTree(dir).factory.blueprint as { start: { to: string | Edge[] }; stages: Record<string, RawStage> };
-  const targets = (to: string | Edge[] | undefined): string[] => (to === undefined ? [] : typeof to === 'string' ? [to] : to.map((e) => (typeof e === 'string' ? e : e.stage)));
+  const edges = (to: string | Edge[] | undefined) =>
+    (to === undefined ? [] : typeof to === 'string' ? [to] : to).map((e) => (typeof e === 'string' ? { to: e, when: null } : { to: e.stage, when: e.when ?? null }));
   return {
-    start: targets(bp.start.to),
+    start: edges(bp.start.to),
     stages: Object.fromEntries(Object.entries(bp.stages).map(([name, s]) => [name, {
       worker: s.worker,
-      to: targets(s.to),
-      gates: Object.fromEntries(Object.entries(s.gates ?? {}).map(([g, def]) => [g, gateAlternatives(def.outputs ?? '')])),
+      to: edges(s.to),
+      gates: Object.entries(s.gates ?? {}).map(([g, def]) => ({
+        gate: g, when: def.when ?? null, outputs: def.outputs ?? null, alternatives: gateAlternatives(def.outputs ?? ''),
+      })),
     }])),
   };
 }
+const targets = (edges: { to: string }[]) => edges.map((e) => e.to);
 
 describe('the pocket-city stand-in (city-demo)', () => {
   it('has pocket-city\'s stages, the approve gate at review, and one redraw loop', () => {
     const shape = blueprintShape(STAND_IN);
     expect(Object.keys(shape.stages)).toEqual(['find', 'map', 'draw', 'inspect', 'review']);
-    expect(shape.stages.review).toEqual({ worker: 'foreman', to: ['end', 'draw', 'end'], gates: { approve: ['publish', 'redraw', 'reject'] } });
-    expect(shape.stages.inspect!.to).toEqual(['draw', 'review']);
+    const review = shape.stages.review!;
+    expect(review.worker).toBe('foreman');
+    expect(targets(review.to)).toEqual(['end', 'draw', 'end']);
+    expect(review.to.map((e) => e.when)).toEqual(['the approve gate answered publish', 'the approve gate answered redraw', 'the approve gate answered reject']);
+    expect(review.gates).toEqual([{ gate: 'approve', when: null, outputs: 'publish / redraw / reject', alternatives: ['publish', 'redraw', 'reject'] }]);
+    expect(targets(shape.stages.inspect!.to)).toEqual(['draw', 'review']);
   });
 
   it('runs on the light runner only: no kit, no network', () => {
@@ -60,7 +78,8 @@ describe('the pocket-city stand-in (city-demo)', () => {
     expect(automation.meta.displayName).toBe('Pocket City · supervised');
   });
 
-  it.skipIf(POCKET_CITY === undefined)('keeps the stage names, edges, gate names and outputs of ../glass-factory-trees/pocket-city', () => {
+  it.skipIf(SKIP_TREE)('keeps the stage names, edges (with their when), gate names and outputs of the trees repo\'s pocket-city', () => {
+    expect(POCKET_CITY, missing('pocket-city', LOOKUP)).toBeDefined();
     expect(blueprintShape(STAND_IN)).toEqual(blueprintShape(POCKET_CITY!));
     // and the same command starts it
     const command = (dir: string) => (loadTree(dir).automations.city?.meta.triggers as unknown[] | undefined) ?? null;
@@ -100,12 +119,14 @@ function madeCases(count: number): string[] {
   const parts = ['12', '221b', '7', '1999', '5th', 'flat', 'unit', 'apt.', 'Rua', 'Street', 'St.', 'Hauptstraße', 'Lindenweg', 'via', 'Route', 'Gion',
     'Kyoto', '41.1496', '-8.6110', '°', 'N', ',', ';', '#', '-', ' ', '  ', 'Praça', 'Ｓｔ', '12/3', 'plaza', 'avenue', 'square'];
   let seed = 20261215;
-  const next = (n: number): number => (seed = (seed * 1103515245 + 12345) % 2147483648) % n;
+  // A 31-bit LCG in exact integer arithmetic (Math.imul), so no product loses bits to floating point.
+  const next = (n: number): number => (seed = ((Math.imul(seed, 1103515245) + 12345) >>> 0) & 0x7fffffff) % n;
   return Array.from({ length: count }, () => Array.from({ length: 1 + next(7) }, () => parts[next(parts.length)]).join(next(3) === 0 ? '' : ' '));
 }
 
 describe('the two address detectors', () => {
-  it.skipIf(FIND === undefined)('find.mjs and looksLikeAddress agree on every case', async () => {
+  it.skipIf(SKIP_FIND)('find.mjs and looksLikeAddress agree on every case', async () => {
+    expect(FIND, POCKET_CITY === undefined ? missing('pocket-city', LOOKUP) : `no find.mjs in ${FIND_AT.join(' or ')}`).toBeDefined();
     const find = (await import(pathToFileURL(FIND!).href)) as { looksLikeAddress: (text: string) => boolean };
     expect(typeof find.looksLikeAddress).toBe('function');
     const all = [...CASES, ...madeCases(2000)];
