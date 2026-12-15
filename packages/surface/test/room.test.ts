@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { ANSWER_MAX, ANSWER_UNMATCHED, MemoryCollection, Mutex, parseCommand, REASON_MAX, Room, ROOM_REFUSALS } from '../src/index.ts';
+import { ADDRESS_REFUSAL, ANSWER_MAX, ANSWER_UNMATCHED, MemoryCollection, Mutex, parseCommand, REASON_MAX, Room, ROOM_REFUSALS } from '../src/index.ts';
 import type { AnswerRequest, AnswerResult, CommandInfo, Person, ReferenceResolver, RoomMessage, RoomReference, RunLauncher, StartRequest } from '../src/index.ts';
 
 const person = (id: string, handle: string, name: string): Person => ({
@@ -281,6 +281,26 @@ describe('Room', () => {
     }
     expect(launcher.answers).toHaveLength(0);
     expect(await room.list()).toEqual([]);
+  });
+
+  it('refuses a command that holds an address before anything is stored, started or heard, and tells only the sender', async () => {
+    const { room, launcher, messages } = await seeded();
+    const heard: RoomMessage[] = [];
+    room.onMessage((m) => heard.push(m));
+    expect(await room.post(ana, '/city 12 Rua das Flores, Porto')).toEqual({ refused: ADDRESS_REFUSAL });
+    expect(ROOM_REFUSALS.address).toBe(ADDRESS_REFUSAL);
+    // Every command, not only /city; and coordinates too.
+    expect(await room.post(sam, '/review 41.1496, -8.6110')).toEqual({ refused: ADDRESS_REFUSAL });
+    expect(await room.post(sam, '/nope 10 Downing St')).toEqual({ refused: ADDRESS_REFUSAL });
+    expect(await messages.list()).toEqual([]);
+    expect(launcher.started).toEqual([]);
+    expect(heard).toEqual([]);
+    // The refusal is the sender's reply only: no system message carries it to the room.
+    expect(JSON.stringify(await room.list())).not.toContain('Pocket City');
+    // A place goes through.
+    const out = posted(await room.post(ana, '/draw Gion, Kyoto'));
+    expect(out.map((m) => m.text)).toEqual(['/draw Gion, Kyoto', 'Started run run-1: Draw · dark']);
+    expect(heard).toHaveLength(2);
   });
 
   it('a blank message is refused', async () => {

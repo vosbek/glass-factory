@@ -1,9 +1,11 @@
 import { InvalidToken, SendTaskSuccessCommand, SFNClient, TaskDoesNotExist, TaskTimedOut } from '@aws-sdk/client-sfn';
 import type { RunState } from '@glass-factory/runtime';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { mockClient } from 'aws-sdk-client-mock';
 import { describe, expect, it } from 'vitest';
 import { DynamoRunStore } from '../../src/index.ts';
-import { answerGateDepsFromEnv, approverOf, makeAnswerGate } from '../../src/lambdas/answer-gate.ts';
+import { answerGateDepsFromEnv, approverOf, makeAnswerGate, ROOM_HANDLE } from '../../src/lambdas/answer-gate.ts';
 import { makeAwaitGate } from '../../src/lambdas/await-gate.ts';
 import { gateTokenKey } from '../../src/lambdas/gate-tokens.ts';
 import { fakeBucket, fakeTable, OFFLINE } from '../fakes.ts';
@@ -89,6 +91,32 @@ describe('answer-gate', () => {
     // A used token is gone: the same answer again is a closed gate, not a second send.
     expect(parse(await r.post('run-1', 'draft', 'approval', { answer: 'approve', reason: 'again' }))).toMatchObject({ status: 409, error: 'gate.closed' });
     expect(sent(r.sfnMock)).toHaveLength(1);
+  });
+
+  it('an answer for a room member names them as approver via the principal, and the id stays the ARN (P5-5)', async () => {
+    const r = rig();
+    await waiting(r);
+    const res = parse(await r.post('run-1', 'draft', 'approval', { answer: 'Approve.', reason: 'reads well', for: 'member-anaaaa' }));
+    expect(res).toMatchObject({ status: 202, approver: { id: CALLER, name: 'member-anaaaa via dana.lee' } });
+    expect(JSON.parse(sent(r.sfnMock)[0]!.output!).approver).toEqual({ id: CALLER, name: 'member-anaaaa via dana.lee' });
+  });
+
+  it('refuses a for that is not a room handle with 400 gate.bad-for, before reading anything', async () => {
+    const r = rig();
+    await waiting(r);
+    // `ana-lima` is the plan's example; a room handle is `member-` and 6 base32 letters, so it is refused.
+    for (const bad of ['ana-lima', 'Ana Lima', 'member-ANAAAA', 'member-anaaa1', ' member-anaaaa', 'member-anaaaa\n', '', 7, null, ['member-anaaaa']]) {
+      expect(parse(await r.post('run-1', 'draft', 'approval', { answer: 'approve', reason: 'ok', for: bad }))).toMatchObject({ status: 400, error: 'gate.bad-for' });
+    }
+    expect(sent(r.sfnMock)).toHaveLength(0);
+    expect(r.loaded).toEqual([]);
+  });
+
+  it('mirrors the surface\'s handle pattern exactly', () => {
+    const privacy = readFileSync(fileURLToPath(new URL('../../../surface/src/privacy.ts', import.meta.url)), 'utf8');
+    const m = /^export const HANDLE = \/(.+)\/([a-z]*);$/m.exec(privacy);
+    expect(m).not.toBeNull();
+    expect([ROOM_HANDLE.source, ROOM_HANDLE.flags]).toEqual([m![1], m![2]]);
   });
 
   it('names the approver by session, user or role from the principal ARN', () => {

@@ -4945,6 +4945,14 @@
       }
     },
     {
+      "id": "rt:symbol:packages/aws/src/lambdas/answer-gate.ts#ROOM_HANDLE",
+      "kind": "symbol",
+      "label": "ROOM_HANDLE",
+      "source": {
+        "file": "packages/aws/src/lambdas/answer-gate.ts"
+      }
+    },
+    {
       "id": "rt:symbol:packages/aws/src/lambdas/answer-gate.ts#answerGateDepsFromEnv",
       "kind": "symbol",
       "label": "answerGateDepsFromEnv",
@@ -10145,6 +10153,14 @@
       }
     },
     {
+      "id": "rt:symbol:packages/surface/src/privacy.ts#ADDRESS_REFUSAL",
+      "kind": "symbol",
+      "label": "ADDRESS_REFUSAL",
+      "source": {
+        "file": "packages/surface/src/privacy.ts"
+      }
+    },
+    {
       "id": "rt:symbol:packages/surface/src/privacy.ts#EXCERPT_HEADER",
       "kind": "symbol",
       "label": "EXCERPT_HEADER",
@@ -10180,6 +10196,14 @@
       "id": "rt:symbol:packages/surface/src/privacy.ts#excerptFor",
       "kind": "symbol",
       "label": "excerptFor",
+      "source": {
+        "file": "packages/surface/src/privacy.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/surface/src/privacy.ts#looksLikeAddress",
+      "kind": "symbol",
+      "label": "looksLikeAddress",
       "source": {
         "file": "packages/surface/src/privacy.ts"
       }
@@ -15690,6 +15714,11 @@
     },
     {
       "from": "rt:module:packages/aws/src/lambdas/answer-gate.ts",
+      "to": "rt:symbol:packages/aws/src/lambdas/answer-gate.ts#ROOM_HANDLE",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/aws/src/lambdas/answer-gate.ts",
       "to": "rt:symbol:packages/aws/src/lambdas/answer-gate.ts#answerGateDepsFromEnv",
       "kind": "contains"
     },
@@ -20610,6 +20639,11 @@
     },
     {
       "from": "rt:module:packages/surface/src/privacy.ts",
+      "to": "rt:symbol:packages/surface/src/privacy.ts#ADDRESS_REFUSAL",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface/src/privacy.ts",
       "to": "rt:symbol:packages/surface/src/privacy.ts#EXCERPT_HEADER",
       "kind": "contains"
     },
@@ -20631,6 +20665,11 @@
     {
       "from": "rt:module:packages/surface/src/privacy.ts",
       "to": "rt:symbol:packages/surface/src/privacy.ts#excerptFor",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/surface/src/privacy.ts",
+      "to": "rt:symbol:packages/surface/src/privacy.ts#looksLikeAddress",
       "kind": "contains"
     },
     {

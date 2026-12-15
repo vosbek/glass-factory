@@ -166,3 +166,77 @@ export function excerptFor(
   }
   return [EXCERPT_HEADER, ...kept].join('\n');
 }
+
+/** The room's reply, to the sender only, when a command's text looks like a home (P5-1); nothing else is stored. */
+export const ADDRESS_REFUSAL = 'Pocket City draws places, not homes. Try a neighbourhood, a landmark or a town.';
+
+/**
+ * Words that name a street, folded as `looksLikeAddress` folds (lower case, accents dropped, `ß` as `ss`): English,
+ * Portuguese, Spanish, French, German and Italian, with their common short forms. `route` is left out on purpose:
+ * "Route 66 diner" is a place.
+ */
+const STREET_WORDS = [
+  // English
+  'street', 'st', 'road', 'rd', 'avenue', 'ave', 'av', 'lane', 'ln', 'drive', 'dr', 'boulevard', 'blvd', 'way', 'close',
+  'court', 'ct', 'crescent', 'cres', 'terrace', 'place', 'pl', 'square', 'sq', 'row', 'mews', 'gardens', 'grove',
+  'parkway', 'pkwy', 'highway', 'hwy', 'alley', 'circle', 'cir', 'wharf',
+  // Portuguese
+  'rua', 'avenida', 'avda', 'travessa', 'largo', 'praca', 'praceta', 'alameda', 'estrada', 'beco', 'calcada', 'rodovia',
+  'viela', 'ladeira',
+  // Spanish
+  'calle', 'paseo', 'plaza', 'camino', 'carretera', 'ronda', 'travesia', 'glorieta', 'pasaje', 'callejon',
+  // French
+  'rue', 'bd', 'chemin', 'allee', 'impasse', 'quai', 'cours', 'passage', 'ruelle',
+  // German (a street is often one word ending in one of these: see STREET_ENDINGS)
+  'strasse', 'str', 'gasse', 'weg', 'platz', 'damm', 'ufer', 'chaussee',
+  // Italian
+  'via', 'viale', 'piazza', 'piazzale', 'corso', 'vicolo', 'strada', 'lungomare', 'contrada',
+] as const;
+/** Endings of a German street written as one word: Hauptstrasse, Hauptstr, Lindenweg, Marktplatz, Karl-Marx-Allee. */
+const STREET_ENDINGS = ['strasse', 'str', 'gasse', 'weg', 'platz', 'allee', 'damm'] as const;
+/** Words that, followed by a number, name a home inside a building. */
+const UNIT_WORDS = ['apt', 'apartment', 'flat', 'unit', 'suite'] as const;
+/** A house number: `12`, `221b`, `12-14`, `12/3`. An ordinal (`5th`) is not one. */
+const HOUSE_NUMBER = /^\d{1,5}[a-z]?(?:[/-]\d{1,5}[a-z]?)?$/;
+/** At most this many words between a house number and its street word. */
+const NEAR = 4;
+/** A decimal degree with at least 3 places (about 100 m); a coarser one cannot point at a home. */
+const DEGREE = /(?<![\d.])-?\d{1,3}\.\d{3,}(?![\d.])/g;
+
+/**
+ * Does `text` look like a home: a street address or coordinates? True for any of:
+ * - a house number and a street word (STREET_WORDS, STREET_ENDINGS) with at most NEAR words between, in either order
+ *   ("12 Rua das Flores", "Rua das Flores 12", "Hauptstraße 12");
+ * - two decimal degrees side by side, each of 3 places or more, in range as latitude and longitude in either order;
+ * - `apt`, `flat`, `unit` or `suite` followed by a number.
+ * Case and accents are ignored. Pure, with no state, so the trees repo can carry a copy (plan 5 ruling PF-1).
+ */
+export function looksLikeAddress(text: string): boolean {
+  const folded = text.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase().replace(/ß/g, 'ss');
+
+  const degrees = [...folded.matchAll(DEGREE)];
+  for (let k = 0; k + 1 < degrees.length; k++) {
+    const a = degrees[k]!;
+    const b = degrees[k + 1]!;
+    if (!/^\s*[,;]?\s*$/.test(folded.slice(a.index + a[0].length, b.index))) continue;
+    const x = Math.abs(Number(a[0]));
+    const y = Math.abs(Number(b[0]));
+    if ((x <= 90 && y <= 180) || (x <= 180 && y <= 90)) return true;
+  }
+
+  const words = folded
+    .split(/[^\p{L}\p{N}./#-]+/u)
+    .map((w) => w.replace(/^[#.-]+|[.-]+$/g, ''))
+    .filter((w) => w !== '');
+  const isStreet = (w: string) =>
+    (STREET_WORDS as readonly string[]).includes(w) || STREET_ENDINGS.some((e) => w.length >= e.length + 3 && w.endsWith(e));
+  for (let i = 0; i < words.length; i++) {
+    const w = words[i]!;
+    if ((UNIT_WORDS as readonly string[]).includes(w) && HOUSE_NUMBER.test(words[i + 1] ?? '')) return true;
+    if (!HOUSE_NUMBER.test(w)) continue;
+    for (let j = Math.max(0, i - NEAR - 1); j <= Math.min(words.length - 1, i + NEAR + 1); j++) {
+      if (j !== i && isStreet(words[j]!)) return true;
+    }
+  }
+  return false;
+}

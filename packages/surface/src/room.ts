@@ -4,12 +4,13 @@
 // ever reaches a run. A gate answer goes through the launcher, which lets exactly one answer win per gate opening.
 // A message may point at a spec rule, an event or an architecture node, but only one the resolver can find; the
 // resolver's label and build are stored, so the reference later says which build it was made on.
+// A command whose text looks like a home (a street address or coordinates) is refused before anything is stored.
 // @anchor support: the room's messages, commands, gate answers and resolved references
 import { REFUSALS } from './auth.ts';
 import type { Person } from './auth.ts';
 import { ANSWER_UNMATCHED } from './ports.ts';
 import type { AnswerRequest, AnswerResult, ReferenceResolver, RoomReference, RunLauncher } from './ports.ts';
-import { excerptFor, toHandles } from './privacy.ts';
+import { ADDRESS_REFUSAL, excerptFor, looksLikeAddress, toHandles } from './privacy.ts';
 import { Mutex } from './store.ts';
 import type { Collection } from './store.ts';
 
@@ -45,6 +46,8 @@ export const ROOM_REFUSALS = {
   answerIsName:
     "This answer matches a member's name, so it was not recorded. Rename the gate's outputs in the tree, or choose a different answer.",
   blank: 'Write a message first.',
+  /** A command whose text looks like a street address or coordinates (P5-1). */
+  address: ADDRESS_REFUSAL,
 } as const;
 
 /** A handle at the very start of a text, as a whole word. */
@@ -86,8 +89,9 @@ export class Room {
   /**
    * Posts `text` as `person`, and returns every message appended: theirs, then a system reply when it was a command.
    * A command starts its automation and never carries a reference. A plain message carries `opts.reference` only
-   * when the resolver finds it. A refusal (a person who is not here, a blank message, a reference the resolver
-   * cannot find) stores nothing.
+   * when the resolver finds it. A refusal (a person who is not here, a blank message, a command whose text looks like
+   * a home address or coordinates, a reference the resolver cannot find) stores nothing, starts nothing and tells no
+   * listener: it is the sender's reply only.
    */
   async post(person: Person, text: string, opts: { reference?: unknown } = {}): Promise<RoomMessage[] | { refused: string }> {
     const who = await this.active(person);
@@ -95,6 +99,8 @@ export class Room {
     if (typeof text !== 'string' || text.trim() === '') return { refused: ROOM_REFUSALS.blank };
     const author = { kind: 'person' as const, personId: who.id };
     const command = parseCommand(text);
+    // Before the message is stored or a run started: a refused address is never kept anywhere (P5-1).
+    if (command && looksLikeAddress(command.rest)) return { refused: ROOM_REFUSALS.address };
     if (command) {
       const mine = await this.append({ author, text, command });
       return [mine, await this.start(who, command, mine.seq)];

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { commitBody, EXCERPT_HEADER, excerptFor, HANDLE, newHandle, toHandles } from '../src/index.ts';
+import { ADDRESS_REFUSAL, commitBody, EXCERPT_HEADER, excerptFor, HANDLE, looksLikeAddress, newHandle, toHandles } from '../src/index.ts';
 import type { Person } from '../src/index.ts';
 
 const person = (id: string, handle: string, name: string): Person => ({
@@ -198,5 +198,57 @@ describe('excerptFor', () => {
 
   it('is only the label when there are no messages', () => {
     expect(excerptFor([], people)).toBe(EXCERPT_HEADER);
+  });
+});
+
+describe('looksLikeAddress', () => {
+  // The plan's case list, verbatim; the trees repo's find.mjs reuses it (ruling PF-1).
+  const ADDRESSES = [
+    '12 Rua das Flores, Porto',
+    'Rua das Flores 12',
+    '221B Baker Street',
+    '41.1496, -8.6110',
+    '41.1496 -8.6110',
+    'apt 4, 10 Main St',
+    '10 Downing St',
+  ];
+  const PLACES = [
+    'Gion, Kyoto',
+    'Porto Ribeira',
+    'Times Square',
+    'the 5th arrondissement',
+    'Route 66 diner',
+    'Area 51',
+    'Paris 1900',
+  ];
+
+  it('finds a house number next to a street word, coordinates, or a flat number', () => {
+    for (const t of ADDRESSES) expect([t, looksLikeAddress(t)]).toEqual([t, true]);
+  });
+
+  it('lets places through: neighbourhoods, landmarks, towns, and numbers that are not house numbers', () => {
+    for (const t of PLACES) expect([t, looksLikeAddress(t)]).toEqual([t, false]);
+  });
+
+  it('reads street words in English, Portuguese, Spanish, French, German and Italian, in either order, accents and case aside', () => {
+    for (const t of ['Calle Mayor 5', 'calle mayor, 5', '15 rue de Rivoli', 'Hauptstraße 12', 'Hauptstr. 12, Berlin', 'Via Roma 3', '7 PRAÇA DO COMÉRCIO', '12-14 Avenida da Liberdade', '12/3 Main St']) {
+      expect([t, looksLikeAddress(t)]).toEqual([t, true]);
+    }
+    // A street word with no house number near it, or a number too far from it, is a place.
+    for (const t of ['Rua Augusta', 'Champs-Élysées avenue', 'Via Roma was quiet back in 1990', '']) expect([t, looksLikeAddress(t)]).toEqual([t, false]);
+  });
+
+  it('finds coordinates, in either order, only when both are decimals of 3 places or more in range', () => {
+    for (const t of ['-33.8688,151.2093', 'near 41.1496; -8.6110 please', '-8.6110, 41.1496']) expect([t, looksLikeAddress(t)]).toEqual([t, true]);
+    for (const t of ['91.1234, 100.1234', '41.1496, -181.0000', '41, -8', '1.5 2.5', '41.15, -8.61', 'version 41.1496']) expect([t, looksLikeAddress(t)]).toEqual([t, false]);
+  });
+
+  it('finds a flat, unit or suite number', () => {
+    for (const t of ['flat 2B', 'Unit 7', 'suite #12', 'apt. 4']) expect([t, looksLikeAddress(t)]).toEqual([t, true]);
+    for (const t of ['a flat white', 'unit tests']) expect([t, looksLikeAddress(t)]).toEqual([t, false]);
+  });
+
+  it('has the refusal copy of the plan', () => {
+    expect(ADDRESS_REFUSAL).toBe('Pocket City draws places, not homes. Try a neighbourhood, a landmark or a town.');
   });
 });

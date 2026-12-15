@@ -49,7 +49,7 @@ The main ones:
 | Model gateway, its target and token limit | D-25 (every model call through one gateway, no cross-model fallback) |
 | Driver runtime | D-1 (caps and limits), D-22 (the step protocol) |
 | Carrier, ledger table | D-1 (caps and limits) |
-| answer-gate | D-7, D-15, D-29 (IAM principal as approver), D-30 (an answer binds to its gate opening) |
+| answer-gate | D-7, D-15, D-29 (IAM principal as approver; `<handle> via <principal>` for a room member, P5-5), D-30 (an answer binds to its gate opening) |
 | webhook, deliveries table | S-110; signed webhooks later (L-15) |
 | Everything else, the entry Lambda included | `support` (the entry's code is tagged D-29, and refuses `run.infra-stale` for D-22) |
 
