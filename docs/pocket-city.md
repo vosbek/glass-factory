@@ -58,7 +58,7 @@ anywhere, which gives the same privacy with no new runtime feature.
   it sees the reply, exactly: `Pocket City draws places, not homes. Try a neighbourhood, a landmark or a town.` The
   rule applies to every command, not only `/city`.
 - **A command's text is one line.** A command whose text holds a line break is refused the same way, with
-  `Put the place on one line.` (ruling FW-3): a line of its own could end the heredoc the find skill writes the place
+  `Put the command on one line.` (ruling FW-3): a line of its own could end the heredoc the find skill writes the place
   with. `find.mjs` refuses a place with a line break too.
 - **What counts as an address** (`looksLikeAddress` in `packages/surface/src/privacy.ts`; case and accents are
   ignored):
