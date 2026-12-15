@@ -20,13 +20,15 @@ no earlier history, so no personal account name travels with it (design §9.3).
 
 Three things only you do in part 1:
 
-1. When Claude Code asks, write the file `.forbidden-names` in the root of the new `glass-factory` folder: one name
-   per line, the names that must never appear in these repos (your employer's name and anything else you choose).
-   The file is git-ignored. Claude Code never opens it, prints it or quotes it.
+1. When Claude Code asks (step 3a), write the file `.forbidden-names` in the root of the source clone
+   `glass-factory` (`$WORK/source/glass-factory`): one name per line, the names that must never appear in these repos
+   (your employer's name and anything else you choose). The file is git-ignored. Claude Code never opens it, prints it
+   or quotes it; a tool checks it against your work organisation's name, and step 5 moves it, unopened, into the new
+   `glass-factory` folder.
 2. Answer the questions at the start of the prompt: your work organisation, your work GitHub login, the account the
    repos come from, and the visibility of the new repos.
-3. Run the surface check of step 11 in your own terminal, and tell Claude Code whether it passed. Its link signs you
-   in: keep it out of the chat.
+3. Run the surface check of step 11 in a Git Bash window of your own, and tell Claude Code whether it passed. Its
+   link signs you in: keep it out of the chat.
 
 Parts 2 and 3 have their own "For you" lists: what you confirm, approve and type yourself.
 
@@ -49,7 +51,8 @@ blocks, put the same `WORK=` line from step 3 first in each block. A block that 
 ### Rules for this whole session
 
 - Never open, print, copy into a message, or quote the file `.forbidden-names` or the value of the
-  `GF_FORBIDDEN_NAMES` secret. You may pass the file to a command on standard input, as shown below, and nothing more.
+  `GF_FORBIDDEN_NAMES` secret. You may pass the file to a command (on standard input, or as the path of the names
+  file it reads) and move it with `mv`, as shown below, and nothing more.
 - Never write the name of any company or employer anywhere: not in files, commits, branch names, pull requests,
   issues or secrets' names. Call it "your work organisation" or `<work-org>`.
 - Do not write personal paths, email addresses or account ids into any file in the repositories, or into a commit.
@@ -91,11 +94,15 @@ Check each and stop, saying what is missing, if one fails:
 
 ### 3. Layout
 
-Ask the owner for the absolute path of the working folder (an empty folder) and define `WORK` once:
+Ask the owner for the absolute path of the working folder (an empty folder) and define `WORK` once. On Git Bash,
+`cygpath -m` turns the folder into its `C:/…` form: a `C:\…` path breaks `tar -C` in step 5. The block prints the
+folder; use that printed form in every later `WORK=` line:
 
 ```
 set -euo pipefail
 WORK="<the working folder>"
+case "$(uname -s)" in MINGW*|MSYS*) WORK=$(cygpath -m "$WORK") ;; esac
+echo "WORK=$WORK"
 ```
 
 The source clones go in `$WORK/source/`; the new repos are made beside them. Local runs and the tests expect the
@@ -122,6 +129,55 @@ gh repo clone <source-account>/glass-factory "$WORK/source/glass-factory"
 gh repo clone <source-account>/glass-factory-trees "$WORK/source/glass-factory-trees"
 ```
 
+### 3a. The organisation's name against the names list (ruling DR-1)
+
+The new repos name `<work-org>` by design (the CI files and the trees' `factory.yaml`, step 4), and `CODEOWNERS`
+names `<owner-login>`. If either contains a name on the owner's list, every scan of step 5 and every CI run stops on
+it. Check that now, before step 4 changes anything, without seeing the list.
+
+Ask the owner to write `.forbidden-names` in `$WORK/source/glass-factory`, and wait until they say it is there. Then
+run this block. It writes only the two names you were given to a scratch folder outside the repos, lets
+`gf forbidden-names` read the list from its path, and prints only the number of matches:
+
+```
+set -euo pipefail
+: "${WORK:?WORK is not set; see step 3}"
+names="$WORK/source/glass-factory/.forbidden-names"
+test -s "$names" || { echo "STOP: $names is missing or empty" >&2; exit 1; }
+git -C "$WORK/source/glass-factory" check-ignore -q .forbidden-names || { echo "STOP: .forbidden-names is not ignored" >&2; exit 1; }
+chk="$WORK/name-check"
+rm -rf "$chk"
+mkdir "$chk"
+printf '%s\n' "<work-org>" "<owner-login>" > "$chk/names-to-check.txt"
+git -C "$chk" init -q
+git -C "$chk" add names-to-check.txt
+cd "$WORK/source/glass-factory"
+npm ci --silent
+code=0
+env -u GF_FORBIDDEN_NAMES npm run --silent gf -- forbidden-names --root "$chk" --file "$names" > "$chk/result.txt" 2>&1 || code=$?
+tail -n 1 "$chk/result.txt"
+rm -rf "$chk"
+case "$code" in
+  0) echo "no match: go on to step 4" ;;
+  1) echo "STOP: <work-org> or <owner-login> contains a listed name: ask the owner (step 3a)" >&2; exit 1 ;;
+  *) echo "STOP: the check did not run (exit $code)" >&2; exit 1 ;;
+esac
+```
+
+It must print `0 forbidden-name findings`. On a match, stop and tell the owner, without guessing which entry:
+
+- The repos in the work organisation name `<work-org>` (and `CODEOWNERS` names `<owner-login>`) by design, so a list
+  entry contained in either stops every scan.
+- The default: for the work copy only, the owner removes that one entry, by hand, from
+  `$WORK/source/glass-factory/.forbidden-names` (the work copy: step 5 moves it into the new repo, and step 6 sets the
+  work organisation's `GF_FORBIDDEN_NAMES` secret from it). If that secret was already set in an earlier attempt, the
+  owner sets it again by hand from the edited file. The list of the public repos under `<source-account>` stays as it
+  is.
+- Never edit the file or a secret for the owner, and never ask which entry matched.
+
+Then wait until the owner confirms, and run the block again: it must print `0 forbidden-name findings` before step 4.
+If the owner keeps the entry, part 1 cannot go on: stop and say so.
+
 ### 4. Point the files at the work organisation
 
 In each source clone, on `main`, these files must name `<work-org>` (or `<owner-login>` for a code owner) instead
@@ -131,7 +187,7 @@ of `<source-account>`. Expect at least:
   `.github/workflows/spec-watch.yml` (the trees checkout), `CODEOWNERS` (`* @<owner-login>`),
   `tools/infra/fixtures/minimal/factory.yaml` (its `repositories` owner), `tools/trees-checkout.test.ts` (from plan
   5: it asserts the trees `repository` of `ci.yml`'s second checkout, so it must name exactly what `ci.yml` names),
-  `docs/migration-prompt.md` itself, and mentions in `docs/design/` and `docs/plans/`.
+  and mentions in `docs/design/` and `docs/plans/`.
 - `glass-factory-trees`: `.github/workflows/check.yml` (the runtime in `git ls-remote` and in the checkout),
   `CODEOWNERS` (`* @<owner-login>`), `README.md`, `minimal/factory.yaml` and, from plan 5,
   `pocket-city/factory.yaml` (their `repositories` owner).
@@ -177,15 +233,20 @@ cd "$WORK/glass-factory"
 git init -b main
 ```
 
-Now ask the owner to write `.forbidden-names` in `$WORK/glass-factory`, and wait until they say it is there. Then
-check that it exists and that Git ignores it, without reading it, and make the import commit. Windows drops the
+Now move the owner's `.forbidden-names` from the source clone (step 3a) into `$WORK/glass-factory` with `mv`,
+without reading it. If it is not in the source clone (a remake of this step), the block stops: ask the owner to write
+it in `$WORK/glass-factory` (without the entry step 3a removed, if any), wait until they say it is there, and run the
+block again. Then check that it exists and that Git ignores it, and make the import commit. Windows drops the
 executable bit of the pre-push hook (`core.fileMode=false`), so set it in the index before committing:
 
 ```
 set -euo pipefail
 : "${WORK:?WORK is not set; see step 3}"
 cd "$WORK/glass-factory"
-test -s .forbidden-names || { echo "STOP: .forbidden-names is missing or empty" >&2; exit 1; }
+if [ ! -e .forbidden-names ] && [ -e "$WORK/source/glass-factory/.forbidden-names" ]; then
+  mv "$WORK/source/glass-factory/.forbidden-names" .forbidden-names
+fi
+test -s .forbidden-names || { echo "STOP: .forbidden-names is missing or empty: ask the owner to write it here" >&2; exit 1; }
 git check-ignore -q .forbidden-names || { echo "STOP: .forbidden-names is not ignored" >&2; exit 1; }
 npm ci
 git add -A
@@ -228,7 +289,7 @@ A finding stops the move. Tell the owner where it is (the file and line, or `com
 remove it. Once the fix is committed on `main` in the source clone (and step 4's check passes again), remake the
 import: delete the new repo's folder, after checking that it is the folder of that repo directly under `$WORK`, then
 run this step again for that repo from its first block. For `glass-factory` the owner writes `.forbidden-names` again
-when asked; deleting the folder deletes it too.
+when asked (without the entry step 3a removed, if any); deleting the folder deletes it too.
 
 ```
 set -euo pipefail
@@ -407,8 +468,8 @@ npm run gf -- tree-names --trees "$WORK/glass-factory-trees/minimal"
 npm run gf -- anchors check --strict
 for t in examples/trees/*/; do npm run gf -- check-tree "$t"; done
 npm run synth -w @glass-factory/infra
-gh run list --repo <work-org>/glass-factory --branch main --limit 1
-gh run list --repo <work-org>/glass-factory-trees --branch main --limit 1
+gh run list --repo <work-org>/glass-factory --workflow ci.yml --branch main --limit 1
+gh run list --repo <work-org>/glass-factory-trees --workflow check.yml --branch main --limit 1
 ```
 
 The last two must show the CI runs on `main` as completed and successful.
@@ -492,7 +553,8 @@ printf 'set -euo pipefail\ncd %q\nnpm run gf -- surface serve --demo\n' "$WORK/g
 echo "wrote $WORK/surface-check.sh"
 ```
 
-Then ask the owner to do this in their own terminal, giving the file's full path:
+Then ask the owner to do this in a Git Bash window of their own (on Windows, `bash` typed in PowerShell or cmd can
+start WSL instead), giving the file's full path:
 
 1. Run `bash <the file's path>`.
 2. Open the link it prints in a browser on this machine, and join with any name. Keep the link out of this chat.
@@ -529,13 +591,14 @@ Five things only you do:
 1. Confirm that the account step 2 shows is the sandbox account.
 2. Approve the CDK bootstrap, if the account and region need one (step 5): it creates the shared `CDKToolkit` stack,
    whose deploy role may change anything in the account.
-3. Read and approve the IAM changes the deploy lists, in your own terminal (step 5).
-4. Type each secret value yourself, in your own terminal (step 6, and three sandbox checks). Claude Code never sees,
-   prints or stores one.
+3. Read and approve the IAM changes the deploy lists, in your own Git Bash window (step 5).
+4. Type each secret value yourself, in your own Git Bash window (step 6, and three sandbox checks). Claude Code never
+   sees, prints or stores one.
 5. Bring the report block of step 11 back to the build.
 
-Claude Code writes each block you run to a file in the working folder and asks you to run `bash <file>` in your own
-terminal. The files hold no secret.
+Claude Code writes each block you run to a file in the working folder and asks you to run `bash <file>` in a Git
+Bash window of your own (on Windows, `bash` typed in PowerShell or cmd can start WSL instead). The files hold no
+secret.
 
 The prompt for part 2 starts below.
 
@@ -559,16 +622,17 @@ The blocks assume bash: Git Bash on Windows, or bash on macOS or Linux. Run each
   or a log group, before `aws` sees it); step 4 adds `P`. The Bash tool keeps no variables between calls, so write
   `$WORK` in that line as the folder's full path (`source "C:/work/env.sh"`); the file sets `WORK` for the rest.
 - **Blocks the owner runs** (marked "owner-run", each with a file name). Write the block to that file in `$WORK`,
-  starting with the same `source` line, the path written out. Ask the owner to run
-  `bash "$WORK/<file>"` in their own terminal and to tell you what it printed. Never ask them to paste a block into
-  an interactive shell: `set -e` would close their terminal on the first error. Never put a secret in a file you write.
+  starting with the same `source` line, the path written out. Ask the owner to run `bash "<the file's full path>"`
+  in a Git Bash window of their own (on Windows, `bash` typed in PowerShell or cmd can start WSL instead) and to tell
+  you what it printed. Never ask them to paste a block into an interactive shell: `set -e` would close their terminal
+  on the first error. Never put a secret in a file you write.
 
 #### Rules for part 2
 
 - Everything from part 1's rules still holds. Call the employer "your work organisation" and the account "the
   sandbox account"; never write a company name anywhere.
-- **Secrets.** The owner types every secret value in their own terminal (`read -s`, in an owner-run file); it goes
-  to Secrets Manager from a temporary file only the owner can read (mode 0600), with `--secret-string file://…`, and
+- **Secrets.** The owner types every secret value in their own Git Bash window (`read -s`, in an owner-run file); it
+  goes to Secrets Manager from a temporary file only the owner can read (mode 0600), with `--secret-string file://…`, and
   the file is deleted right after the call. Never put a value on a command line, in a variable you print, in a file
   you keep, or in a message. Never read a secret back.
 - **Account ids and ARNs** may appear on screen when the owner must confirm them. Never write one into a repo file,
@@ -831,8 +895,8 @@ done
 A `warning: tree … needs a redeploy` line means the deployment lacks something that tree needs (a runtime, a model,
 a webhook or a schedule): stop and report it; the deploy step's trees and this step's must be the same.
 
-A tree is published under its git commit when its folder is clean (part 1 left `minimal` so), and under a hash of
-its files otherwise (the check trees).
+A tree is published under the git id of its folder (`rev-parse HEAD:<tree>` in the trees repo) when its folder is
+clean (part 1 left `minimal` so), and under a hash of its files otherwise (the check trees).
 
 #### 8. Smoke run
 
@@ -1011,8 +1075,8 @@ Have ready:
 What only you do:
 
 1. Merge the two update pull requests of step 2, the trees first (or tell Claude Code to merge them for you).
-2. Read and approve the IAM changes of the redeploy, in your own terminal (step 4).
-3. Start the room in your own terminal and open its first-owner link on this machine (step 8). The link is a
+2. Read and approve the IAM changes of the redeploy, in your own Git Bash window (step 4).
+3. Start the room in your own Git Bash window and open its first-owner link on this machine (step 8). The link is a
    credential: keep it out of the chat.
 4. In the room: run Pocket City and the room checks (step 9), and tell Claude Code what you saw and the run's id.
 5. Invite colleagues, if you want them (step 8).
@@ -1030,9 +1094,11 @@ a check, a policy or a setting to get past a failure; find the cause and tell th
 #### How to run part 3
 
 As part 2 says in "How to run part 2": bash, each block whole with `set -euo pipefail` first; every block, and every
-other Bash call that runs `aws`, `npm`, `git` or `gf`, starts with `source "$WORK/env.sh"`, the path written out;
-long blocks (the checks of step 2e, the deploy's synth, the smokes and the drift check) in the background; owner-run
-blocks written to the file named, and run by the owner with `bash "$WORK/<file>"` in their own terminal.
+other Bash call that runs `aws`, `npm`, `git` or `gf`, starts with `source "$WORK/env.sh"`, the path written out.
+`npm test` is the one exception: it runs as `env -u MSYS_NO_PATHCONV npm test`, because the test suite's local git
+clones need Git Bash's path conversion, which `env.sh` turns off. Long blocks (the checks of step 2e, the deploy's
+synth, the smokes and the drift check) run in the background; owner-run blocks are written to the file named, and the
+owner runs them with `bash "<the file's full path>"` in a Git Bash window of their own.
 
 #### Rules for part 3
 
@@ -1290,7 +1356,8 @@ gh pr create --repo <work-org>/glass-factory-trees --base main --head update-pla
 ```
 
 Wait for its CI, as part 1's step 6 waits (a run may take a little while to appear). The required check is the
-workflow `check.yml` in the trees repo and `ci.yml` (job `conformance`) in the runtime, which also runs CodeQL:
+workflow `check.yml` in the trees repo and `ci.yml` (job `conformance`) in the runtime; CodeQL runs beside it as its
+own workflow and is not required:
 
 ```
 set -euo pipefail
@@ -1359,7 +1426,7 @@ set -euo pipefail
 source "$WORK/env.sh"
 T="$WORK/glass-factory-trees"
 cd "$WORK/glass-factory"
-npm test
+env -u MSYS_NO_PATHCONV npm test   # Git Bash: the test suite's local git clones need path conversion on
 npm run typecheck
 npm run gf -- spec-integrity
 npm run gf -- check-tree "$T/minimal" "$T/pocket-city"
@@ -1454,9 +1521,9 @@ The synth must print the five stacks.
 #### 4. Redeploy
 
 The owner runs `gf-deploy.sh`, the file of part 2's step 5 (write it again from there if it is gone), and approves
-the IAM changes in their own terminal. It builds every runner image again, and the kit image for the first time: its
-setup commands install Chromium and Python, download the kit and check it against its pinned sha256. Tell the owner
-what the IAM changes should hold, so they can read the list:
+the IAM changes in their own Git Bash window. It builds every runner image again, and the kit image for the first
+time: its setup commands install Chromium and Python, download the kit and check it against its pinned sha256. Tell
+the owner what the IAM changes should hold, so they can read the list:
 
 - roles for the new runtimes (the `kit` and `light` runners of `pocket-city`, the `tools` runner of `checks`), each
   with its own tree's spilled states, transcripts and run files (`files/<tree>/*` in the sessions bucket), and
@@ -1499,9 +1566,10 @@ done
 rm -f "$WORK/publish.err"
 ```
 
-Each `publish-tree` prints `<tree> <commit> <hash> (<n> files) written to …`. For `minimal` and `pocket-city` the
-commit is the trees `main`'s 40-character commit; only `checks` adds the note that its commit names its files'
-content.
+Each `publish-tree` prints `<tree> <commit> <hash> (<n> files) written to …`. For `minimal` and `pocket-city` it
+is the 40-character git id of the tree's folder on the trees `main`
+(`git -C "$WORK/glass-factory-trees" rev-parse main:<tree>`), not a commit id; only `checks` adds the note that its
+id names its files' content.
 
 #### 6. Smoke, conformance and drift
 
@@ -1562,7 +1630,8 @@ people open, and a session made on one address does not carry to another:
   messages and session cookies cross the network unencrypted, so never on public Wi-Fi or across the internet. If
   colleagues cannot reach it (the machine's firewall, or the network), use screen sharing.
 
-Then ask the owner to do this in their own terminal, giving the file's full path:
+Then ask the owner to do this in a Git Bash window of their own (on Windows, `bash` typed in PowerShell or cmd can
+start WSL instead), giving the file's full path:
 
 1. Run `bash <the file's path>` for screen sharing, or `bash <the file's path> --host <address>` on a trusted
    network. On its first start it prints
