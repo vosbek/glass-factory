@@ -11,6 +11,7 @@ import type { Document } from 'yaml';
 import type { Tree } from '@glass-factory/tree';
 import type { CommandInfo } from './ports.ts';
 import { gateCard, stageLabel } from './presentation.ts';
+import { commitBody } from './privacy.ts';
 import type { GraphLike } from './teaching.ts';
 
 /** One file of a tree, tree-relative with forward slashes. A file over the size cap holds a note instead of its text. */
@@ -317,7 +318,8 @@ const MAX_HISTORY = 200;
 
 /**
  * The tree's commits, newest first, from local git (R-4): subject, body and a PR number parsed from `(#n)`, with the
- * sha and date. No author name is read: the room shows its own members' names, never git's. Git runs through
+ * sha and date. No author name is read, and the body's trailers are dropped: the room shows its own members' names,
+ * never git's. Git runs through
  * `execFileSync`, never a shell. A directory outside a repository has no history.
  */
 export function treeHistory(root: string): { sha: string; date: string; subject: string; body: string; pr: number | null }[] {
@@ -340,7 +342,8 @@ export function treeHistory(root: string): { sha: string; date: string; subject:
     .map((r) => {
       const [sha = '', date = '', subject = '', body = ''] = r.split('\x1f');
       const pr = /\(#(\d+)\)/.exec(subject);
-      return { sha, date, subject, body: body.trim(), pr: pr ? Number(pr[1]) : null };
+      // The body without its trailers (Co-authored-by and the like) or any emailed credit line (commitBody).
+      return { sha, date, subject, body: commitBody(body), pr: pr ? Number(pr[1]) : null };
     });
 }
 

@@ -4,6 +4,24 @@
 import { randomBytes } from 'node:crypto';
 import type { Person } from './auth.ts';
 
+/** A git trailer line: `Token-With-Dashes: value` (Co-authored-by, Signed-off-by, Reviewed-by and the like). */
+const TRAILER = /^[A-Za-z0-9][A-Za-z0-9-]*:\s/;
+/** An email in angle brackets, as a trailer or a credit line carries one. */
+const EMAIL = /<[^<>\s]+@[^<>\s]+>/;
+
+/**
+ * A commit body as the surface may show it (R-4, Q5): every trailer line of the final paragraph dropped, then any line
+ * left that holds an email in angle brackets. The names and emails in a body's credits never reach the browser.
+ */
+export function commitBody(body: string): string {
+  const paragraphs = body.replace(/\r\n?/g, '\n').trim().split(/\n\s*\n/);
+  const last = paragraphs.length - 1;
+  return paragraphs
+    .map((p, i) => p.split('\n').filter((line) => !(i === last && TRAILER.test(line.trim())) && !EMAIL.test(line)).join('\n').trim())
+    .filter((p) => p !== '')
+    .join('\n\n');
+}
+
 /** A handle: `member-` plus 6 characters of the RFC 4648 base32 alphabet, lowercased. */
 export const HANDLE = /^member-[a-z2-7]{6}$/;
 const BASE32 = 'abcdefghijklmnopqrstuvwxyz234567';

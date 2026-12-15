@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { EXCERPT_HEADER, excerptFor, HANDLE, newHandle, toHandles } from '../src/index.ts';
+import { commitBody, EXCERPT_HEADER, excerptFor, HANDLE, newHandle, toHandles } from '../src/index.ts';
 import type { Person } from '../src/index.ts';
 
 const person = (id: string, handle: string, name: string): Person => ({
@@ -10,6 +10,33 @@ const sam = person('p-sam', 'member-samsss', 'Sam Ortiz');
 const owner = person('p-own', 'member-own222', 'Demo owner');
 const ann = person('p-ann', 'member-annnnn', 'Ana');
 const people = [ana, sam, owner];
+
+describe('commitBody', () => {
+  it('drops the trailer block and any line with an email in angle brackets, and keeps the ordinary text', () => {
+    const body = [
+      'The gate now asks for a reason.',
+      '',
+      'Thanks to Pat <pat@example.test> for the idea.',
+      'Second paragraph stays.',
+      '',
+      'Co-authored-by: Sam Ortiz <sam@example.test>',
+      'Signed-off-by: Ana Lima <ana@example.test>',
+      'Reviewed-by: Lee',
+      'Claude-Session: https://example.test/s',
+    ].join('\n');
+    const out = commitBody(body);
+    expect(out).toBe('The gate now asks for a reason.\n\nSecond paragraph stays.');
+    for (const gone of ['Sam Ortiz', 'sam@example.test', 'Ana Lima', 'Lee', 'Pat', 'Signed-off-by', 'Co-authored-by']) expect(out).not.toContain(gone);
+  });
+
+  it('strips only trailer-shaped lines of the final paragraph, keeps the rest, and leaves an empty body empty', () => {
+    expect(commitBody('Ordinary words only.')).toBe('Ordinary words only.');
+    // A "Token: value" line earlier in the body is ordinary text; in the final paragraph it is a trailer.
+    expect(commitBody('Note: keep me.\n\nWhy it changed.\nAcked-by: Lee')).toBe('Note: keep me.\n\nWhy it changed.');
+    expect(commitBody('')).toBe('');
+    expect(commitBody('Signed-off-by: Ana Lima <ana@example.test>')).toBe('');
+  });
+});
 
 describe('newHandle', () => {
   it('matches member- plus 6 lowercase base32 characters', () => {
