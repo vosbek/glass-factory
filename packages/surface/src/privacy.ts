@@ -6,10 +6,13 @@ import type { Person } from './auth.ts';
 
 /** A credit line anywhere in a body: `Token-by: value`, however it is spaced (Co-authored-by, Reviewed-by : Lee). */
 const CREDIT = /^[A-Za-z0-9][A-Za-z0-9-]*-by\s*:/i;
-/** A git trailer line, `Token: value`, which the final paragraph may hold (Claude-Session, CC, Fixes and the like). */
-const TRAILER = /^[A-Za-z0-9][A-Za-z0-9-]*\s*:/;
-/** An email in angle brackets, as a trailer or a credit line carries one. */
-const EMAIL = /<[^<>\s]+@[^<>\s]+>/;
+/**
+ * A git trailer line, `Token: value`, which the final paragraph may hold (Claude-Session, CC, Fixes and the like); a
+ * URL (`https://…`) is not one.
+ */
+const TRAILER = /^[A-Za-z0-9][A-Za-z0-9-]*\s*:(?!\/\/)/;
+/** An email in angle brackets, as a trailer or a credit line carries one. No `@` before the `@`: linear time. */
+const EMAIL = /<[^<>\s@]+@[^<>\s]+>/;
 
 /**
  * A commit body as the surface may show it (R-4, Q5): every credit line (`…-by:`) in any paragraph, every trailer
@@ -25,7 +28,8 @@ export function commitBody(body: string): string {
       let dropping = false;
       for (const line of p.split('\n')) {
         if (dropping && /^\s/.test(line)) continue;
-        dropping = CREDIT.test(line) || (i === last && TRAILER.test(line)) || EMAIL.test(line);
+        const text = line.trimStart();
+        dropping = CREDIT.test(text) || (i === last && TRAILER.test(text)) || EMAIL.test(line);
         if (!dropping) kept.push(line);
       }
       return kept.join('\n').trim();

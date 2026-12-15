@@ -46,6 +46,19 @@ describe('commitBody', () => {
     }
   });
 
+  it('drops an indented credit line, keeps a bare URL in the final paragraph, and matches emails in linear time', () => {
+    expect(commitBody('Why.\n\n  Reviewed-by: Lee Park')).toBe('Why.');
+    const tabbed = commitBody('Why.\n\tCo-authored-by: Sam Ortiz\n\nEnd.');
+    expect(tabbed).toBe('Why.\n\nEnd.');
+    for (const out of [commitBody('Why.\n\n  Reviewed-by: Lee Park'), tabbed]) for (const g of ['Lee Park', 'Sam Ortiz']) expect(out).not.toContain(g);
+    // A URL is not a trailer, even alone in the final paragraph.
+    expect(commitBody('Why.\n\nhttps://example.test/issue/7')).toBe('Why.\n\nhttps://example.test/issue/7');
+    // A long run of "@" after "<" never backtracks.
+    const started = performance.now();
+    commitBody(`<${'@'.repeat(40_000)}`);
+    expect(performance.now() - started).toBeLessThan(50);
+  });
+
   it('strips only trailer-shaped lines of the final paragraph, keeps the rest, and leaves an empty body empty', () => {
     expect(commitBody('Ordinary words only.')).toBe('Ordinary words only.');
     // A "Token: value" line earlier in the body is ordinary text; in the final paragraph it is a trailer.
