@@ -32,9 +32,10 @@ export interface LiveSession {
   secretValues?(): string[];
   /**
    * Renews what the session holds that expires (role credentials, model credentials). The host calls it before each
-   * step, and every `MODEL_RENEW_MS` while a step runs, with the session's model credentials as they are now when it
-   * has them (`SessionContext.model`), then reads `secretValues()` again, so renewed values are redacted from then on.
-   * A failure before a step fails the step; one during a step leaves the session on what it holds.
+   * step, and every `MODEL_RENEW_MS` (sooner when due) for as long as it holds the session, one call at a time, with the
+   * session's model credentials as they are now when it has them (`SessionContext.model`), then reads `secretValues()`
+   * again, so renewed values are redacted from then on. A failure before a step fails the step; one between leaves the
+   * session on what it holds until the next renewal. A close waits for a renewal in flight; nothing is written after it.
    */
   renew?(model?: Record<string, string>): Promise<void>;
   /** Policy hooks the session brings (a fence on its own config): the host runs them after the tree's hooks. */

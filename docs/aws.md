@@ -140,20 +140,22 @@ profile, which would bypass ours).
   `ModelOnlyRole` (one per deployment, trusted by the runner roles only, its ARN in each runner's `GF_MODEL_ROLE_ARN`)
   as a role session of its own, `gf-model-<session>`, for an hour (AssumeRole tried up to three times on throttling or a
   5xx). The host keeps its credentials in `/run/gf-creds/<session>/model.json` (root-owned, the file mode 0644), which
-  the session's `gf-model` profile reads by `credential_process`; it renews them when the session opens, before each
-  step, and every 15 minutes of a long step, once they are 55 minutes old, so a turn longer than an hour goes on with
-  new ones (sandbox check MG-22) and Claude Code is never restarted for them. The runner roles hold no model grant of
+  the session's `gf-model` profile reads by `credential_process` (`/usr/local/bin/gf-model-creds <session>`, a
+  root-owned `/bin/sh` reader the image build checks); it renews them when the session opens, before each step, and
+  every 15 minutes for as long as it holds the session (in a step, paused on a runtime tool call, or between turns),
+  once they are 55 minutes old, so a turn longer than an hour goes on with new ones (sandbox check MG-22) and Claude
+  Code is never restarted for them. The runner roles hold no model grant of
   their own. The role's inline policy allows, on the direct route, `bedrock:InvokeModel`,
   `bedrock:InvokeModelWithResponseStream` and `bedrock:GetInferenceProfile` on this deployment's profiles (their models
   only through them); on the gateway route, `bedrock-agentcore:InvokeGateway` on the gateway and
   `bedrock:GetInferenceProfile` on the profiles; nothing else. They are the session's only AWS credentials: its
   environment keeps only `PATH`, `HOME`, `LANG` and `TZ` of the host and holds no AWS key, so no `AWS_CONTAINER_*`
   variable reaches it, and Claude Code and its tools run as `agent` (uid 10001) through the `setpriv` wrapper
-  `/usr/local/bin/gf-claude` while the host runs as root. `/work`, `/var/lib/gf/plugins` and `/run/gf-creds` are
-  root-owned; the host gives the agent only each session's working and config dirs, and writes in them as the agent,
-  never through a link. A session's tools can still make model calls with the model-only credentials, outside the
-  ledger (on the gateway route only through the gateway), and read those of the container's other sessions, of the
-  same tree. Sandbox check PC-3 confirms that no tool reaches the runner's role.
+  `/usr/local/bin/gf-claude` while the host runs as root. `/work`, `/var/lib/gf/plugins`, `/var/lib/gf/trees` (the tree
+  snapshots) and `/run/gf-creds` are root-owned; the host gives the agent only each session's working and config dirs,
+  and writes in them as the agent, never through a link. A session's tools can still make model calls with the
+  model-only credentials, outside the ledger (on the gateway route only through the gateway), and read and write the
+  files of the container's other sessions (their working dirs, transcripts and credentials), of the same tree. Sandbox check PC-3 confirms that no tool reaches the runner's role.
 - **Switching routes** is one `cdk deploy --all` either way: `gf-agents` imports only the profiles' ARNs from
   `gf-models`, which both routes keep, never the gateway's.
 - **`direct`**. Sessions call Bedrock runtime themselves; the model-only role invokes the profiles (and their source

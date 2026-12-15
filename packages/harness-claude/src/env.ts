@@ -6,6 +6,7 @@
 // @anchor deviation D-24 D-25 D-27 L-16 L-20: the Claude session's effort level and environment: Bedrock profile ARNs directly or through the model gateway, timeouts, secrets, role credentials as the gf-worker profile, and in a deployment an allow-list with the model-only gf-model profile
 import { join } from 'node:path';
 import type { EffortLevel } from '@anthropic-ai/claude-agent-sdk';
+import { GF_MODEL_CREDS_PATH } from '@glass-factory/agent-host';
 import type { SessionSpec } from '@glass-factory/runtime';
 
 /**
@@ -145,17 +146,16 @@ export const credsDir = (root: string, session: string): string => join(root, pr
 /** The files of a model-only profile: the credentials in the process format, and the config file selecting them. */
 export const modelFiles = (dir: string): { json: string; config: string } => ({ json: join(dir, 'model.json'), config: join(dir, 'config') });
 
-/** A path the config file names its `credential_process` by: the AWS SDKs run that line through a shell. */
-const PLAIN_PATH = /^[\w/.:\\-]+$/;
-
 /**
- * The AWS config file of a model-only session (L-20): the gf-model profile, whose `credential_process` prints the
- * model-only credentials the host keeps in `dir` (`/usr/bin/cat`, by absolute path), with the region of model calls;
- * and, when the worker has a role, the gf-worker profile's region (its keys stay in the credentials file, D-27).
+ * The AWS config file of a model-only session (L-20): the gf-model profile, whose `credential_process` is the runner's
+ * root-owned reader (`GF_MODEL_CREDS_PATH <name>`), which prints the model-only credentials the host keeps in
+ * `<CREDS_ROOT>/<name>/model.json`, with the region of model calls; and, when the worker has a role, the gf-worker
+ * profile's region (its keys stay in the credentials file, D-27). `name` is the session's dir name (`credsDir`): the
+ * AWS SDKs run the line through a shell, so a name of other characters than the reader takes is refused.
  */
-export function modelProfileConfig(dir: string, region: string, worker: boolean): string {
-  if (!PLAIN_PATH.test(dir) || !/^[a-z0-9-]+$/.test(region)) throw new Error('harness.model-credentials: the model profile\'s directory or region has a character a config file cannot hold');
-  return `[profile ${MODEL_PROFILE}]\nregion = ${region}\ncredential_process = /usr/bin/cat ${modelFiles(dir).json}\n`
+export function modelProfileConfig(name: string, region: string, worker: boolean): string {
+  if (!/^[A-Za-z0-9][A-Za-z0-9_-]*$/.test(name) || !/^[a-z0-9-]+$/.test(region)) throw new Error('harness.model-credentials: the session\'s dir name or the region has a character the profile cannot hold');
+  return `[profile ${MODEL_PROFILE}]\nregion = ${region}\ncredential_process = ${GF_MODEL_CREDS_PATH} ${name}\n`
     + (worker ? `\n[profile ${WORKER_PROFILE}]\nregion = ${region}\n` : '');
 }
 

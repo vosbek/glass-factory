@@ -559,7 +559,7 @@ describe('WorkerHost', () => {
     expect(renewed).toHaveLength(2);
   });
 
-  it('renews the model credentials every 15 minutes while a long step runs, each redacted before the session has it, and stops when the step ends (L-20)', async () => {
+  it('renews the model credentials every 15 minutes while a long step runs, each redacted before the session has it, and goes on until the session is dropped (L-20)', async () => {
     vi.useFakeTimers({ now: Date.parse('2026-12-11T10:00:00.000Z') });
     try {
       const scripted = new ScriptedSessionDriver({ workers: { foreman: [[{ say: 'renewed: model-secret-0004' }]] } });
@@ -589,6 +589,7 @@ describe('WorkerHost', () => {
       });
       const h = new WorkerHost({
         driver, hooks: () => [], ledger: new Ledger(new MemoryLedgerStore(), DEFAULT_LIMITS, clock), secrets: async () => [], clock: () => new Date(), modelCredentials,
+        idleMs: 60 * 60 * 1000,
       });
       const pending = h.handle(step('s-1', message('go')));
       await vi.advanceTimersByTimeAsync(0);
@@ -605,8 +606,58 @@ describe('WorkerHost', () => {
       const res = await pending;
       // Renewed mid-step, and redacted from that renewal on.
       expect(res.kind === 'turn-end' && res.outcome.text).toBe('renewed: [redacted]');
+      // Between turns too, while the host holds the session.
+      await vi.advanceTimersByTimeAsync(MODEL_RENEW_MS);
+      expect(renewed).toHaveLength(4);
+      // Dropped (idle past its bound): the timer stops with it.
+      await vi.advanceTimersByTimeAsync(60 * 60 * 1000 - MODEL_RENEW_MS + 1);
+      const before = renewed.length;
+      expect(h.busy).toBe(false);
+      expect(h.size).toBe(0);
       await vi.advanceTimersByTimeAsync(4 * MODEL_RENEW_MS);
-      expect(renewed).toHaveLength(3);
+      expect(renewed).toHaveLength(before);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('a session paused on a runtime tool call across its credentials\' due time is still renewed (L-20)', async () => {
+    vi.useFakeTimers({ now: Date.parse('2026-12-11T10:00:00.000Z') });
+    try {
+      const renewed: string[] = [];
+      let steps = 0;
+      const live: LiveSession = {
+        id: 's-1',
+        step: async () => {
+          steps += 1;
+          return steps === 1
+            ? { kind: 'tool-call', call: { id: 'rt-1', name: 'dispatch_stage', args: {} }, events: [] }
+            : { kind: 'turn-end', outcome: { text: 'done', toolCalls: 1, usage: { usd: 0, inputTokens: 0, outputTokens: 0 }, final: null }, state: { id: 's-1', worker: 'foreman', harnessType: 'fake', data: {} }, events: [] };
+        },
+        save: async () => ({ id: 's-1', worker: 'foreman', harnessType: 'fake', data: {} }),
+        renew: async (m?: Record<string, string>) => void renewed.push(m!.AWS_ACCESS_KEY_ID!),
+      };
+      const driver: SessionDriver = { start: async () => live, resume: async () => { throw new Error('not used'); } };
+      let n = 0;
+      // Each set has 20 minutes left: due 15 minutes after it is handed out.
+      const modelCredentials = () => ({
+        env: async () => {
+          n += 1;
+          return { AWS_ACCESS_KEY_ID: `ASIAMODEL000${n}`, AWS_SECRET_ACCESS_KEY: `s${n}`, AWS_SESSION_TOKEN: `t${n}`, AWS_REGION: 'us-east-1', AWS_CREDENTIAL_EXPIRATION: new Date(Date.now() + 20 * 60 * 1000).toISOString() };
+        },
+      });
+      const h = new WorkerHost({ driver, hooks: () => [], ledger: new Ledger(new MemoryLedgerStore(), DEFAULT_LIMITS, clock), secrets: async () => [], clock: () => new Date(), modelCredentials });
+      const first = await h.handle(step('s-1', message('go', 'dispatch_stage')));
+      expect(first.kind).toBe('tool-call');
+      expect(renewed).toEqual(['ASIAMODEL0002']);
+      // No step runs while the driver runs the child work; the credentials come due and are renewed all the same.
+      await vi.advanceTimersByTimeAsync(15 * 60 * 1000 + 1000);
+      expect(renewed).toEqual(['ASIAMODEL0002', 'ASIAMODEL0003']);
+      await vi.advanceTimersByTimeAsync(15 * 60 * 1000);
+      expect(renewed).toEqual(['ASIAMODEL0002', 'ASIAMODEL0003', 'ASIAMODEL0004']);
+      const end = await h.handle(step('s-1', { kind: 'tool-result', result: { id: 'rt-1', ok: true, content: 'ok' } }));
+      expect(end.kind).toBe('turn-end');
+      expect(renewed).toHaveLength(4);
     } finally {
       vi.useRealTimers();
     }

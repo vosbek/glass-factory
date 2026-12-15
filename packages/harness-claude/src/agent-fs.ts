@@ -25,7 +25,10 @@ import { SETPRIV_PATH } from '@glass-factory/agent-host';
 export interface AgentFs {
   /** Removes everything inside `root` (never `root` itself); a link in it is removed, never followed. */
   clear(root: string): Promise<void>;
-  /** Replaces `root/rel` whole (a temporary file beside it, mode 0600, renamed over it), making its missing parent dirs. */
+  /**
+   * Replaces `root/rel` whole (a temporary file beside it, mode 0600, renamed over it), making its missing parent dirs.
+   * A `rel` that is a directory now is refused (`session.unsafe-file`): nothing is written into it.
+   */
   write(root: string, rel: string, bytes: Uint8Array): Promise<void>;
   /** Removes `root/rel`, and all under it when it is a directory; a link is removed, never followed. */
   remove(root: string, rel: string): Promise<void>;
@@ -46,9 +49,9 @@ function partsOf(rel: string): string[] {
 /**
  * Refuses (`session.unsafe-file`) when `root` is not a real directory, or a part of `rel` that exists is a link or
  * (above the last) not a directory. The last part may be missing, a file, or a directory, and a link when `lastLink`
- * (a remove takes the link itself away, never what it points at).
+ * (a remove takes the link itself away, never what it points at). A read checks its path with it before it opens.
  */
-async function noLinks(root: string, rel: string | null, lastLink = false): Promise<void> {
+export async function noLinks(root: string, rel: string | null, lastLink = false): Promise<void> {
   const st = await lstat(root);
   if (!st.isDirectory()) throw unsafe(`"${root}" is not a directory; nothing is written or removed in it`);
   if (rel === null) return;
@@ -67,6 +70,12 @@ async function noLinks(root: string, rel: string | null, lastLink = false): Prom
   }
 }
 
+/** Refuses a write whose target is a directory: a rename would fail, a shell `mv` would move the file into it. */
+async function notADir(file: string): Promise<void> {
+  const st = await lstat(file).catch(() => null);
+  if (st?.isDirectory()) throw unsafe(`"${file}" is a directory; nothing is written into it`);
+}
+
 /** The same calls in-process, as the host's own user: for a host whose agent runs as that user too (a local run). */
 export const localAgentFs: AgentFs = {
   async clear(root) {
@@ -76,6 +85,7 @@ export const localAgentFs: AgentFs = {
   async write(root, rel, bytes) {
     await noLinks(root, rel);
     const file = join(root, ...partsOf(rel));
+    await notADir(file);
     await mkdir(dirname(file), { recursive: true, mode: 0o700 });
     const tmp = `${file}.${randomUUID()}.tmp`;
     try {
@@ -95,7 +105,7 @@ export const localAgentFs: AgentFs = {
 /** The shell scripts the agent's user runs: `$1` and on are their arguments. */
 const SCRIPTS = {
   clear: 'cd -- "$1" && rm -rf -- ./* ./.[!.]* ./..?*',
-  write: 'umask 077 && mkdir -p -- "$1" && t="$2.gf-$$.tmp" && cat > "$t" && mv -f -- "$t" "$2"',
+  write: 'umask 077 && mkdir -p -- "$1" && if [ -d "$2" ]; then echo "$2 is a directory" >&2; exit 3; fi && t="$2.gf-$$.tmp" && cat > "$t" && mv -f -- "$t" "$2"',
   remove: 'rm -rf -- "$1"',
 } as const;
 
@@ -132,6 +142,7 @@ export function setprivAgentFs(user: { uid: number; gid: number }, setpriv = SET
     async write(root, rel, bytes) {
       await noLinks(root, rel);
       const file = join(root, ...partsOf(rel));
+      await notADir(file);
       await asAgent(setpriv, user, SCRIPTS.write, [dirname(file), file], bytes);
     },
     async remove(root, rel) {

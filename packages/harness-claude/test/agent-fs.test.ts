@@ -2,7 +2,7 @@ import { chmod, lstat, mkdir, mkdtemp, readdir, readFile, symlink, writeFile } f
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { agentLeaf, localAgentFs, readAgentFile, SETPRIV, setprivAgentFs, setprivArgs } from '../src/index.ts';
+import { agentLeaf, findTranscript, localAgentFs, readAgentFile, readTranscript, SETPRIV, setprivAgentFs, setprivArgs } from '../src/index.ts';
 
 const bytes = (s: string): Uint8Array => new TextEncoder().encode(s);
 const temp = (p: string) => mkdtemp(join(tmpdir(), p));
@@ -13,6 +13,14 @@ describe('the agent fs: as the agent\'s user, through setpriv (L-20)', () => {
     expect(setprivArgs({ uid: 10001, gid: 10001 }, 'rm -rf -- "$1"', ['/work/x'])).toEqual([
       '--reuid=10001', '--regid=10001', '--clear-groups', '--no-new-privs', '--', '/bin/sh', '-c', 'rm -rf -- "$1"', 'gf-agent-fs', '/work/x',
     ]);
+  });
+
+  it('a write whose target is a directory now is refused, and nothing is written into it (N-5)', async () => {
+    const root = await temp('gf-agentfs-');
+    await mkdir(join(root, 'aws', 'credentials'), { recursive: true });
+    await expect(localAgentFs.write(root, 'aws/credentials', bytes('x'))).rejects.toThrow(/^session\.unsafe-file: .*is a directory/);
+    expect(await readdir(join(root, 'aws', 'credentials'))).toEqual([]);
+    expect(await readdir(join(root, 'aws'))).toEqual(['credentials']);
   });
 
   it('refuses a path with an empty, . or .. part', async () => {
@@ -97,5 +105,32 @@ describe.skipIf(process.platform === 'win32')('planted links: the host never fol
     await expect(fs.write(root, 'aws/credentials', bytes('x'))).rejects.toThrow(/^session\.unsafe-file/);
     expect(await readFile(log, 'utf8')).toBe(before);
     expect(await readdir(outside)).toEqual([]);
+    // A target that is a directory: refused before anything runs, and the script refuses it too.
+    await mkdir(join(root, 'cfg', 'config'), { recursive: true });
+    await expect(fs.write(root, 'cfg/config', bytes('x'))).rejects.toThrow(/^session\.unsafe-file: .*is a directory/);
+    expect(await readFile(log, 'utf8')).toBe(before);
+    expect(await readdir(join(root, 'cfg', 'config'))).toEqual([]);
+  });
+
+  it('findTranscript and readTranscript refuse a linked projects/ or project dir before they list or open anything under it (N-3)', async () => {
+    const config = await temp('gf-config-');
+    const outside = await temp('gf-outside-');
+    await mkdir(join(outside, 'p'));
+    await writeFile(join(outside, 'p', 'sdk-1.jsonl'), 'host\n');
+    await symlink(outside, join(config, 'projects'));
+    await expect(findTranscript(config, 'sdk-1')).rejects.toThrow(/^session\.unsafe-file: .*projects.* is a link/);
+    await expect(readTranscript(config, 'projects/p/sdk-1.jsonl', null)).rejects.toThrow(/^session\.unsafe-file: .*is a link/);
+    // A project dir that is a link, under a real projects/.
+    const config2 = await temp('gf-config-');
+    await mkdir(join(config2, 'projects'));
+    await symlink(join(outside, 'p'), join(config2, 'projects', 'p'));
+    expect(await findTranscript(config2, 'sdk-1')).toBeNull();
+    await expect(readTranscript(config2, 'projects/p/sdk-1.jsonl', null)).rejects.toThrow(/^session\.unsafe-file: .*is a link/);
+    // With none planted, it is found and read.
+    const config3 = await temp('gf-config-');
+    await mkdir(join(config3, 'projects', 'p'), { recursive: true });
+    await writeFile(join(config3, 'projects', 'p', 'sdk-1.jsonl'), '{}\n');
+    expect(await findTranscript(config3, 'sdk-1')).toBe('projects/p/sdk-1.jsonl');
+    expect((await readTranscript(config3, 'projects/p/sdk-1.jsonl', process.getuid!())).toString()).toBe('{}\n');
   });
 });

@@ -25,7 +25,8 @@ import { capLimits, loadConfig } from './config.ts';
 import type { HostConfig } from './config.ts';
 import { DriverOps, guardProcess } from './driver-ops.ts';
 import { ModelCredentials, modelSessionName } from './model-credentials.ts';
-import { AGENT_UID, bundledClaudeBin, CREDS_ROOT, GF_CLAUDE_PATH, PLUGIN_ROOT } from './runner-dockerfile.ts';
+import { AGENT_UID, bundledClaudeBin, CREDS_ROOT, GF_CLAUDE_PATH, PLUGIN_ROOT, TREES_ROOT } from './runner-dockerfile.ts';
+import { placeTree } from './tree-cache.ts';
 import { runnerHosts } from './runner-hosts.ts';
 import { runnerOps } from './runner-ops.ts';
 import { createServer, HOST, PORT } from './server.ts';
@@ -56,8 +57,11 @@ function clients(cfg: HostConfig): Aws {
   };
 }
 
-/** Tree snapshots by `<tree>@<commit>`, each fetched once (hash-checked by `S3TreeSource`) and loaded. */
-function treeCache(cfg: HostConfig, aws: Aws): (tree: string, commit: string) => Promise<{ tree: Tree; dir: string }> {
+/**
+ * Tree snapshots by `<tree>@<commit>`, each fetched once (hash-checked by `S3TreeSource`) into `root` (`placeTree`: a
+ * fresh dir renamed into place) and loaded.
+ */
+function treeCache(cfg: HostConfig, aws: Aws, root: string): (tree: string, commit: string) => Promise<{ tree: Tree; dir: string }> {
   const source = new S3TreeSource(cfg.treesBucket, aws.s3);
   const cache = new Map<string, Promise<{ tree: Tree; dir: string }>>();
   return (name, commit) => {
@@ -65,8 +69,7 @@ function treeCache(cfg: HostConfig, aws: Aws): (tree: string, commit: string) =>
     let p = cache.get(key);
     if (p === undefined) {
       p = (async () => {
-        const dir = join(tmpdir(), 'gf-trees', name, commit);
-        await source.fetch(name, commit, dir);
+        const dir = await placeTree(root, name, commit, (into) => source.fetch(name, commit, into));
         const tree = loadTree(dir);
         if (tree.name !== name) throw new Error(`tree.snapshot-mismatch: the snapshot of "${name}" holds tree "${tree.name}"`);
         return { tree, dir };
@@ -85,7 +88,8 @@ function runStore(cfg: HostConfig, aws: Aws): DynamoRunStore {
 
 /** The driver: the four carrier ops, each engine call on the tree its run is pinned to. */
 function driver(cfg: HostConfig, aws: Aws): HostHandlers {
-  const trees = treeCache(cfg, aws);
+  // The driver runs no agent, as a non-root user: its snapshots stay in its own temp dir.
+  const trees = treeCache(cfg, aws, join(tmpdir(), 'gf-trees'));
   const store = runStore(cfg, aws);
   const ledgerStore = new DynamoLedgerStore(cfg.ledgerTable, aws.doc);
   const sink = new SqsFifoSink(cfg.eventsQueueUrl!, new SQSClient({ region: cfg.region }));
@@ -122,7 +126,8 @@ function driver(cfg: HostConfig, aws: Aws): HostHandlers {
 async function runner(cfg: HostConfig, aws: Aws): Promise<HostHandlers> {
   // Loaded here, not at the top: the driver's image does not carry the Claude Agent SDK.
   const [{ ClaudeSessionDriver }, { query }] = await Promise.all([import('@glass-factory/harness-claude'), import('@anthropic-ai/claude-agent-sdk')]);
-  const trees = treeCache(cfg, aws);
+  // A runner's snapshots are root's, out of /tmp, where the agent's user could plant a path (L-20).
+  const trees = treeCache(cfg, aws, TREES_ROOT);
   const store = runStore(cfg, aws);
   const ledgerStore = new DynamoLedgerStore(cfg.ledgerTable, aws.doc);
   // Only the provisioned models (GF_MODELS): the role reads no other parameter (I-3).

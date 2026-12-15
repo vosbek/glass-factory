@@ -6,7 +6,7 @@
 // @anchor deviation D-22 D-25 D-27 D-28 L-20: the Claude Agent SDK session driver behind the step protocol, with no settings sources, the skills in a root-owned plugin per session, the worker role renewed into the gf-worker profile, model-only credentials in a host-kept credential_process file, the agent's dirs handled never through a link, each model call as a model.call event, and a gateway's unknown operation as a harness error
 import { randomUUID } from 'node:crypto';
 import { mkdir, rename, rm, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import type { Options, Query, query as sdkQuery, SDKMessage, SDKResultMessage, SDKUserMessage } from '@anthropic-ai/claude-agent-sdk';
 import { PAUSED_SESSION_MS } from '@glass-factory/agent-host';
 import type { LiveSession, SessionContext, SessionDriver, StepInput } from '@glass-factory/agent-host';
@@ -224,7 +224,7 @@ async function writeModelProfile(p: ModelProfile, model: Record<string, string>,
   const files = modelFiles(p.dir);
   await mkdir(p.dir, { recursive: true, mode: 0o755 });
   await writeHostFile(files.json, modelCredentialJson(model), 0o644);
-  if (worker !== null) await writeHostFile(files.config, modelProfileConfig(p.dir, p.region, worker), 0o644);
+  if (worker !== null) await writeHostFile(files.config, modelProfileConfig(basename(p.dir), p.region, worker), 0o644);
 }
 
 export class ClaudeSessionDriver implements SessionDriver {
@@ -415,6 +415,8 @@ class ClaudeLiveSession implements LiveSession {
   private waiting: { id: string; answer: (r: ToolResult) => void } | null = null;
   private turn: { toolCalls: number } | null = null;
   private closed = false;
+  /** The renewal in flight, if any: `close` waits for it before it removes the credentials. */
+  private renewing: Promise<void> = Promise.resolve();
   /**
    * The model calls seen and not yet reported, by message id: Claude Code sends one assistant message per content block
    * of a call, each with the call's usage, so the last one seen is kept. `reported`: ids already sent, never twice.
@@ -486,9 +488,16 @@ class ClaudeLiveSession implements LiveSession {
    */
   async renew(model?: Record<string, string>): Promise<void> {
     if (this.closed) return;
+    const run = this.renewOnce(model);
+    this.renewing = run.then(() => undefined, () => undefined);
+    await run;
+  }
+
+  /** One renewal; a close that came during any of its waits stops it there: nothing is written after a close. */
+  private async renewOnce(model: Record<string, string> | undefined): Promise<void> {
     await this.renewRole();
     const m = this.d.model;
-    if (model === undefined || m === null) return;
+    if (this.closed || model === undefined || m === null) return;
     const next = modelCredentialJson(model);
     if (next === m.last) return;
     await writeModelProfile(m.profile, model, null);
@@ -500,6 +509,7 @@ class ClaudeLiveSession implements LiveSession {
     if (role === null || role.creds.expiration === undefined) return;
     if (role.creds.expiration.getTime() - role.clock().getTime() > ROLE_RENEW_MS) return;
     const next = await role.renew();
+    if (this.closed) return;
     if (next === undefined) throw new Error(`role.renew-failed: session "${this.id}" got no role credentials to renew its expiring ones`);
     for (const v of credValues(next)) if (!this.d.injected.includes(v)) this.d.injected.push(v);
     await role.write(next);
@@ -522,6 +532,8 @@ class ClaudeLiveSession implements LiveSession {
     try {
       await this.hooks.settle();
     } finally {
+      // A renewal in flight finishes (or stops at its next wait) before the credentials go: none is written after.
+      await this.renewing;
       try {
         await removeWorkerProfile(this.d.fs, this.d.configDir);
       } finally {

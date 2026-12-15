@@ -460,6 +460,23 @@ From: task 1 of plan 5, fix round 1 (I-2, L-20).
 - **If not:** report the first expired call's time against the file's `Expiration`; Claude Code then caches its
   credentials past their expiration, and a turn longer than an hour fails its model calls (L-20).
 
+### MG-23 · A session paused on a runtime tool call keeps fresh model credentials (core)
+From: task 1 of plan 5, fix round 2 (N-2, L-20).
+- **Do:** run a smoke whose foreman dispatches a child stage that runs past an hour (so the foreman's session waits,
+  paused on `dispatch_stage`, with no step running), then let the foreman reply.
+- **Expect:** exit 0; the runtime log shows the foreman's model credentials renewed while it was paused, and its next
+  turn makes model calls with no `ExpiredToken` (`logs ExpiredToken`).
+- **If not:** report the renewals' times and the first expired call's; the host then renews only in steps, and a
+  foreman resumed after an hour-long child fails its first model calls.
+
+### MG-24 · The gf-model-creds reader runs on the runner image (core)
+From: task 1 of plan 5, fix round 2 (N-1, L-20).
+- **Do:** build each runner image the sandbox's trees declare (Debian-based and Alpine-based both when there are both)
+  and run a one-turn smoke on each.
+- **Expect:** each build passes its `gf-model-creds --check` step; each smoke exits 0 with model calls signed by the
+  `gf-model` profile.
+- **If not:** report the build's step output or the runtime log's credential_process error (L-20).
+
 ## Runtimes and network
 
 ### RN-1 · AgentCore Runtime runs this deployment (core)

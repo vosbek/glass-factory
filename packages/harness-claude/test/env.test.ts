@@ -1,4 +1,5 @@
 import { join } from 'node:path';
+import { GF_MODEL_CREDS_PATH } from '@glass-factory/agent-host';
 import type { SessionSpec } from '@glass-factory/runtime';
 import { describe, expect, it } from 'vitest';
 import { claudeSessionEnv, effortFor, modelCredentialJson, modelProfileConfig, modelProfileEnv, reservedSecretName, sessionEnv, workerProfileFiles } from '../src/index.ts';
@@ -249,13 +250,14 @@ describe('sessionEnv, the allow-list of a model-only session', () => {
     expect(reservedSecretName('GF_CLAUDE_BIN')).toBe(true);
   });
 
-  it('the gf-model profile reads the host\'s file by credential_process; the file is the process-credentials format', () => {
-    expect(modelProfileConfig('/run/gf-creds/s', 'us-east-1', false)).toBe(`[profile gf-model]\nregion = us-east-1\ncredential_process = /usr/bin/cat ${join('/run/gf-creds/s', 'model.json')}\n`);
-    expect(modelProfileConfig('/run/gf-creds/s', 'us-east-1', true)).toBe(
-      `[profile gf-model]\nregion = us-east-1\ncredential_process = /usr/bin/cat ${join('/run/gf-creds/s', 'model.json')}\n\n[profile gf-worker]\nregion = us-east-1\n`,
+  it('the gf-model profile reads the host\'s file by credential_process, through the runner\'s root-owned reader; the file is the process-credentials format', () => {
+    expect(GF_MODEL_CREDS_PATH).toBe('/usr/local/bin/gf-model-creds');
+    expect(modelProfileConfig('sess-1', 'us-east-1', false)).toBe('[profile gf-model]\nregion = us-east-1\ncredential_process = /usr/local/bin/gf-model-creds sess-1\n');
+    expect(modelProfileConfig('sess-1', 'us-east-1', true)).toBe(
+      '[profile gf-model]\nregion = us-east-1\ncredential_process = /usr/local/bin/gf-model-creds sess-1\n\n[profile gf-worker]\nregion = us-east-1\n',
     );
-    // The SDKs run credential_process through a shell: a directory with a space, a quote or a `;` is refused.
-    for (const dir of ['/run/gf creds/s', '/run/gf-creds/s;id', "/run/'x"]) expect(() => modelProfileConfig(dir, 'us-east-1', false), dir).toThrow(/^harness\.model-credentials/);
+    // The SDKs run credential_process through a shell, and the reader takes a dir name only: anything else is refused.
+    for (const name of ['sess 1', 'sess;id', "s'x", '../x', '--check', '', 'a/b']) expect(() => modelProfileConfig(name, 'us-east-1', false), name).toThrow(/^harness\.model-credentials/);
     const vars = { AWS_ACCESS_KEY_ID: 'ASIAMODEL0001', AWS_SECRET_ACCESS_KEY: 'model-secret-0001', AWS_SESSION_TOKEN: 'model-token-0001', AWS_REGION: 'us-east-1', AWS_CREDENTIAL_EXPIRATION: '2026-12-11T11:00:00Z' };
     expect(JSON.parse(modelCredentialJson(vars))).toEqual({
       Version: 1, AccessKeyId: 'ASIAMODEL0001', SecretAccessKey: 'model-secret-0001', SessionToken: 'model-token-0001', Expiration: '2026-12-11T11:00:00.000Z',
