@@ -54,7 +54,8 @@ const errorName = (err: unknown): string => (err instanceof Error ? err.name : '
  * it, so a name with a path in it is refused and never joined. A new name in a run already holding its count is refused
  * before its bytes are read. The file is read only as the agent's own regular file (no link, no directory, no FIFO),
  * and only up to the size bound. `held` is the run's files as `collectRunFiles` listed them, once for the whole pass
- * (listed here when not given); a file put joins it. A store error refuses the file with `store` and is not thrown.
+ * (listed here when not given); a file put joins it. A file the run holds already with the same sha256 is not put or
+ * said again, whatever `seen` holds. A store error refuses the file with `store` and is not thrown.
  */
 export async function collectRunFile(workdir: string, name: string, seen: Set<string>, files: RunFiles, emit: (e: EventInput) => void, as: CollectAs, held?: string[]): Promise<void> {
   const refuse = (reason: RunFileRefusal, sha?: string) => once(seen, `!${name}:${reason}${sha === undefined ? '' : `@${sha}`}`, emit, fileRefused(name, reason, author(as)));
@@ -83,6 +84,20 @@ export async function collectRunFile(workdir: string, name: string, seen: Set<st
   }
   const sha = sha256Hex(bytes);
   if (seen.has(`${name}@${sha}`)) return;
+  // A name the run holds already, with these very bytes, is not a new version (M-4): a session reopened after its idle
+  // end (a new `seen`) finds its gf-out/ unchanged, and must not publish it twice (a second picture card in the room).
+  if (run.includes(name)) {
+    let stored: { bytes: Buffer } | null;
+    try {
+      stored = await files.get(name);
+    } catch {
+      return storeDown();
+    }
+    if (stored !== null && sha256Hex(stored.bytes) === sha) {
+      seen.add(`${name}@${sha}`);
+      return;
+    }
+  }
   let e: EventInput;
   try {
     e = await publishRunFile(files, name, bytes, author(as), run);

@@ -118,6 +118,29 @@ describe('collectRunFiles (D-31): what a session wrote to gf-out/', () => {
     expect(again.map((e) => [e.kind, e.payload!.name])).toEqual([['file.published', 'city.png']]);
   });
 
+  it('a reopened session (a new seen set) whose gf-out/ holds an unchanged published file puts nothing and says nothing (M-4)', async () => {
+    const body = png(2048);
+    const wd = await workdir((out) => writeFile(join(out, 'city.png'), body));
+    const { store, puts } = memoryFiles({ 'city.png': { bytes: body, contentType: 'image/png' } });
+    // The same name with the same sha256 is not a new version: no second file.published, so no second picture card.
+    expect(await collect(wd, store, new Set())).toEqual([]);
+    expect(puts).toEqual([]);
+    // Then a redraw in that session (new bytes) is published as before.
+    const seen = new Set<string>();
+    await collect(wd, store, seen);
+    await writeFile(join(wd, GF_OUT, 'city.png'), png(2048, 2));
+    expect((await collect(wd, store, seen)).map((e) => [e.kind, e.payload!.name])).toEqual([['file.published', 'city.png']]);
+    expect(puts).toEqual(['city.png']);
+  });
+
+  it('a reopened session whose stored copy cannot be read says store and tries again after the next step (M-4)', async () => {
+    const body = png(2048);
+    const wd = await workdir((out) => writeFile(join(out, 'city.png'), body));
+    const { store, puts } = memoryFiles({ 'city.png': { bytes: body, contentType: 'image/png' } }, { failGet: 'city.png' });
+    expect(refusals(await collect(wd, store, new Set()))).toEqual([{ name: 'city.png', reason: 'store', worker: 'cartographer' }]);
+    expect(puts).toEqual([]);
+  });
+
   it('no gf-out/ at all: nothing is put and nothing is said', async () => {
     const { store, puts } = memoryFiles();
     expect(await collect(await temp(), store)).toEqual([]);
