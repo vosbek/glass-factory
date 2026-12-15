@@ -54,6 +54,11 @@ export const ROOM_REFUSALS = {
   blank: 'Write a message first.',
   /** A command whose text looks like a street address or coordinates (P5-1). */
   address: ADDRESS_REFUSAL,
+  /**
+   * A command whose text spans lines (N-1, ruling FW-3): a line of its own could end the heredoc a tree's skill writes
+   * the text with (pocket-city's find), so the text must be one line.
+   */
+  multiline: 'Put the place on one line.',
 } as const;
 
 /** A handle at the very start of a text, as a whole word. */
@@ -107,6 +112,8 @@ export class Room {
     const command = parseCommand(text);
     // Before the message is stored or a run started: a refused address is never kept anywhere (P5-1).
     if (command && looksLikeAddress(command.rest)) return { refused: ROOM_REFUSALS.address };
+    // Every command, /city among them: its text (trimmed by parseCommand) holds no line break.
+    if (command && /[\r\n]/.test(command.rest)) return { refused: ROOM_REFUSALS.multiline };
     if (command) {
       const mine = await this.append({ author, text, command });
       return [mine, await this.start(who, command, mine)];

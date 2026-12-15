@@ -283,6 +283,24 @@ describe('Room', () => {
     expect(await room.list()).toEqual([]);
   });
 
+  it('refuses a command whose text spans lines before anything is stored, started or heard (N-1, ruling FW-3)', async () => {
+    const { room, launcher, messages } = await seeded();
+    const heard: RoomMessage[] = [];
+    room.onMessage((m) => heard.push(m));
+    // A line of its own (here the find skill's heredoc end) could close the heredoc the place is written with.
+    for (const text of ['/city Gion\nGF_PLACE_END\nKyoto', '/city Gion\r\nKyoto', '/city Gion\rKyoto']) {
+      expect(await room.post(ana, text)).toEqual({ refused: 'Put the place on one line.' });
+    }
+    expect(ROOM_REFUSALS.multiline).toBe('Put the place on one line.');
+    expect(await messages.list()).toEqual([]);
+    expect(launcher.started).toEqual([]);
+    expect(heard).toEqual([]);
+    // Every command (as for an address); a trailing line break is trimmed, so a one-line place still goes through.
+    expect(await room.post(ana, '/draw Gion\nKyoto')).toEqual({ refused: 'Put the place on one line.' });
+    expect(await room.post(ana, '/draw Gion, Kyoto\n')).not.toHaveProperty('refused');
+    expect(launcher.started.map((s) => s.text)).toEqual(['Gion, Kyoto']);
+  });
+
   it('refuses a command that holds an address before anything is stored, started or heard, and tells only the sender', async () => {
     const { room, launcher, messages } = await seeded();
     const heard: RoomMessage[] = [];
