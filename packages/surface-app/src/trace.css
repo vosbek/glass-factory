@@ -537,6 +537,12 @@
   color: var(--ink-muted);
   font-size: 12px;
 }
+/* Neither one-line note widens its cell: a long one (pocket-city's six steps, a long answer reason) is cut to the
+   column instead of pushing the table past the screen. */
+.run-path,
+.run-decision {
+  contain: inline-size;
+}
 /* The newest decision stays one line; the run page has the whole of it. */
 .run-decision {
   max-width: 60ch;

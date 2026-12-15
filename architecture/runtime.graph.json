@@ -3441,6 +3441,14 @@
       }
     },
     {
+      "id": "rt:module:tools/surface/stand-in-png.ts",
+      "kind": "module",
+      "label": "tools/surface/stand-in-png.ts",
+      "source": {
+        "file": "tools/surface/stand-in-png.ts"
+      }
+    },
+    {
       "id": "rt:module:tools/surface/tailer.ts",
       "kind": "module",
       "label": "tools/surface/tailer.ts",
@@ -13038,6 +13046,78 @@
       "label": "sourceSnapshot",
       "source": {
         "file": "tools/surface/sources.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/surface/stand-in-png.ts#STAND_IN_LABEL",
+      "kind": "symbol",
+      "label": "STAND_IN_LABEL",
+      "source": {
+        "file": "tools/surface/stand-in-png.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/surface/stand-in-png.ts#STAND_IN_NOTE",
+      "kind": "symbol",
+      "label": "STAND_IN_NOTE",
+      "source": {
+        "file": "tools/surface/stand-in-png.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/surface/stand-in-png.ts#STAND_IN_PNG",
+      "kind": "symbol",
+      "label": "STAND_IN_PNG",
+      "source": {
+        "file": "tools/surface/stand-in-png.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/surface/stand-in-png.ts#STAND_IN_SIZE",
+      "kind": "symbol",
+      "label": "STAND_IN_SIZE",
+      "source": {
+        "file": "tools/surface/stand-in-png.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/surface/stand-in-png.ts#STAND_IN_TEXT",
+      "kind": "symbol",
+      "label": "STAND_IN_TEXT",
+      "source": {
+        "file": "tools/surface/stand-in-png.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/surface/stand-in-png.ts#crc32",
+      "kind": "symbol",
+      "label": "crc32",
+      "source": {
+        "file": "tools/surface/stand-in-png.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/surface/stand-in-png.ts#standInPixels",
+      "kind": "symbol",
+      "label": "standInPixels",
+      "source": {
+        "file": "tools/surface/stand-in-png.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/surface/stand-in-png.ts#standInPng",
+      "kind": "symbol",
+      "label": "standInPng",
+      "source": {
+        "file": "tools/surface/stand-in-png.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/surface/stand-in-png.ts#standInScanlines",
+      "kind": "symbol",
+      "label": "standInScanlines",
+      "source": {
+        "file": "tools/surface/stand-in-png.ts"
       }
     },
     {
@@ -23988,6 +24068,51 @@
       "kind": "imports"
     },
     {
+      "from": "rt:module:tools/surface/stand-in-png.ts",
+      "to": "rt:symbol:tools/surface/stand-in-png.ts#STAND_IN_LABEL",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/surface/stand-in-png.ts",
+      "to": "rt:symbol:tools/surface/stand-in-png.ts#STAND_IN_NOTE",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/surface/stand-in-png.ts",
+      "to": "rt:symbol:tools/surface/stand-in-png.ts#STAND_IN_PNG",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/surface/stand-in-png.ts",
+      "to": "rt:symbol:tools/surface/stand-in-png.ts#STAND_IN_SIZE",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/surface/stand-in-png.ts",
+      "to": "rt:symbol:tools/surface/stand-in-png.ts#STAND_IN_TEXT",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/surface/stand-in-png.ts",
+      "to": "rt:symbol:tools/surface/stand-in-png.ts#crc32",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/surface/stand-in-png.ts",
+      "to": "rt:symbol:tools/surface/stand-in-png.ts#standInPixels",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/surface/stand-in-png.ts",
+      "to": "rt:symbol:tools/surface/stand-in-png.ts#standInPng",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/surface/stand-in-png.ts",
+      "to": "rt:symbol:tools/surface/stand-in-png.ts#standInScanlines",
+      "kind": "contains"
+    },
+    {
       "from": "rt:module:tools/surface/tailer.ts",
       "to": "rt:symbol:tools/surface/tailer.ts#EventTailer",
       "kind": "contains"
@@ -25695,6 +25820,11 @@
     {
       "from": "rt:package:tools",
       "to": "rt:module:tools/surface/sources.ts",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:tools",
+      "to": "rt:module:tools/surface/stand-in-png.ts",
       "kind": "contains"
     },
     {

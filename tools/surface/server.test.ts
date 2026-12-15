@@ -1,4 +1,4 @@
-import fs, { mkdirSync, mkdtempSync, rmSync, writeFileSync, appendFileSync } from 'node:fs';
+import fs, { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync, appendFileSync } from 'node:fs';
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { syncBuiltinESMExports } from 'node:module';
@@ -19,6 +19,7 @@ import { AwsReader } from './aws-reader.ts';
 import { FileRunReader } from './file-reader.ts';
 import { fakeDeployment, TEST_CREDENTIALS } from './fixtures/fake-deployment.ts';
 import { GraphReferenceResolver } from './references.ts';
+import { seedDemo } from './seed.ts';
 import { CSP, createSurfaceServer, runPushKey } from './server.ts';
 import type { RunFileSource, SurfaceTailer } from './server.ts';
 import { sourceSnapshot } from './sources.ts';
@@ -84,6 +85,7 @@ interface Reply {
   status: number;
   headers: http.IncomingHttpHeaders;
   text: string;
+  bytes: Buffer;
   json: () => any;
 }
 
@@ -154,8 +156,9 @@ async function start(opts: { publicUrl?: (port: number) => string; join?: boolea
         const parts: Buffer[] = [];
         res.on('data', (c: Buffer) => parts.push(c));
         res.on('end', () => {
-          const text = Buffer.concat(parts).toString('utf8');
-          resolve({ status: res.statusCode!, headers: res.headers, text, json: () => JSON.parse(text) });
+          const bytes = Buffer.concat(parts);
+          const text = bytes.toString('utf8');
+          resolve({ status: res.statusCode!, headers: res.headers, text, bytes, json: () => JSON.parse(text) });
         });
       });
       req.on('error', reject);
@@ -971,6 +974,25 @@ describe('run files', () => {
     expect(png.headers['content-type']).toBe('image/png');
     expect((await s.request('GET', `/api/runs/${run}/files/missing.png`, { cookie: s.owner.cookie })).status).toBe(404);
     expect((await s.request('GET', `/api/runs/${run}/files/city.png`)).status).toBe(401);
+  });
+
+  it('serves the demo seed\'s pocket-city picture where the room asks for it, as an unsniffed PNG', async () => {
+    const stateDir = mkdtempSync(path.join(tmpdir(), 'gf-server-seed-'));
+    cleanups.push(() => rmSync(stateDir, { recursive: true, force: true }));
+    await seedDemo(stateDir, ROOT, { publicUrl: 'http://127.0.0.1:4399' });
+    const reader = new FileRunReader(stateDir);
+    const runs = await Promise.all((await reader.list()).map(async (id) => ({ id, state: await reader.state(id) })));
+    const city = runs.find((r) => r.state?.automation === 'city' && r.state.status === 'completed');
+    expect(city, 'the seeded pocket-city run').toBeDefined();
+    const s = await start({ stateDir });
+    const png = await s.request('GET', `/api/runs/${city!.id}/files/city.png`, { cookie: s.member.cookie });
+    expect(png.status).toBe(200);
+    expect(png.headers['content-type']).toBe('image/png');
+    expect(png.headers['x-content-type-options']).toBe('nosniff');
+    expect(png.headers['cache-control']).toBe('private, max-age=300');
+    expect(png.headers['content-disposition']).toBeUndefined();
+    expect(png.bytes.equals(readFileSync(path.join(ROOT, 'examples', 'scripts', 'pocket-city', 'fixtures', 'city.png')))).toBe(true);
+    expect((await s.request('GET', `/api/runs/${city!.id}/files/city.png`)).status).toBe(401);
   });
 });
 

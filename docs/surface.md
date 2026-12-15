@@ -17,8 +17,9 @@ npm run gf -- surface serve --demo
 
 `--demo` loads the two example trees and seeds `.glass/demo` with a room the first time: three invented people (Demo
 owner, Ana Lima and Sam Ortiz), a few messages and five real engine runs. One is approved, one rejected, one waits at
-its gate, one stopped, and one draws a city. The seed never writes an event by hand: each run is one the engine ran
-with the scripted harness. Every later start reuses the seeded room.
+its gate, one stopped, and one is a finished Pocket City run for "Gion, Kyoto": its draw stage published `city.png`
+and a member answered `publish` at its review gate. The seed never writes an event by hand: each run is one the
+engine ran with the scripted harness. Every later start reuses the seeded room.
 
 The server prints a one-use link that signs in as an owner of the demo room. Open it in a browser on the same
 machine and pick the name your teammates will see. The link is a credential: do not paste it into a chat, an issue or
@@ -194,7 +195,18 @@ Both trees are in `examples/trees`, and their scripts are in `examples/scripts`.
 | Tree | Command | What it does | Scripts |
 | --- | --- | --- | --- |
 | `gate-demo` (named `case`) | `/review` | Stage `draft` opens the `approval` gate with `approve or reject`. Approve goes on to `ship`, then ends. Reject ends without shipping. | `gate-approve.yaml`, and `gate-reject.yaml` after a reject answer. The seed also uses `demo-stop.yaml`, whose every move is refused, for its stopped run. |
-| `city-demo` | `/city <name>` | No gate. `map` finds a preset in the `city-sketch` skill, then `draw` sketches it. The drawing is made only from the tool result the run recorded. | `demo-city.yaml` |
+| `city-demo` | `/city <place>` | A local stand-in for the trees repo's `pocket-city` (ruling PF-2), on the light runner only: no kit, no network. The same stages (`find`, `map`, `draw`, `inspect`, `review`), edges and gate: `review` opens `approve` with `publish / redraw / reject`. Publish and reject end the run; redraw goes back to `draw`. `draw` publishes the run file `city.png`. | `pocket-city/city.yaml`, and `city@publish.yaml` or `city@redraw.yaml` after those answers; `city.yaml` also ends the run on reject. One redraw is scripted. |
+
+The stand-in's picture is `examples/scripts/pocket-city/fixtures/city.png`: the same fixed picture on every run,
+whatever place was asked for, with a banner that says it is a scripted stand-in and not a kit render. A script's
+`file` step publishes it (D-31) to `<state-dir>/runs/<run>/files/city.png`, where the room's
+`/api/runs/<run>/files/city.png` reads it. `tools/surface/stand-in-png.ts` draws it in plain Node; run
+`npx tsx tools/surface/stand-in-png.ts` to write it again, and a test checks the committed file against it.
+
+Two tests keep the stand-in in step with the trees repo when it is checked out (at `./trees` or
+`../glass-factory-trees`), and skip with a message when it is not: the stand-in's stage names, edges, gate names and
+outputs must equal `pocket-city`'s, and `find.mjs`'s copy of the address detector must agree with the room's
+`looksLikeAddress` on one shared case list (`tools/surface/pocket-city-drift.test.ts`).
 
 ## Privacy
 

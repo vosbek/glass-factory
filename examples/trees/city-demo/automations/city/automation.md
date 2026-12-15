@@ -1,9 +1,11 @@
 ---
-displayName: City sketch
+displayName: Pocket City · supervised
 triggers:
   - provider: chat
     event: command
     filter:
       command: city
 ---
-Turn a city name into a small illustrated skyline. Match the name to a preset of the city-sketch skill and sketch it; a name with no preset gets no sketch. (The bundled local script is a fixed stand-in for this worker: it always sketches Paris.)
+Someone asked for a Pocket City with the `city` command. The text after the command is the place to draw.
+
+Find the place, map it, draw it and have the picture checked. Then ask a person to publish it, ask for a redraw, or reject it. If the place is refused, end the run and tell the person why. (This tree is a local stand-in for pocket-city: its bundled script publishes the same fixed picture, labelled as a scripted stand-in, whatever place was asked for.)

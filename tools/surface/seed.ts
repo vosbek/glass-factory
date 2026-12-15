@@ -26,19 +26,22 @@ const TREES_OF = (repo: string): [string, string] => TREES.map((t) => path.join(
 
 /**
  * The demo's trees (by the name each factory.yaml gives it) and the scripts that drive them: the review gate goes on
- * with gate-approve.yaml, or gate-reject.yaml after a reject; the city sketch runs demo-city.yaml.
+ * with gate-approve.yaml, or gate-reject.yaml after a reject; the pocket-city stand-in (city-demo, ruling PF-2) runs
+ * pocket-city/city.yaml, and goes on with city@publish.yaml or city@redraw.yaml after those answers.
  */
 export function demoSetup(repo: string): { trees: Record<string, string>; scripts: Record<string, string> } {
   const [gateDir, cityDir] = TREES_OF(repo);
   const gate = loadTree(gateDir).name;
   const city = loadTree(cityDir).name;
-  const script = (file: string) => path.join(repo, 'examples', 'scripts', file);
+  const script = (file: string) => path.join(repo, 'examples', 'scripts', ...file.split('/'));
   return {
     trees: { [gate]: gateDir, [city]: cityDir },
     scripts: {
       [`${gate}/review`]: script('gate-approve.yaml'),
       [`${gate}/review@reject`]: script('gate-reject.yaml'),
-      [`${city}/city`]: script('demo-city.yaml'),
+      [`${city}/city`]: script('pocket-city/city.yaml'),
+      [`${city}/city@publish`]: script('pocket-city/city@publish.yaml'),
+      [`${city}/city@redraw`]: script('pocket-city/city@redraw.yaml'),
     },
   };
 }
@@ -147,8 +150,11 @@ async function seedNow(stateDir: string, repo: string, opts: { publicUrl?: strin
   await command(stopping, sam, '/review Ship the fix right away.');
   await say(sam, 'The last run tried to ship before drafting; every move was refused and it stopped.');
 
-  await say(owner, 'Try the second factory: it sketches a city from a preset.');
-  await command(room, owner, '/city Paris');
+  // The pocket-city stand-in: a finished run whose draw stage published city.png, approved for publishing by a member.
+  await say(owner, 'Try the second factory: a local stand-in for Pocket City. Its picture is a fixed scripted stand-in.');
+  const city = await command(room, sam, '/city Gion, Kyoto');
+  await say(ana, 'The picture is in the run. It is the labelled stand-in, as expected for a local run.');
+  await answer(ana, city, 'publish', 'The stand-in picture shows up in the room, labelled as one.');
 
   // Write the stores, people last: once people.json exists the seed counts as done.
   mkdirSync(surfaceDir, { recursive: true });

@@ -1,22 +1,68 @@
 schemaVersion: "0.1"
 name: city-demo
+description: >-
+  A local stand-in for the pocket-city tree (ruling PF-2): the same stages, edges, gate and outputs, on the light
+  runner only, with no kit and no network. Its local script publishes a fixed picture labelled as a scripted stand-in.
 repositories:
   - owner: example
     name: city-demo
 workerDefaults:
   model: claude-haiku-5-5
+  runner: light
+networkPolicy: {}
 blueprint:
   worker: foreman
   start:
-    to: map
+    to: find
   stages:
+    find:
+      displayName: Find the place
+      worker: cartographer
+      inputs: The place text that came with the city command.
+      outputs: The verdict, ok with the place's label, or refused with the reason to show the person.
+      prompt: Find the place the run was started with, or refuse it. Report the verdict exactly.
+      to:
+        - stage: end
+          when: the find script's verdict is refused
+        - stage: map
+          when: the find script's verdict is ok
     map:
-      displayName: Find the preset
-      worker: foreman
-      prompt: Match the city name to a preset in the city-sketch skill for its river and skyline.
+      displayName: Map the place
+      worker: cartographer
+      inputs: The label that find reported.
+      outputs: How many buildings, roads and trees the map holds.
+      prompt: Map the place find reported.
       to: draw
     draw:
-      displayName: Sketch the city
+      displayName: Draw the city
+      worker: cartographer
+      inputs: The map, and on a redraw the fixes the checker listed or the change the person asked for.
+      outputs: The run file city.png.
+      prompt: Draw the city and publish the run file city.png. On a redraw, apply the fixes first.
+      to: inspect
+    inspect:
+      displayName: Check the picture
+      worker: checker
+      inputs: The run file city.png.
+      outputs: The checker's answer, with at most 3 fixes.
+      prompt: Look at city.png and list at most 3 fixes, or none.
+      to:
+        - stage: draw
+          when: the checker listed at least one fix, and draw has not yet run a second time in this run
+        - stage: review
+          when: the checker listed no fixes, or draw has already run a second time in this run
+    review:
+      displayName: Review
       worker: foreman
-      prompt: Use the city-sketch skill to turn the preset into a small isometric city.
-      to: end
+      prompt: Summarise the run for the person, the place's label and what the checker said, and point to city.png.
+      gates:
+        approve:
+          prompt: Show the picture (city.png). Ask the person to publish it, ask for a redraw with what to change, or reject it.
+          outputs: publish / redraw / reject
+      to:
+        - stage: end
+          when: the approve gate answered publish
+        - stage: draw
+          when: the approve gate answered redraw
+        - stage: end
+          when: the approve gate answered reject

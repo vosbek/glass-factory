@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { RunEvent, RunState } from '@glass-factory/runtime';
-import { fileStores, FileCollection, makeAuth, Room } from '@glass-factory/surface';
+import { fileStores, FileCollection, HANDLE, makeAuth, Room } from '@glass-factory/surface';
 import type { RoomMessage } from '@glass-factory/surface';
 import { loadTree } from '@glass-factory/tree';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -123,6 +123,30 @@ describe('seedDemo', () => {
     // runs from both trees, a completed one of each
     expect(new Set(runs.map((r) => r.state.tree))).toEqual(new Set(names));
     for (const name of names) expect(runs.some((r) => r.state.tree === name && r.state.status === 'completed')).toBe(true);
+  });
+
+  it('makes a finished pocket-city run: find, map, draw publishes city.png, inspect, the review gate answered publish', () => {
+    const r = runs.find((x) => x.state.automation === 'city');
+    expect(r, 'a run of the city automation').toBeDefined();
+    const { events, state } = r!;
+    expect(state.status).toBe('completed');
+    // The place it was asked for is the stand-in's own: the room keeps the text, the run its entry.
+    expect(JSON.stringify(events.find((e) => e.kind === 'turn' && e.worker === 'foreman')?.payload.message)).toContain('Gion, Kyoto');
+    // The route it took, stage by stage, as the carrier recorded it.
+    expect(events.filter((e) => e.kind === 'transition.validated').map((e) => e.stage)).toEqual(['find', 'map', 'draw', 'inspect', 'review']);
+    // draw published the picture, once, as the run file city.png
+    const published = events.filter((e) => e.kind === 'file.published');
+    expect(published.map((e) => [e.payload.name, e.stage, e.payload.contentType])).toEqual([['city.png', 'draw', 'image/png']]);
+    expect(events.some((e) => e.kind === 'file.refused')).toBe(false);
+    const fixture = readFileSync(path.join(ROOT, 'examples', 'scripts', 'pocket-city', 'fixtures', 'city.png'));
+    expect(readFileSync(path.join(stateDir, 'runs', r!.id, 'files', 'city.png')).equals(fixture)).toBe(true);
+    expect(published[0]!.payload.bytes).toBe(fixture.length);
+    // the review gate opened, and a member's handle answered publish
+    expect(events.filter((e) => e.kind === 'gate.opened').map((e) => [e.stage, e.payload.gate])).toEqual([['review', 'approve']]);
+    const answers = events.filter((e) => e.kind === 'gate.answered' && e.payload.accepted === true);
+    expect(answers.map((e) => [e.stage, e.payload.gate, e.payload.answer])).toEqual([['review', 'approve', 'publish']]);
+    expect((answers[0]!.payload.approver as { id: string }).id).toMatch(HANDLE);
+    expect(events.some((e) => e.kind === 'run.completed')).toBe(true);
   });
 
   it('every event comes from the engine or the scripted harness', () => {
