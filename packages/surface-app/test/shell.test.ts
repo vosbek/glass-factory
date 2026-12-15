@@ -118,6 +118,15 @@ describe('shell', () => {
     expect(fresh.runs?.anyScripted).toBe(true);
   });
 
+  it('the join page carries no tabs: only the brand above the join card (owner\'s Q7)', async () => {
+    const { api } = await start(ana, {}, '/join/tok_123');
+    expect(screen.getByLabelText('Name shown to teammates')).toBeTruthy();
+    expect(screen.queryByRole('navigation', { name: 'Workspace' })).toBeNull();
+    expect(document.querySelector('#header a[data-tab]')).toBeNull();
+    // Nothing is read before joining: the page asks for no person and no room.
+    expect(api.calls.some((c) => c.path === '/api/me')).toBe(false);
+  });
+
   it('401 from /api/me shows the join prompt copy', async () => {
     await start(ana, { 'GET /api/me': new ApiError(401, REFUSALS.signIn) });
     expect(screen.getByText(REFUSALS.signIn)).toBeTruthy();
