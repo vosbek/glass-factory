@@ -24,7 +24,7 @@ export { LocalInvoker, RemoteHarness, STEP_TIMEOUT_MS, StepFailed, WORKER_EVENT_
 export type { AgentInvoker, HarnessContext, RemoteHarnessOptions, StepErrorBody, StepHandler, StepRequest, StepResponse } from './harness/remote.ts';
 export type { Script, ScriptFiles, ScriptStep } from './harness/scripted.ts';
 export {
-  countRefuses, fileRefused, isRunFileName, LocalRunFileStore, publishRunFile, RUN_FILE_MAX_BYTES, RUN_FILE_MAX_COUNT, RUN_FILE_NAME, RUN_FILE_SPEC, RUN_FILE_TYPES,
+  countRefuses, fileRefused, isRunFileName, LocalRunFileStore, publishRunFile, RUN_FILE_MAX_BYTES, RUN_FILE_MAX_COUNT, RUN_FILE_NAME, RUN_FILE_SPEC, RUN_FILE_TYPES, runFileHeaders,
   runFileProblem, runFilesOf, runFileType, sha256Hex,
 } from './run-files.ts';
 export type { RunFileAuthor, RunFileRefusal, RunFiles, RunFileStore } from './run-files.ts';

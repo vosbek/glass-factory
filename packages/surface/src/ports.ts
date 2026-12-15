@@ -32,6 +32,11 @@ export interface StartRequest {
   /** A handle. */
   requester: string;
   mode: CommandInfo['mode'];
+  /**
+   * The room message that asked: its id and the time it was posted. A launcher that starts runs elsewhere makes the
+   * start's idempotency key from it, so a retry of this message never starts a second run (aws-launcher.ts).
+   */
+  message?: { id: string; time: string };
 }
 
 /** A person's answer to an open gate. `by` is the answerer's handle; `openedAt` names the opening it answers. */

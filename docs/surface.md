@@ -1,8 +1,8 @@
 # The shared surface
 
 The surface is a web app for a small team. People talk in a room, start a factory run with a command, answer the
-gates a run opens, and then look at what the run did and at the spec and code behind it. In this plan it runs on one
-machine, with scripted runs in place of a model (L-21, L-9). Plan 5 puts it on AWS.
+gates a run opens, and then look at what the run did and at the spec and code behind it. It runs on one machine: with
+scripted runs in place of a model (L-9), or driving a deployment's runs through its signed API (`--api`, L-21).
 
 It has four tabs: Room, Runs, Factory and Architecture.
 
@@ -34,6 +34,8 @@ Options of `gf surface serve`:
 | `--port <n>` | Default 4317. |
 | `--host <addr>` | Default `127.0.0.1`. Anything wider prints a warning, and listening on every address needs `--public-url`. |
 | `--public-url <url>` | The address people will open. Invite links and the Host check use it. |
+| `--api <url>` | Drive this deployment instead of local runs: see [Drive a deployment](#drive-a-deployment). Not with `--demo` or `--script`. |
+| `--profile <name>`, `--region <region>` | With `--api`: the credential profile and region to sign with, as `gf smoke` takes them. |
 
 Other commands:
 
@@ -210,7 +212,36 @@ a changed tree, keeps its own message.
 The room text, the trees' files and the events are shown as text, never as HTML. The server answers only requests
 whose Host is the address it was started for, and it serves only files from the lists it read at start.
 
+## Drive a deployment
+
+```
+npm run gf -- surface serve --api https://<api id>.execute-api.<region>.amazonaws.com --tree ../glass-factory-trees/pocket-city [--profile <name>] [--region <region>]
+```
+
+With `--api`, the room shows and drives that deployment's runs. The server still runs on your machine (L-21), and every
+request it makes to the deployment is signed with your own credentials, from the default chain or `--profile`, as
+`gf smoke` signs them. The region comes from `--region`, else from the API's address, else from `AWS_REGION`.
+
+- **Commands** are the chat-command automations of the trees you load with `--tree`. Load the trees the deployment
+  has published. With no `--tree`, the room offers no commands; the example trees are not loaded.
+- **A command** starts a run with `POST /runs`, with every name in it replaced by a handle. Its idempotency key comes
+  from the room message, so a retry never starts a second run.
+- **A gate answer** goes to the deployment with the member's handle. The deployment records your credentials'
+  principal as the approver, named `<handle> via <principal>` (P5-5).
+- **Runs** are read from the deployment: the list every 30 seconds, and every 2 seconds each run that has not ended.
+  Nothing of them is written to the state directory. The room, the people and the sessions still live there, so use
+  a state directory of its own for each deployment.
+- **A run's files** (a picture, a page) are read through the deployment for members only. A page is only ever a
+  download, in a sandbox.
+- **When the deployment cannot be reached** (no answer, or a 5xx), the room says `Can't reach the deployment.
+  Retrying.` once, keeps every run as it last saw it, and says so again when the deployment answers. A run is never
+  shown as ended because a read failed.
+- **The cost meter** shows this machine's ledger, not the deployment's.
+
+`--api` cannot be used with `--demo` or `--script`. No credential or header is ever printed or logged.
+
 ## What plan 5 adds
 
-Plan 5 runs the same core on AWS, behind a WebSocket API, so a deployment's supervised gates can be answered from the
-surface, with model runs in place of scripts. Until then the surface is local only (L-21).
+Plan 5 drives a deployment from the room (`--api`, above), so a deployment's supervised gates can be answered from
+the surface, with model runs in place of scripts. Hosting the surface itself on AWS, behind a WebSocket API, waits for
+a later plan (L-21).

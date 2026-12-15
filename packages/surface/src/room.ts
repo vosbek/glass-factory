@@ -104,7 +104,7 @@ export class Room {
     if (command && looksLikeAddress(command.rest)) return { refused: ROOM_REFUSALS.address };
     if (command) {
       const mine = await this.append({ author, text, command });
-      return [mine, await this.start(who, command, mine.seq)];
+      return [mine, await this.start(who, command, mine)];
     }
     let reference: RoomReference | null = null;
     if (opts.reference !== undefined && opts.reference !== null) {
@@ -160,6 +160,11 @@ export class Room {
     return this.append({ author: { kind: 'foreman', run, seq }, text, run }, same);
   }
 
+  /** Posts a notice from the surface itself (a system message), such as a deployment that cannot be reached. */
+  notice(text: string): Promise<RoomMessage> {
+    return this.system(text);
+  }
+
   /** Calls `fn` with every message appended from now on, in seq order; the function returned stops it. */
   onMessage(fn: (m: RoomMessage) => void): () => void {
     const entry = (m: RoomMessage) => fn(m);
@@ -181,9 +186,9 @@ export class Room {
    * left out, and posts the outcome as a system message. A launcher
    * that throws gets the plain reply `Could not start /<name>. Try again.`
    */
-  private async start(who: Person, command: { name: string; rest: string }, seq: number): Promise<RoomMessage> {
+  private async start(who: Person, command: { name: string; rest: string }, mine: RoomMessage): Promise<RoomMessage> {
     try {
-      return await this.launch(who, command, seq);
+      return await this.launch(who, command, mine);
     } catch (e) {
       // The person's message is stored already: answer it plainly. The error's text stays out of the room and the
       // log, since it may quote the request.
@@ -192,7 +197,8 @@ export class Room {
     }
   }
 
-  private async launch(who: Person, command: { name: string; rest: string }, seq: number): Promise<RoomMessage> {
+  private async launch(who: Person, command: { name: string; rest: string }, mine: RoomMessage): Promise<RoomMessage> {
+    const seq = mine.seq;
     const commands = await this.launcher.commands();
     const match = commands.find((c) => c.command === command.name);
     if (!match) {
@@ -216,6 +222,7 @@ export class Room {
       excerpt,
       requester: who.handle,
       mode: match.mode,
+      message: { id: mine.id, time: mine.time },
     });
     if ('run' in started) return this.append({ author: { kind: 'system' }, text: `Started run ${started.run}: ${match.displayName}`, run: started.run });
     return this.system(started.refused);

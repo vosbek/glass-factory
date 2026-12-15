@@ -3329,6 +3329,38 @@
       }
     },
     {
+      "id": "rt:module:tools/surface/aws-api.ts",
+      "kind": "module",
+      "label": "tools/surface/aws-api.ts",
+      "source": {
+        "file": "tools/surface/aws-api.ts"
+      }
+    },
+    {
+      "id": "rt:module:tools/surface/aws-launcher.ts",
+      "kind": "module",
+      "label": "tools/surface/aws-launcher.ts",
+      "source": {
+        "file": "tools/surface/aws-launcher.ts"
+      }
+    },
+    {
+      "id": "rt:module:tools/surface/aws-reader.ts",
+      "kind": "module",
+      "label": "tools/surface/aws-reader.ts",
+      "source": {
+        "file": "tools/surface/aws-reader.ts"
+      }
+    },
+    {
+      "id": "rt:module:tools/surface/aws-tailer.ts",
+      "kind": "module",
+      "label": "tools/surface/aws-tailer.ts",
+      "source": {
+        "file": "tools/surface/aws-tailer.ts"
+      }
+    },
+    {
       "id": "rt:module:tools/surface/code-index.ts",
       "kind": "module",
       "label": "tools/surface/code-index.ts",
@@ -5577,14 +5609,6 @@
       }
     },
     {
-      "id": "rt:symbol:packages/aws/src/lambdas/runs-api.ts#runFileHeaders",
-      "kind": "symbol",
-      "label": "runFileHeaders",
-      "source": {
-        "file": "packages/aws/src/lambdas/runs-api.ts"
-      }
-    },
-    {
       "id": "rt:symbol:packages/aws/src/lambdas/runs-api.ts#runsApiDepsFromEnv",
       "kind": "symbol",
       "label": "runsApiDepsFromEnv",
@@ -7780,6 +7804,14 @@
       "id": "rt:symbol:packages/runtime/src/run-files.ts#publishRunFile",
       "kind": "symbol",
       "label": "publishRunFile",
+      "source": {
+        "file": "packages/runtime/src/run-files.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/runtime/src/run-files.ts#runFileHeaders",
+      "kind": "symbol",
+      "label": "runFileHeaders",
       "source": {
         "file": "packages/runtime/src/run-files.ts"
       }
@@ -12313,6 +12345,174 @@
       }
     },
     {
+      "id": "rt:symbol:tools/surface/aws-api.ts#ApiReply",
+      "kind": "symbol",
+      "label": "ApiReply",
+      "source": {
+        "file": "tools/surface/aws-api.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/surface/aws-api.ts#CONCURRENCY",
+      "kind": "symbol",
+      "label": "CONCURRENCY",
+      "source": {
+        "file": "tools/surface/aws-api.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/surface/aws-api.ts#DeploymentApi",
+      "kind": "symbol",
+      "label": "DeploymentApi",
+      "source": {
+        "file": "tools/surface/aws-api.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/surface/aws-api.ts#DeploymentApiOptions",
+      "kind": "symbol",
+      "label": "DeploymentApiOptions",
+      "source": {
+        "file": "tools/surface/aws-api.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/surface/aws-api.ts#REQUEST_MS",
+      "kind": "symbol",
+      "label": "REQUEST_MS",
+      "source": {
+        "file": "tools/surface/aws-api.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/surface/aws-api.ts#Unreachable",
+      "kind": "symbol",
+      "label": "Unreachable",
+      "source": {
+        "file": "tools/surface/aws-api.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/surface/aws-api.ts#isObj",
+      "kind": "symbol",
+      "label": "isObj",
+      "source": {
+        "file": "tools/surface/aws-api.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/surface/aws-launcher.ts#AWS_LAUNCHER_COPY",
+      "kind": "symbol",
+      "label": "AWS_LAUNCHER_COPY",
+      "source": {
+        "file": "tools/surface/aws-launcher.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/surface/aws-launcher.ts#AwsLauncher",
+      "kind": "adapter",
+      "label": "AwsLauncher",
+      "source": {
+        "file": "tools/surface/aws-launcher.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/surface/aws-launcher.ts#AwsLauncherOptions",
+      "kind": "symbol",
+      "label": "AwsLauncherOptions",
+      "source": {
+        "file": "tools/surface/aws-launcher.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/surface/aws-launcher.ts#RETRY_MS",
+      "kind": "symbol",
+      "label": "RETRY_MS",
+      "source": {
+        "file": "tools/surface/aws-launcher.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/surface/aws-launcher.ts#START_RETRIES",
+      "kind": "symbol",
+      "label": "START_RETRIES",
+      "source": {
+        "file": "tools/surface/aws-launcher.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/surface/aws-launcher.ts#idempotencyKey",
+      "kind": "symbol",
+      "label": "idempotencyKey",
+      "source": {
+        "file": "tools/surface/aws-launcher.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/surface/aws-reader.ts#AwsReader",
+      "kind": "adapter",
+      "label": "AwsReader",
+      "source": {
+        "file": "tools/surface/aws-reader.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/surface/aws-reader.ts#LIST_PAGES",
+      "kind": "symbol",
+      "label": "LIST_PAGES",
+      "source": {
+        "file": "tools/surface/aws-reader.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/surface/aws-reader.ts#SETTLE_READS",
+      "kind": "symbol",
+      "label": "SETTLE_READS",
+      "source": {
+        "file": "tools/surface/aws-reader.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/surface/aws-tailer.ts#AwsTailer",
+      "kind": "symbol",
+      "label": "AwsTailer",
+      "source": {
+        "file": "tools/surface/aws-tailer.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/surface/aws-tailer.ts#DEPLOYMENT_NOTICES",
+      "kind": "symbol",
+      "label": "DEPLOYMENT_NOTICES",
+      "source": {
+        "file": "tools/surface/aws-tailer.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/surface/aws-tailer.ts#DeploymentNotice",
+      "kind": "symbol",
+      "label": "DeploymentNotice",
+      "source": {
+        "file": "tools/surface/aws-tailer.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/surface/aws-tailer.ts#LIST_POLL_MS",
+      "kind": "symbol",
+      "label": "LIST_POLL_MS",
+      "source": {
+        "file": "tools/surface/aws-tailer.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/surface/aws-tailer.ts#RUN_POLL_MS",
+      "kind": "symbol",
+      "label": "RUN_POLL_MS",
+      "source": {
+        "file": "tools/surface/aws-tailer.ts"
+      }
+    },
+    {
       "id": "rt:symbol:tools/surface/code-index.ts#CodeDefinition",
       "kind": "symbol",
       "label": "CodeDefinition",
@@ -12358,6 +12558,14 @@
       "label": "createCodeIndex",
       "source": {
         "file": "tools/surface/code-index.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/surface/commands.ts#DeploymentHooks",
+      "kind": "symbol",
+      "label": "DeploymentHooks",
+      "source": {
+        "file": "tools/surface/commands.ts"
       }
     },
     {
@@ -12601,6 +12809,14 @@
       }
     },
     {
+      "id": "rt:symbol:tools/surface/server.ts#RunFileSource",
+      "kind": "port",
+      "label": "RunFileSource",
+      "source": {
+        "file": "tools/surface/server.ts"
+      }
+    },
+    {
       "id": "rt:symbol:tools/surface/server.ts#SERVER_REFUSALS",
       "kind": "symbol",
       "label": "SERVER_REFUSALS",
@@ -12620,6 +12836,22 @@
       "id": "rt:symbol:tools/surface/server.ts#SurfaceServerOptions",
       "kind": "symbol",
       "label": "SurfaceServerOptions",
+      "source": {
+        "file": "tools/surface/server.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/surface/server.ts#SurfaceTailer",
+      "kind": "symbol",
+      "label": "SurfaceTailer",
+      "source": {
+        "file": "tools/surface/server.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/surface/server.ts#TailerNotice",
+      "kind": "symbol",
+      "label": "TailerNotice",
       "source": {
         "file": "tools/surface/server.ts"
       }
@@ -16239,11 +16471,6 @@
     },
     {
       "from": "rt:module:packages/aws/src/lambdas/runs-api.ts",
-      "to": "rt:symbol:packages/aws/src/lambdas/runs-api.ts#runFileHeaders",
-      "kind": "contains"
-    },
-    {
-      "from": "rt:module:packages/aws/src/lambdas/runs-api.ts",
       "to": "rt:symbol:packages/aws/src/lambdas/runs-api.ts#runsApiDepsFromEnv",
       "kind": "contains"
     },
@@ -18605,6 +18832,11 @@
     {
       "from": "rt:module:packages/runtime/src/run-files.ts",
       "to": "rt:symbol:packages/runtime/src/run-files.ts#publishRunFile",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/runtime/src/run-files.ts",
+      "to": "rt:symbol:packages/runtime/src/run-files.ts#runFileHeaders",
       "kind": "contains"
     },
     {
@@ -22868,6 +23100,181 @@
       "kind": "imports"
     },
     {
+      "from": "rt:module:tools/surface/aws-api.ts",
+      "to": "rt:symbol:tools/surface/aws-api.ts#ApiReply",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/surface/aws-api.ts",
+      "to": "rt:symbol:tools/surface/aws-api.ts#CONCURRENCY",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/surface/aws-api.ts",
+      "to": "rt:symbol:tools/surface/aws-api.ts#DeploymentApi",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/surface/aws-api.ts",
+      "to": "rt:symbol:tools/surface/aws-api.ts#DeploymentApiOptions",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/surface/aws-api.ts",
+      "to": "rt:symbol:tools/surface/aws-api.ts#REQUEST_MS",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/surface/aws-api.ts",
+      "to": "rt:symbol:tools/surface/aws-api.ts#Unreachable",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/surface/aws-api.ts",
+      "to": "rt:symbol:tools/surface/aws-api.ts#isObj",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/surface/aws-api.ts",
+      "to": "rt:package:aws",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:tools/surface/aws-launcher.ts",
+      "to": "rt:symbol:tools/surface/aws-launcher.ts#AWS_LAUNCHER_COPY",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/surface/aws-launcher.ts",
+      "to": "rt:symbol:tools/surface/aws-launcher.ts#AwsLauncher",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/surface/aws-launcher.ts",
+      "to": "rt:symbol:tools/surface/aws-launcher.ts#AwsLauncherOptions",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/surface/aws-launcher.ts",
+      "to": "rt:symbol:tools/surface/aws-launcher.ts#RETRY_MS",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/surface/aws-launcher.ts",
+      "to": "rt:symbol:tools/surface/aws-launcher.ts#START_RETRIES",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/surface/aws-launcher.ts",
+      "to": "rt:symbol:tools/surface/aws-launcher.ts#idempotencyKey",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/surface/aws-launcher.ts",
+      "to": "rt:module:tools/surface/aws-api.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:tools/surface/aws-launcher.ts",
+      "to": "rt:module:tools/surface/file-reader.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:tools/surface/aws-launcher.ts",
+      "to": "rt:module:tools/surface/local-launcher.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:tools/surface/aws-launcher.ts",
+      "to": "rt:package:surface",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:tools/surface/aws-launcher.ts",
+      "to": "rt:package:tree",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:tools/surface/aws-reader.ts",
+      "to": "rt:symbol:tools/surface/aws-reader.ts#AwsReader",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/surface/aws-reader.ts",
+      "to": "rt:symbol:tools/surface/aws-reader.ts#LIST_PAGES",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/surface/aws-reader.ts",
+      "to": "rt:symbol:tools/surface/aws-reader.ts#SETTLE_READS",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/surface/aws-reader.ts",
+      "to": "rt:module:tools/surface/aws-api.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:tools/surface/aws-reader.ts",
+      "to": "rt:module:tools/surface/file-reader.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:tools/surface/aws-reader.ts",
+      "to": "rt:module:tools/surface/server.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:tools/surface/aws-reader.ts",
+      "to": "rt:package:runtime",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:tools/surface/aws-reader.ts",
+      "to": "rt:package:surface",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:tools/surface/aws-tailer.ts",
+      "to": "rt:symbol:tools/surface/aws-tailer.ts#AwsTailer",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/surface/aws-tailer.ts",
+      "to": "rt:symbol:tools/surface/aws-tailer.ts#DEPLOYMENT_NOTICES",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/surface/aws-tailer.ts",
+      "to": "rt:symbol:tools/surface/aws-tailer.ts#DeploymentNotice",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/surface/aws-tailer.ts",
+      "to": "rt:symbol:tools/surface/aws-tailer.ts#LIST_POLL_MS",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/surface/aws-tailer.ts",
+      "to": "rt:symbol:tools/surface/aws-tailer.ts#RUN_POLL_MS",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/surface/aws-tailer.ts",
+      "to": "rt:module:tools/surface/aws-api.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:tools/surface/aws-tailer.ts",
+      "to": "rt:module:tools/surface/aws-reader.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:tools/surface/aws-tailer.ts",
+      "to": "rt:package:runtime",
+      "kind": "imports"
+    },
+    {
       "from": "rt:module:tools/surface/code-index.ts",
       "to": "rt:symbol:tools/surface/code-index.ts#CodeDefinition",
       "kind": "contains"
@@ -22906,6 +23313,11 @@
       "from": "rt:module:tools/surface/code-index.ts",
       "to": "rt:package:surface",
       "kind": "imports"
+    },
+    {
+      "from": "rt:module:tools/surface/commands.ts",
+      "to": "rt:symbol:tools/surface/commands.ts#DeploymentHooks",
+      "kind": "contains"
     },
     {
       "from": "rt:module:tools/surface/commands.ts",
@@ -22964,6 +23376,26 @@
     },
     {
       "from": "rt:module:tools/surface/commands.ts",
+      "to": "rt:module:tools/surface/aws-api.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:tools/surface/commands.ts",
+      "to": "rt:module:tools/surface/aws-launcher.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:tools/surface/commands.ts",
+      "to": "rt:module:tools/surface/aws-reader.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:tools/surface/commands.ts",
+      "to": "rt:module:tools/surface/aws-tailer.ts",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:tools/surface/commands.ts",
       "to": "rt:module:tools/surface/code-index.ts",
       "kind": "imports"
     },
@@ -23009,6 +23441,11 @@
     },
     {
       "from": "rt:module:tools/surface/commands.ts",
+      "to": "rt:package:aws",
+      "kind": "imports"
+    },
+    {
+      "from": "rt:module:tools/surface/commands.ts",
       "to": "rt:package:runtime",
       "kind": "imports"
     },
@@ -23046,6 +23483,11 @@
       "from": "rt:module:tools/surface/file-reader.ts",
       "to": "rt:symbol:tools/surface/file-reader.ts#eventsIn",
       "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/surface/file-reader.ts",
+      "to": "rt:module:tools/surface/server.ts",
+      "kind": "imports"
     },
     {
       "from": "rt:module:tools/surface/file-reader.ts",
@@ -23244,6 +23686,11 @@
     },
     {
       "from": "rt:module:tools/surface/server.ts",
+      "to": "rt:symbol:tools/surface/server.ts#RunFileSource",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/surface/server.ts",
       "to": "rt:symbol:tools/surface/server.ts#SERVER_REFUSALS",
       "kind": "contains"
     },
@@ -23255,6 +23702,16 @@
     {
       "from": "rt:module:tools/surface/server.ts",
       "to": "rt:symbol:tools/surface/server.ts#SurfaceServerOptions",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/surface/server.ts",
+      "to": "rt:symbol:tools/surface/server.ts#SurfaceTailer",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/surface/server.ts",
+      "to": "rt:symbol:tools/surface/server.ts#TailerNotice",
       "kind": "contains"
     },
     {
@@ -25024,6 +25481,26 @@
     },
     {
       "from": "rt:package:tools",
+      "to": "rt:module:tools/surface/aws-api.ts",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:tools",
+      "to": "rt:module:tools/surface/aws-launcher.ts",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:tools",
+      "to": "rt:module:tools/surface/aws-reader.ts",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:tools",
+      "to": "rt:module:tools/surface/aws-tailer.ts",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:package:tools",
       "to": "rt:module:tools/surface/code-index.ts",
       "kind": "contains"
     },
@@ -25523,8 +26000,28 @@
       "kind": "implements"
     },
     {
+      "from": "rt:symbol:tools/surface/aws-launcher.ts#AwsLauncher",
+      "to": "rt:symbol:packages/surface/src/ports.ts#RunLauncher",
+      "kind": "implements"
+    },
+    {
+      "from": "rt:symbol:tools/surface/aws-reader.ts#AwsReader",
+      "to": "rt:symbol:packages/surface/src/ports.ts#RunReader",
+      "kind": "implements"
+    },
+    {
+      "from": "rt:symbol:tools/surface/aws-reader.ts#AwsReader",
+      "to": "rt:symbol:tools/surface/server.ts#RunFileSource",
+      "kind": "implements"
+    },
+    {
       "from": "rt:symbol:tools/surface/file-reader.ts#FileRunReader",
       "to": "rt:symbol:packages/surface/src/ports.ts#RunReader",
+      "kind": "implements"
+    },
+    {
+      "from": "rt:symbol:tools/surface/file-reader.ts#FileRunReader",
+      "to": "rt:symbol:tools/surface/server.ts#RunFileSource",
       "kind": "implements"
     },
     {

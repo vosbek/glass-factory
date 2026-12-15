@@ -1079,7 +1079,7 @@
     {
       "id": "spec:deviation:L-21",
       "kind": "deviation",
-      "label": "The surface is served locally until plan 5 puts it on AWS",
+      "label": "The surface runs on the operator's machine; hosting it on AWS waits for a later plan",
       "source": {
         "file": "DEVIATIONS.md",
         "line": 399

@@ -1,6 +1,8 @@
 // The surface server: node:http for the JSON API and the static app, and one WebSocket (`/api/live`) for typed live
 // changes (R-7). Everything a request may name is looked up in what was read at start: the app's file list, the source
-// snapshot, each tree's files, the graphs. No request path is ever resolved against the disk (Review Focus 9).
+// snapshot, each tree's files, the graphs. No request path is ever resolved against the disk (Review Focus 9), but for
+// a run file (D-31): a known run's id and a name of the run file pattern, read by the run file source (the state
+// directory, or a deployment's API) and sent with the runs API's headers, so HTML is only ever a sandboxed download.
 //
 // Every request needs a Host equal to the public URL's host (DNS rebinding); every non-GET request also an Origin equal
 // to the public origin, `Content-Type: application/json` and a body of at most 16 kB holding one JSON object. Every
@@ -12,6 +14,7 @@
 import http from 'node:http';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
+import { isRunFileName, runFileHeaders } from '@glass-factory/runtime';
 import type { LedgerStore, Limits, RunEvent, RunState } from '@glass-factory/runtime';
 import {
   activePeople, annotate, automationsByMode, costMeter, guideFor, liveEvent, REFUSALS, runDetail, runMatches, runSummaries, runTotals,
@@ -24,7 +27,7 @@ import { fromMarkdown } from 'mdast-util-from-markdown';
 import { WebSocket, WebSocketServer } from 'ws';
 import type { ArchitectureData } from './architecture.ts';
 import type { CodeIndex } from './code-index.ts';
-import { RUN_DIR } from './file-reader.ts';
+import { FileRunReader, RUN_DIR } from './file-reader.ts';
 import type { RevisionWatch } from './revision.ts';
 import type { SourceSnapshot } from './sources.ts';
 import { EventTailer } from './tailer.ts';
@@ -70,6 +73,27 @@ export interface LoadedTree {
   check: { ok: boolean; findings: string[] };
 }
 
+/** What a deployment's tailer says when it cannot reach the deployment, and when it can again (aws-tailer.ts). */
+export interface TailerNotice {
+  kind: string;
+  reachable: boolean;
+  message: string;
+}
+
+/** Live run events: the local EventTailer, or a deployment's AwsTailer, which also gives notices. */
+export interface SurfaceTailer {
+  on(fn: (e: RunEvent) => void): () => void;
+  start(): void;
+  stop(): Promise<void>;
+  tick(): Promise<void>;
+  onNotice?(fn: (n: TailerNotice) => void): () => void;
+}
+
+/** A run's files (D-31): from the state directory, or through a deployment's API. Null for a file that is not there. */
+export interface RunFileSource {
+  file(run: string, name: string): Promise<{ bytes: Buffer; contentType: string } | null>;
+}
+
 export interface SurfaceServerOptions {
   stateDir: string;
   appDir: string | null;
@@ -92,6 +116,10 @@ export interface SurfaceServerOptions {
   revision: Pick<RevisionWatch, 'check'>;
   /** Computes Versions again; called when the revision watch turns stale, never per request. */
   refreshVersions: () => Versions;
+  /** Live run events (default: an EventTailer on the state directory, every `timing.tailMs`). */
+  tailer?: SurfaceTailer;
+  /** Where run files are read (default: the state directory's runs). */
+  files?: RunFileSource;
   /** Intervals: session revalidation (30 s), event tailing (400 ms), revision checks while a socket is open (10 s). */
   timing?: { revalidateMs?: number; tailMs?: number; revisionMs?: number };
   now?: () => number;
@@ -279,7 +307,8 @@ export function createSurfaceServer(opts: SurfaceServerOptions): { server: http.
   // What each run's summary last showed of status, open gates, answers and cost: a change is pushed, nothing else.
   const shown = new Map<string, string>();
   let pending = Promise.resolve();
-  const tailer = new EventTailer(opts.stateDir, { intervalMs: timing.tailMs });
+  const tailer: SurfaceTailer = opts.tailer ?? new EventTailer(opts.stateDir, { intervalMs: timing.tailMs });
+  const files: RunFileSource = opts.files ?? new FileRunReader(opts.stateDir);
   const touched = new Set<string>();
   let costChanged = false;
   const queue = (work: () => Promise<void>, what: string): void => {
@@ -294,6 +323,12 @@ export function createSurfaceServer(opts: SurfaceServerOptions): { server: http.
     queueMicrotask(() => queue(flushRuns, 'a run summary'));
     broadcast({ type: 'event', event: liveEvent(e), item: timelineItem(e) });
   });
+
+  // A deployment that stops answering, or answers again, is said once in the room and pushed (Review Focus 5).
+  const offNotice = tailer.onNotice?.((n) => {
+    broadcast({ type: 'deployment', reachable: n.reachable, message: n.message });
+    queue(async () => void (await room.notice(n.message)), 'a deployment notice');
+  }) ?? (() => undefined);
 
   /**
    * The foreman's room post for `e`, made once per run and seq (`Room.foremanPost` checks the stored messages), so a
@@ -539,6 +574,16 @@ export function createSurfaceServer(opts: SurfaceServerOptions): { server: http.
           const treeName = state?.tree ?? events[0]?.tree ?? '';
           return json(res, 200, runDetail(events, state, own(trees, treeName)?.tree ?? null, ctx));
         }
+        if (seg.length === 4 && seg[2] === 'files') {
+          // A run file (D-31): HTML only as a sandboxed download, a PNG unsniffed, with the runs API's own headers.
+          const name = seg[3]!;
+          const file = isRunFileName(name) ? await files.file(run, name) : null;
+          if (!file) throw new Refused(404, SERVER_REFUSALS.noFile);
+          for (const [k, v] of Object.entries(runFileHeaders(name, file.contentType))) res.setHeader(k, v);
+          res.writeHead(200, { 'Content-Length': file.bytes.length });
+          res.end(file.bytes);
+          return;
+        }
         if (seg.length === 5 && seg[2] === 'events' && seg[4] === 'teaching') {
           const seq = /^[1-9]\d{0,9}$/.test(seg[3]!) ? Number(seg[3]) : NaN;
           const e = Number.isNaN(seq) ? undefined : (await reader.events(run, seq)).find((x) => x.seq === seq);
@@ -720,6 +765,7 @@ export function createSurfaceServer(opts: SurfaceServerOptions): { server: http.
       // One last read, so events written since the last poll still get their posts; the next start catches up the rest.
       await tailer.tick();
       offTail();
+      offNotice();
       await pending.catch(() => undefined);
       offRoom();
       for (const c of clients) c.ws.close(1001, 'The server is stopping.');

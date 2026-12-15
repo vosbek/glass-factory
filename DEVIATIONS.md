@@ -396,10 +396,10 @@ An entry is approved by a commit, not a review: a commit by a code owner (`CODEO
 - **Status:** approved
 - **Approved by:** owner, 2026-12-11, owner instruction: solo training tool, agents may approve and merge
 
-## L-21 · The surface is served locally until plan 5 puts it on AWS
+## L-21 · The surface runs on the operator's machine; hosting it on AWS waits for a later plan
 - **Class:** limit
-- **What differs:** The shared surface (Room, Runs, Factory and Architecture) runs only as `gf surface serve` on the machine that holds the trees, bound to `127.0.0.1:4317` unless `--host` widens it. Its runs are local runs of the scripted harness (L-9): no model is called and every scripted event says "not spec semantics". People join with one-use invite links the server prints or an owner makes, and their sessions, the room and the runs live in the state directory (`.glass` by default). Nothing of the surface is deployed, and a deployment's runs and gates are not shown in it.
-- **Why:** Plan 3 builds the surface and keeps it testable with no AWS credentials. Plan 5 needs the surface for supervised gates in a deployment and puts it on AWS there, behind the same core and WebSocket API.
+- **What differs:** The shared surface (Room, Runs, Factory and Architecture) runs only as `gf surface serve` on the operator's machine, bound to `127.0.0.1:4317` unless `--host` widens it. People join with one-use invite links the server prints or an owner makes, and their sessions and the room live in the state directory (`.glass` by default). Without `--api`, its runs are local runs of the scripted harness (L-9): no model is called and every scripted event says "not spec semantics", and the runs live in the state directory too. With `--api <url>` (and `--profile`, `--region`, as `gf smoke` takes them) it shows and drives that deployment's runs through the deployment's signed API, with the operator's own credentials: a room command starts a run there, a gate answer is sent there with the member's handle (D-29, P5-5), and the runs, their events and their files are read from there and kept only in memory. Nothing of the surface itself is deployed.
+- **Why:** Plan 3 builds the surface and keeps it testable with no AWS credentials. Plan 5 needs a deployment's supervised gates answered from the room, and the fastest working way is the same server driving the signed API from the operator's machine (ruling P5-4). Hosting the surface on AWS (a WebSocket API, a CDN) waits for a later plan.
 - **Statements:** none
 - **Status:** approved
 - **Approved by:** owner, 2026-12-14, owner instruction: solo training tool, agents may approve and merge

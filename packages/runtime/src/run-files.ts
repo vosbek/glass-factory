@@ -31,6 +31,20 @@ export function runFileType(name: string): string | null {
   return m === null ? null : RUN_FILE_TYPES[m[1] as keyof typeof RUN_FILE_TYPES];
 }
 
+/**
+ * The headers a run file is served with, by the runs API and the surface alike (D-31). HTML runs script (the kit's page
+ * does), so it is only ever a download: an attachment, in a CSP sandbox (no script, no origin, should a browser render
+ * it anyway), never sniffed. A PNG is never sniffed either, and a browser may keep it for five minutes, privately.
+ */
+export function runFileHeaders(name: string, contentType: string): Record<string, string> {
+  if (contentType.startsWith('text/html')) {
+    return {
+      'content-type': contentType, 'content-disposition': `attachment; filename="${name}"`, 'content-security-policy': 'sandbox', 'x-content-type-options': 'nosniff',
+    };
+  }
+  return { 'content-type': contentType, 'x-content-type-options': 'nosniff', 'cache-control': 'private, max-age=300' };
+}
+
 const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 
 /** True when the bytes are what the name says: a PNG starts with the PNG signature, an HTML page is UTF-8 text. */

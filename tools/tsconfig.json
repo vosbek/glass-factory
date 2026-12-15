@@ -2,6 +2,7 @@
   "extends": "../tsconfig.base.json",
   "compilerOptions": { "noEmit": false, "emitDeclarationOnly": true, "outDir": "../.tsbuild/tools", "rootDir": "..", "allowImportingTsExtensions": true, "rewriteRelativeImportExtensions": true },
   "include": ["**/*.ts", "../vitest.config.ts"],
+  "files": ["surface/fixtures/fake-deployment.ts"],
   "exclude": ["**/fixtures/**"],
   "references": [{ "path": "../packages/tree" }]
 }

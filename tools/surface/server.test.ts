@@ -8,15 +8,19 @@ import { fileURLToPath } from 'node:url';
 import { MemoryLedgerStore, DEFAULT_LIMITS } from '@glass-factory/runtime';
 import type { RunEvent, RunState } from '@glass-factory/runtime';
 import { MemoryCollection, makeAuth, memoryStores, REFUSALS, Room, ROOM_REFUSALS } from '@glass-factory/surface';
-import type { AnswerRequest, AnswerResult, CommandInfo, RoomMessage, RunLauncher, StartRequest } from '@glass-factory/surface';
+import type { AnswerRequest, AnswerResult, CommandInfo, RoomMessage, RunLauncher, RunReader, StartRequest } from '@glass-factory/surface';
 import { checkTree } from '@glass-factory/tree';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { WebSocket } from 'ws';
 import { architectureData } from './architecture.ts';
 import type { CodeDetail, CodeIndex } from './code-index.ts';
+import { DeploymentApi } from './aws-api.ts';
+import { AwsReader } from './aws-reader.ts';
 import { FileRunReader } from './file-reader.ts';
+import { fakeDeployment, TEST_CREDENTIALS } from './fixtures/fake-deployment.ts';
 import { GraphReferenceResolver } from './references.ts';
 import { CSP, createSurfaceServer, runPushKey } from './server.ts';
+import type { RunFileSource, SurfaceTailer } from './server.ts';
 import { sourceSnapshot } from './sources.ts';
 import type { Versions } from './versions.ts';
 
@@ -96,7 +100,7 @@ async function freePort(): Promise<number> {
   return port;
 }
 
-async function start(opts: { publicUrl?: (port: number) => string; join?: boolean; stateDir?: string; messages?: MemoryCollection<RoomMessage>; brokenDir?: string } = {}) {
+async function start(opts: { publicUrl?: (port: number) => string; join?: boolean; stateDir?: string; messages?: MemoryCollection<RoomMessage>; brokenDir?: string; files?: RunFileSource; tailer?: SurfaceTailer; reader?: RunReader } = {}) {
   const port = await freePort();
   const publicUrl = opts.publicUrl ? opts.publicUrl(port) : `http://127.0.0.1:${port}`;
   const origin = new URL(publicUrl).origin;
@@ -109,7 +113,7 @@ async function start(opts: { publicUrl?: (port: number) => string; join?: boolea
   const stores = memoryStores();
   const auth = makeAuth({ stores, publicUrl });
   const launcher = new FakeLauncher();
-  const reader = new FileRunReader(stateDir);
+  const reader = opts.reader ?? new FileRunReader(stateDir);
   const codeIndex = fakeIndex();
   const room = new Room({ messages: opts.messages ?? new MemoryCollection<RoomMessage>(), people: stores.people, launcher, references: new GraphReferenceResolver({ architecture, reader, codeIndex }) });
   const revision = { stale: false, check: () => ({ signature: 'sig-1', stale: revision.stale }) };
@@ -123,6 +127,7 @@ async function start(opts: { publicUrl?: (port: number) => string; join?: boolea
     scripts: { 'gate-demo/review': SCRIPT, 'gate-demo/review@later': OUTSIDE, 'gate-demo/review@reject': 'examples/scripts/not-in-snapshot.yaml' },
     ledger: new MemoryLedgerStore(), limits: DEFAULT_LIMITS, architecture, versions: VERSIONS, refreshVersions: () => VERSIONS, sources, codeIndex, revision,
     timing: { revalidateMs: 50, tailMs: 25, revisionMs: 25 },
+    ...(opts.files ? { files: opts.files } : {}), ...(opts.tailer ? { tailer: opts.tailer } : {}),
   });
   await new Promise<void>((r) => surface.server.listen(port, '127.0.0.1', r));
   const sockets: WebSocket[] = [];
@@ -887,5 +892,108 @@ describe('createSurfaceServer', () => {
     await cleanups.pop()!(); // the server's own clean-up
     expect(await a.closed).toBeGreaterThan(0);
     expect(s.codeIndex.close).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('run files', () => {
+  const RUN = '0e1c6a52-4444-5aaa-8aaa-000000000001';
+  const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 7, 7, 7]);
+  const PAGE = '<!doctype html><script>alert(document.cookie)</script>';
+
+  async function deployment() {
+    const fake = await fakeDeployment();
+    cleanups.push(() => fake.close());
+    fake.runs.set(RUN, {
+      state: stateOf(RUN, 'completed'), events: [event(RUN, 1, 'run.started')],
+      files: { 'city.html': { bytes: Buffer.from(PAGE), contentType: 'text/html; charset=utf-8' }, 'city.png': { bytes: PNG, contentType: 'image/png' } },
+    });
+    const reader = new AwsReader(new DeploymentApi({ api: fake.url, region: 'eu-west-1', credentials: async () => TEST_CREDENTIALS }));
+    return { fake, reader };
+  }
+
+  it('proxies a deployment run\'s HTML only as a sandboxed download, and its PNG unsniffed', async () => {
+    const { fake, reader } = await deployment();
+    const s = await start({ reader, files: reader });
+    const html = await s.request('GET', `/api/runs/${RUN}/files/city.html`, { cookie: s.member.cookie });
+    expect(html.status).toBe(200);
+    expect(html.headers['content-type']).toBe('text/html; charset=utf-8');
+    expect(html.headers['content-disposition']).toBe('attachment; filename="city.html"');
+    expect(html.headers['content-security-policy']).toBe('sandbox');
+    expect(html.headers['x-content-type-options']).toBe('nosniff');
+    expect(html.text).toBe(PAGE);
+    const png = await s.request('GET', `/api/runs/${RUN}/files/city.png`, { cookie: s.member.cookie });
+    expect(png.status).toBe(200);
+    expect(png.headers['content-type']).toBe('image/png');
+    expect(png.headers['x-content-type-options']).toBe('nosniff');
+    expect(png.headers['cache-control']).toBe('private, max-age=300');
+    expect(png.headers['content-disposition']).toBeUndefined();
+    expect(Number(png.headers['content-length'])).toBe(PNG.length);
+    // the room's cookie never travels to the deployment; the signature does
+    const fileReads = fake.seen.filter((x) => x.url.includes('/files/'));
+    expect(fileReads.length).toBe(2);
+    for (const x of fileReads) {
+      expect(x.headers.cookie).toBeUndefined();
+      expect(String(x.headers.authorization)).toMatch(/^AWS4-HMAC-SHA256 /);
+    }
+  });
+
+  it('serves a file only to a member, and only a run file name of a known run', async () => {
+    const { fake, reader } = await deployment();
+    const s = await start({ reader, files: reader });
+    const before = fake.seen.filter((x) => x.url.includes('/files/')).length;
+    const anon = await s.request('GET', `/api/runs/${RUN}/files/city.html`);
+    expect(anon.status).toBe(401);
+    expect(anon.headers['content-disposition']).toBeUndefined();
+    for (const name of ['..%2Fcity.png', 'CITY.PNG', 'city.svg', '.png', 'a%2Fb.png']) {
+      expect((await s.request('GET', `/api/runs/${RUN}/files/${name}`, { cookie: s.member.cookie })).status, name).toBe(404);
+    }
+    expect((await s.request('GET', `/api/runs/${RUN}/files/other.png`, { cookie: s.member.cookie })).status).toBe(404);
+    expect((await s.request('GET', '/api/runs/0e1c6a52-4444-5aaa-8aaa-000000000009/files/city.png', { cookie: s.member.cookie })).status).toBe(404);
+    expect((await s.request('GET', `/api/runs/${RUN}/files/city.png/more`, { cookie: s.member.cookie })).status).toBe(404);
+    // only the one real name that was not there reached the deployment
+    expect(fake.seen.filter((x) => x.url.includes('/files/')).length - before).toBe(1);
+  });
+
+  it('serves a local run\'s files from its state directory with the same headers', async () => {
+    const s = await start();
+    const run = 'r-20261215100000-cafe';
+    s.writeRun(run, [event(run, 1, 'run.started')], stateOf(run, 'completed'));
+    mkdirSync(path.join(s.stateDir, 'runs', run, 'files'), { recursive: true });
+    writeFileSync(path.join(s.stateDir, 'runs', run, 'files', 'city.html'), PAGE);
+    writeFileSync(path.join(s.stateDir, 'runs', run, 'files', 'city.png'), PNG);
+    const html = await s.request('GET', `/api/runs/${run}/files/city.html`, { cookie: s.owner.cookie });
+    expect(html.status).toBe(200);
+    expect(html.headers['content-disposition']).toBe('attachment; filename="city.html"');
+    expect(html.headers['content-security-policy']).toBe('sandbox');
+    expect(html.headers['x-content-type-options']).toBe('nosniff');
+    const png = await s.request('GET', `/api/runs/${run}/files/city.png`, { cookie: s.owner.cookie });
+    expect(png.headers['cache-control']).toBe('private, max-age=300');
+    expect(png.headers['content-type']).toBe('image/png');
+    expect((await s.request('GET', `/api/runs/${run}/files/missing.png`, { cookie: s.owner.cookie })).status).toBe(404);
+    expect((await s.request('GET', `/api/runs/${run}/files/city.png`)).status).toBe(401);
+  });
+});
+
+describe('deployment notices', () => {
+  it('says in the room, once each, when the deployment cannot be reached and when it answers again', async () => {
+    const notice = new Set<(n: { kind: string; reachable: boolean; message: string }) => void>();
+    const tailer: SurfaceTailer = {
+      on: () => () => undefined, start: () => undefined, stop: async () => undefined, tick: async () => undefined,
+      onNotice: (fn) => {
+        notice.add(fn);
+        return () => void notice.delete(fn);
+      },
+    };
+    const s = await start({ tailer });
+    const live = await s.live(s.member.cookie);
+    for (const fn of notice) fn({ kind: 'deployment.unreachable', reachable: false, message: "Can't reach the deployment. Retrying." });
+    await expect.poll(async () => (await s.room.list()).map((m) => m.text)).toEqual(["Can't reach the deployment. Retrying."]);
+    for (const fn of notice) fn({ kind: 'deployment.reachable', reachable: true, message: 'The deployment answers again.' });
+    await expect.poll(async () => (await s.room.list()).map((m) => m.text)).toEqual(["Can't reach the deployment. Retrying.", 'The deployment answers again.']);
+    expect((await s.room.list()).every((m) => m.author.kind === 'system')).toBe(true);
+    await expect.poll(() => live.messages.filter((m) => m.type === 'deployment')).toEqual([
+      { type: 'deployment', reachable: false, message: "Can't reach the deployment. Retrying." },
+      { type: 'deployment', reachable: true, message: 'The deployment answers again.' },
+    ]);
   });
 });

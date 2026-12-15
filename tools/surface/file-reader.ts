@@ -1,11 +1,15 @@
 // The local run reader: a run's events from `<stateDir>/runs/<id>/events.jsonl` and its state from `state.json`, as
 // the engine's JSONL sink and file run store write them. Only complete lines count, a repeat of a run#seq is read
-// once, and a run id is checked before it names a path, so a request can never reach outside the runs directory.
-// @anchor support: reads local runs' events and state from the state directory for the surface server
-import { readdir, readFile } from 'node:fs/promises';
+// once, and a run id (and a run file's name) is checked before it names a path, so a request can never reach outside
+// the runs directory.
+// @anchor support: reads local runs' events, state and run files from the state directory for the surface server
+import { constants } from 'node:fs';
+import { open, readdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
+import { isRunFileName, RUN_FILE_MAX_BYTES, runFileType } from '@glass-factory/runtime';
 import type { RunEvent, RunState } from '@glass-factory/runtime';
 import type { RunReader } from '@glass-factory/surface';
+import type { RunFileSource } from './server.ts';
 
 /** A run id that may name a directory: one plain segment of letters, digits, `-` and `_`, at most 64 long. */
 export const RUN_DIR = /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/;
@@ -39,7 +43,7 @@ export function eventsIn(text: string, run: string): RunEvent[] {
 
 const missing = (e: unknown) => ['ENOENT', 'ENOTDIR'].includes((e as NodeJS.ErrnoException).code ?? '');
 
-export class FileRunReader implements RunReader {
+export class FileRunReader implements RunReader, RunFileSource {
   private readonly runs: string;
 
   constructor(stateDir: string) {
@@ -75,6 +79,28 @@ export class FileRunReader implements RunReader {
       return s !== null && typeof s === 'object' && s.id === run ? s : null;
     } catch {
       return null;
+    }
+  }
+
+  /**
+   * A run file (D-31) from `<runs>/<run>/files/<name>`, with the type its name gives; null for a run id or name that
+   * cannot be one, or a file that is not there, not a regular file (a link is not followed) or over the size limit.
+   */
+  async file(run: string, name: string): Promise<{ bytes: Buffer; contentType: string } | null> {
+    if (typeof run !== 'string' || !RUN_DIR.test(run) || typeof name !== 'string' || !isRunFileName(name)) return null;
+    let fh;
+    try {
+      fh = await open(path.join(this.runs, run, 'files', name), constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0));
+    } catch (e) {
+      if (missing(e) || ['ELOOP', 'EISDIR', 'EPERM', 'EACCES'].includes((e as NodeJS.ErrnoException).code ?? '')) return null;
+      throw e;
+    }
+    try {
+      const st = await fh.stat();
+      if (!st.isFile() || st.size > RUN_FILE_MAX_BYTES) return null;
+      return { bytes: await fh.readFile(), contentType: runFileType(name)! };
+    } finally {
+      await fh.close();
     }
   }
 

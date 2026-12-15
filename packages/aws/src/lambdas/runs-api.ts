@@ -6,7 +6,7 @@
 import { DynamoDBClient } from '@aws-sdk/client-dynamodb';
 import { S3Client } from '@aws-sdk/client-s3';
 import { DynamoDBDocumentClient, GetCommand, QueryCommand } from '@aws-sdk/lib-dynamodb';
-import { isRunFileName } from '@glass-factory/runtime';
+import { isRunFileName, runFileHeaders } from '@glass-factory/runtime';
 import type { RunStore } from '@glass-factory/runtime';
 import { S3RunFileStore } from '../run-files.ts';
 import type { RunFileEntry } from '../run-files.ts';
@@ -70,19 +70,8 @@ export interface RunFileReader {
   get(tree: string, run: string, name: string): Promise<{ bytes: Buffer; contentType: string } | null>;
 }
 
-/**
- * The headers a run file is served with (D-31). HTML runs script (the kit's page does), so it is only ever a download:
- * an attachment, in a CSP sandbox (no script, no origin, should a browser render it anyway), never sniffed. A PNG is
- * never sniffed either, and a browser may keep it for five minutes, privately.
- */
-export function runFileHeaders(name: string, contentType: string): Record<string, string> {
-  if (contentType.startsWith('text/html')) {
-    return {
-      'content-type': contentType, 'content-disposition': `attachment; filename="${name}"`, 'content-security-policy': 'sandbox', 'x-content-type-options': 'nosniff',
-    };
-  }
-  return { 'content-type': contentType, 'x-content-type-options': 'nosniff', 'cache-control': 'private, max-age=300' };
-}
+/** The headers a run file is served with (D-31): one definition, in the runtime, shared with the surface's proxy. */
+export { runFileHeaders };
 
 export interface RunsApiDeps {
   runs: RunStore;
