@@ -173,6 +173,17 @@ describe('answer-gate', () => {
     expect(sent(r.sfnMock)).toHaveLength(0);
   });
 
+  it('refuses with 409 gate.answer-stale an openedAt that is not the open gate\'s, and takes the one that is (T6-4)', async () => {
+    const r = rig();
+    await waiting(r);
+    const opened = (await r.runs.load('run-1'))!.gates[0]!.openedAt!;
+    expect(parse(await r.post('run-1', 'draft', 'approval', { answer: 'approve', reason: 'ok', openedAt: '2026-12-11T09:00:00.000Z' }))).toMatchObject({ status: 409, error: 'gate.answer-stale' });
+    expect(parse(await r.post('run-1', 'draft', 'approval', { answer: 'approve', reason: 'ok', openedAt: 7 }))).toMatchObject({ status: 400, error: 'request.bad-body' });
+    expect(sent(r.sfnMock)).toHaveLength(0);
+    expect(parse(await r.post('run-1', 'draft', 'approval', { answer: 'approve', reason: 'ok', openedAt: opened })).status).toBe(202);
+    expect(sent(r.sfnMock)).toHaveLength(1);
+  });
+
   it('validates against the stored run before sending: unknown run 404, gate not open 409, no reason 422, no caller 403, bad body 400', async () => {
     const r = rig();
     await waiting(r);

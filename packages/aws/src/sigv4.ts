@@ -27,6 +27,8 @@ export interface FetchAnswer {
   /** The answer's headers and raw bytes, as the global fetch gives them (the surface's run file proxy reads both). */
   headers?: { get(name: string): string | null };
   arrayBuffer?(): Promise<ArrayBuffer>;
+  /** The body as a stream, so a reader can count it and cancel it early. */
+  body?: ReadableStream<Uint8Array> | null;
 }
 /** The part of `fetch` the tools use, so a test can pass a fake. */
 export type Fetch = (url: string, init: FetchInit) => Promise<FetchAnswer>;

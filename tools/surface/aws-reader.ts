@@ -14,6 +14,11 @@ import type { RunFileSource } from './server.ts';
 
 /** How many pages of `GET /runs` (100 runs each, newest first) the list holds. */
 export const LIST_PAGES = 3;
+/**
+ * How many runs never read before may be read on demand at once. A first look at the Runs tab asks for every listed run:
+ * they are read a few at a time, so the tailer's and the launcher's requests still get a turn (I-1).
+ */
+export const FIRST_LOADS = 2;
 /** How many pages of events one read follows. */
 const EVENT_PAGES = 50;
 /** The most bytes of a run file the proxy takes (the runtime's limit, 4 MiB). */
@@ -27,6 +32,15 @@ export const SETTLE_READS = 30;
 const ENDED = new Set(['completed', 'stopped']);
 const NAME = /^[a-z0-9][a-z0-9-]{0,40}\.(png|html)$/;
 
+/** One line of `GET /runs`. */
+interface Listed {
+  status: string;
+  tree: string;
+  automation: string | null;
+  stopReason: string | null;
+  startedAt: string;
+}
+
 interface Held {
   events: Map<number, RunEvent>;
   state: RunState | null;
@@ -38,11 +52,13 @@ export class AwsReader implements RunReader, RunFileSource {
   private readonly api: DeploymentApi;
   private readonly pages: number;
   private readonly ids = new Set<string>();
-  /** Each run's status as `GET /runs` last listed it. */
-  private readonly listed = new Map<string, string>();
+  /** Each run as `GET /runs` last listed it. */
+  private readonly listed = new Map<string, Listed>();
   private readonly held = new Map<string, Held>();
   private readonly reading = new Map<string, Promise<RunEvent[]>>();
   private listedOnce = false;
+  private loading = 0;
+  private readonly loadQueue: (() => void)[] = [];
 
   constructor(api: DeploymentApi, opts: { listPages?: number } = {}) {
     this.api = api;
@@ -62,9 +78,14 @@ export class AwsReader implements RunReader, RunFileSource {
     return [...h.events.values()].filter((e) => e.seq >= fromSeq).sort((a, b) => a.seq - b.seq);
   }
 
-  /** The run's state as last read (null for a run the deployment has not stored yet). */
+  /**
+   * The run's state as last read. A run never read successfully (its first read failed) is given the state its list
+   * line says, so it never drops out of the Runs list because a read timed out (I-1). Null for a run the deployment
+   * has not stored yet and does not list.
+   */
   async state(run: string): Promise<RunState | null> {
-    return (await this.ensure(run))?.state ?? null;
+    const h = await this.ensure(run);
+    return h ? h.state : this.fromList(run);
   }
 
   /** A run started from here: known at once, before the list is read again. */
@@ -76,7 +97,7 @@ export class AwsReader implements RunReader, RunFileSource {
   open(): string[] {
     return [...this.ids].sort().filter((run) => {
       const h = this.held.get(run);
-      if (!h) return !ENDED.has(this.listed.get(run) ?? '');
+      if (!h) return !ENDED.has(this.listed.get(run)?.status ?? '');
       return !this.settled(h);
     });
   }
@@ -88,23 +109,28 @@ export class AwsReader implements RunReader, RunFileSource {
 
   /** Reads `GET /runs` again, page by page. Returns the runs it lists that were not known before. Throws `Unreachable`. */
   async refreshList(): Promise<string[]> {
-    const found: { run: string; status: string }[] = [];
+    const found: ({ run: string } & Listed)[] = [];
     let cursor: string | null = null;
     for (let page = 0; page < this.pages; page++) {
       const r = await this.api.json('GET', cursor === null ? '/runs' : `/runs?cursor=${encodeURIComponent(cursor)}`);
       const body = r.body;
       if (r.status !== 200 || body === null || !Array.isArray(body.runs)) throw new Unreachable(`GET /runs: ${r.status}`);
       for (const item of body.runs) {
-        if (isObj(item) && typeof item.run === 'string' && RUN_DIR.test(item.run)) found.push({ run: item.run, status: typeof item.status === 'string' ? item.status : '' });
+        if (!isObj(item) || typeof item.run !== 'string' || !RUN_DIR.test(item.run)) continue;
+        const text = (v: unknown): string | null => (typeof v === 'string' ? v : null);
+        found.push({
+          run: item.run, status: text(item.status) ?? '', tree: text(item.tree) ?? '', automation: text(item.automation),
+          stopReason: text(item.stopReason), startedAt: text(item.startedAt) ?? '',
+        });
       }
       cursor = typeof body.next === 'string' && body.next !== '' ? body.next : null;
       if (cursor === null) break;
     }
     const fresh: string[] = [];
-    for (const { run, status } of found) {
+    for (const { run, ...line } of found) {
       if (!this.ids.has(run)) fresh.push(run);
       this.ids.add(run);
-      this.listed.set(run, status);
+      this.listed.set(run, line);
     }
     this.listedOnce = true;
     return fresh;
@@ -146,8 +172,40 @@ export class AwsReader implements RunReader, RunFileSource {
 
   private async ensure(run: string): Promise<Held | null> {
     if (typeof run !== 'string' || !RUN_DIR.test(run)) return null;
-    if (!this.held.has(run)) await this.refreshRun(run).catch(quiet);
+    if (!this.held.has(run)) {
+      await this.firstLoad();
+      try {
+        if (!this.held.has(run)) await this.refreshRun(run).catch(quiet);
+      } finally {
+        this.loaded();
+      }
+    }
     return this.held.get(run) ?? null;
+  }
+
+  private firstLoad(): Promise<void> {
+    if (this.loading < FIRST_LOADS) {
+      this.loading++;
+      return Promise.resolve();
+    }
+    return new Promise((resolve) => this.loadQueue.push(resolve));
+  }
+
+  private loaded(): void {
+    const next = this.loadQueue.shift();
+    if (next) next();
+    else this.loading--;
+  }
+
+  /** The state a run's list line gives, for a run whose own state could not be read. */
+  private fromList(run: string): RunState | null {
+    const l = typeof run === 'string' ? this.listed.get(run) : undefined;
+    if (!l || l.status === '') return null;
+    return {
+      id: run, tree: l.tree, treeCommit: '', automation: l.automation ?? '', mode: null, status: l.status, scopes: {}, gates: [], sessions: {},
+      outputs: {}, driver: { worker: '', scope: null }, inbox: {}, seq: 0, version: 0, startedAt: l.startedAt,
+      ...(l.stopReason !== null ? { stopReason: l.stopReason } : {}),
+    } as unknown as RunState;
   }
 
   private async read(run: string): Promise<RunEvent[]> {

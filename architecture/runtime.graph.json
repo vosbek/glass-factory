@@ -12361,6 +12361,14 @@
       }
     },
     {
+      "id": "rt:symbol:tools/surface/aws-api.ts#CredentialsRefused",
+      "kind": "symbol",
+      "label": "CredentialsRefused",
+      "source": {
+        "file": "tools/surface/aws-api.ts"
+      }
+    },
+    {
       "id": "rt:symbol:tools/surface/aws-api.ts#DeploymentApi",
       "kind": "symbol",
       "label": "DeploymentApi",
@@ -12380,6 +12388,14 @@
       "id": "rt:symbol:tools/surface/aws-api.ts#REQUEST_MS",
       "kind": "symbol",
       "label": "REQUEST_MS",
+      "source": {
+        "file": "tools/surface/aws-api.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/surface/aws-api.ts#TooLarge",
+      "kind": "symbol",
+      "label": "TooLarge",
       "source": {
         "file": "tools/surface/aws-api.ts"
       }
@@ -12433,6 +12449,14 @@
       }
     },
     {
+      "id": "rt:symbol:tools/surface/aws-launcher.ts#START_DEADLINE_MS",
+      "kind": "symbol",
+      "label": "START_DEADLINE_MS",
+      "source": {
+        "file": "tools/surface/aws-launcher.ts"
+      }
+    },
+    {
       "id": "rt:symbol:tools/surface/aws-launcher.ts#START_RETRIES",
       "kind": "symbol",
       "label": "START_RETRIES",
@@ -12452,6 +12476,14 @@
       "id": "rt:symbol:tools/surface/aws-reader.ts#AwsReader",
       "kind": "adapter",
       "label": "AwsReader",
+      "source": {
+        "file": "tools/surface/aws-reader.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/surface/aws-reader.ts#FIRST_LOADS",
+      "kind": "symbol",
+      "label": "FIRST_LOADS",
       "source": {
         "file": "tools/surface/aws-reader.ts"
       }
@@ -12481,6 +12513,14 @@
       }
     },
     {
+      "id": "rt:symbol:tools/surface/aws-tailer.ts#BACKOFF_MAX_MS",
+      "kind": "symbol",
+      "label": "BACKOFF_MAX_MS",
+      "source": {
+        "file": "tools/surface/aws-tailer.ts"
+      }
+    },
+    {
       "id": "rt:symbol:tools/surface/aws-tailer.ts#DEPLOYMENT_NOTICES",
       "kind": "symbol",
       "label": "DEPLOYMENT_NOTICES",
@@ -12500,6 +12540,14 @@
       "id": "rt:symbol:tools/surface/aws-tailer.ts#LIST_POLL_MS",
       "kind": "symbol",
       "label": "LIST_POLL_MS",
+      "source": {
+        "file": "tools/surface/aws-tailer.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:tools/surface/aws-tailer.ts#NOTICE_AFTER",
+      "kind": "symbol",
+      "label": "NOTICE_AFTER",
       "source": {
         "file": "tools/surface/aws-tailer.ts"
       }
@@ -23111,6 +23159,11 @@
     },
     {
       "from": "rt:module:tools/surface/aws-api.ts",
+      "to": "rt:symbol:tools/surface/aws-api.ts#CredentialsRefused",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/surface/aws-api.ts",
       "to": "rt:symbol:tools/surface/aws-api.ts#DeploymentApi",
       "kind": "contains"
     },
@@ -23122,6 +23175,11 @@
     {
       "from": "rt:module:tools/surface/aws-api.ts",
       "to": "rt:symbol:tools/surface/aws-api.ts#REQUEST_MS",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/surface/aws-api.ts",
+      "to": "rt:symbol:tools/surface/aws-api.ts#TooLarge",
       "kind": "contains"
     },
     {
@@ -23157,6 +23215,11 @@
     {
       "from": "rt:module:tools/surface/aws-launcher.ts",
       "to": "rt:symbol:tools/surface/aws-launcher.ts#RETRY_MS",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/surface/aws-launcher.ts",
+      "to": "rt:symbol:tools/surface/aws-launcher.ts#START_DEADLINE_MS",
       "kind": "contains"
     },
     {
@@ -23201,6 +23264,11 @@
     },
     {
       "from": "rt:module:tools/surface/aws-reader.ts",
+      "to": "rt:symbol:tools/surface/aws-reader.ts#FIRST_LOADS",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/surface/aws-reader.ts",
       "to": "rt:symbol:tools/surface/aws-reader.ts#LIST_PAGES",
       "kind": "contains"
     },
@@ -23241,6 +23309,11 @@
     },
     {
       "from": "rt:module:tools/surface/aws-tailer.ts",
+      "to": "rt:symbol:tools/surface/aws-tailer.ts#BACKOFF_MAX_MS",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/surface/aws-tailer.ts",
       "to": "rt:symbol:tools/surface/aws-tailer.ts#DEPLOYMENT_NOTICES",
       "kind": "contains"
     },
@@ -23252,6 +23325,11 @@
     {
       "from": "rt:module:tools/surface/aws-tailer.ts",
       "to": "rt:symbol:tools/surface/aws-tailer.ts#LIST_POLL_MS",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:tools/surface/aws-tailer.ts",
+      "to": "rt:symbol:tools/surface/aws-tailer.ts#NOTICE_AFTER",
       "kind": "contains"
     },
     {

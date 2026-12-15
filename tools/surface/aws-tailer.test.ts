@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DeploymentApi } from './aws-api.ts';
 import { AwsReader } from './aws-reader.ts';
-import { AwsTailer, DEPLOYMENT_NOTICES } from './aws-tailer.ts';
+import { AwsTailer, DEPLOYMENT_NOTICES, RUN_POLL_MS } from './aws-tailer.ts';
 import type { DeploymentNotice } from './aws-tailer.ts';
 import { fakeDeployment, fakeEvent, fakeState, TEST_CREDENTIALS } from './fixtures/fake-deployment.ts';
 import type { FakeDeployment } from './fixtures/fake-deployment.ts';
@@ -84,6 +84,7 @@ describe('AwsTailer', () => {
     fake.runs.get(RUN_A)!.state = fakeState(RUN_A, 'stopped', { seq: 1 });
     fake.override = () => ({ status: 502, body: { message: 'Bad Gateway' } });
     await t.tick();
+    expect(notices).toEqual([]); // one failed tick is not yet an outage
     fake.override = () => 'drop';
     await t.tick();
     expect(notices).toEqual([{ kind: 'deployment.unreachable', reachable: false, message: DEPLOYMENT_NOTICES.unreachable }]);
@@ -113,7 +114,7 @@ describe('AwsTailer', () => {
     expect(fake.seen.length).toBe(before);
   });
 
-  it('a deployment unreachable at start is primed once it answers, so what was there is still not news', async () => {
+  it('one failed tick is not an outage: no notice, and what was there at start is still not news once it answers', async () => {
     const { fake, t, seen, notices } = await setup();
     vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     fake.runs.set(RUN_A, { state: fakeState(RUN_A, 'running', { seq: 2 }), events: [fakeEvent(RUN_A, 1), fakeEvent(RUN_A, 2)], files: {} });
@@ -122,6 +123,50 @@ describe('AwsTailer', () => {
     fake.override = null;
     await t.tick();
     expect(seen).toEqual([]);
-    expect(notices.map((n) => n.kind)).toEqual(['deployment.unreachable', 'deployment.reachable']);
+    expect(notices).toEqual([]);
+    // and mid-run the same: one 503, then answers
+    fake.override = () => ({ status: 503 });
+    await t.tick();
+    fake.override = null;
+    await t.tick();
+    expect(notices).toEqual([]);
+  });
+
+  it('backs off while the deployment does not answer, 2 s, 4, 8, 16, then 30 s at most, and is back to 2 s once it answers', async () => {
+    const { fake, t } = await setup();
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const tailer2 = new AwsTailer(new AwsReader(new DeploymentApi({ api: fake.url, region: 'eu-west-1', credentials: async () => TEST_CREDENTIALS })));
+    tailer = tailer2;
+    await t.stop();
+    expect(tailer2.nextDelay()).toBe(RUN_POLL_MS);
+    fake.override = () => 'drop';
+    const delays: number[] = [];
+    for (let i = 0; i < 6; i++) {
+      await tailer2.tick();
+      delays.push(tailer2.nextDelay());
+    }
+    expect(delays).toEqual([4_000, 8_000, 16_000, 30_000, 30_000, 30_000]);
+    fake.override = null;
+    await tailer2.tick();
+    expect(tailer2.nextDelay()).toBe(RUN_POLL_MS);
+  });
+
+  it('a 401 or 403 says the credentials were refused, not that the deployment cannot be reached, and recovery says it answers', async () => {
+    const { fake, reader, t, notices } = await setup();
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    fake.runs.set(RUN_A, { state: fakeState(RUN_A, 'waiting', { seq: 1 }), events: [fakeEvent(RUN_A, 1)], files: {} });
+    await t.tick();
+    fake.override = () => ({ status: 403, body: { message: 'The security token included in the request is expired' } });
+    await t.tick();
+    expect(notices).toEqual([]);
+    fake.override = () => ({ status: 401 });
+    await t.tick();
+    await t.tick();
+    expect(notices).toEqual([{ kind: 'deployment.credentials', reachable: false, message: DEPLOYMENT_NOTICES.credentials }]);
+    expect(DEPLOYMENT_NOTICES.credentials).toBe("The deployment refused this machine's credentials. Refresh them, then the room retries.");
+    expect((await reader.state(RUN_A))?.status).toBe('waiting');
+    fake.override = null;
+    await t.tick();
+    expect(notices.map((n) => n.kind)).toEqual(['deployment.credentials', 'deployment.reachable']);
   });
 });

@@ -294,7 +294,7 @@ An entry is approved by a commit, not a review: a commit by a code owner (`CODEO
 
 ## D-30 · An answer applies only to the gate opening it answers
 - **Class:** gap-fill
-- **What differs:** A gate answer carries the time its gate opened. An answer that reaches the run after that opening has closed (the gate was answered already, or the stage looped back and opened it again) is not applied: the driver drops it (`gate.answer-stale`) and the run goes on as a resume, so a new opening waits for its own answer. The answers API has already replied 202 by then, and the approver is not told; showing a dropped answer arrives with plan 3.
+- **What differs:** A gate answer carries the time its gate opened. An answer that reaches the run after that opening has closed (the gate was answered already, or the stage looped back and opened it again) is not applied: the driver drops it (`gate.answer-stale`) and the run goes on as a resume, so a new opening waits for its own answer. The answers API has already replied 202 by then, and the approver is not told; showing a dropped answer arrives with plan 3. An answer that names its opening (`openedAt`, as the room sends it) when another opening is open is refused before it is sent, 409 `gate.answer-stale` (plan 5 ruling T6-4).
 - **Why:** The spec says a gate pauses its stage until a response satisfies `outputs`, but not what happens to a response that races the gate. Applying an old answer to a new opening would approve something nobody has looked at.
 - **Statements:** S-079
 - **Status:** approved

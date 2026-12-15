@@ -307,6 +307,24 @@ describe('gf surface serve --api', () => {
   });
 });
 
+describe('gf surface serve --api, a tree that fails its check', () => {
+  it('is loaded, and its commands are refused without asking the deployment', async () => {
+    const fake = await fakeDeployment();
+    cleanups.push(() => fake.close());
+    const api = 'https://abc123defg.execute-api.eu-west-1.amazonaws.com';
+    const tree = path.join(temp('gf-tree-'), 'gate-demo');
+    cpSync(GATE, tree, { recursive: true });
+    const factory = path.join(tree, 'factory.yaml');
+    writeFileSync(factory, readFileSync(factory, 'utf8').replace('schemaVersion: "0.1"', 'schemaVersion: "9.9"'));
+    const hooks: DeploymentHooks = { transport: (url, init) => fetch(url.replace(`${api}/`, fake.url), init), credentials: () => async () => TEST_CREDENTIALS };
+    const { port, io } = await start(['--api', api, '--tree', tree, '--state-dir', temp('gf-surface-')], capture(), { deployment: hooks });
+    const cookie = await join(port, io.text(), 'First owner');
+    const posted = await request(port, 'POST', '/api/room', { cookie, body: { text: '/review make it blue' } });
+    expect((JSON.parse(posted.text) as { text: string }[]).map((m) => m.text)).toContain(SURFACE_COPY.failed);
+    expect(fake.seen.filter((x) => x.method === 'POST')).toEqual([]);
+  });
+});
+
 describe('gf surface invite', () => {
   it('prints a link made by the owner, for the role asked', async () => {
     const state = temp('gf-surface-');

@@ -44,14 +44,15 @@ const closed = (message: string) => new Refusal(409, 'gate.closed', message);
 export const MAX_ANSWER_BYTES = 32 * 1024;
 
 /**
- * Answers `{ answer, reason, for? }` for the caller (the HTTP API's IAM authorizer: `requestContext.authorizer.iam.userArn`).
+ * Answers `{ answer, reason, openedAt?, for? }` for the caller (the HTTP API's IAM authorizer: `requestContext.authorizer.iam.userArn`).
  * The approver's id is the caller's ARN; its name is the principal's name, or `<handle> via <principal name>` when `for`
  * gives the room member the caller answers for (P5-5: the caller's word, not checked against any room).
  * In order, before anything is sent: a run id that cannot be one 400 `request.bad-path`; no caller 403
  * `gate.approver-missing`; a body that is not `{ answer: string, reason: string }` 400 `request.bad-body`; a `for` that is
  * not a room handle (ROOM_HANDLE) 400 `gate.bad-for`; a blank reason
  * 422 `gate.reason-missing`; an answer and reason over `MAX_ANSWER_BYTES` 413 `request.too-large`; an unknown run 404 `run.unknown`;
- * a run not waiting on that gate 409 `gate.closed`; an answer the carrier refuses 422 with its rule and the gate's
+ * a run not waiting on that gate 409 `gate.closed`; an `openedAt` that is not the open gate's 409 `gate.answer-stale`
+ * (ruling T6-4: the answer was made for an earlier opening); an answer the carrier refuses 422 with its rule and the gate's
  * `alternatives`; no wait stored for exactly this (run, stage, gate), or one stored for an earlier opening of the gate,
  * 409 `gate.closed`. Then `SendTaskSuccess(token, { op: 'driver.answer', run, stage, gate, answer, approver, reason, openedAt })`,
  * the carrier's next Drive input. A gone task is 409 `gate.closed` and its wait is deleted; any other send failure is
@@ -67,6 +68,8 @@ export function makeAnswerGate(deps: AnswerGateDeps): (e: HttpEvent) => Promise<
     if (principal === null) throw new Refusal(403, 'gate.approver-missing', 'a gate answer needs an approver: sign the request with IAM credentials');
     const body = jsonBody(ev);
     if (typeof body.answer !== 'string' || typeof body.reason !== 'string') throw new Refusal(400, 'request.bad-body', 'the body must be { answer: string, reason: string }');
+    const openedAt = body.openedAt;
+    if (openedAt !== undefined && typeof openedAt !== 'string') throw new Refusal(400, 'request.bad-body', '"openedAt" must be the gate opening\'s time, as a string');
     const member = body.for;
     if (member !== undefined && (typeof member !== 'string' || !ROOM_HANDLE.test(member))) {
       throw new Refusal(400, 'gate.bad-for', 'for must be a room member\'s handle: member- and 6 of a-z, 2-7');
@@ -85,6 +88,10 @@ export function makeAnswerGate(deps: AnswerGateDeps): (e: HttpEvent) => Promise<
     const rec = st.gates.find((g) => g.stage === stage && g.gate === gate && g.status === 'open');
     if (st.status !== 'waiting' || rec === undefined) {
       throw closed(`gate "${gate}" of stage "${stage}" is not open in run "${run}" (the run is ${st.status})`);
+    }
+    // An answer made for one opening of the gate never lands on a later one (ruling T6-4).
+    if (openedAt !== undefined && openedAt !== (rec.openedAt ?? '')) {
+      throw new Refusal(409, 'gate.answer-stale', `gate "${gate}" of stage "${stage}" has opened again since ${openedAt}; answer the opening that is open now`);
     }
     const tree = await deps.trees(st.tree, st.treeCommit);
     const graph = compileGraph(tree);

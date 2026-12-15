@@ -373,7 +373,7 @@ export async function serve(
       reader = aws;
       files = aws;
       tailer = new AwsTailer(aws);
-      launcher = new AwsLauncher({ api, trees: Object.fromEntries(Object.entries(trees).map(([name, t]) => [name, t.tree])), onStarted: (runs) => runs.forEach((r) => aws.note(r)) });
+      launcher = new AwsLauncher({ api, trees: Object.fromEntries(Object.entries(trees).map(([name, t]) => [name, t.tree])), onStarted: (runs) => runs.forEach((r) => aws.note(r)), failed });
     } else {
       reader = new FileRunReader(stateDir);
       launcher = new LocalLauncher({ stateDir, trees: treeDirs, scripts, failed });

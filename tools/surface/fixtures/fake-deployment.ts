@@ -34,6 +34,10 @@ export interface FakeDeployment {
   onAnswer: ((req: Seen) => { status: number; body: unknown }) | null;
   /** How many runs, or events, per page. */
   page: number;
+  /** A pause before every answer, in ms. */
+  delay: number;
+  /** Serves `GET /runs/{run}/files/{name}` itself when set (a raw, streamed answer). */
+  onFile: ((name: string, res: http.ServerResponse) => void) | null;
   close(): Promise<void>;
 }
 
@@ -60,13 +64,14 @@ export async function fakeDeployment(): Promise<FakeDeployment> {
     res.end(text);
   };
   const fake: FakeDeployment = {
-    url: '', runs, seen, override: null, onStart: null, onAnswer: null, page: 100,
+    url: '', runs, seen, override: null, onStart: null, onAnswer: null, page: 100, delay: 0, onFile: null,
     close: async () => undefined,
   };
   const server = http.createServer((req, res) => {
     const parts: Buffer[] = [];
     req.on('data', (c: Buffer) => parts.push(c));
-    req.on('end', () => {
+    req.on('end', () => void (async () => {
+      if (fake.delay > 0) await new Promise((r) => setTimeout(r, fake.delay));
       const s: Seen = { method: req.method ?? 'GET', url: req.url ?? '/', headers: req.headers, body: Buffer.concat(parts).toString('utf8') };
       seen.push(s);
       const o = fake.override?.(s) ?? null;
@@ -121,6 +126,7 @@ export async function fakeDeployment(): Promise<FakeDeployment> {
         return send(res, 200, { files: Object.entries(run.files).map(([name, f]) => ({ name, contentType: f.contentType, bytes: f.bytes.length })) });
       }
       if (seg.length === 4 && seg[2] === 'files') {
+        if (fake.onFile) return fake.onFile(seg[3]!, res);
         const f = run.files[seg[3]!];
         if (!f) return send(res, 404, { error: 'files.not-found', message: 'no such file' });
         res.writeHead(200, { ...runFileHeaders(seg[3]!, f.contentType), 'content-length': f.bytes.length });
@@ -128,7 +134,7 @@ export async function fakeDeployment(): Promise<FakeDeployment> {
         return;
       }
       return send(res, 404, { error: 'request.not-found', message: 'no route' });
-    });
+    })());
   });
   await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
   fake.url = `http://127.0.0.1:${(server.address() as AddressInfo).port}/`;

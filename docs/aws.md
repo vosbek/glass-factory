@@ -76,8 +76,10 @@ The main ones:
    Claude Code's model calls go the deployment's [model route](#the-model-route).
 4. **Route.** On the reported status:
    - `waiting` → **AwaitGate**: the token is stored on the run; the timer is the gate's remaining wait from the tree.
-     An answer (`POST /runs/{run}/gates/{stage}/{gate}`) becomes the next op, `driver.answer`, back to Drive. If the
-     timer runs out, **Expire** sends `driver.expire`. No open gate → **Resume**, at most twice in a row.
+     An answer (`POST /runs/{run}/gates/{stage}/{gate}`) becomes the next op, `driver.answer`, back to Drive. An
+     answer whose `openedAt` (the room sends it) is not the open gate's is refused at once, 409 `gate.answer-stale`
+     (ruling T6-4). If the timer runs out, **Expire** sends `driver.expire`. No open gate → **Resume**, at most twice
+     in a row.
    - `completed` or `stopped` → **PublishEnd** (`run.completed` / `run.stopped` on EventBridge) → **Done**.
    - `superseded` → **Resume**, at most 3 times in a row, then the run stops. The driver reports `superseded` only
      when another engine won the run and no engine of the run is running in the driver (an op that arrives while one

@@ -233,9 +233,12 @@ request it makes to the deployment is signed with your own credentials, from the
   a state directory of its own for each deployment.
 - **A run's files** (a picture, a page) are read through the deployment for members only. A page is only ever a
   download, in a sandbox.
-- **When the deployment cannot be reached** (no answer, or a 5xx), the room says `Can't reach the deployment.
-  Retrying.` once, keeps every run as it last saw it, and says so again when the deployment answers. A run is never
-  shown as ended because a read failed.
+- **When the deployment cannot be reached** (no answer, or a 5xx, two reads in a row), the room says `Can't reach the
+  deployment. Retrying.` once, keeps every run as it last saw it, and says so again when the deployment answers. A run
+  is never shown as ended because a read failed. While it waits, it reads less often: 4, 8, 16, then every 30 seconds.
+- **When the deployment refuses the credentials** (a 401 or 403, for example once they expire), the room says `The
+  deployment refused this machine's credentials. Refresh them, then the room retries.` Refresh them (for example
+  `aws sso login --profile <name>`); the room picks them up at its next read.
 - **The cost meter** shows this machine's ledger, not the deployment's.
 
 `--api` cannot be used with `--demo` or `--script`. No credential or header is ever printed or logged.

@@ -9,7 +9,7 @@ import { randomUUID } from 'node:crypto';
 import { automationsByMode, HANDLE, Mutex } from '@glass-factory/surface';
 import type { AnswerRequest, AnswerResult, CommandInfo, RunLauncher, StartRequest } from '@glass-factory/surface';
 import type { Tree } from '@glass-factory/tree';
-import { isObj, Unreachable } from './aws-api.ts';
+import { CredentialsRefused, isObj, REQUEST_MS, Unreachable } from './aws-api.ts';
 import type { ApiReply, DeploymentApi } from './aws-api.ts';
 import { RUN_DIR } from './file-reader.ts';
 import { LAUNCHER_COPY } from './local-launcher.ts';
@@ -18,10 +18,13 @@ import { LAUNCHER_COPY } from './local-launcher.ts';
 export const START_RETRIES = 3;
 /** The pause before each retry, times the retry's number. */
 export const RETRY_MS = 2_000;
+/** The most a start may take, every try and pause included: past it the room is told the deployment cannot be reached. */
+export const START_DEADLINE_MS = 45_000;
 
 /** The plain copy of this launcher's own refusals; the rest are the local launcher's (LAUNCHER_COPY). */
 export const AWS_LAUNCHER_COPY = {
   unreachable: "Can't reach the deployment. Try again.",
+  credentials: "The deployment refused this machine's credentials. Refresh them, then try again.",
   refused: (command: string, rule: string) => `The deployment did not start /${command} (${rule}).`,
   answerRefused: (rule: string) => `The deployment did not take the answer (${rule}).`,
 } as const;
@@ -46,7 +49,10 @@ export interface AwsLauncherOptions {
   trees: Record<string, Tree>;
   /** Told the runs each start began, so the reader knows them before the list is read again. */
   onStarted?: (runs: string[]) => void;
+  /** Trees that failed their local checks: their commands are listed, and refused, as the local launcher does. */
+  failed?: Iterable<string>;
   sleep?: (ms: number) => Promise<void>;
+  now?: () => number;
 }
 
 const ruleOf = (r: ApiReply): string => (typeof r.body?.error === 'string' && RULE.test(r.body.error) ? r.body.error : `status ${r.status}`);
@@ -67,6 +73,8 @@ export class AwsLauncher implements RunLauncher {
   private readonly trees: Record<string, Tree>;
   private readonly onStarted: (runs: string[]) => void;
   private readonly sleep: (ms: number) => Promise<void>;
+  private readonly now: () => number;
+  private readonly failed: Set<string>;
   private readonly locks = new Map<string, { mutex: Mutex; users: number }>();
 
   constructor(opts: AwsLauncherOptions) {
@@ -74,6 +82,8 @@ export class AwsLauncher implements RunLauncher {
     this.trees = { ...opts.trees };
     this.onStarted = opts.onStarted ?? (() => undefined);
     this.sleep = opts.sleep ?? ((ms) => new Promise((ok) => setTimeout(ok, ms)));
+    this.now = opts.now ?? Date.now;
+    this.failed = new Set(opts.failed ?? []);
   }
 
   /** Every enabled automation with a chat/command trigger, one entry per command, trees in name order. */
@@ -88,19 +98,25 @@ export class AwsLauncher implements RunLauncher {
   async start(req: StartRequest): Promise<{ run: string } | { refused: string }> {
     const info = (await this.commands()).find((c) => c.tree === req.tree && c.automation === req.automation && c.command === req.command);
     if (!info) return { refused: LAUNCHER_COPY.noCommand(req.command) };
+    if (this.failed.has(info.tree)) return { refused: LAUNCHER_COPY.failed };
     const entry: Record<string, unknown> = {
       provider: 'chat', event: 'command', fields: { command: info.command }, text: req.text, excerpt: req.excerpt === '' ? [] : [req.excerpt],
     };
     if (HANDLE.test(req.requester)) entry.requester = { id: req.requester, name: req.requester };
     const key = req.message ? idempotencyKey(req.message) : `room-${randomUUID()}`;
 
+    // Every try and pause within one deadline, each request's own time limit cut to what is left of it (M-7).
+    const deadline = this.now() + START_DEADLINE_MS;
     let reply: ApiReply | null = null;
     for (let attempt = 0; attempt <= START_RETRIES; attempt++) {
-      if (attempt > 0) await this.sleep(RETRY_MS * attempt);
+      if (attempt > 0) await this.sleep(Math.min(RETRY_MS * attempt, Math.max(0, deadline - this.now())));
+      const left = deadline - this.now();
+      if (left <= 0) break;
       try {
-        reply = await this.api.json('POST', '/runs', { tree: info.tree, entry }, { 'idempotency-key': key });
+        reply = await this.api.json('POST', '/runs', { tree: info.tree, entry }, { 'idempotency-key': key }, Math.min(REQUEST_MS, left));
         break;
       } catch (e) {
+        if (e instanceof CredentialsRefused) return { refused: AWS_LAUNCHER_COPY.credentials };
         if (!(e instanceof Unreachable)) throw e;
         reply = null;
       }
@@ -141,6 +157,7 @@ export class AwsLauncher implements RunLauncher {
     try {
       gates = await this.gates(runPath);
     } catch (e) {
+      if (e instanceof CredentialsRefused) return refused(AWS_LAUNCHER_COPY.credentials);
       if (e instanceof Unreachable) return refused(AWS_LAUNCHER_COPY.unreachable);
       throw e;
     }
@@ -155,6 +172,7 @@ export class AwsLauncher implements RunLauncher {
     try {
       r = await this.api.json('POST', `${runPath}/gates/${encodeURIComponent(req.stage)}/${encodeURIComponent(req.gate)}`, body);
     } catch (e) {
+      if (e instanceof CredentialsRefused) return refused(AWS_LAUNCHER_COPY.credentials);
       if (e instanceof Unreachable) return refused(AWS_LAUNCHER_COPY.unreachable);
       throw e;
     }

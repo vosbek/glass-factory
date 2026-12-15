@@ -5,7 +5,7 @@ import type { AnswerRequest, StartRequest } from '@glass-factory/surface';
 import { loadTree } from '@glass-factory/tree';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DeploymentApi } from './aws-api.ts';
-import { AWS_LAUNCHER_COPY, AwsLauncher, idempotencyKey } from './aws-launcher.ts';
+import { AWS_LAUNCHER_COPY, AwsLauncher, idempotencyKey, START_DEADLINE_MS } from './aws-launcher.ts';
 import { fakeDeployment, fakeState, TEST_CREDENTIALS } from './fixtures/fake-deployment.ts';
 import type { FakeDeployment } from './fixtures/fake-deployment.ts';
 import { LAUNCHER_COPY } from './local-launcher.ts';
@@ -144,5 +144,39 @@ describe('AwsLauncher', () => {
     expect(fake.seen.length).toBe(before);
     fake.onAnswer = () => ({ status: 503, body: { error: 'gate.send-failed', message: 'try again' } });
     expect(await launcher.answer(answer())).toEqual({ ok: false, reason: 'refused', message: AWS_LAUNCHER_COPY.unreachable });
+  });
+
+  it('refuses a command of a tree that failed its local checks, as the local launcher does, without asking the deployment', async () => {
+    fake = await fakeDeployment();
+    const api = new DeploymentApi({ api: fake.url, region: 'eu-west-1', credentials: async () => TEST_CREDENTIALS });
+    const launcher = new AwsLauncher({ api, trees: { [GATE.name]: GATE }, failed: [GATE.name], sleep: async () => undefined });
+    expect((await launcher.commands()).map((c) => c.command)).toEqual(['review']);
+    expect(await launcher.start(review())).toEqual({ refused: LAUNCHER_COPY.failed });
+    expect(posts(fake)).toEqual([]);
+  });
+
+  it('gives a start 45 s in all, tries and pauses included: past it the room hears the deployment cannot be reached', async () => {
+    fake = await fakeDeployment();
+    let clock = 0;
+    const api = new DeploymentApi({ api: fake.url, region: 'eu-west-1', credentials: async () => TEST_CREDENTIALS });
+    const launcher = new AwsLauncher({ api, trees: { [GATE.name]: GATE }, now: () => clock, sleep: async (ms) => void (clock += ms) });
+    // every try takes 20 s and fails: tries at 0 and 22 s; the pause after the second ends past 45 s
+    fake.override = (s) => {
+      if (s.method !== 'POST') return null;
+      clock += 20_000;
+      return { status: 503 };
+    };
+    expect(START_DEADLINE_MS).toBe(45_000);
+    expect(await launcher.start(review())).toEqual({ refused: AWS_LAUNCHER_COPY.unreachable });
+    expect(posts(fake)).toHaveLength(2);
+  });
+
+  it('tells the room the credentials were refused on a 401 or 403, for a start and an answer', async () => {
+    const { fake, launcher } = await setup();
+    fake.onStart = () => ({ status: 403, body: { message: 'Forbidden' } });
+    expect(await launcher.start(review())).toEqual({ refused: AWS_LAUNCHER_COPY.credentials });
+    expect(posts(fake)).toHaveLength(1);
+    fake.override = () => ({ status: 401 });
+    expect(await launcher.answer(answer())).toEqual({ ok: false, reason: 'refused', message: AWS_LAUNCHER_COPY.credentials });
   });
 });
