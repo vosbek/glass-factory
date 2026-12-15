@@ -301,13 +301,13 @@ function automationsPanel(t: FactoryTree): HTMLElement {
   );
 }
 
-/** The tree's commits from local git (R-4): subject, then short sha, author, date and PR number. */
+/** The tree's commits from local git (R-4): subject, then short sha, date and PR number; never a git author name. */
 function historyPanel(t: FactoryTree, scope: Scope, read: Reader): HTMLElement {
   const slot = it('');
   fill(
     scope,
     slot,
-    () => read<{ sha: string; author: string; date: string; subject: string; body: string; pr: number | null }[]>(`/api/factory/${enc(t.name)}/history`),
+    () => read<{ sha: string; date: string; subject: string; body: string; pr: number | null }[]>(`/api/factory/${enc(t.name)}/history`),
     (commits) =>
       commits.length
         ? el(
@@ -318,7 +318,7 @@ function historyPanel(t: FactoryTree, scope: Scope, read: Reader): HTMLElement {
                 'li',
                 {},
                 el('span', { class: 'commit-subject', title: c.body || null }, c.subject),
-                it('commit-meta', el('code', {}, short(c.sha)), el('span', {}, c.author), el('span', { class: 'mono' }, c.date.slice(0, 10)), c.pr !== null && el('span', { class: 'mono commit-pr' }, `#${c.pr}`)),
+                it('commit-meta', el('code', {}, short(c.sha)), el('span', { class: 'mono' }, c.date.slice(0, 10)), c.pr !== null && el('span', { class: 'mono commit-pr' }, `#${c.pr}`)),
               ),
             ),
           )

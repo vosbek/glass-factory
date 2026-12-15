@@ -74,8 +74,8 @@ const md = (text: string) => ({ type: 'root', children: [{ type: 'paragraph', ch
 const workerRead = (tree: string, worker: string) => `/api/factory/${tree}/file?path=${enc(`workers/${worker}/worker.md`)}&read=1`;
 
 const HISTORY = [
-  { sha: 'abc1234def5678abc1234def5678abc1234def56', author: 'Ana Lima', date: '2026-12-10T10:00:00+00:00', subject: 'Tighten the gate prompt (#12)', body: '', pr: 12 },
-  { sha: '0123456789abcdef0123456789abcdef01234567', author: 'Sam Ortiz', date: '2026-12-01T09:30:00+00:00', subject: 'Add the review tree', body: 'First cut.', pr: null },
+  { sha: 'abc1234def5678abc1234def5678abc1234def56', date: '2026-12-10T10:00:00+00:00', subject: 'Tighten the gate prompt (#12)', body: '', pr: 12 },
+  { sha: '0123456789abcdef0123456789abcdef01234567', date: '2026-12-01T09:30:00+00:00', subject: 'Add the review tree', body: 'First cut.', pr: null },
 ];
 
 const YAML = ['schemaVersion: "0.1"', 'name: case', 'blueprint:', '  worker: foreman', '  start:', '    to: draft'].join('\n');
@@ -585,17 +585,17 @@ describe('factory tab', () => {
     await waitFor(() => expect([...document.querySelectorAll('.source-mark')].map((n) => n.getAttribute('data-line'))).toEqual(['4', '5']));
   });
 
-  it('history shows author, date, subject and PR number', async () => {
+  it('history shows subject, date and PR number, never a git author name', async () => {
     mount((ctx) => factoryPage(ctx, 'gate-demo'), { api: fakeApi(BASE) });
     const history = await screen.findByRole('list', { name: 'Tree history' });
     await waitFor(() => expect(within(history).getAllByRole('listitem')).toHaveLength(2));
     const [first, second] = within(history).getAllByRole('listitem');
     expect(first!.textContent).toContain('Tighten the gate prompt (#12)');
-    expect(within(first!).getByText('Ana Lima')).toBeTruthy();
     expect(within(first!).getByText('2026-12-10')).toBeTruthy();
     expect(within(first!).getByText('#12')).toBeTruthy();
     expect(within(first!).getByText('abc1234')).toBeTruthy();
-    expect(within(second!).getByText('Sam Ortiz')).toBeTruthy();
+    expect(history.textContent).not.toContain('Ana Lima');
+    expect(history.textContent).not.toContain('Sam Ortiz');
     expect(within(second!).queryByText(/^#\d+$/)).toBeNull();
   });
 

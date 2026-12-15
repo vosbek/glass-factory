@@ -125,7 +125,8 @@ A run started on an earlier revision of its tree says so. Its open gate cannot b
 The Factory tab shows the loaded trees as their files say, with three views for each tree:
 
 - **Walkthrough**: the trigger and its command, the workers' instructions, then each stage in declared order with its
-  gates and routes, each with a link to its line in Source. Beside it, the tree's automations by mode and its history.
+  gates and routes, each with a link to its line in Source. Beside it, the tree's automations by mode and its
+  history (subject, date and PR number; no git author names).
 - **Blueprint**: the blueprint drawn as a graph. Choose a run to see the path it took. The Architecture tab's §5.3
   node links here, and this view links back to §5.3.
 - **Source**: every file of the tree but hidden ones (a name that starts with `.`, such as `.env`), with numbered

@@ -316,13 +316,14 @@ export function walkthrough(tree: Tree, files: TreeFile[]): {
 const MAX_HISTORY = 200;
 
 /**
- * The tree's commits, newest first, from local git (R-4): subject, body and a PR number parsed from `(#n)`. Git runs
- * through `execFileSync`, never a shell. A directory outside a repository has no history.
+ * The tree's commits, newest first, from local git (R-4): subject, body and a PR number parsed from `(#n)`, with the
+ * sha and date. No author name is read: the room shows its own members' names, never git's. Git runs through
+ * `execFileSync`, never a shell. A directory outside a repository has no history.
  */
-export function treeHistory(root: string): { sha: string; author: string; date: string; subject: string; body: string; pr: number | null }[] {
+export function treeHistory(root: string): { sha: string; date: string; subject: string; body: string; pr: number | null }[] {
   let out: string;
   try {
-    out = execFileSync('git', ['log', '--follow', '-n', String(MAX_HISTORY), '--format=%H%x1f%an%x1f%aI%x1f%s%x1f%b%x1e', '--', '.'], {
+    out = execFileSync('git', ['log', '--follow', '-n', String(MAX_HISTORY), '--format=%H%x1f%aI%x1f%s%x1f%b%x1e', '--', '.'], {
       cwd: root,
       encoding: 'utf8',
       stdio: ['ignore', 'pipe', 'pipe'],
@@ -337,9 +338,9 @@ export function treeHistory(root: string): { sha: string; author: string; date: 
     .filter((r) => r.trim() !== '')
     .slice(0, MAX_HISTORY)
     .map((r) => {
-      const [sha = '', author = '', date = '', subject = '', body = ''] = r.split('\x1f');
+      const [sha = '', date = '', subject = '', body = ''] = r.split('\x1f');
       const pr = /\(#(\d+)\)/.exec(subject);
-      return { sha, author, date, subject, body: body.trim(), pr: pr ? Number(pr[1]) : null };
+      return { sha, date, subject, body: body.trim(), pr: pr ? Number(pr[1]) : null };
     });
 }
 

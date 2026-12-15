@@ -85,7 +85,10 @@ describe('factory model', () => {
     git('commit', '-q', '-am', 'Tighten review gate (#12)', '-m', 'The gate now asks for a reason.');
     const h = treeHistory(dir);
     expect(h).toHaveLength(2);
-    expect(h[0]).toMatchObject({ author: 'Ana Lima', subject: 'Tighten review gate (#12)', body: 'The gate now asks for a reason.', pr: 12 });
+    expect(h[0]).toMatchObject({ subject: 'Tighten review gate (#12)', body: 'The gate now asks for a reason.', pr: 12 });
+    // No git author name is read or sent (R-4, owner's Q5): the room shows its own names, never git's.
+    expect(Object.keys(h[0]!).sort()).toEqual(['body', 'date', 'pr', 'sha', 'subject']);
+    expect(JSON.stringify(h)).not.toContain('Ana Lima');
     expect(h[0]!.sha).toMatch(/^[0-9a-f]{40}$/);
     expect(h[0]!.date).toMatch(/^\d{4}-\d{2}-\d{2}T/);
     expect(h[1]).toMatchObject({ subject: 'Start the tree', body: '', pr: null });
