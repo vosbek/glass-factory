@@ -1,7 +1,7 @@
 // Run files in S3 (D-31): what sessions published for their runs, in the sessions bucket at files/<tree>/<run>/<name>.
 // A runner reads and writes only its own tree's (its role grants files/<tree>/*); the runs API reads every tree's.
 // @anchor deviation D-31: run files in the sessions bucket at files/<tree>/<run>/<name>, put, read and listed by tree and run
-import { GetObjectCommand, ListObjectsV2Command, NoSuchKey, PutObjectCommand } from '@aws-sdk/client-s3';
+import { DeleteObjectCommand, GetObjectCommand, ListObjectsV2Command, NoSuchKey, PutObjectCommand } from '@aws-sdk/client-s3';
 import type { S3Client } from '@aws-sdk/client-s3';
 import { isRunFileName, runFileType } from '@glass-factory/runtime';
 import type { RunFileStore } from '@glass-factory/runtime';
@@ -59,6 +59,11 @@ export class S3RunFileStore implements RunFileStore {
       if (err instanceof NoSuchKey || (err as { name?: string }).name === 'NoSuchKey') return null;
       throw err;
     }
+  }
+
+  /** Takes a file away: one put past the run's count in a race with another session (D-31). */
+  async delete(tree: string, run: string, name: string): Promise<void> {
+    await this.client.send(new DeleteObjectCommand({ Bucket: this.bucket, Key: runFilesKey(tree, run, name) }));
   }
 
   async list(tree: string, run: string): Promise<string[]> {

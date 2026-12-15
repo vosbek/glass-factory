@@ -1,4 +1,4 @@
-import { QueryCommand } from '@aws-sdk/lib-dynamodb';
+import { BatchGetCommand, GetCommand, QueryCommand } from '@aws-sdk/lib-dynamodb';
 import { describe, expect, it } from 'vitest';
 import { DynamoRunStore, S3RunFileStore } from '../../src/index.ts';
 import { makeRunsApi, parseConformance, runsApiDepsFromEnv } from '../../src/lambdas/runs-api.ts';
@@ -179,6 +179,19 @@ describe('runs-api', () => {
         'content-security-policy': 'sandbox', 'x-content-type-options': 'nosniff',
       },
     });
+  });
+
+  it('the file routes read only the run\'s tree, by a projected GetItem, never the whole state (M-6)', async () => {
+    const { api, runs, files, runsTable } = rig();
+    await runs.save({ ...waitingRun('r1', []), version: 1 });
+    await files.put('acme-tree', 'r1', 'city.png', PNG, 'image/png');
+    runsTable.mock.resetHistory();
+    expect((await api(httpEvent('GET /runs/{run}/files', { path: { run: 'r1' } }))).statusCode).toBe(200);
+    expect((await api(httpEvent('GET /runs/{run}/files/{name}', { path: { run: 'r1', name: 'city.png' } }))).statusCode).toBe(200);
+    expect(runsTable.mock.commandCalls(BatchGetCommand)).toEqual([]);
+    const gets = runsTable.mock.commandCalls(GetCommand).map((c) => c.args[0].input);
+    expect(gets).toHaveLength(2);
+    for (const g of gets) expect(g).toEqual({ TableName: 'runs', Key: { pk: 'RUN#r1' }, ProjectionExpression: '#t', ExpressionAttributeNames: { '#t': 'tree' } });
   });
 
   it('GET /runs/{run}/files/{name}: 404 files.not-found for a missing file or run, 400 files.bad-name for a name the regex refuses', async () => {

@@ -1,9 +1,9 @@
 import { createHash } from 'node:crypto';
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { ScriptedHarness, ScriptedSession, loadScript } from '../src/index.ts';
+import { LocalRunFileStore, ScriptedHarness, ScriptedSession, loadScript } from '../src/index.ts';
 import type { EventInput, RunFileStore, Script, SessionSpec, ToolCall, ToolHost, ToolResult } from '../src/index.ts';
 
 const spec = (worker: string): SessionSpec =>
@@ -175,6 +175,22 @@ describe('the scripted file step (D-31)', () => {
     expect(() => loadScript(write(scriptDir(), `workers:\n  a:\n    - - ${step}\n`))).toThrow(/^invalid script: /);
   });
 
+  it('loadScript refuses a from that does not exist', () => {
+    expect(() => loadScript(write(scriptDir(), 'workers:\n  a:\n    - - file: { name: x.png, from: fixtures/missing.png }\n'))).toThrow(/^invalid script: .*does not exist/);
+  });
+
+  // Links on win32 need a privilege the test runner lacks.
+  it.skipIf(process.platform === 'win32')('loadScript refuses a from whose real path leaves the script dir: a link inside it pointing out (M-8)', () => {
+    const d = scriptDir();
+    const outside = mkdtempSync(join(tmpdir(), 'gf-outside-'));
+    writeFileSync(join(outside, 'secret.png'), PNG);
+    symlinkSync(join(outside, 'secret.png'), join(d, 'fixtures', 'link.png'));
+    symlinkSync(outside, join(d, 'fixtures', 'linkdir'));
+    for (const from of ['fixtures/link.png', 'fixtures/linkdir/secret.png']) {
+      expect(() => loadScript(write(d, `workers:\n  a:\n    - - file: { name: x.png, from: ${from} }\n`)), from).toThrow(/^invalid script: .*leaves the script's directory \(by a link\)/);
+    }
+  });
+
   function files() {
     const held = new Map<string, Buffer>();
     const store: RunFileStore = {
@@ -187,6 +203,9 @@ describe('the scripted file step (D-31)', () => {
       },
       async list(tree, run) {
         return [...held.keys()].filter((k) => k.startsWith(`${tree}/${run}/`)).map((k) => k.split('/').pop()!);
+      },
+      async delete(tree, run, name) {
+        held.delete(`${tree}/${run}/${name}`);
       },
     };
     return { store, held };
@@ -216,5 +235,20 @@ describe('the scripted file step (D-31)', () => {
     const d = scriptDir();
     const sc = loadScript(write(d, 'workers:\n  a:\n    - - file: { name: city.png, from: fixtures/city.png }\n'));
     await expect((await new ScriptedHarness(sc, recorder().host).start(spec('a'), 's1')).send('m', [])).rejects.toThrow(/^files\.unavailable: /);
+  });
+});
+
+describe('LocalRunFileStore (D-31)', () => {
+  it('keeps a run\'s files at <state-dir>/runs/<id>/files/<name>: put, get, list, delete', async () => {
+    const state = mkdtempSync(join(tmpdir(), 'gf-state-'));
+    const store = new LocalRunFileStore(state);
+    const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+    await store.put('case', 'r-1', 'city.png', png, 'image/png');
+    expect(await store.get('case', 'r-1', 'city.png')).toEqual({ bytes: png, contentType: 'image/png' });
+    expect(await store.list('case', 'r-1')).toEqual(['city.png']);
+    await store.delete('case', 'r-1', 'city.png');
+    expect(await store.list('case', 'r-1')).toEqual([]);
+    expect(await store.get('case', 'r-1', 'city.png')).toBeNull();
+    await expect(store.put('case', '../r', 'city.png', png, 'image/png')).rejects.toThrow(/^files\.bad-key: /);
   });
 });

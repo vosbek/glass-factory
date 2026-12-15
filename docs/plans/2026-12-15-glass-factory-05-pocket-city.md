@@ -59,7 +59,7 @@ Everyone in the room watches each step, tool call, cost and the picture itself.
 - The only hosts the tree allows out: `nominatim.openstreetmap.org`, `overpass-api.de`, `overpass.kumi.systems`.
 - Run files:
   - allowed names match `^[a-z0-9][a-z0-9-]{0,40}\.(png|html)$`;
-  - each file is at most 6 MiB (6,291,456 bytes);
+  - each file is at most 4 MiB (4,194,304 bytes); amended by ruling T2-2, because a synchronous Lambda response is capped at 6 MB and base64 adds a third;
   - a run holds at most 8 files;
   - content types are `image/png` and `text/html; charset=utf-8`.
 - The kit's HTML runs script, so it is never served inline from an origin that holds a session. The API and the surface serve it only as a download, with `Content-Disposition: attachment`, `Content-Security-Policy: sandbox` and `X-Content-Type-Options: nosniff`.
@@ -180,7 +180,7 @@ Everyone in the room watches each step, tool call, cost and the picture itself.
   - events `file.published { name, contentType, bytes, sha256, stage, worker }` and `file.refused { name, reason: 'name'|'type'|'size'|'count'|'not-regular' }`;
   - `RunFileStore { put(tree, run, name, bytes, contentType): Promise<void>; get(tree, run, name): Promise<{ bytes: Buffer; contentType: string } | null>; list(tree, run): Promise<string[]> }`, with keys `files/<tree>/<run>/<name>` in the sessions bucket;
   - `collectRunFiles(workdir, published: Set<string>, store, emit): Promise<void>`, called after each step;
-  - `placeRunFiles(workdir, names, store)`, which writes `gf-in/<name>` read-only before each step;
+  - `placeRunFiles(workdir, names, store)`, which writes `gf-in/<name>` read-only before each turn (ruling T2-3);
   - API routes `GET /runs/{run}/files` → `{ files: [{ name, contentType, bytes }] }`, and `GET /runs/{run}/files/{name}` → bytes (base64 body, Lambda proxy). For HTML the response adds `Content-Disposition: attachment; filename="<name>"`, `Content-Security-Policy: sandbox` and `X-Content-Type-Options: nosniff`. For PNG it adds `nosniff` and `Cache-Control: private, max-age=300`.
 
 - [ ] **Step 1: Write failing tests**

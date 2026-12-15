@@ -4457,6 +4457,22 @@
       }
     },
     {
+      "id": "rt:symbol:packages/agent-host/src/run-files.ts#GF_OUT_MAX_ENTRIES",
+      "kind": "symbol",
+      "label": "GF_OUT_MAX_ENTRIES",
+      "source": {
+        "file": "packages/agent-host/src/run-files.ts"
+      }
+    },
+    {
+      "id": "rt:symbol:packages/agent-host/src/run-files.ts#PlaceWarning",
+      "kind": "symbol",
+      "label": "PlaceWarning",
+      "source": {
+        "file": "packages/agent-host/src/run-files.ts"
+      }
+    },
+    {
       "id": "rt:symbol:packages/agent-host/src/run-files.ts#SessionFiles",
       "kind": "symbol",
       "label": "SessionFiles",
@@ -15130,6 +15146,16 @@
     {
       "from": "rt:module:packages/agent-host/src/run-files.ts",
       "to": "rt:symbol:packages/agent-host/src/run-files.ts#GF_OUT",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/agent-host/src/run-files.ts",
+      "to": "rt:symbol:packages/agent-host/src/run-files.ts#GF_OUT_MAX_ENTRIES",
+      "kind": "contains"
+    },
+    {
+      "from": "rt:module:packages/agent-host/src/run-files.ts",
+      "to": "rt:symbol:packages/agent-host/src/run-files.ts#PlaceWarning",
       "kind": "contains"
     },
     {

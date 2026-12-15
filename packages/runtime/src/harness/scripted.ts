@@ -1,7 +1,7 @@
 // Replays a YAML script of turns so runs can be exercised without a model. Everything it produces is
 // labelled source 'scripted': not spec semantics. A `file` step publishes a run file as a session would (D-31).
 // @anchor deviation L-9 D-31: local runs replay a scripted harness in place of a model, labelled not spec semantics; a script's file step publishes a run file from beside the script
-import { readFileSync } from 'node:fs';
+import { readFileSync, realpathSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { dirname, isAbsolute, relative, resolve, sep } from 'node:path';
 import { parse } from 'yaml';
@@ -35,13 +35,28 @@ const bad = (reason: string): never => {
 };
 const isObj = (v: unknown): v is Record<string, unknown> => v !== null && typeof v === 'object' && !Array.isArray(v);
 
-/** A `file` step's `from`, resolved against the script's directory; one that leaves it is refused. */
+/** Whether `path` is `base` itself or outside it. */
+const leaves = (base: string, path: string): boolean => {
+  const rel = relative(base, path);
+  return rel === '' || rel === '..' || rel.startsWith(`..${sep}`) || isAbsolute(rel);
+};
+
+/**
+ * A `file` step's `from`, resolved against the script's directory: its real path, links resolved, which must be in
+ * that directory's real path too. One that leaves it, by `..` or by a link, or that is not there, is refused.
+ */
 function fileFrom(base: string, from: string, where: string): string {
   if (from === '' || isAbsolute(from)) return bad(`${where}: file.from must be a path relative to the script's directory`);
   const abs = resolve(base, from);
-  const rel = relative(base, abs);
-  if (rel === '' || rel === '..' || rel.startsWith(`..${sep}`) || isAbsolute(rel)) return bad(`${where}: file.from "${from}" leaves the script's directory`);
-  return abs;
+  if (leaves(base, abs)) return bad(`${where}: file.from "${from}" leaves the script's directory`);
+  let real: string;
+  try {
+    real = realpathSync(abs);
+  } catch {
+    return bad(`${where}: file.from "${from}" does not exist`);
+  }
+  if (leaves(realpathSync(base), real)) return bad(`${where}: file.from "${from}" leaves the script's directory (by a link)`);
+  return real;
 }
 
 export function loadScript(path: string): Script {

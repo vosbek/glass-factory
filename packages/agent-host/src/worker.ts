@@ -4,6 +4,7 @@
 import { leakHook, ledgerHook, redact, STEP_TIMEOUT_MS, StepFailed, tapHook, wrapHost } from '@glass-factory/runtime';
 import type { EventInput, Hook, HookContext, LedgerPort, RunFiles, SessionSpec, StepRequest, StepResponse, ToolCall, ToolHost, ToolResult } from '@glass-factory/runtime';
 import { collectRunFiles, placeRunFiles } from './run-files.ts';
+import type { PlaceWarning } from './run-files.ts';
 import type { LiveSession, SessionDriver } from './session-driver.ts';
 
 const NO_SANDBOX = 'not executed: this worker host has no tool sandbox';
@@ -72,6 +73,8 @@ export interface WorkerHostOptions {
    * `file.published` and `file.refused` events in the step's response. Default: none (no run files).
    */
   runFiles?: (run: string) => RunFiles;
+  /** A warning the host logs and goes on: a run file it could not place (D-31). Default: written to stderr as JSON. */
+  warn?: (w: PlaceWarning) => void;
 }
 
 interface Slot {
@@ -384,7 +387,15 @@ export class WorkerHost {
     const dir = slot.live?.files?.();
     if (dir === undefined || this.o.runFiles === undefined) return;
     const files = this.o.runFiles(slot.run);
-    await placeRunFiles(dir.workdir, await files.list(), files, dir.fs);
+    const warn = this.o.warn ?? ((w: PlaceWarning) => void process.stderr.write(`${JSON.stringify(w)}\n`));
+    // A store that is down never fails the turn: the session goes on without the run's files this time.
+    let names: string[];
+    try {
+      names = await files.list();
+    } catch (err) {
+      return warn({ event: 'files.place-skipped', name: null, error: err instanceof Error ? err.name : 'Error' });
+    }
+    await placeRunFiles(dir.workdir, names, files, dir.fs, warn);
   }
 
   /** What the session wrote to its gf-out/, published (D-31): the `file.published` and `file.refused` events. */

@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { chmod, lstat, mkdir, mkdtemp, readdir, readFile, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -7,7 +8,7 @@ import { DEFAULT_LIMITS, Ledger, MemoryLedgerStore, RUN_FILE_MAX_BYTES, RUN_FILE
 import type { EventInput, RunFiles, StepRequest } from '@glass-factory/runtime';
 import { loadTree } from '@glass-factory/tree';
 import { afterEach, describe, expect, it } from 'vitest';
-import { collectRunFile, collectRunFiles, GF_IN, GF_OUT, localAgentFs, placeRunFiles, ScriptedSessionDriver, setprivAgentFs, WorkerHost } from '../src/index.ts';
+import { collectRunFile, collectRunFiles, GF_IN, GF_OUT, GF_OUT_MAX_ENTRIES, localAgentFs, placeRunFiles, ScriptedSessionDriver, setprivAgentFs, WorkerHost } from '../src/index.ts';
 import type { SessionDriver } from '../src/index.ts';
 
 const PNG_SIG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
@@ -26,22 +27,46 @@ afterEach(async () => {
 });
 
 /** One run's files in memory, recording each put. */
-function memoryFiles(initial: Record<string, { bytes: Buffer; contentType: string }> = {}) {
+interface Faults {
+  /** A put of this name fails, as S3 would. */
+  failPut?: string;
+  /** A get of this name fails. */
+  failGet?: string;
+  /** Every listing fails. */
+  failList?: boolean;
+  /** Names another session puts at the same moment: a listing after any put sees them too (M-5). */
+  racers?: string[];
+}
+
+/** One run's files in memory, recording each put, delete and listing. */
+function memoryFiles(initial: Record<string, { bytes: Buffer; contentType: string }> = {}, faults: Faults = {}) {
   const files = new Map(Object.entries(initial));
   const puts: string[] = [];
+  const deletes: string[] = [];
+  let lists = 0;
+  let racing = false;
   const store: RunFiles = {
     async put(name, bytes, contentType) {
+      if (name === faults.failPut) throw Object.assign(new Error('Service Unavailable'), { name: 'ServiceUnavailable' });
       puts.push(name);
       files.set(name, { bytes: Buffer.from(bytes), contentType });
+      racing = true;
     },
     async get(name) {
+      if (name === faults.failGet) throw Object.assign(new Error('Slow Down'), { name: 'SlowDown' });
       return files.get(name) ?? null;
     },
     async list() {
-      return [...files.keys()].sort();
+      lists += 1;
+      if (faults.failList) throw Object.assign(new Error('Access Denied'), { name: 'AccessDenied' });
+      return [...new Set([...files.keys(), ...(racing ? faults.racers ?? [] : [])])].sort();
+    },
+    async delete(name) {
+      deletes.push(name);
+      files.delete(name);
     },
   };
-  return { store, puts, files };
+  return { store, puts, deletes, files, lists: () => lists };
 }
 
 /** A session working dir with a `gf-out/` made by `fill`. */
@@ -58,7 +83,7 @@ async function collect(wd: string, store: RunFiles, published = new Set<string>(
   return events;
 }
 
-const refusals = (es: EventInput[]) => es.filter((e) => e.kind === 'file.refused').map((e) => e.payload);
+const refusals = (es: EventInput[]) => es.filter((e) => e.kind === 'file.refused').map((e) => e.payload as { name: string; reason: string; worker: string });
 
 describe('collectRunFiles (D-31): what a session wrote to gf-out/', () => {
   it('a valid city.png is put once, with one file.published carrying its sha256; collecting again uploads nothing', async () => {
@@ -131,14 +156,14 @@ describe('collectRunFiles (D-31): what a session wrote to gf-out/', () => {
     });
   }
 
-  it('a file one byte over 6 MiB is refused for size; one of exactly 6 MiB is published', async () => {
+  it('a file one byte over 4 MiB is refused for size; one of exactly 4 MiB is published (ruling T2-2)', async () => {
     const wd = await workdir(async (out) => {
       await writeFile(join(out, 'big.png'), png(RUN_FILE_MAX_BYTES + 1));
       await writeFile(join(out, 'edge.png'), png(RUN_FILE_MAX_BYTES));
     });
     const { store, puts } = memoryFiles();
     const events = await collect(wd, store);
-    expect(RUN_FILE_MAX_BYTES).toBe(6_291_456);
+    expect(RUN_FILE_MAX_BYTES).toBe(4_194_304);
     expect(refusals(events)).toEqual([{ name: 'big.png', reason: 'size', worker: 'cartographer' }]);
     expect(puts).toEqual(['edge.png']);
   });
@@ -163,6 +188,104 @@ describe('collectRunFiles (D-31): what a session wrote to gf-out/', () => {
     expect(puts).toEqual(['f0.png']);
   });
 
+  it('a directory named x.png is refused as not-regular (on every platform)', async () => {
+    const wd = await workdir((out) => mkdir(join(out, 'x.png')));
+    const { store, puts } = memoryFiles();
+    const events = await collect(wd, store);
+    expect(refusals(events)).toEqual([{ name: 'x.png', reason: 'not-regular', worker: 'cartographer' }]);
+    expect(events).toHaveLength(1);
+    expect(puts).toEqual([]);
+  });
+
+  it('40 entries: only the first 32 by name are handled, with one gf-out count refusal; the run is listed once, then once per new file', async () => {
+    const names = Array.from({ length: 40 }, (_, i) => `f${String(i).padStart(2, '0')}.png`);
+    const wd = await workdir(async (out) => {
+      for (const n of names) await writeFile(join(out, n), png());
+    });
+    const { store, puts, lists } = memoryFiles();
+    const seen = new Set<string>();
+    const events = await collect(wd, store, seen);
+    expect(GF_OUT_MAX_ENTRIES).toBe(32);
+    expect(puts).toEqual(names.slice(0, 8));
+    const refused = refusals(events);
+    expect(refused.filter((r) => r.name === GF_OUT)).toEqual([{ name: GF_OUT, reason: 'count', worker: 'cartographer' }]);
+    expect(refused.filter((r) => r.name !== GF_OUT).map((r) => r.name)).toEqual(names.slice(8, 32));
+    expect(refused.filter((r) => r.name !== GF_OUT).every((r) => r.reason === 'count')).toBe(true);
+    // Once for the pass, and one recount after each of the 8 new puts (M-5); never once per entry.
+    expect(lists()).toBe(1 + 8);
+    // Nothing new on the next step: the summary and each refusal are said once.
+    expect(await collect(wd, store, seen)).toEqual([]);
+  });
+
+  it('a run already holding 8 files: a new file is refused for count before its bytes are read (an oversize one is not called size)', async () => {
+    const held = Object.fromEntries(Array.from({ length: RUN_FILE_MAX_COUNT }, (_, i) => [`h${i}.png`, { bytes: png(), contentType: 'image/png' }]));
+    const wd = await workdir(async (out) => {
+      await writeFile(join(out, 'huge.png'), png(RUN_FILE_MAX_BYTES + 10));
+      for (let i = 0; i < 39; i++) await writeFile(join(out, `n${String(i).padStart(2, '0')}.png`), png());
+    });
+    const { store, puts, lists } = memoryFiles(held);
+    const events = await collect(wd, store);
+    const refused = refusals(events);
+    expect(refused.find((r) => r.name === 'huge.png')).toEqual({ name: 'huge.png', reason: 'count', worker: 'cartographer' });
+    expect(refused.filter((r) => r.name !== GF_OUT)).toHaveLength(32);
+    expect(refused.filter((r) => r.name === GF_OUT)).toEqual([{ name: GF_OUT, reason: 'count', worker: 'cartographer' }]);
+    expect(puts).toEqual([]);
+    expect(lists()).toBe(1);
+  });
+
+  it('a new bad name on a later step is refused once; the earlier one is not said again', async () => {
+    const wd = await workdir((out) => writeFile(join(out, 'X.PNG'), png()));
+    const { store } = memoryFiles();
+    const seen = new Set<string>();
+    expect(refusals(await collect(wd, store, seen)).map((r) => r.name)).toEqual(['X.PNG']);
+    await writeFile(join(wd, GF_OUT, 'Y.PNG'), png());
+    expect(refusals(await collect(wd, store, seen)).map((r) => r.name)).toEqual(['Y.PNG']);
+    expect(await collect(wd, store, seen)).toEqual([]);
+  });
+
+  it('a store error on a put refuses that file with reason store and goes on; it is tried again on the next step (M-4)', async () => {
+    const wd = await workdir(async (out) => {
+      await writeFile(join(out, 'a.png'), png());
+      await writeFile(join(out, 'b.png'), png());
+    });
+    const faults: Faults = { failPut: 'a.png' };
+    const { store, puts } = memoryFiles({}, faults);
+    const seen = new Set<string>();
+    const events = await collect(wd, store, seen);
+    expect(events.map((e) => [e.kind, e.payload!.name, e.payload!.reason])).toEqual([['file.refused', 'a.png', 'store'], ['file.published', 'b.png', undefined]]);
+    expect(puts).toEqual(['b.png']);
+    delete faults.failPut;
+    expect((await collect(wd, store, seen)).map((e) => [e.kind, e.payload!.name])).toEqual([['file.published', 'a.png']]);
+  });
+
+  it('a store error listing the run refuses the pass with reason store, and nothing is read or put (M-4)', async () => {
+    const wd = await workdir((out) => writeFile(join(out, 'a.png'), png()));
+    const { store, puts } = memoryFiles({}, { failList: true });
+    expect(refusals(await collect(wd, store))).toEqual([{ name: GF_OUT, reason: 'store', worker: 'cartographer' }]);
+    expect(puts).toEqual([]);
+  });
+
+  it('a 9th file put at the same moment as another session\'s: the recount finds 9, the file is deleted and refused for count (M-5)', async () => {
+    const held = Object.fromEntries(Array.from({ length: RUN_FILE_MAX_COUNT - 1 }, (_, i) => [`h${i}.png`, { bytes: png(), contentType: 'image/png' }]));
+    const wd = await workdir((out) => writeFile(join(out, 'mine.png'), png()));
+    const { store, puts, deletes, files } = memoryFiles(held, { racers: ['theirs.png'] });
+    const events = await collect(wd, store);
+    expect(puts).toEqual(['mine.png']);
+    expect(deletes).toEqual(['mine.png']);
+    expect(files.has('mine.png')).toBe(false);
+    expect(events.map((e) => [e.kind, e.payload!.name, e.payload!.reason])).toEqual([['file.refused', 'mine.png', 'count']]);
+  });
+
+  it('a redraw in a full run is put over the old file and never deleted by the recount', async () => {
+    const held = Object.fromEntries(Array.from({ length: RUN_FILE_MAX_COUNT }, (_, i) => [`h${i}.png`, { bytes: png(), contentType: 'image/png' }]));
+    const wd = await workdir((out) => writeFile(join(out, 'h0.png'), png(90, 5)));
+    const { store, puts, deletes } = memoryFiles(held, { racers: ['theirs.png'] });
+    const events = await collect(wd, store);
+    expect(puts).toEqual(['h0.png']);
+    expect(deletes).toEqual([]);
+    expect(events.map((e) => e.kind)).toEqual(['file.published']);
+  });
+
   it('a refusal is said once, not after every step', async () => {
     const wd = await workdir((out) => writeFile(join(out, 'X.PNG'), png()));
     const { store } = memoryFiles();
@@ -185,13 +308,22 @@ describe.skipIf(process.platform === 'win32')('planted links and odd files in gf
     expect(puts).toEqual([]);
   });
 
-  it('a directory named x.png is refused as not-regular', async () => {
-    const wd = await workdir((out) => mkdir(join(out, 'x.png')));
+  it('a FIFO named x.png is refused as not-regular, and the host never blocks on it', async () => {
+    const wd = await workdir(async (out) => void execFileSync('mkfifo', [join(out, 'x.png')]));
     const { store, puts } = memoryFiles();
     const events = await collect(wd, store);
     expect(refusals(events)).toEqual([{ name: 'x.png', reason: 'not-regular', worker: 'cartographer' }]);
-    expect(events).toHaveLength(1);
     expect(puts).toEqual([]);
+  });
+
+  it('a refused gf-out link is reported once, not after every step', async () => {
+    const outside = await temp('gf-outside-');
+    const wd = await temp();
+    await symlink(outside, join(wd, GF_OUT));
+    const { store } = memoryFiles();
+    const seen = new Set<string>();
+    expect(await collect(wd, store, seen)).toHaveLength(1);
+    expect(await collect(wd, store, seen)).toEqual([]);
   });
 
   it('a gf-out/ that is itself a link is refused, and nothing it points at is listed or read', async () => {
@@ -250,6 +382,15 @@ describe('placeRunFiles (D-31): earlier files in gf-in/, read-only', () => {
     expect(await readFile(join(wd, GF_IN, 'city.png'))).toEqual(body);
   });
 
+  it('a store error reading one file skips it with a warning and places the rest (M-4)', async () => {
+    const wd = await temp();
+    const { store } = memoryFiles({ 'a.png': { bytes: png(), contentType: 'image/png' }, 'b.png': { bytes: png(), contentType: 'image/png' } }, { failGet: 'a.png' });
+    const warnings: Array<Record<string, unknown>> = [];
+    await placeRunFiles(wd, ['a.png', 'b.png'], store, localAgentFs, (w) => warnings.push(w));
+    expect(await readdir(join(wd, GF_IN))).toEqual(['b.png']);
+    expect(warnings).toEqual([{ event: 'files.place-skipped', name: 'a.png', error: 'SlowDown' }]);
+  });
+
   it('a name that is not a run file name, or one the store no longer has, is never placed', async () => {
     const wd = await temp();
     const { store } = memoryFiles({ 'city.png': { bytes: png(), contentType: 'image/png' } });
@@ -302,5 +443,35 @@ describe('the worker host and run files (D-31)', () => {
     // Unchanged since: not uploaded or said again.
     expect(puts).toEqual(['city.png']);
     expect(again.events.filter((e) => e.kind === 'file.published')).toEqual([]);
+  });
+
+  it('a run file store that is down never fails the step: placing is skipped with a warning, collecting says store (M-4)', async () => {
+    const wd = await temp();
+    const scripted = new ScriptedSessionDriver({ workers: { foreman: [[{ say: 'drawn' }]] } });
+    const driver: SessionDriver = {
+      start: async (spec, id, h) => {
+        const live = await scripted.start(spec, id, h);
+        const inner = live.step.bind(live);
+        return Object.assign(live, {
+          files: () => ({ workdir: wd, uid: null, fs: localAgentFs }),
+          step: async (input: StepRequest['input']) => {
+            await mkdir(join(wd, GF_OUT), { recursive: true });
+            await writeFile(join(wd, GF_OUT, 'city.png'), png());
+            return inner(input);
+          },
+        });
+      },
+      resume: async () => { throw new Error('not used'); },
+    };
+    const { store } = memoryFiles({}, { failList: true });
+    const warnings: Array<Record<string, unknown>> = [];
+    const h = new WorkerHost({
+      driver, hooks: () => [], ledger: new Ledger(new MemoryLedgerStore(), DEFAULT_LIMITS, clock), secrets: async () => [], clock,
+      runFiles: () => store, warn: (w) => warnings.push(w),
+    });
+    const res = await h.handle(req({ kind: 'message', text: 'draw', tools: [] }));
+    expect(res.kind).toBe('turn-end');
+    expect(res.events.filter((e) => e.kind === 'file.refused').map((e) => e.payload)).toEqual([{ name: GF_OUT, reason: 'store', worker: 'foreman' }]);
+    expect(warnings).toEqual([{ event: 'files.place-skipped', name: null, error: 'AccessDenied' }]);
   });
 });

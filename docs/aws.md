@@ -98,13 +98,15 @@ The main ones:
 6. **Events.** Every event goes through the SQS queue to the events table and the events bucket; `GET /runs/{run}/events`
    reads them back.
 7. **Run files (D-31).** A session publishes a file by writing it to `gf-out/` in its working dir. After each step the
-   runner checks each entry and puts the ones that pass in the sessions bucket at `files/<tree>/<run>/<name>`, with a
-   `file.published` event (name, content type, bytes, sha256, stage, worker); anything else gets one `file.refused`
-   (`name`, `type`, `size`, `count` or `not-regular`) and is never uploaded. A run file is named like `city.png` or
-   `city.html` (`^[a-z0-9][a-z0-9-]{0,40}\.(png|html)$`), is at most 6 MiB, and a run holds at most 8. Before each turn
+   runner checks the first 32 entries by name and puts the ones that pass in the sessions bucket at
+   `files/<tree>/<run>/<name>`, with a `file.published` event (name, content type, bytes, sha256, stage, worker);
+   anything else gets one `file.refused` (`name`, `type`, `size`, `count`, `not-regular` or `store`) and is not kept.
+   A run file is named like `city.png` or `city.html` (`^[a-z0-9][a-z0-9-]{0,40}\.(png|html)$`), is at most 4 MiB (the
+   API answers it base64 in one Lambda response, capped at 6 MB), and a run holds at most 8: a file put past 8 in a race
+   with another session is deleted again. A store error never fails the step (`store`; tried again later). Before each turn
    the runner places the run's files in the session's `gf-in/`, read-only, so a later session of the run (another
    worker, on another runner of the same tree) reads them there. The runner reads `gf-out/` and writes `gf-in/` never
-   through a link (L-20). A runner role may put, get and list only its own tree's files. The runs API serves them:
+   through a link (L-20). A runner role may put, get, delete and list only its own tree's files. The runs API serves them, reading only the run's tree:
    `GET /runs/{run}/files` lists `{ name, contentType, bytes }`, and `GET /runs/{run}/files/{name}` answers the bytes.
    HTML (the kit's page runs script) goes only as a download: `Content-Disposition: attachment`,
    `Content-Security-Policy: sandbox` and `X-Content-Type-Options: nosniff`. A PNG goes with `nosniff` and

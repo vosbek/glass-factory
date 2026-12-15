@@ -24,5 +24,5 @@ export type { ModelEnv, StsLike } from './model-credentials.ts';
 export { placeTree, treeDir } from './tree-cache.ts';
 export { agentLeaf, localAgentFs, noLinks, readAgentFile, SETPRIV, setprivAgentFs, setprivArgs, TOO_LARGE } from './agent-fs.ts';
 export type { AgentFs, AgentOwner } from './agent-fs.ts';
-export { collectRunFile, collectRunFiles, GF_IN, GF_OUT, placeRunFiles } from './run-files.ts';
-export type { CollectAs, SessionFiles } from './run-files.ts';
+export { collectRunFile, collectRunFiles, GF_IN, GF_OUT, GF_OUT_MAX_ENTRIES, placeRunFiles } from './run-files.ts';
+export type { CollectAs, PlaceWarning, SessionFiles } from './run-files.ts';

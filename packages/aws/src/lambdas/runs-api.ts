@@ -153,6 +153,13 @@ function seqParam(e: HttpEvent, name: string, dflt: number): number {
  * - `GET /conformance`: the parsed `GF_CONFORMANCE`.
  */
 export function makeRunsApi(deps: RunsApiDeps): (e: HttpEvent) => Promise<HttpResult> {
+  /** A run's tree, null for a run that is not stored: its item's `tree` alone, never its state (as the events route reads). */
+  const treeOf = async (run: string): Promise<string | null> => {
+    const { Item } = await deps.doc.send(
+      new GetCommand({ TableName: deps.runsTable, Key: { pk: `RUN#${run}` }, ProjectionExpression: '#t', ExpressionAttributeNames: { '#t': 'tree' } }),
+    );
+    return typeof Item?.tree === 'string' ? Item.tree : null;
+  };
   return guarded('runs-api', deps.log, async (ev) => {
     switch (ev.routeKey) {
       case 'GET /runs': {
@@ -201,16 +208,16 @@ export function makeRunsApi(deps: RunsApiDeps): (e: HttpEvent) => Promise<HttpRe
       }
       case 'GET /runs/{run}/files': {
         const run = runParam(ev);
-        const st = await deps.runs.load(run);
-        if (st === null) throw new Refusal(404, 'run.unknown', `there is no run "${run}"`);
-        return reply(200, { files: await deps.files.entries(st.tree, run) });
+        const tree = await treeOf(run);
+        if (tree === null) throw new Refusal(404, 'run.unknown', `there is no run "${run}"`);
+        return reply(200, { files: await deps.files.entries(tree, run) });
       }
       case 'GET /runs/{run}/files/{name}': {
         const run = runParam(ev);
         const name = pathParam(ev, 'name');
         if (!isRunFileName(name)) throw new Refusal(400, 'files.bad-name', 'a run file is named like city.png or city.html: lower-case letters, digits and -, then .png or .html');
-        const st = await deps.runs.load(run);
-        const f = st === null ? null : await deps.files.get(st.tree, run, name);
+        const tree = await treeOf(run);
+        const f = tree === null ? null : await deps.files.get(tree, run, name);
         if (f === null) throw new Refusal(404, 'files.not-found', `run "${run}" has no file "${name}"`);
         return { statusCode: 200, headers: runFileHeaders(name, f.contentType), body: f.bytes.toString('base64'), isBase64Encoded: true };
       }

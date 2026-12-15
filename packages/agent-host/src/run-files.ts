@@ -4,8 +4,9 @@
 // by O_NOFOLLOW and `fstat` (`readAgentFile`), and writes in it only through the agent fs, as the agent's user.
 // @anchor deviation D-31 L-20: a session's gf-out/ files published as run files and the run's files placed read-only in gf-in/, read and written in the agent's dir never through a link
 import { lstat, readdir } from 'node:fs/promises';
+import type { BigIntStats } from 'node:fs';
 import { join } from 'node:path';
-import { fileRefused, isRunFileName, publishRunFile, RUN_FILE_MAX_BYTES, sha256Hex } from '@glass-factory/runtime';
+import { countRefuses, fileRefused, isRunFileName, publishRunFile, RUN_FILE_MAX_BYTES, sha256Hex } from '@glass-factory/runtime';
 import type { EventInput, RunFileAuthor, RunFileRefusal, RunFiles } from '@glass-factory/runtime';
 import { localAgentFs, readAgentFile, TOO_LARGE } from './agent-fs.ts';
 import type { AgentFs } from './agent-fs.ts';
@@ -32,8 +33,9 @@ const author = (as: CollectAs): RunFileAuthor => ({ worker: as.worker, component
 
 /**
  * What was already said about a file, so a step after it says nothing new: `<name>@<sha256>` once published (new bytes
- * under the same name, a redraw, are published again), `!<name>:<reason>` once refused for its name, its kind or its
- * size, and `!<name>:<reason>@<sha256>` once refused for its type or the run's count.
+ * under the same name, a redraw, are published again), `!<name>:<reason>` once refused for its name, its kind, its size
+ * or the run's count, and `!<name>:<reason>@<sha256>` once refused for its type or for a count lost in a race. A
+ * `store` refusal is not kept: the file is tried again on the next step.
  */
 const once = (seen: Set<string>, key: string, emit: (e: EventInput) => void, e: EventInput): void => {
   if (seen.has(key)) return;
@@ -41,14 +43,32 @@ const once = (seen: Set<string>, key: string, emit: (e: EventInput) => void, e: 
   emit(e);
 };
 
+/** The most `gf-out/` entries one collection handles, in name order: the rest wait, with one `count` refusal of `gf-out`. */
+export const GF_OUT_MAX_ENTRIES = 32;
+
+/** The name of a store error, for a warning: never its message, which may name the bucket. */
+const errorName = (err: unknown): string => (err instanceof Error ? err.name : 'Error');
+
 /**
  * Collects one entry of `gf-out/`, by its name as `readdir` gave it. The name is checked before any path is made from
- * it, so a name with a path in it is refused and never joined. The file is read only as the agent's own regular file
- * (no link, no directory, no FIFO), and only up to the size bound.
+ * it, so a name with a path in it is refused and never joined. A new name in a run already holding its count is refused
+ * before its bytes are read. The file is read only as the agent's own regular file (no link, no directory, no FIFO),
+ * and only up to the size bound. `held` is the run's files as `collectRunFiles` listed them, once for the whole pass
+ * (listed here when not given); a file put joins it. A store error refuses the file with `store` and is not thrown.
  */
-export async function collectRunFile(workdir: string, name: string, seen: Set<string>, files: RunFiles, emit: (e: EventInput) => void, as: CollectAs): Promise<void> {
+export async function collectRunFile(workdir: string, name: string, seen: Set<string>, files: RunFiles, emit: (e: EventInput) => void, as: CollectAs, held?: string[]): Promise<void> {
   const refuse = (reason: RunFileRefusal, sha?: string) => once(seen, `!${name}:${reason}${sha === undefined ? '' : `@${sha}`}`, emit, fileRefused(name, reason, author(as)));
+  const storeDown = () => emit(fileRefused(name, 'store', author(as)));
   if (!isRunFileName(name)) return refuse('name');
+  let run = held;
+  if (run === undefined) {
+    try {
+      run = await files.list();
+    } catch {
+      return storeDown();
+    }
+  }
+  if (countRefuses(name, run)) return refuse('count');
   let bytes: Buffer;
   try {
     bytes = await readAgentFile(join(workdir, GF_OUT, name), as.uid, RUN_FILE_MAX_BYTES);
@@ -63,38 +83,70 @@ export async function collectRunFile(workdir: string, name: string, seen: Set<st
   }
   const sha = sha256Hex(bytes);
   if (seen.has(`${name}@${sha}`)) return;
-  const e = await publishRunFile(files, name, bytes, author(as));
+  let e: EventInput;
+  try {
+    e = await publishRunFile(files, name, bytes, author(as), run);
+  } catch {
+    return storeDown();
+  }
   if (e.kind === 'file.published') once(seen, `${name}@${sha}`, emit, e);
   else refuse(e.payload!.reason as RunFileRefusal, sha);
 }
 
+/** Whether two `lstat`s are of one directory entry. */
+const same = (a: BigIntStats, b: BigIntStats): boolean => a.dev === b.dev && a.ino === b.ino;
+
 /**
- * After a step: checks each entry of the session's `gf-out/` (in name order) and publishes the ones that pass to the
- * run's `files`, emitting `file.published` for each, and `file.refused` (once) for each that does not. `seen` is the
- * session's own record across steps: a file published already, unchanged, is not uploaded again. A `gf-out` that is a
- * link or not a directory is refused whole, and nothing in it is listed.
+ * After a step: checks the session's `gf-out/` entries, the first `GF_OUT_MAX_ENTRIES` in name order, and publishes
+ * the ones that pass to the run's `files`, emitting `file.published` for each, and `file.refused` (once) for each that
+ * does not; more entries than that give one `count` refusal of `gf-out` and wait. `seen` is the session's own record
+ * across steps: a file published already, unchanged, is not uploaded again. The run's files are listed once per pass. A
+ * `gf-out` that is a link, not a directory, or another directory by the end of its listing (swapped while it was
+ * listed), is refused whole, and nothing in it is read. A store error is a `store` refusal, never thrown: the step goes
+ * on, and the files are tried again after the next one.
  */
 export async function collectRunFiles(workdir: string, seen: Set<string>, files: RunFiles, emit: (e: EventInput) => void, as: CollectAs): Promise<void> {
   const out = join(workdir, GF_OUT);
-  const st = await lstat(out).catch((err: { code?: string }) => {
+  const notDir = () => once(seen, `!${GF_OUT}:not-regular`, emit, fileRefused(GF_OUT, 'not-regular', author(as)));
+  const before = await lstat(out, { bigint: true }).catch((err: { code?: string }) => {
     if (err.code === 'ENOENT') return null;
     throw err;
   });
-  if (st === null) return;
-  if (!st.isDirectory()) return once(seen, `!${GF_OUT}:not-regular`, emit, fileRefused(GF_OUT, 'not-regular', author(as)));
-  for (const name of (await readdir(out)).sort()) await collectRunFile(workdir, name, seen, files, emit, as);
+  if (before === null) return;
+  if (!before.isDirectory()) return notDir();
+  const entries = (await readdir(out)).sort();
+  const after = await lstat(out, { bigint: true }).catch(() => null);
+  if (after === null || !after.isDirectory() || !same(before, after)) return notDir();
+  let held: string[];
+  try {
+    held = await files.list();
+  } catch {
+    return emit(fileRefused(GF_OUT, 'store', author(as)));
+  }
+  for (const name of entries.slice(0, GF_OUT_MAX_ENTRIES)) await collectRunFile(workdir, name, seen, files, emit, as, held);
+  if (entries.length > GF_OUT_MAX_ENTRIES) once(seen, `!${GF_OUT}:count`, emit, fileRefused(GF_OUT, 'count', author(as)));
 }
+
+/** A warning a host logs: a file it could not place. */
+export type PlaceWarning = { event: 'files.place-skipped'; name: string | null; error: string };
 
 /**
  * Before a turn: replaces the session's `gf-in/` with the run's files `names` (each read from `files`), mode 0444,
  * through `fs` (as the agent's user in a runner). What was there is removed first, a planted link itself and never what
- * it points at. A name that is not a run file name, or that the store no longer holds, is skipped.
+ * it points at. A name that is not a run file name, or that the store no longer holds, is skipped; one the store fails
+ * to give is skipped with a `warn`, and the rest are placed.
  */
-export async function placeRunFiles(workdir: string, names: string[], files: RunFiles, fs: AgentFs = localAgentFs): Promise<void> {
+export async function placeRunFiles(workdir: string, names: string[], files: RunFiles, fs: AgentFs = localAgentFs, warn: (w: PlaceWarning) => void = () => {}): Promise<void> {
   await fs.remove(workdir, GF_IN);
   for (const name of names) {
     if (!isRunFileName(name)) continue;
-    const f = await files.get(name);
+    let f;
+    try {
+      f = await files.get(name);
+    } catch (err) {
+      warn({ event: 'files.place-skipped', name, error: errorName(err) });
+      continue;
+    }
     if (f === null) continue;
     await fs.write(workdir, `${GF_IN}/${name}`, f.bytes, 0o444);
   }

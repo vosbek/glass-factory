@@ -244,7 +244,7 @@ export class AgentsStack extends Stack {
         // What a runner reads and writes (runnerPolicy): the runner role still limits each runner to its own tree.
         buckets: [
           { name: dataBucketName(config.prefix, 'trees', config.region), keys: ['*'] },
-          { name: dataBucketName(config.prefix, 'sessions', config.region), keys: [`${SPILL_PREFIX}/*`, `${TRANSCRIPTS_PREFIX}/*`, `${FILES_PREFIX}/*`] },
+          { name: dataBucketName(config.prefix, 'sessions', config.region), keys: [`${SPILL_PREFIX}/*`, `${TRANSCRIPTS_PREFIX}/*`, `${FILES_PREFIX}/*`], deletes: [`${FILES_PREFIX}/*`] },
         ],
         tables: [data.runsTable.tableArn, data.ledgerTable.tableArn],
       }), ['S-042', 'S-044', 'L-12']);
@@ -320,8 +320,8 @@ export class AgentsStack extends Stack {
     // table's GetItem cannot be narrowed the same way: its key is RUN#<run>, which names no tree (L-20).
     add(new PolicyStatement({ sid: 'Transcripts', actions: ['s3:GetObject', 's3:PutObject'], resources: [this.objects(config, 'sessions', `${TRANSCRIPTS_PREFIX}/${tree}*`)] }));
     // Run files (D-31) are keyed by tree too (files/<tree>/<run>/<name>): a runner publishes and reads only its own
-    // tree's, and lists them (a run's count, what goes into gf-in/) only under that prefix.
-    add(new PolicyStatement({ sid: 'RunFiles', actions: ['s3:GetObject', 's3:PutObject'], resources: [this.objects(config, 'sessions', `${FILES_PREFIX}/${tree}*`)] }));
+    // tree's, deletes one put past a run's count in a race, and lists them (a run's count, what goes into gf-in/) only under that prefix.
+    add(new PolicyStatement({ sid: 'RunFiles', actions: ['s3:GetObject', 's3:PutObject', 's3:DeleteObject'], resources: [this.objects(config, 'sessions', `${FILES_PREFIX}/${tree}*`)] }));
     add(new PolicyStatement({
       sid: 'RunFilesListing', actions: ['s3:ListBucket'], resources: [data.sessionsBucket.bucketArn],
       conditions: { StringLike: { 's3:prefix': [`${FILES_PREFIX}/${tree}*`] } },

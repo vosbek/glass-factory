@@ -163,7 +163,7 @@ async function runner(cfg: HostConfig, aws: Aws): Promise<HostHandlers> {
         // and during a long one, and read by Claude Code through its gf-model profile's credential_process (L-20).
         modelCredentials: (session) => new ModelCredentials({ sts, roleArn: modelRoleArn, sessionName: modelSessionName(session) }),
         // What a session writes to gf-out/ is published to its run's files; earlier ones wait in its gf-in/ (D-31).
-        runFiles: (run) => runFilesOf(runFiles, tree.name, run),
+        runFiles: (run) => runFilesOf(runFiles, tree.name, run), warn: log,
       });
     },
   });

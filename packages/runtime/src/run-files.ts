@@ -9,14 +9,17 @@ import type { EventInput } from './events/envelope.ts';
 
 /** What a run file may be named: a lower-case word, then `.png` or `.html`. No path, no upper case, no hidden file. */
 export const RUN_FILE_NAME = /^[a-z0-9][a-z0-9-]{0,40}\.(png|html)$/;
-/** The most bytes one run file may hold: 6 MiB. */
-export const RUN_FILE_MAX_BYTES = 6_291_456;
+/**
+ * The most bytes one run file may hold: 4 MiB (ruling T2-2). The runs API answers a file in one synchronous Lambda
+ * response, capped at 6 MB, as base64, which is 4/3 the size.
+ */
+export const RUN_FILE_MAX_BYTES = 4_194_304;
 /** The most files one run may hold. */
 export const RUN_FILE_MAX_COUNT = 8;
 /** The content type of each extension a run file may have. */
 export const RUN_FILE_TYPES = { png: 'image/png', html: 'text/html; charset=utf-8' } as const;
-/** Why a file was not published. */
-export type RunFileRefusal = 'name' | 'type' | 'size' | 'count' | 'not-regular';
+/** Why a file was not published; `store`: the run's files could not be read or written just then (tried again later). */
+export type RunFileRefusal = 'name' | 'type' | 'size' | 'count' | 'not-regular' | 'store';
 /** What every run file event cites. */
 export const RUN_FILE_SPEC = ['DEVIATIONS.md D-31'];
 
@@ -60,6 +63,8 @@ export interface RunFileStore {
   get(tree: string, run: string, name: string): Promise<{ bytes: Buffer; contentType: string } | null>;
   /** The names of the run's files, sorted. */
   list(tree: string, run: string): Promise<string[]>;
+  /** Takes a file away: one put past the run's count in a race with another session (`publishRunFile`). */
+  delete(tree: string, run: string, name: string): Promise<void>;
 }
 
 /** One run's files: a `RunFileStore` bound to a tree and a run. */
@@ -67,12 +72,14 @@ export interface RunFiles {
   put(name: string, bytes: Uint8Array, contentType: string): Promise<void>;
   get(name: string): Promise<{ bytes: Buffer; contentType: string } | null>;
   list(): Promise<string[]>;
+  delete(name: string): Promise<void>;
 }
 
 export const runFilesOf = (store: RunFileStore, tree: string, run: string): RunFiles => ({
   put: (name, bytes, contentType) => store.put(tree, run, name, bytes, contentType),
   get: (name) => store.get(tree, run, name),
   list: () => store.list(tree, run),
+  delete: (name) => store.delete(tree, run, name),
 });
 
 /** Who publishes: the worker, and the component and source its events carry. */
@@ -99,13 +106,24 @@ export const fileRefused = (name: string, reason: RunFileRefusal, who: RunFileAu
 /**
  * Publishes one file a session made: checks its name, size and type, and the run's count of files, then puts it in the
  * run's files. Returns the event that says what happened: `file.published` (its stage is the engine's to fill in), or
- * `file.refused` with nothing put.
+ * `file.refused` with nothing kept. `held`, when given, is the run's files as the caller listed them (once for many
+ * files); a file put here joins it. A new name is recounted after its put: when another session's put raced it past
+ * the run's count, it is deleted again and refused for `count` (both may lose; neither run goes over). A store error
+ * is thrown.
  */
-export async function publishRunFile(files: RunFiles, name: string, bytes: Uint8Array, who: RunFileAuthor): Promise<EventInput> {
-  const problem = runFileProblem(name, bytes) ?? (countRefuses(name, await files.list()) ? 'count' : null);
+export async function publishRunFile(files: RunFiles, name: string, bytes: Uint8Array, who: RunFileAuthor, held?: string[]): Promise<EventInput> {
+  const before = held ?? (await files.list());
+  const problem = runFileProblem(name, bytes) ?? (countRefuses(name, before) ? 'count' : null);
   if (problem !== null) return fileRefused(name, problem, who);
   const contentType = runFileType(name)!;
   await files.put(name, bytes, contentType);
+  if (!before.includes(name)) {
+    if ((await files.list()).length > RUN_FILE_MAX_COUNT) {
+      await files.delete(name);
+      return fileRefused(name, 'count', who);
+    }
+    held?.push(name);
+  }
   return {
     kind: 'file.published', ...envelope(who),
     payload: { name, contentType, bytes: bytes.length, sha256: sha256Hex(bytes), stage: null, worker: who.worker },
@@ -132,7 +150,7 @@ export class LocalRunFileStore implements RunFileStore {
     return join(this.dir(run), name);
   }
 
-  async put(_tree: string, run: string, name: string, bytes: Uint8Array): Promise<void> {
+  async put(_tree: string, run: string, name: string, bytes: Uint8Array, _contentType?: string): Promise<void> {
     const file = this.file(run, name);
     await mkdir(this.dir(run), { recursive: true });
     const tmp = `${file}.${process.pid}.tmp`;
@@ -150,6 +168,10 @@ export class LocalRunFileStore implements RunFileStore {
       if ((err as { code?: string }).code === 'ENOENT') return null;
       throw err;
     }
+  }
+
+  async delete(_tree: string, run: string, name: string): Promise<void> {
+    await rm(this.file(run, name), { force: true });
   }
 
   async list(_tree: string, run: string): Promise<string[]> {

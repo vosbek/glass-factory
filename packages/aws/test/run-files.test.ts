@@ -1,4 +1,4 @@
-import { ListObjectsV2Command, PutObjectCommand } from '@aws-sdk/client-s3';
+import { DeleteObjectCommand, ListObjectsV2Command, PutObjectCommand } from '@aws-sdk/client-s3';
 import { describe, expect, it } from 'vitest';
 import { FILES_PREFIX, runFilesKey, S3RunFileStore } from '../src/index.ts';
 import { fakeBucket } from './fakes.ts';
@@ -27,6 +27,11 @@ describe('S3RunFileStore (D-31)', () => {
       { name: 'city.png', contentType: 'image/png', bytes: png.length },
     ]);
     expect(await store.list('pocket-city', 'run-9')).toEqual([]);
+    // A file put past the run's count in a race is taken back (M-5).
+    await store.delete('pocket-city', 'run-1', 'city.html');
+    expect(await store.list('pocket-city', 'run-1')).toEqual(['city.png']);
+    expect(bucket.mock.commandCalls(DeleteObjectCommand)[0]!.args[0].input).toEqual({ Bucket: 'sessions', Key: 'files/pocket-city/run-1/city.html' });
+    await expect(store.delete('pocket-city', 'run-1', '../x.png')).rejects.toThrow(/^files\.bad-key: /);
     const list = bucket.mock.commandCalls(ListObjectsV2Command)[0]!.args[0].input;
     expect(list).toMatchObject({ Bucket: 'sessions', Prefix: 'files/pocket-city/run-1/' });
   });

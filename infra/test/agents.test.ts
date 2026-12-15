@@ -140,9 +140,15 @@ describe('agents stack', () => {
     expect(sorted(policyResources(s3))).toEqual(sorted([
       'arn:<AWS::Partition>:s3:::gf-sessions-<AWS::AccountId>-us-east-1',
       'arn:<AWS::Partition>:s3:::gf-sessions-<AWS::AccountId>-us-east-1/runs/*', 'arn:<AWS::Partition>:s3:::gf-sessions-<AWS::AccountId>-us-east-1/transcripts/*',
-      'arn:<AWS::Partition>:s3:::gf-sessions-<AWS::AccountId>-us-east-1/files/*',
+      // files/* twice: read and written, and deleted (DeploymentDeletes, below).
+      'arn:<AWS::Partition>:s3:::gf-sessions-<AWS::AccountId>-us-east-1/files/*', 'arn:<AWS::Partition>:s3:::gf-sessions-<AWS::AccountId>-us-east-1/files/*',
       'arn:<AWS::Partition>:s3:::gf-trees-<AWS::AccountId>-us-east-1/*', 'arn:<AWS::Partition>:s3:::prod-us-east-1-starport-layer-bucket/*',
     ]));
+    // A delete reaches only run files (D-31: one put past a run's count in a race is taken back), nothing else.
+    const deletes = ((s3.PolicyDocument as { Statement: Props[] }).Statement).filter((st) => [st.Action].flat().includes('s3:DeleteObject'));
+    expect(deletes.map((st) => [st.Sid, [st.Action].flat(), [st.Resource].flat().map(text)])).toEqual([
+      ['DeploymentDeletes', ['s3:DeleteObject'], ['arn:<AWS::Partition>:s3:::gf-sessions-<AWS::AccountId>-us-east-1/files/*']],
+    ]);
     const ddb = endpointOf(b, 'dynamodb');
     expect(ddb.VpcEndpointType).toBe('Gateway');
     const tables = policyResources(ddb);
@@ -371,7 +377,8 @@ describe('agents stack', () => {
     expect(statementsOf(b, driver).find((s) => s.Sid === 'Transcripts')).toBeUndefined();
     // Run files (D-31): a runner puts and gets only its own tree's, files/<tree>/*, and lists only under that prefix.
     const files = rst.find((s) => s.Sid === 'RunFiles')!;
-    expect(actionsOf(files).sort()).toEqual(['s3:GetObject', 's3:PutObject']);
+    // DeleteObject: a file put past the run's count in a race is taken back (M-5).
+    expect(actionsOf(files).sort()).toEqual(['s3:DeleteObject', 's3:GetObject', 's3:PutObject']);
     expect([files.Resource].flat().map(text)).toEqual(['arn:<AWS::Partition>:s3:::gf-sessions-<AWS::AccountId>-us-east-1/files/minimal/*']);
     const filesListing = rst.find((s) => s.Sid === 'RunFilesListing')!;
     expect(actionsOf(filesListing)).toEqual(['s3:ListBucket']);
