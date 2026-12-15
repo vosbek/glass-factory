@@ -202,8 +202,25 @@ const HOUSE_NUMBER = /^\d{1,5}[a-z]?(?:[/-]\d{1,5}[a-z]?)?$/;
 const NEAR = 4;
 /** A decimal degree with at least 3 places (about 100 m); a coarser one cannot point at a home. */
 const DEGREE = /(?<![\d.])-?\d{1,3}\.\d{3,}(?![\d.])/g;
-/** What may stand between two degrees of one pair: a degree sign, a hemisphere letter, a comma or semicolon (folded). */
-const BETWEEN_DEGREES = /^\s*°?\s*[nsew]?\s*[,;]?\s*[nsew]?\s*$/;
+/** The longest gap between the two degrees of one pair; a longer one is not a pair, and is never matched. */
+const GAP_MAX = 16;
+/**
+ * What may stand between two degrees of one pair, once its whitespace is removed: a degree sign, a hemisphere letter,
+ * a comma or semicolon (folded). No quantifier is next to another over the same characters, so it runs in linear time.
+ */
+const BETWEEN_DEGREES = /^°?[nsew]?[,;]?[nsew]?$/;
+/** Marks dropped from the start (`#`, `.`, `-`) and the end (`.`, `-`) of a word: `#12`, `St.`, `-8`. */
+const LEAD_MARKS = '#.-';
+const TRAIL_MARKS = '.-';
+
+/** `w` without its leading and trailing marks, by index: a regex here (`[.-]+$`) is quadratic on a run of dots. */
+function trimMarks(w: string): string {
+  let a = 0;
+  let b = w.length;
+  while (a < b && LEAD_MARKS.includes(w[a]!)) a++;
+  while (b > a && TRAIL_MARKS.includes(w[b - 1]!)) b--;
+  return w.slice(a, b);
+}
 
 /**
  * Does `text` look like a home: a street address or coordinates? True for any of:
@@ -212,7 +229,9 @@ const BETWEEN_DEGREES = /^\s*°?\s*[nsew]?\s*[,;]?\s*[nsew]?\s*$/;
  * - two decimal degrees side by side, each of 3 places or more, in range as latitude and longitude in either order,
  *   with or without degree signs and hemisphere letters ("41.1496° N, 8.6110° W");
  * - `apt`, `flat`, `unit` or `suite` followed by a number.
- * Case and accents are ignored. Pure, with no state, so the trees repo can carry a copy (plan 5 ruling PF-1).
+ * Case and accents are ignored. Linear in the length of `text`: every regex here has a single quantifier per run of
+ * characters, and the gap between degrees is bounded (GAP_MAX). Pure, with no state, so the trees repo can carry a
+ * copy (plan 5 ruling PF-1).
  */
 export function looksLikeAddress(text: string): boolean {
   const folded = text.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase().replace(/ß/g, 'ss');
@@ -221,7 +240,8 @@ export function looksLikeAddress(text: string): boolean {
   for (let k = 0; k + 1 < degrees.length; k++) {
     const a = degrees[k]!;
     const b = degrees[k + 1]!;
-    if (!BETWEEN_DEGREES.test(folded.slice(a.index + a[0].length, b.index))) continue;
+    const gap = folded.slice(a.index + a[0].length, b.index);
+    if (gap.length > GAP_MAX || !BETWEEN_DEGREES.test(gap.replace(/\s+/g, ''))) continue;
     const x = Math.abs(Number(a[0]));
     const y = Math.abs(Number(b[0]));
     if ((x <= 90 && y <= 180) || (x <= 180 && y <= 90)) return true;
@@ -229,7 +249,7 @@ export function looksLikeAddress(text: string): boolean {
 
   const words = folded
     .split(/[^\p{L}\p{N}./#-]+/u)
-    .map((w) => w.replace(/^[#.-]+|[.-]+$/g, ''))
+    .map(trimMarks)
     .filter((w) => w !== '');
   const isStreet = (w: string) =>
     (STREET_WORDS as readonly string[]).includes(w) || STREET_ENDINGS.some((e) => w.length >= e.length + 3 && w.endsWith(e));

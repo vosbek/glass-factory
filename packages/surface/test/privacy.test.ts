@@ -262,6 +262,32 @@ describe('looksLikeAddress', () => {
     for (const t of ['a flat white', 'unit tests']) expect([t, looksLikeAddress(t)]).toEqual([t, false]);
   });
 
+  it('runs in linear time on adversarial input: each case within 50 ms at about 4,000 characters', () => {
+    const timed = (input: string) => {
+      const started = performance.now();
+      const out = looksLikeAddress(input);
+      return { out, ms: performance.now() - started };
+    };
+    looksLikeAddress('warm up 12 Rua das Flores 41.1496, -8.6110');
+    const cases: [string, string, boolean][] = [
+      // The gap between two degrees: a long run of spaces (n^5 backtracking before fix round 2).
+      ['spaces then a letter between degrees', '1.123' + ' '.repeat(3980) + 'x 2.456', false],
+      ['only spaces between degrees: a gap over 16 characters is not one pair', '41.1496' + ' '.repeat(4000) + '-8.6110', false],
+      ['separators and hemisphere letters between degrees', '41.1496' + ' ,n;s'.repeat(800) + '8.6110', false],
+      // A word's trailing dots and dashes (quadratic before fix round 2).
+      ['dots inside a word', 'a' + '.'.repeat(4000) + 'b', false],
+      ['dashes and dots inside a word', 'a' + '-.'.repeat(2000) + 'b', false],
+      ['leading marks on a word', '#'.repeat(4000) + '12 Main St', true],
+      // A degree's digits.
+      ['a long run of decimals', '1.' + '1'.repeat(4000) + '.', false],
+    ];
+    for (const [label, input, expected] of cases) {
+      const { out, ms } = timed(input);
+      expect([label, out]).toEqual([label, expected]);
+      expect([label, ms < 50]).toEqual([label, true]);
+    }
+  });
+
   it('has the refusal copy of the plan', () => {
     expect(ADDRESS_REFUSAL).toBe('Pocket City draws places, not homes. Try a neighbourhood, a landmark or a town.');
   });

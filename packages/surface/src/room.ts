@@ -11,7 +11,7 @@ import { REFUSALS } from './auth.ts';
 import type { Person } from './auth.ts';
 import { ANSWER_UNMATCHED } from './ports.ts';
 import type { AnswerRequest, AnswerResult, ReferenceResolver, RoomReference, RunLauncher } from './ports.ts';
-import { ADDRESS_REFUSAL, excerptFor, looksLikeAddress, toHandles } from './privacy.ts';
+import { ADDRESS_REFUSAL, EXCERPT_MAX, excerptFor, looksLikeAddress, toHandles } from './privacy.ts';
 import { Mutex } from './store.ts';
 import type { Collection } from './store.ts';
 
@@ -200,8 +200,13 @@ export class Room {
       return this.system(`No automation answers /${command.name}. ${known}`);
     }
     const everyone = await this.people.list();
-    // Plain chat is stored as said, but an address said in it never crosses into a run (ruling T3-3).
-    const earlier = (await this.list()).filter((m) => m.seq < seq && !looksLikeAddress(m.text));
+    // Plain chat is stored as said, but an address said in it never crosses into a run (ruling T3-3). Walked from the
+    // newest back and stopped once the excerpt's message budget is full, so only messages that could enter are checked.
+    const history = (await this.list()).filter((m) => m.seq < seq);
+    const earlier: RoomMessage[] = [];
+    for (let i = history.length - 1; i >= 0 && earlier.length < EXCERPT_MAX.messages; i--) {
+      if (!looksLikeAddress(history[i]!.text)) earlier.unshift(history[i]!);
+    }
     const excerpt = excerptFor(earlier.map((m) => ({ author: m.author.kind === 'person' ? m.author.personId : m.author.kind, text: m.text })), everyone);
     const started = await this.launcher.start({
       tree: match.tree,

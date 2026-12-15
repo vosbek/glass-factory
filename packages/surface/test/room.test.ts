@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { ADDRESS_REFUSAL, ANSWER_MAX, ANSWER_UNMATCHED, MemoryCollection, Mutex, parseCommand, REASON_MAX, Room, ROOM_REFUSALS } from '../src/index.ts';
+import { ADDRESS_REFUSAL, ANSWER_MAX, ANSWER_UNMATCHED, EXCERPT_MAX, MemoryCollection, Mutex, parseCommand, REASON_MAX, Room, ROOM_REFUSALS } from '../src/index.ts';
 import type { AnswerRequest, AnswerResult, CommandInfo, Person, ReferenceResolver, RoomMessage, RoomReference, RunLauncher, StartRequest } from '../src/index.ts';
 
 const person = (id: string, handle: string, name: string): Person => ({
@@ -315,6 +315,31 @@ describe('Room', () => {
     expect(excerpt).toContain('Porto is lovely in spring');
     expect(excerpt).not.toContain('Rua das Flores');
     expect(excerpt).not.toContain('41.1496');
+  });
+
+  it('a long adversarial message neither hangs a command nor the command after it (within 50 ms each)', async () => {
+    const { room } = await seeded();
+    posted(await room.post(ana, 'warm up'));
+    const evil = '1.123' + ' '.repeat(3980) + 'x 2.456';
+    let started = performance.now();
+    posted(await room.post(ana, `/city ${evil}`));
+    expect(performance.now() - started).toBeLessThan(50);
+    // As plain chat it is stored, and the next command reads it into the excerpt.
+    posted(await room.post(ana, evil));
+    started = performance.now();
+    posted(await room.post(ana, '/draw Porto'));
+    expect(performance.now() - started).toBeLessThan(50);
+  });
+
+  it('an address left out of the excerpt does not take one of its places', async () => {
+    const { room, launcher } = await seeded();
+    for (let i = 1; i <= EXCERPT_MAX.messages; i++) posted(await room.post(sam, `note ${i}`));
+    for (let i = 0; i < 5; i++) posted(await room.post(ana, `I live at ${10 + i} Rua das Flores`));
+    posted(await room.post(ana, '/draw Porto'));
+    const lines = launcher.started[0]!.excerpt.split('\n').slice(1);
+    expect(lines).toHaveLength(EXCERPT_MAX.messages);
+    expect(lines[0]).toBe(`${sam.handle}: note 1`);
+    expect(launcher.started[0]!.excerpt).not.toContain('Rua das Flores');
   });
 
   it('a blank message is refused', async () => {
