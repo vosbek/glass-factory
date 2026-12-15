@@ -54,7 +54,7 @@ function fixture(current: Pin = pin, specPin = pin.commit): string {
 /** One `git log` record as `versions` asks for it: hash, date, subject, body, then the name-status lines. */
 const record = (commit: string, date: string, subject: string, body: string, files: string[]): string =>
   `\x1e${commit}\x1f${date}\x1f${subject}\x1f${body}\x1f\n\n${files.join('\n')}\n`;
-const history = record(HEAD, '2026-01-02', 'Update (#7)', 'Why it changed.', ['M\tfile']) + record(BASE, '2026-01-01', 'Initial', '', ['A\tfile']);
+const history = record(HEAD, '2026-01-02', 'Update (#7)', 'Why it changed.\n\nCo-authored-by: Sam Ortiz <sam@example.test>\nSigned-off-by: Ana Lima <ana@example.test>', ['M\tfile']) + record(BASE, '2026-01-01', 'Initial', '', ['A\tfile']);
 
 /** The reference's fake: every log is the same two commits; show answers by commit and path. */
 function fakeGit(calls: string[][] = []): Git {
@@ -95,6 +95,8 @@ describe('versions', () => {
     expect(result.graph.edited).toBe(false);
     expect(result.application[0]).toMatchObject({ commit: HEAD, subject: 'Update (#7)', body: 'Why it changed.', pr: 7 });
     expect(result.application[1]).toMatchObject({ commit: BASE, body: '', pr: null, files: ['A\tfile'] });
+    // The body's trailers carry names and emails: none of them is sent (Q5); the ordinary text stays.
+    for (const gone of ['Sam Ortiz', 'sam@example.test', 'Ana Lima', 'ana@example.test', 'Co-authored-by', 'Signed-off-by']) expect(JSON.stringify(result)).not.toContain(gone);
     expect(result.dirty).toEqual([]);
     expect(result.integrity).toEqual([]);
   });

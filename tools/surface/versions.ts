@@ -8,6 +8,7 @@
 import { execFileSync } from 'node:child_process';
 import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
+import { commitBody } from '@glass-factory/surface';
 import type { GraphLike } from '@glass-factory/surface';
 import YAML from 'yaml';
 import { checkIntegrity } from '../spec/integrity.ts';
@@ -155,7 +156,8 @@ export function versions(repo: string, git: Git, trees: Record<string, string>):
         const [commit = '', date = '', subject = '', body = '', rest = ''] = r.split('\x1f');
         if (!OBJECT_ID.test(commit)) return [];
         const pr = /\(#(\d+)\)/.exec(subject);
-        return [{ commit, date, subject, body: body.trim(), pr: pr ? Number(pr[1]) : null, files: rest.split('\n').filter((l) => l.trim() !== '') }];
+        // The body without its trailers or emailed credits (commitBody): no name or email of git's is sent (Q5).
+        return [{ commit, date, subject, body: commitBody(body), pr: pr ? Number(pr[1]) : null, files: rest.split('\n').filter((l) => l.trim() !== '') }];
       })
       .slice(0, count);
   }
